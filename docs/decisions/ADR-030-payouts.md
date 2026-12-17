@@ -1,8 +1,10 @@
 # ADR-030: Month-end payouts
 
 Date: 2026-11-28.
-Status: accepted (the owner's requirements 2026-11-28 SGT; the build
-defaults marked below are not yet confirmed).
+Status: accepted (the owner's requirements 2026-11-28 SGT; amended
+2026-12-17 by D277 and D278, when the owner confirmed lead-mechanic
+attribution and build-package labour and changed visibility and the
+reserve; the tracking start and the staff-name order stay build defaults).
 Decision owner: Abhishek Cherian George (owner) for business meaning;
 design by the build agent.
 
@@ -31,7 +33,9 @@ nothing new is needed for them.
 
 1. **Mechanic service pay.** Per shop month on the sale date basis, for
    each mechanic with a pay rule: own = Σ (sale_total − cult_commons_share)
-   of the recognised service lines on the jobs they lead, from the line
+   of the recognised service lines on the jobs they lead (confirmed by
+   the owner 2026-12-17: "Lead mechanic (keep)"; build-package labour
+   lines count as service: "Yes, counts (keep)"), from the line
    snapshots; other = the same over jobs led by someone without a pay
    rule, or by nobody; labour = the month's non-reversed ad hoc labour
    payouts. pay = greatest(least(cap, own + greatest(other − labour, 0)),
@@ -63,9 +67,9 @@ nothing new is needed for them.
 6. **Pay rules** are append-only rows (staff, monthly cap, starting month).
    The rule in force for a month is the latest one starting on or before
    it, so a cap change never rewrites a past month. No row is seeded.
-7. **Admins only** (build default). The tables are readable by admins
+7. **Admins only.** The tables are readable by admins
    (RLS `private.is_admin()`) and every RPC calls `private.require_admin()`.
-   Bobby's manager role does not open the page.
+   Amended by D277 below: a staff member reads their own service pay.
 
 Considered: storing a monthly statement when the owner pays (it would hide
 a later reopen or a back-dated sale, which Reports would show; R-137);
@@ -88,16 +92,60 @@ months settled outside the app into carry-over for every party).
 - This records what is owed and paid. It is not payroll: no tax, CPF or
   payslips (SPEC lists payroll as out of scope; R-137).
 
+## Amendment (2026-12-17): D277 and D278
+
+The owner answered the D276 build defaults on 2026-12-17: lead-mechanic
+attribution and build-package labour stay ("Lead mechanic (keep)", "Yes,
+counts (keep)"); the staff-name order for several mechanics stays a build
+default. Two changed.
+
+**D277, "Bobby sees his own"** ("Bobby can see his own service pay and
+what's been paid to him, but not Cult Commons, consignors or the
+reserve."). The figures move into `private.payout_figures(p_month)`, with
+no access check and no API grant; `payout_summary` (admins) and the new
+`my_service_pay` (any active staff member, `private.require_staff()`) both
+read it, so a mechanic's own figures can never differ from the owner's.
+`my_service_pay` returns the caller's own mechanic row and their own
+`mechanic_pay` payouts (reversed ones with the reason), and nothing when
+they have no pay rule. **My pay** (`/my-pay`) shows it read-only, and
+Today shows "Your service pay for <month>". `payout_summary`,
+`list_payouts` and the tables stay admin-only.
+
+**D278, "Include it"** ("Total includes the month's reserve top-up, for
+when you move reserve money into a separate account each month."). The
+reserve has its own account. Its transfer due for a month = own + other −
+pay: the D276 change plus the month's ad hoc labour, because the labour is
+paid out of that account. A new payout kind, `reserve_transfer` (a month,
+no staff, no payee), records what was moved; the account balance = Σ
+transfers − Σ labour, which equals D276's running balance once every
+transfer is made. The reserve gets outstanding, carry-over and
+"Still owed from earlier months" like the other parties, and Total to
+transfer adds greatest(outstanding + carry-over, 0). The pay formula,
+Cult Commons, yield and snapshots are unchanged.
+
+Considered: a second RPC that recomputes a mechanic's pay (it could drift
+from `payout_summary`); opening `payout_summary` to managers with columns
+hidden (it would hand out Cult Commons and the reserve); keeping the
+reserve change as the transfer (the labour would be paid twice, from the
+shop's account and from the reserve account); clamping the due at 0 (it
+is ≥ 0 by the formula unless a month's service after Cult Commons is
+negative, and then "Over by" says so).
+
+Consequences: the reserve card's "owed" is now the transfer due, and its
+balance is the account's, which is below 0 while transfers lag (R-137).
+Adding the enum value needs its own migration (`20261217000100`).
+
 ## Revisit trigger
 
 The owner changes a build default (the staff-name order for several
-mechanics, the tracking start,
-the admin-only visibility, build-package labour counting), a second
-mechanic shares jobs, or payroll comes into scope.
+mechanics, the tracking start), a second mechanic shares jobs, the reserve
+stops having its own account, or payroll comes into scope.
 
 ## Evidence
 
 `supabase/migrations/20261128000100_payouts.sql`;
+`supabase/migrations/20261217000100_reserve_transfer_enum.sql`,
+`supabase/migrations/20261217000200_my_service_pay.sql` (D277, D278);
 `tests/db/payouts.test.ts` (the owner's example and every rule above);
 `tests/unit/payouts.test.ts`; DATA-MODEL §19 "Month-end payouts"; PLAN
 D276; R-137.

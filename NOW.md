@@ -1,5 +1,29 @@
 # Current state
 
+Updated: 2026-12-17 SGT (D277 and D278; branch `feat/payouts-d277-d278`
+off `main` at `ff08921`, migrations `20261217000100` and `20261217000200`,
+pushed, PR open, not merged, not applied to the hosted project). The owner
+answered the D276 build defaults: lead-mechanic attribution and
+build-package labour stay (confirmed in PLAN D276, ADR-030, R-137,
+PRODUCT); "Bobby sees his own" (D277) and the reserve "Include it" (D278).
+Built: `private.payout_figures` holds the figures that `payout_summary`
+(admins) and the new `my_service_pay` (any active staff member, the
+caller's own mechanic row and service pay payouts only) both read; **My
+pay** (`/my-pay`, in More after Payouts) and "Your service pay for
+<month>" on Today; a `reserve_transfer` payout kind (its own enum
+migration); the reserve's transfer due = own + other − pay, transferred,
+outstanding, carry-over, the month's labour and the account balance (Σ
+transfers − Σ labour); Total to transfer (and Today's "To pay this month")
+now includes the reserve; the reserve card gets **Record transfer**.
+`payout_summary` gains a `labour` column (dropped and recreated). Verified
+locally: prettier, eslint, `next typegen` + `tsc --noEmit`, `vitest run
+tests/unit`; CI (workflow_dispatch): see the PR for the green run. Not
+verified: the pages in a browser against data. Owner action after the
+merge deploys (`migrate.yml`): on Payouts, record November's reserve
+transfer if it was moved (it shows as outstanding from the tracking
+month on); Bobby can open More → My pay. First next action: review and
+merge the PR.
+Before that,
 Updated: 2026-12-17 SGT (on `main` at `a4b6c02`; no migration). D276
 month-end payouts is live: PR #136 merged as `2fa1e54`, `migrate.yml`
 applied `20261128000100` (run green), and PR #137 (`a4b6c02`) opens

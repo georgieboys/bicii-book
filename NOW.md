@@ -1,5 +1,26 @@
 # Current state
 
+Updated: 2026-12-17 SGT (on `main` at `a4b6c02`; no migration). D276
+month-end payouts is live: PR #136 merged as `2fa1e54`, `migrate.yml`
+applied `20261128000100` (run green), and PR #137 (`a4b6c02`) opens
+Payouts and the Today card on the first tracked month while last month is
+before it. Bobby's service pay rule is set (S$3,000 a month from November
+2026, through `set_service_pay_rule`). November is settled: service pay
+S$126.00 and Cult Commons S$79.97 recorded on 30 Nov, consignors owe 0.
+December so far (17 Dec): S$20.00 of service, so S$14.00 service pay and
+S$4.82 Cult Commons. Not verified: the Payouts page in a browser while
+signed in (the figures were read from `payout_summary` as the owner).
+Repository tidy-up: the finished worktrees and their local branches are
+removed (all merged; the local-only `audit/a04-unrecorded-online-orders`,
+`2b19528`, was an early draft superseded by D262's `f3375f4`), and the 87
+GitHub branches already merged into `main` are deleted (each restorable
+from its PR). Left on GitHub, not merged: `handover/go-live`,
+`wip/feat/p10-shopify`, `wip/feat/p6-consignment`. The one open job is
+J-000007 (received 2026-11-22, not started). First next action: the
+owner confirms the D276 build defaults (lead-mechanic attribution, build
+labour counts as service, admin-only Payouts, the reserve outside the
+total, staff-name order for several mechanics; PLAN §6, R-137).
+Before that,
 Updated: 2026-11-28 SGT (D276 month-end payouts; branch `feat/payouts`,
 migration `20261128000100`, pushed, PR open, not merged). The owner asked
 for "a simple system to tell me how much do i owe bobby for service,

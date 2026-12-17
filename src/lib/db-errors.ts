@@ -670,6 +670,11 @@ export const BUSINESS_ERRORS: Record<string, string> = {
   balance_link_withdrawn: "This link was replaced or withdrawn. Ask the shop for a new one.",
   balance_link_expired: "This link has expired. Ask the shop for a new one.",
   balance_link_job_closed: "This link can't be paid any more. Ask the shop.",
+  // Shop suggestions (D127): the public site submits; staff review.
+  shop_suggestion_invalid:
+    "Check the suggestion: a shop name, a few words of detail and, for a correction, the listing.",
+  shop_suggestion_limit: "That's 10 suggestions in 24 hours. Try again tomorrow.",
+  shop_suggestion_not_found: "That suggestion no longer exists. Reload the page.",
 };
 
 /** 23505 unique violations by constraint name. */

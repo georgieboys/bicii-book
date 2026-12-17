@@ -35,9 +35,10 @@ shared with the Admin, whose staff sign in with emailed codes
 | D124 | CUSTOMER-PHOTOS: a signed-in customer may read the `media-internal` objects behind exactly the photos `my_bike_attachments` and `my_work_order_attachments` return to them (storage policy `media_internal_select_customer` over `private.customer_can_read_media`), so the site shows them through short-lived signed URLs minted with the customer's own session. Public photos keep their public URLs. Nothing else in the bucket, never consignment, product or customer-record photos, never a write | Accepted | `20261006103000_public_site.sql`; `tests/db/public-site.test.ts` |
 | D125 | ITEM-PAGE: the public site's `/q/[shortId]` shows exactly `reporting.public_items`. An unknown, unpublished or non-public ID (bikes, jobs, consignment items, sales, purchase orders) shows one "not listed" page, except that a signed-in customer opening their own bike's label is taken to that bike. Item pages are not indexed by search engines. The purchase action is a message to the shop on Instagram until Phase 10's Shopify sync gives an item a storefront address; a Staff link opens the Admin's own `/q` page, which requires a staff sign-in | Accepted | Public site (step 2) |
 | D126 | ACCOUNT-PAYMENTS: the account shows no payments (D17 stands); each job's total reads "Job total (before payments)" and points to the bill the shop sends, and a job with no lines shows no amount in the lists (code audit U3-8, U2-12). Showing paid and still to pay waits for the owner | Open | Public site `src/app/account/jobs/[id]/page.tsx`, `src/lib/account/format.ts` (`listedJobTotal`); no schema change |
+| D127 | SHOP-SUGGESTIONS: a signed-in account suggests a new shop or a correction for bicii.sg/shops (`submit_shop_suggestion`); admins and managers review them in the Admin; nothing is published automatically (amendment below) | Owner decision 2026-12-17; roles and limits build defaults, owner to confirm | `20261217000300_shop_suggestions.sql`; `src/app/(staff)/shop-suggestions/`; `tests/db/shop-suggestions.test.ts` |
 
 Full text: [PLAN §6](../PLAN.md#6-open-decisions-for-the-owner), rows
-D120–D126.
+D120–D127.
 
 ## Alternatives actually considered
 
@@ -111,3 +112,39 @@ login (an unverified address on a customer record is not proof); a
 Shopify customer-account login on the site (a second sign-in for the same
 person).
 
+
+## Amendment 2026-12-17: shop suggestions (D127)
+
+The owner, 2026-12-17: riders and shop owners should be able to suggest a
+new shop, or a correction to a listing, for the bike shop directory on
+bicii.sg/shops. The Suggest button and form are public, but only a
+signed-in BICII account can submit; staff review the suggestions in the
+Admin.
+
+1. **Submitting.** `submit_shop_suggestion(kind, shop_slug, shop_name,
+   details)` (authenticated only) stores a `new` shop (slug optional) or a
+   `correction` to a listing (slug required) with the caller's login in
+   `private.shop_suggestions`. Any login may submit: D122 gives a login a
+   customer record only at its first booking, and a suggestion needs none.
+   Not signed in: 42501 `not_signed_in`. A shop name of 1-120 and details
+   of 10-2000 characters after trimming, a slug matching
+   `^[a-z0-9-]{1,80}$`, else P0001 `shop_suggestion_invalid`; more than 10
+   by one login in 24 hours, P0001 `shop_suggestion_limit`.
+2. **Reviewing.** Admins and managers, the roles that review counter
+   payments (D272), list them newest first on **Shop suggestions** (More;
+   `list_shop_suggestions`) with the submitter's customer record when the
+   login has one and the login's email, and mark each Done or Dismissed
+   (`review_shop_suggestion`, recording who and when). Mechanics do not
+   see them: a suggestion carries a visitor's email and free text.
+3. **Nothing is published automatically.** The directory is content in the
+   public site's repository; a suggestion changes it only when someone
+   edits that content. The table is in `private`, so neither the submitter
+   nor anyone else reads it except through the staff function (R-138).
+
+Considered: anonymous submissions with a captcha (the owner chose
+sign-in, which gives a per-account limit and someone to reply to);
+requiring a customer record (a visitor who has never booked would first
+have to); letting mechanics review (they see customers, but the review is
+content triage, as counter-payment review is for admins and managers).
+Build defaults, owner to confirm: the roles, the 10-in-24-hours limit and
+the field limits.

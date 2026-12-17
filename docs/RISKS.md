@@ -4013,3 +4013,43 @@ URLs, or customer data in this file.
 - Still open: the tracking start and the staff-name order for several
   mechanics remain build defaults (PLAN D276); the owner answered the rest
   on 2026-12-17 (D277, D278).
+
+## R-138 — Shop suggestions: stored free text from signed-in visitors
+
+- Category: privacy, abuse, scope.
+- Status and owner: open, accepted; the owner (D127), the build agent.
+- Trigger and impact:
+  - **Personal data in free text.** A suggestion's shop name and details
+    (up to 2,000 characters) are whatever the visitor typed: they may name
+    people, give phone numbers or addresses, or describe a shop's staff.
+    Each row also keeps the submitter's login, so staff see their customer
+    record (when they have one) and email. No retention or deletion rule
+    exists for suggestions, as for other customer data
+    ([R-016](#r-016--no-retention-or-deletion-policy-for-customer-personal-data));
+    a deleted login takes its suggestions with it (`on delete cascade`).
+  - **Abuse.** Spam, insults or false claims about a shop can be sent by
+    anyone who can sign in, and signing in only needs an email address
+    (D120). The text is shown to staff as plain text (React escapes it;
+    links are not made clickable), never on the site.
+  - **Nothing checks the claims.** A correction can be wrong or made in
+    bad faith (a rival shop "closing" a listing). Only a person's review
+    stands between a suggestion and the directory.
+- Mitigations: submitting needs a signed-in account (42501
+  `not_signed_in`); at most 10 per login in 24 hours (P0001
+  `shop_suggestion_limit`, under a per-login lock) and fixed field limits
+  (`shop_suggestion_invalid`); the table is in `private` with RLS on and no
+  grants, so nobody reads it except admins and managers through
+  `list_shop_suggestions`; mechanics do not see it; staff review every
+  suggestion and nothing is published automatically: the directory
+  changes only when someone edits the public site's content.
+- Evidence: `tests/db/shop-suggestions.test.ts` (not signed in, anon has no
+  EXECUTE, each validation rule, the limit and its 24-hour window, no
+  direct table access for customers, staff or anon, listing and review by
+  admins and managers only); `tests/fixtures/api-surface.ts`.
+- Workaround or containment: dismiss abusive or wrong suggestions; to
+  remove one entirely, an admin deletes the row in the database (no
+  screen), as for other customer data under R-016.
+- Still open: a retention period for done and dismissed suggestions; the
+  10-in-24-hours limit, the field limits and the review roles are build
+  defaults (PLAN D127); a login can make several accounts with several
+  email addresses, which the per-login limit does not stop.

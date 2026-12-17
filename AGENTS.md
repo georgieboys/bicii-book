@@ -68,7 +68,7 @@ The repository follows
      numbered from the track's allocated range, never "the next free":
      D43–D59 main line (labels D56–D59), D60–D69 purchasing, D70–D79 staff
      email sign-in, D80–D89 Shopify, D90–D99 staff roles, D100–D119
-     reporting, D120–D139 public site, D140–D149 indent parts and quotes,
+     reporting, D120–D139 public site (D127 shop suggestions), D140–D149 indent parts and quotes,
      D150–D159 Stripe payments, D160–D163 later (D160 indent follow-up,
      D161 counter payments, D162 reclassifying shop stock, D163 booking
      emails), D164–D189 and D190–D209 adventures (D164–D239 taken), D240 reclassifying cancelled purchases, D241–D245 product groups, D246–D259 build packages, D260 frame grades, D261 build extras, D262 online stock holds, D263 account purchases, D264 one-off parts, D265 proposing consigned parts, D266 deposit counts consigned parts, D267 receive on use, D268 owed default, D269 add after complete, D270 staff counter payments, D271 discounts, D272 managers review and void counter payments, D273 Stripe fees borne by Cult Commons, D274 Shopify fees, D275 Shopify embedding, D276 payouts, D277 mechanics see their own pay, D278 reserve transfers, D279+ later.
@@ -82,7 +82,7 @@ The repository follows
      quotes, R-085–R-089 Stripe payments (its later entries R-090–R-094),
      R-095–R-097 later (R-095 reclassifying shop stock, R-096 booking
      emails, R-097 server environment failures), R-098–R-119 adventures, R-120 product groups,
-     R-121–R-129 build packages (R-098–R-105 taken), R-130 frame grades, R-131 account purchases, R-132 receive on use, R-133 keep-moving trade-offs, R-134 Stripe fees borne by Cult Commons, R-135 Shopify fees, R-136 Shopify embedding, R-137 payouts, R-138+ later.
+     R-121–R-129 build packages (R-098–R-105 taken), R-130 frame grades, R-131 account purchases, R-132 receive on use, R-133 keep-moving trade-offs, R-134 Stripe fees borne by Cult Commons, R-135 Shopify fees, R-136 Shopify embedding, R-137 payouts, R-138 shop suggestions, R-139+ later.
 3. Record problems, shortcuts and uncertainty with evidence in
    `docs/RISKS.md`. There is one backlog: the PLAN phases, the RISKS next
    actions and NOW.md.

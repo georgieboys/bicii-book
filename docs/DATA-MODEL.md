@@ -319,8 +319,8 @@ the pattern is [ADR-003](decisions/ADR-003-customer-access.md).
 - Public site (Phase 11; repository `bicii`): the `my_*` RPCs,
   `claim_my_customer`, the anonymous `available_slots`, `bookable_slots`,
   `public_appointment_types` and `public_shop_hours`,
-  `reporting.public_items` and the customer Storage policy (§11, §15,
-  §16; ADR-023). Shapes only ever gain columns at the end
+  `reporting.public_items`, `submit_shop_suggestion` (D127) and the
+  customer Storage policy (§11, §15, §16; ADR-023). Shapes only ever gain columns at the end
   ([R-067](RISKS.md#r-067--the-public-site-depends-on-this-repositorys-rpc-shapes)).
 - Errors: business refusals are `P0001` with a stable snake_case code in
   `MESSAGE`, mapped to user messages in
@@ -3366,6 +3366,36 @@ jerseys.
   (tested). A public unique product whose units are all written off stays
   public (showing `unavailable`) until staff unpublish it.
 
+### Shop suggestions (D127)
+
+Built by `20261217000300_shop_suggestions.sql` (PLAN D127, ADR-023
+amendment, R-138). The public site's shop directory (bicii.sg/shops) is
+content in the site's repository; visitors signed in to a BICII account
+suggest a new shop or a correction to a listing, and admins and managers
+review the suggestions on the Admin's **Shop suggestions** page. Nothing is
+published from here.
+
+```
+private.shop_suggestions
+  id            uuid pk
+  user_id       uuid not null -> auth.users (on delete cascade)  -- the submitter's login
+  kind          text 'new' | 'correction'
+  shop_slug     text null, ^[a-z0-9-]{1,80}$; required when kind = 'correction'
+  shop_name     text, trimmed, 1-120 characters
+  details       text, trimmed, 10-2000 characters
+  status        text 'new' | 'done' | 'dismissed', default 'new'
+  created_at    timestamptz
+  reviewed_at   timestamptz null  -- set exactly when status <> 'new'
+  reviewed_by   uuid null -> staff
+```
+
+Indexes on `(user_id, created_at desc)` for the limit and `(status,
+created_at desc)` for the list. RLS on with no policy and no grants: the
+submitter reads nothing back, and staff read only through
+`list_shop_suggestions`. Writers: `submit_shop_suggestion` (any signed-in
+login, at most 10 in 24 hours) and `review_shop_suggestion` (admins and
+managers); §15, §16.
+
 ## 12. Label printing
 
 Built by `20261004003800_labels.sql` (Phase 8 step 1; decisions D9, D56–D59
@@ -4195,6 +4225,7 @@ written out, e.g. `A, M or P(view_costs)`.
 | reporting.consignment_item_position, consignor_item_ledger, consignor_ledger | no grants; read by definer functions | — | — | — |
 | consignment_settlements, settlement_lines, consignment_settlement_reversals | Built (Phase 6 step 2, D48): rows with P(manage_consignments) or P(view_costs) (`private.can_view_consignment_money()`); settlements every column except `request_fingerprint` | RPC `record_settlement`, `reverse_settlement` (P(manage_consignments)) | never (`settlement_immutable`; corrected by whole-settlement reversal, D47) | never |
 | service_pay_rules, payouts, payout_reversals | Built (D276): rows to admins only (`private.is_admin()`); `payouts` every column except `request_fingerprint`; managers, mechanics, customers and anon read nothing (a staff member's own figures and service pay payouts only through `my_service_pay`, D277) | RPC `set_service_pay_rule`, `record_payout`, `reverse_payout` (A) | never (`payout_immutable`; a payout is corrected by a reversal, a rule by a newer rule) | never |
+| private.shop_suggestions (D127) | nobody directly (in `private`; RLS on, no policy, no grant); A, M via RPC `list_shop_suggestions` | C (any signed-in login, customer record or not) via RPC `submit_shop_suggestion` | A, M via RPC `review_shop_suggestion` (status, reviewed_at, reviewed_by) | never (a deleted login takes its rows, `on delete cascade`) |
 | suppliers | S | P(manage_purchasing) (id, name, contact_name, email, phone, website, account_reference, notes) | P(manage_purchasing) (same columns + archived_at; `supplier_has_open_orders`) | — (archive) |
 | supplier_products | S, every column except `last_unit_cost` | RPC `set_supplier_product` (P(manage_purchasing); shop-owned products only, `purchase_line_not_shop_owned`); `receive_purchase` | same | RPC `remove_supplier_product` |
 | purchase_orders | S | RPC `create_purchase_order` (P(manage_purchasing)) | RPCs (`update_purchase_order`, `submit_purchase_order`, `cancel_purchase_order`, `receive_purchase`) | never |
@@ -4411,6 +4442,9 @@ and would print the hidden columns (costs; a customer's internal notes) to any c
 | `payout_summary(p_month date)` → `party, staff_id, consignor_id, display_name, period_month, currency, service_revenue, service_after_cc, top_up, monthly_cap, owed, paid, outstanding, carry_over, carry_from, balance, labour, item_count` | A (D276, D278) | Built (D276; D278 added `labour` and the reserve transfer, dropping and recreating it). One row per party for the month of `p_month`: `mechanic`, `cult_commons`, `reserve`, `consignors`, `consignor` (one per consignor owed) and `total`; definitions in §19 "Month-end payouts". `private.require_admin()`, then the rows of `private.payout_figures(p_month)`. Derived live, never stored. |
 | `my_service_pay(p_month date)` → `row_kind, period_month, currency, tracked_from, settled, monthly_cap, service_revenue, service_after_cc, top_up, pay, paid, outstanding, carry_over, carry_from, payout_id, amount, paid_at, reference, reversed, reversal_reason` | S (D277) | Built (D277). `private.require_staff()`; 22004 on a null month. The caller's own `payout_summary` mechanic row (`row_kind` pay; null figures before their rule starts) and their own `mechanic_pay` payouts for the month (`row_kind` payout, reversed ones with the reason); nothing when they have no pay rule and were never paid service pay. Nothing about Cult Commons, consignors, the reserve, other staff, ad hoc labour or the totals; §19 "Month-end payouts". |
 | `list_payouts(p_month date)` → `id, kind, period_month, staff_id, payee, amount, currency, paid_at, reference, notes, created_by_name, created_at, reversed_at, reversal_reason, reversed_by_name` | A (D276) | Built (D276). The payouts for the month (reserve labour: the month it was paid in), newest first, with the reversal if any; a reserve transfer's payee is "Services reserve" (D278). |
+| `submit_shop_suggestion(kind text, shop_slug text, shop_name text, details text)` → uuid | authenticated (any login; anon has no EXECUTE) | Built (D127). `auth.uid()` null: 42501 `not_signed_in`. kind `new` or `correction`; shop_slug trimmed, blank = null, required for a correction, else `^[a-z0-9-]{1,80}$`; shop_name 1-120 and details 10-2000 characters after trimming; any violation P0001 `shop_suggestion_invalid`. A per-login advisory lock, then more than 10 by the login in the last 24 hours: P0001 `shop_suggestion_limit`. Inserts the trimmed values (status `new`) and returns the id. |
+| `list_shop_suggestions(p_status text = null, p_limit integer = 200)` → `id, kind, shop_slug, shop_name, details, status, created_at, reviewed_at, reviewed_by_name, submitter_customer_id, submitter_name, submitter_email` | A, M (`private.require_admin_or_manager()`) | Built (D127). Newest first; null = every status, else `new`, `done` or `dismissed` (22023 otherwise); p_limit clamped to 1-500. The customer record linked to the login (id and `customer_label`, archived or not), else nulls; the login's email from `auth.users`. |
+| `review_shop_suggestion(p_id uuid, p_status text)` → void | A, M (`private.require_admin_or_manager()`) | Built (D127). 22004 for a null id; p_status `done` or `dismissed` (22023 otherwise); P0002 `shop_suggestion_not_found`; sets status, reviewed_at and reviewed_by; the same status again changes nothing. |
 | `list_consignors(q = null, include_archived = false, max_rows = 50)` → `id, display_name, customer_id, customer_label, email, phone, archived_at, active_items, sold_items, awaiting_settlement_items, returned_items, owed, paid, outstanding, last_sale_at, last_settlement_at` | S | Built (Phase 6 step 2; `sold_items` and the gate on `awaiting_settlement_items` from the review). From `reporting.consignor_ledger`; `q`: every word of name or email, or phone digits with or without +65; `include_archived` true lists archived consignors only; by name then id; clamp 1..200. `awaiting_settlement_items` (items with outstanding > 0), owed, paid, outstanding NULL without consignment money access (D48); `sold_items` (status sold) for everyone. |
 | `consignor_statement(target_consignor_id = null, target_item_id = null)` → `item_id, short_id, consignor_id, consignor_name, status, quantity, sold_qty, restocked_qty, job_held_qty, job_sold_qty, returned_qty, remaining_qty, received_at, sold_at, returned_at, return_reason, asking_price, last_sale_at, last_settlement_at, product_id, product_short_id, product_name, inventory_unit_id, unit_short_id, unit_status, bike_id, bike_short_id, agreed_amount_owed, liability, consignor_charges, shop_charges, owed, paid, outstanding` | S | Built (Phase 6 step 2). The arguments are `target_*` because PL/pgSQL refuses an argument named like a result column (the brief's `consignor_id` / `item_id`). Exactly one argument (22023); active first, then `last_sale_at` desc nulls last, then `received_at` desc. The last seven columns NULL without consignment money access (D48). |
 | `consignor_payout_details(consignor_id)` → text | P(manage_consignments) | Built (Phase 6 step 2). P0002 for an unknown consignor. |

@@ -2251,6 +2251,31 @@ trackers and handovers needs **Manage adventures**.
   right** again (it is safe to repeat). Covered by
   `tests/db/staff-counter-payments.test.ts`.
 
+### Review shop suggestions (admins and managers)
+
+- Before you start: you are an admin or a manager (D127). Visitors signed
+  in on bicii.sg suggest a new shop, or a correction to a listing, from the
+  shop directory (bicii.sg/shops). Nothing they send is published: the
+  directory changes only when someone edits the website's content.
+- Steps: **More** → **Shop suggestions** lists them newest first, on **To
+  review** by default (**Done**, **Dismissed** and **All** show the
+  others). Each shows **New shop** or **Correction**, when it was sent, the
+  shop's name, a link to the listing on bicii.sg for a correction (or a new
+  shop given a slug), the visitor's details, and who sent it: their
+  customer record when they have one, otherwise "a login with no customer
+  record", and their email. Check what they say (visit the shop, its
+  website or social pages), change the directory if it is right, then
+  press **Done**; press **Dismiss** for one you won't act on (spam, a
+  duplicate, not a bike shop). Either can be swapped for the other later.
+- Success looks like: the suggestion leaves **To review** and shows on
+  **Done** or **Dismissed** with the day and who marked it.
+- If it fails: "Not saved" with the reason; press the button again (it is
+  safe to repeat). A mechanic does not see **Shop suggestions** in More,
+  and opening the page shows the 403 page. The text is the visitor's own:
+  don't copy their contact details into the directory, and dismiss
+  anything abusive (R-138). A visitor can send at most 10 in 24 hours.
+  Covered by `tests/db/shop-suggestions.test.ts`.
+
 ### Invite a colleague
 
 - Before you start: you need Manage staff (an admin has it; anyone else

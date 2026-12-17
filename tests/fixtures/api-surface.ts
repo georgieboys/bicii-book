@@ -466,6 +466,11 @@ export const AUTHENTICATED_FUNCTIONS: readonly string[] = [
   "public.list_payouts(date)",
   // D277: a staff member's own service pay (require_staff; their own row only)
   "public.my_service_pay(date)",
+  // D127 shop suggestions: any signed-in login submits (auth.uid());
+  // admins and managers list and review (require_admin_or_manager)
+  "public.submit_shop_suggestion(text, text, text, text)",
+  "public.list_shop_suggestions(text, integer)",
+  "public.review_shop_suggestion(uuid, text)",
 ];
 
 /**

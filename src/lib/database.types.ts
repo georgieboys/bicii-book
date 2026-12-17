@@ -10101,6 +10101,23 @@ export type Database = {
           yield_total: number;
         }[];
       };
+      list_shop_suggestions: {
+        Args: { p_limit?: number; p_status?: string };
+        Returns: {
+          created_at: string;
+          details: string;
+          id: string;
+          kind: string;
+          reviewed_at: string;
+          reviewed_by_name: string;
+          shop_name: string;
+          shop_slug: string;
+          status: string;
+          submitter_customer_id: string;
+          submitter_email: string;
+          submitter_name: string;
+        }[];
+      };
       mark_adventure_objects_deleted: { Args: { file_ids: string[] }; Returns: number };
       mark_appointment_status: {
         Args: {
@@ -11859,6 +11876,7 @@ export type Database = {
         };
       };
       review_counter_payment: { Args: { p_counter_payment_id: string }; Returns: undefined };
+      review_shop_suggestion: { Args: { p_id: string; p_status: string }; Returns: undefined };
       revoke_adventure_certificate: {
         Args: { certificate_id: string; reason: string };
         Returns: {
@@ -12991,6 +13009,10 @@ export type Database = {
           isOneToOne: true;
           isSetofReturn: false;
         };
+      };
+      submit_shop_suggestion: {
+        Args: { details: string; kind: string; shop_name: string; shop_slug: string };
+        Returns: string;
       };
       suggested_adventure_price: {
         Args: {

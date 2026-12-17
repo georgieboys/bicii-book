@@ -139,6 +139,11 @@ export async function requireAdmin(): Promise<StaffDTO> {
   return guard(await getSession(), await getStaff(), { admin: true });
 }
 
+/** requireStaff() plus one of these roles (e.g. admins and managers, D127). */
+export async function requireRole(roles: readonly StaffRole[]): Promise<StaffDTO> {
+  return guard(await getSession(), await getStaff(), { roles });
+}
+
 /**
  * The same guard for Server Actions, on the client the action will use:
  * one session check (getClaims) and one my_staff_profile call per action,

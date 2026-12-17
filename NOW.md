@@ -4,8 +4,9 @@ Updated: 2026-12-17 SGT (D127 shop suggestions; branch
 `feat/shop-suggestions` off `main` at `cd39325`, migration
 `20261217000300_shop_suggestions`, pushed, PR open, not merged, not
 applied to the hosted project). The owner decided that visitors to
-bicii.sg/shops may suggest a new shop or a correction, that the form is
-public but submitting needs a signed-in account, and that staff review the
+bicii.sg/shops may suggest a new shop or a correction, that the Suggest
+links and /shops/suggest are public while the form shows only when signed
+in ("Sign in to suggest" otherwise), and that staff review the
 suggestions. Built: `private.shop_suggestions` (RLS on, no grants);
 `submit_shop_suggestion(kind, shop_slug, shop_name, details)` for any
 signed-in login (42501 `not_signed_in`, P0001 `shop_suggestion_invalid`,

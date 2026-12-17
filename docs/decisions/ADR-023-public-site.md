@@ -117,9 +117,11 @@ person).
 
 The owner, 2026-12-17: riders and shop owners should be able to suggest a
 new shop, or a correction to a listing, for the bike shop directory on
-bicii.sg/shops. The Suggest button and form are public, but only a
-signed-in BICII account can submit; staff review the suggestions in the
-Admin.
+bicii.sg/shops, and staff review the suggestions in the Admin. On the
+site, the Suggest links and the /shops/suggest page are public; a
+signed-out visitor sees a "Sign in to suggest" button that returns them to
+the form after sign-in, and the form itself shows only when signed in.
+Only a signed-in BICII account can submit.
 
 1. **Submitting.** `submit_shop_suggestion(kind, shop_slug, shop_name,
    details)` (authenticated only) stores a `new` shop (slug optional) or a

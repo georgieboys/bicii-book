@@ -109,7 +109,12 @@ describe("submit_shop_suggestion", () => {
         message: "not_signed_in",
       });
       await actAs(tx, { role: "anon" });
-      await failsWith(tx, () => submit(tx, "new", null, "Shop", DETAILS), { code: "42501" });
+      // Refused by the grant before the body runs: Postgres's own message,
+      // never the function's not_signed_in.
+      await failsWith(tx, () => submit(tx, "new", null, "Shop", DETAILS), {
+        code: "42501",
+        message: "permission denied for function submit_shop_suggestion",
+      });
       await ownerMode(tx);
       expect(
         await scalar(
@@ -296,12 +301,14 @@ describe("staff review", () => {
       expect((await list(tx, "new")).some((r) => r.id === a || r.id === b)).toBe(false);
 
       // The same status again changes nothing; the other one replaces it.
+      // now() is fixed inside the transaction, so date the review in the past
+      // first: a repeat that wrote again would move it to now().
+      const OLD = new Date("2026-01-02T03:04:05Z");
       await ownerMode(tx);
-      const before = await scalar<Date>(
-        tx,
-        "select reviewed_at from private.shop_suggestions where id = $1",
-        [a],
-      );
+      await tx.query("update private.shop_suggestions set reviewed_at = $2 where id = $1", [
+        a,
+        OLD,
+      ]);
       await actAs(tx, ADMIN);
       await tx.query("select public.review_shop_suggestion($1, 'done')", [a]);
       await ownerMode(tx);
@@ -310,10 +317,15 @@ describe("staff review", () => {
         [a],
       );
       expect(rows[0]).toMatchObject({ status: "done", reviewed_by: STAFF.manager });
-      expect(rows[0].reviewed_at).toEqual(before);
+      expect(rows[0].reviewed_at).toEqual(OLD);
       await actAs(tx, ADMIN);
       await tx.query("select public.review_shop_suggestion($1, 'dismissed')", [a]);
       await ownerMode(tx);
+      expect(
+        await scalar<Date>(tx, "select reviewed_at from private.shop_suggestions where id = $1", [
+          a,
+        ]),
+      ).not.toEqual(OLD);
       expect(
         (
           await tx.query("select status, reviewed_by from private.shop_suggestions where id = $1", [

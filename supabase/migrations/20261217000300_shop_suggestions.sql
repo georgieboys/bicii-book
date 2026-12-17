@@ -3,8 +3,10 @@ set local statement_timeout = '120s';
 
 -- D127 SHOP SUGGESTIONS (the owner, 2026-12-17): on bicii.sg/shops, the
 -- bike shop directory, a rider or a shop owner can suggest a new shop or a
--- correction to a listing. The Suggest button and form are public, but only
--- a signed-in BICII account can submit. Suggestions are stored here and
+-- correction to a listing. The Suggest links and /shops/suggest are public;
+-- signed out, the page offers "Sign in to suggest" (back to the form after
+-- sign-in), and the form shows only when signed in. Only a signed-in BICII
+-- account can submit. Suggestions are stored here and
 -- reviewed by staff in the Admin; nothing is published automatically (the
 -- directory is content in the public site's repository). PLAN §6 D127;
 -- ADR-023; DATA-MODEL §11 "Shop suggestions"; R-138.

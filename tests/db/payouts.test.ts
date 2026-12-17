@@ -802,7 +802,8 @@ describe.skipIf(!isolatedDatabase())("D276: recording and reversing payouts", ()
       const payees = (
         await tx.query<{ payee: string }>("select payee from public.list_payouts($1::date)", [JAN])
       ).rows.map((r) => r.payee);
-      expect(payees).toEqual(["Ah Seng"]);
+      // January's transfer (paid today) and its labour, newest first.
+      expect(payees).toEqual(["Services reserve", "Ah Seng"]);
     });
   });
 });

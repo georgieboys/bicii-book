@@ -113,6 +113,23 @@ describe("payout schemas (D276)", () => {
     ).toBe(false);
   });
 
+  it("a transfer to the services reserve needs its month (D278)", () => {
+    const r = recordPayoutSchema.safeParse({
+      ...base,
+      kind: "reserve_transfer",
+      amount: "500",
+      month: "2026-11-01",
+    });
+    expect(r.success && r.data).toMatchObject({
+      kind: "reserve_transfer",
+      amount: "500.00",
+      month: "2026-11-01",
+      staffId: null,
+      payeeName: null,
+    });
+    expect(recordPayoutSchema.safeParse({ ...base, kind: "reserve_transfer" }).success).toBe(false);
+  });
+
   it("ad hoc labour needs a staff member or a name, not both", () => {
     expect(
       recordPayoutSchema.safeParse({ ...base, kind: "reserve_labour", payeeName: "Ah Seng" })

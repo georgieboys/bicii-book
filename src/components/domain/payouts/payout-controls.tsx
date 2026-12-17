@@ -121,6 +121,7 @@ function PayoutSheet({
   const errors = state && !state.ok ? state.fieldErrors : undefined;
   const total = parseMoney(amount);
   const labour = kind === "reserve_labour";
+  const transfer = kind === "reserve_transfer";
 
   const submit = () => {
     const input = {
@@ -155,11 +156,13 @@ function PayoutSheet({
       open
       onOpenChange={(next) => (next ? null : onClose())}
       dismissible={!pending}
-      title={labour ? "Pay ad hoc labour" : "Record payment"}
+      title={labour ? "Pay ad hoc labour" : transfer ? "Record transfer" : "Record payment"}
       description={
         labour
-          ? `Money paid from the services reserve. It counts in ${formatMonth(month)}.`
-          : `Money you transferred to ${payeeLabel} for ${formatMonth(month)}.`
+          ? `Money paid from the services reserve account. It counts in ${formatMonth(month)}.`
+          : transfer
+            ? `Money you moved to the services reserve account for ${formatMonth(month)}.`
+            : `Money you transferred to ${payeeLabel} for ${formatMonth(month)}.`
       }
       footer={
         <>
@@ -168,8 +171,10 @@ function PayoutSheet({
           </Button>
           <Button type="submit" form={formId} pending={pending} pendingLabel="Recording…">
             {total && total.greaterThan(0)
-              ? `Record payment of ${formatMoney(total, currency)}`
-              : "Record payment"}
+              ? `Record ${transfer ? "transfer" : "payment"} of ${formatMoney(total, currency)}`
+              : transfer
+                ? "Record transfer"
+                : "Record payment"}
           </Button>
         </>
       }

@@ -15,6 +15,7 @@ import {
   SettingsIcon,
   TagIcon,
   TruckIcon,
+  UserIcon,
   UsersIcon,
   WrenchIcon,
 } from "@/components/ui/icons";
@@ -97,6 +98,13 @@ export const MORE_ITEMS: readonly NavItem[] = [
     icon: ReceiptIcon,
     description: "What you owe at month end, and payments made",
     adminOnly: true,
+  },
+  {
+    // D277: every staff member's own service pay (empty state without a rule).
+    href: "/my-pay",
+    label: "My pay",
+    icon: UserIcon,
+    description: "Your service pay and what has been paid to you",
   },
   {
     href: "/settings",

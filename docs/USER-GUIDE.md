@@ -1438,9 +1438,12 @@ website's account pages go live when the owner switches them on,
   days. Use the day navigator for an earlier day and **Back to today**.
 - **To pay this month: $…** (admins, today only): the **Total to
   transfer** of the month Payouts opens on (last month, or the first
-  month counted while that is later) (service pay and Cult Commons, earlier months
-  included, and consignors). **Open Payouts** goes there. Hidden when
-  nothing is owed.
+  month counted while that is later) (service pay, Cult Commons and the
+  services reserve transfer, earlier months included, and consignors).
+  **Open Payouts** goes there. Hidden when nothing is owed.
+- **Your service pay for <month>: $x, $y paid** (staff with service pay,
+  today only): your pay and what has been paid to you for the month My
+  pay opens on. **Open My pay** goes there. Hidden without service pay.
 - **Pay owners** (Manage consignments, today only): "Owed to
   consignors: $… on N items", then the consignors owed the most (up to
   five; **See all** opens Consignment), each with its amount and "N items
@@ -1911,7 +1914,7 @@ trackers and handovers needs **Manage adventures**.
 ### Pay out at month end (admins)
 
 - Before you start: you need the admin role. Managers and mechanics don't
-  see **Payouts**. Set each mechanic's pay once, under **Service pay** at
+  see **Payouts**; they see their own service pay on **My pay** (below). Set each mechanic's pay once, under **Service pay** at
   the bottom of the page: the mechanic, the **Monthly cap** (S$3,000 for
   Bobby) and the month it starts. A new cap applies from its month on;
   earlier months keep theirs. Payouts counts what is owed from the first
@@ -1925,8 +1928,9 @@ trackers and handovers needs **Manage adventures**.
   month Payouts counts (the first service pay month) while last month is
   before it, so in the first month it opens on this month. Use **Previous
   month** and **Next month** to change it. **Total to transfer** is what
-  you still owe: service pay and Cult Commons, earlier months included,
-  plus what consignors are owed today. Then, for each:
+  you still owe: service pay, Cult Commons and the services reserve
+  transfer, earlier months included, plus what consignors are owed today.
+  Then, for each:
   - **Bobby (service pay)**: the service revenue on the jobs he led, the
     amount after Cult Commons, the **Top-up from other service**, his pay
     up to the cap, what you paid and what is outstanding. Other service is
@@ -1939,12 +1943,19 @@ trackers and handovers needs **Manage adventures**.
     payment in the same way.
   - **Consignors**: everyone owed for consigned items. A row opens the
     consignor, where you record their payment as usual.
-  - **Services reserve**: the other service after Cult Commons, the
-    month's ad hoc labour, the **Change this month** (what is left after
-    labour and Bobby's pay, below zero when labour was more than the other
-    service) and the balance. **Pay ad hoc labour** pays someone from it: choose a
-    staff member or type a name, then the amount and date. It counts in
-    the month on screen (the sheet says which), whatever day you paid.
+  - **Services reserve**: it has its own account. The card says "Move $x
+    to the reserve account. Ad hoc labour is paid from it." It shows the
+    other service after Cult Commons, **Due to the reserve** (all service
+    after Cult Commons less service pay: what is above the cap and what
+    other service has left after topping Bobby up, plus the month's ad hoc
+    labour, which the account pays), **Transferred** and **Outstanding**;
+    then the **Ad hoc labour paid from it** and the **Reserve account
+    balance** (what you moved in less the labour paid from it). **Record
+    transfer** records the money you moved to the reserve account for the
+    month, filled in with the outstanding. **Pay ad hoc labour** pays
+    someone from the account: choose a staff member or type a name, then
+    the amount and date. It counts in the month on screen (the sheet says
+    which), whatever day you paid.
 - Success looks like: "Payment of $3,000.00 recorded for Bobby". The
   payment appears under **Payments recorded**, and Outstanding shows
   "Paid". A month you didn't finish paying shows on the next month as
@@ -1954,13 +1965,36 @@ trackers and handovers needs **Manage adventures**.
   it until you do.
 - If it fails: you can pay more than is owed. The card then says "Over by
   $x". Ad hoc labour recorded after you paid Bobby lowers that month's
-  pay, so his card can say "Over by $x" too. A reserve below zero says "Reserve overdrawn by $x". Neither is
-  refused. A wrong payment is corrected with **Reverse…** and a reason. It
+  pay, so his card can say "Over by $x" too. A reserve account below
+  zero (labour paid before the transfers that cover it) says "Reserve
+  overdrawn by $x". Neither is refused. A wrong payment is corrected with **Reverse…** and a reason. It
   stays in the list, struck through, and counts as owed again. The owed
   figures follow the jobs and sales, so a reopened job or a back-dated
   sale changes a past month, as it does on Reports. Payments stay as you
   recorded them. This records what you paid. It is not payroll: no tax,
   CPF or payslips.
+
+### See your service pay
+
+- Before you start: any staff member can open it. Only staff with service
+  pay set up (the owner sets it on Payouts) see figures; everyone else sees
+  "You don't have service pay set up".
+- Steps: **More** → **My pay**. It opens on the same month as Payouts
+  (last month, or the first month Payouts counts while last month is
+  before it). Use **Previous month** and **Next month** to change it. It
+  shows the **Service on your jobs** (the jobs you led), **After Cult
+  Commons**, the **Top-up from other service**, **Your pay** (with your
+  cap, S$3,000 for Bobby), **Paid** and **Still to be paid**, then
+  "Still owed from earlier months" with a link to that month, and
+  **Payments to you**: each service pay payment recorded to you, with its
+  date and reference. A reversed payment is struck through with the
+  reason.
+- Success looks like: the same figures the owner sees for you on
+  Payouts. You see nothing about Cult Commons, consignors, the services
+  reserve or anyone else's pay.
+- If it fails: a month before your service pay starts says "No service
+  pay for <month>". The page is read-only; ask the owner about a payment
+  that looks wrong.
 
 ### Check what needs attention (Exceptions)
 
@@ -2289,8 +2323,8 @@ shown as a badge on Settings → Your profile and on Settings → Staff:
 
 | Role | What it lets you do |
 |---|---|
-| Admin | Everything: every permission below, **Record refund** on a sale, ordering an indent part before its deposit is paid (D152), cancelling an indent item that was never fitted on a collected or cancelled job (D149), and the admin-only settings: shop hours, closures, booking capacity, who gets booking emails (D163), appointment types, the Cult Commons rate, staff and roles (inviting or changing admins and managers, changing anyone's role) (D91, D93), Settings → **Labels and printers** (the QR address, printers, label templates), Settings → **Customer payments** (Stripe and the deposit on indent quotes, D157), the two voids of a counter payment on a job (D161) and **Looks right** on the counter payments others recorded (D270), **More → Shopify** (settings, the queue, events, linking variants and customers, D86), and **More → Payouts** with its **Service pay** caps (what Bobby, Cult Commons and the services reserve are paid; D276, admins only as a build default the owner is to confirm) |
-| Manager | Every permission below except Manage staff, **Record refund** on a sale (D91, D94), ordering an indent part before its deposit is paid, with a reason (D152), and cancelling an indent item that was never fitted on a collected or cancelled job, with a reason (D149). Not the admin-only settings, Labels and printers, Shopify, Settings → Customer payments, or **More → Payouts** and its Service pay (D276; a manager such as Bobby doesn't see what he or Cult Commons is paid, a build default the owner is to confirm). A manager still sees consignor balances on Consignment. Since D272 a manager also reviews and voids counter payments |
+| Admin | Everything: every permission below, **Record refund** on a sale, ordering an indent part before its deposit is paid (D152), cancelling an indent item that was never fitted on a collected or cancelled job (D149), and the admin-only settings: shop hours, closures, booking capacity, who gets booking emails (D163), appointment types, the Cult Commons rate, staff and roles (inviting or changing admins and managers, changing anyone's role) (D91, D93), Settings → **Labels and printers** (the QR address, printers, label templates), Settings → **Customer payments** (Stripe and the deposit on indent quotes, D157), the two voids of a counter payment on a job (D161) and **Looks right** on the counter payments others recorded (D270), **More → Shopify** (settings, the queue, events, linking variants and customers, D86), and **More → Payouts** with its **Service pay** caps (what Bobby, Cult Commons and the services reserve are paid; D276, admins only, confirmed by the owner with D277 and D278) |
+| Manager | Every permission below except Manage staff, **Record refund** on a sale (D91, D94), ordering an indent part before its deposit is paid, with a reason (D152), and cancelling an indent item that was never fitted on a collected or cancelled job, with a reason (D149). Not the admin-only settings, Labels and printers, Shopify, Settings → Customer payments, or **More → Payouts** and its Service pay (D276; a manager such as Bobby sees only his own service pay on **My pay**, D277). A manager still sees consignor balances on Consignment. Since D272 a manager also reviews and voids counter payments |
 | Mechanic | The workshop: what everyone can do (next paragraph). Anything more only as extra access |
 
 Everyone signed in can use customers, bikes, photos, jobs and their lines,
@@ -2343,6 +2377,10 @@ Everyone can open Reports and see Activity and jobs by mechanic, and
 export that list; sales, yield and Cult Commons figures and Customer
 payments need View financial reports, and costs inside them View costs
 (D30, D154).
+
+Everyone can open **My pay**: their own service pay and the payments
+recorded to them, nothing about anyone else; without service pay it says
+"You don't have service pay set up" (D277).
 
 Everyone can open Exceptions and Stock reconciliation and export them;
 unsettled consignments are listed only with Manage consignments or View

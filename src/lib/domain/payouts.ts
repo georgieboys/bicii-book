@@ -5,6 +5,8 @@ import { DomainError } from "@/lib/domain/errors";
 import { toMoneyString } from "@/lib/money";
 import {
   monthStart,
+  parseMonth,
+  type MyServicePay,
   type PayoutKind,
   type PayoutRecord,
   type PayoutSummary,
@@ -13,9 +15,9 @@ import {
 import type { ServerSupabase } from "@/lib/supabase/server";
 
 /**
- * Month-end payouts (PLAN D276; ADR-030; DATA-MODEL §19 "Month-end payouts"). Admins only:
- * every RPC calls private.require_admin(), and the tables are admin-only
- * by RLS. Each read calls one RPC and maps its rows onto the DTOs of
+ * Month-end payouts (PLAN D276-D278; ADR-030; DATA-MODEL §19 "Month-end payouts"). Admins
+ * only: every RPC calls private.require_admin(), and the tables are admin-only
+ * by RLS; except my_service_pay (D277), a staff member's own service pay. Each read calls one RPC and maps its rows onto the DTOs of
  * src/lib/payouts.ts: money as fixed-2 strings, never added up here.
  */
 
@@ -78,9 +80,12 @@ export async function getPayoutSummary(
     reserve: {
       otherRevenue: m(reserve?.service_revenue, c),
       otherAfterCc: m(reserve?.service_after_cc, c),
-      added: m(reserve?.owed, c),
-      paid: m(reserve?.paid, c),
-      before: m(reserve?.carry_over, c),
+      due: m(reserve?.owed, c),
+      transferred: m(reserve?.paid, c),
+      outstanding: m(reserve?.outstanding, c),
+      carryOver: m(reserve?.carry_over, c),
+      carryFrom: reserve?.carry_from ?? null,
+      labour: m(reserve?.labour, c),
       balance: m(reserve?.balance, c),
     },
     consignors: {
@@ -96,6 +101,69 @@ export async function getPayoutSummary(
     total: m(total?.owed, c),
     trackedFrom: total?.carry_from ? total.carry_from.slice(0, 7) : null,
   };
+}
+
+/**
+ * The caller's own service pay for the month "YYYY-MM" (D277; any active
+ * staff member, my_service_pay): null when they have no service pay set up.
+ */
+export async function getMyServicePay(
+  supabase: ServerSupabase,
+  month: string,
+): Promise<MyServicePay | null> {
+  const rows = (unwrap(await supabase.rpc("my_service_pay", { p_month: monthStart(month) })) ??
+    []) as Nullable<Fn["my_service_pay"]["Returns"][number]>[];
+  const head = rows.find((r) => r.row_kind === "pay");
+  if (!head) return null;
+  const c = head.currency ?? FALLBACK_CURRENCY;
+  return {
+    month,
+    currency: c,
+    trackedFrom: head.tracked_from ? head.tracked_from.slice(0, 7) : null,
+    settled: head.settled === true,
+    figures:
+      head.pay === null
+        ? null
+        : {
+            monthlyCap: head.monthly_cap === null ? null : m(head.monthly_cap, c),
+            serviceRevenue: m(head.service_revenue, c),
+            serviceAfterCc: m(head.service_after_cc, c),
+            topUp: m(head.top_up, c),
+            pay: m(head.pay, c),
+            paid: m(head.paid, c),
+            outstanding: m(head.outstanding, c),
+            carryOver: m(head.carry_over, c),
+            carryFrom: head.carry_from,
+          },
+    payments: rows
+      .filter((r) => r.row_kind === "payout")
+      .map((r) => ({
+        id: r.payout_id ?? "",
+        amount: m(r.amount, r.currency ?? c),
+        paidAt: r.paid_at ?? "",
+        reference: r.reference,
+        reversed: r.reversed === true,
+        reversalReason: r.reversal_reason,
+      })),
+  };
+}
+
+/**
+ * The caller's own service pay for the month asked ("YYYY-MM"), or for the
+ * default month Payouts uses (last month, or the tracking month while last
+ * month is before it). The tracking start comes from my_service_pay itself
+ * (a non-admin cannot read the pay rules), so the default can take a second
+ * read. Null when the caller has no service pay set up.
+ */
+export async function getMyServicePayFor(
+  supabase: ServerSupabase,
+  asked: unknown,
+  now: Date = new Date(),
+): Promise<MyServicePay | null> {
+  const first = await getMyServicePay(supabase, parseMonth(asked, now));
+  if (!first) return null;
+  const month = parseMonth(asked, now, first.trackedFrom);
+  return month === first.month ? first : getMyServicePay(supabase, month);
 }
 
 /** The payouts recorded for the month "YYYY-MM", newest first. */

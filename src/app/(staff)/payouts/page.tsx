@@ -19,7 +19,7 @@ import {
   listPayouts,
   listServicePayRules,
 } from "@/lib/domain/payouts";
-import { formatMoney } from "@/lib/money";
+import { formatMoney, toDecimal } from "@/lib/money";
 import { plural } from "@/lib/plural";
 import {
   EARLIEST_PAYOUT_MONTH,
@@ -81,7 +81,7 @@ const navLink =
  *
  *   - Total to transfer, then the mechanics (service pay), Cult Commons,
  *     the consignors (each to its own Record payment) and the services
- *     reserve (Pay ad hoc labour);
+ *     reserve (Record transfer to its account, D278; Pay ad hoc labour);
  *   - Payments recorded for the month, each with Reverse…;
  *   - Service pay: the caps, and a form for a new one.
  */
@@ -149,9 +149,9 @@ export default async function PayoutsPage({ searchParams }: PageProps<"/payouts"
             {formatMoney(summary.total, c)}
           </p>
           <p className="text-sm text-dust-700">
-            Service pay and Cult Commons still to pay, including earlier months, and what consignors
-            are owed today. Record payment fills in this month&apos;s amount; pay an earlier month
-            from its own page (follow its link below).
+            Service pay, Cult Commons and the services reserve transfer still to pay, including
+            earlier months, and what consignors are owed today. Record payment fills in this
+            month&apos;s amount; pay an earlier month from its own page (follow its link below).
           </p>
         </div>
       </Card>
@@ -268,34 +268,55 @@ export default async function PayoutsPage({ searchParams }: PageProps<"/payouts"
       <Card
         title="Services reserve"
         actions={
-          <RecordPayoutButton
-            kind="reserve_labour"
-            month={month}
-            payeeLabel="ad hoc labour"
-            amount=""
-            currency={c}
-            staff={staff}
-            label="Pay ad hoc labour"
-            variant="outline"
-          />
+          <div className="flex flex-wrap gap-2">
+            <RecordPayoutButton
+              kind="reserve_transfer"
+              month={month}
+              payeeLabel="the services reserve"
+              amount={prefillAmount(reserve.outstanding)}
+              currency={c}
+              label="Record transfer"
+            />
+            <RecordPayoutButton
+              kind="reserve_labour"
+              month={month}
+              payeeLabel="ad hoc labour"
+              amount=""
+              currency={c}
+              staff={staff}
+              label="Pay ad hoc labour"
+              variant="outline"
+            />
+          </div>
         }
       >
+        <p className="mb-3 text-sm font-medium">
+          {toDecimal(reserve.outstanding).greaterThan(0)
+            ? `Move ${formatMoney(reserve.outstanding, c)} to the reserve account. Ad hoc labour is paid from it.`
+            : `Nothing left to move to the reserve account for ${label}. Ad hoc labour is paid from it.`}
+        </p>
         <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-2 text-sm tabular-nums">
           <dt className="text-dust-700">Other service (after Cult Commons)</dt>
           <dd className="text-right">{formatSignedMoney(reserve.otherAfterCc, c)}</dd>
-          <dt className="text-dust-700">Ad hoc labour</dt>
-          <dd className="text-right">{formatMoney(reserve.paid, c)}</dd>
-          <dt className="text-dust-700">Change this month</dt>
-          <dd className="text-right">{formatSignedMoney(reserve.added, c)}</dd>
-          <dt className="text-dust-700">Before {label}</dt>
-          <dd className="text-right">{formatSignedMoney(reserve.before, c)}</dd>
-          <dt className="font-semibold">Balance</dt>
+          <dt className="text-dust-700">Due to the reserve</dt>
+          <dd className="text-right">{formatSignedMoney(reserve.due, c)}</dd>
+          <dt className="text-dust-700">Transferred</dt>
+          <dd className="text-right">{formatMoney(reserve.transferred, c)}</dd>
+          <dt className="font-semibold">Outstanding</dt>
+          <dd className="text-right font-semibold">{outstandingWords(reserve.outstanding, c)}</dd>
+        </dl>
+        <CarryOver carry={reserve.carryOver} carryFrom={reserve.carryFrom} currency={c} />
+        <dl className="mt-4 grid grid-cols-[1fr_auto] gap-x-4 gap-y-2 border-t border-hairline pt-4 text-sm tabular-nums">
+          <dt className="text-dust-700">Ad hoc labour paid from it</dt>
+          <dd className="text-right">{formatMoney(reserve.labour, c)}</dd>
+          <dt className="font-semibold">Reserve account balance</dt>
           <dd className="text-right font-semibold">{reserveWords(reserve.balance, c)}</dd>
         </dl>
         <p className="mt-3 text-sm text-dust-700">
-          Other service is service on jobs with no mechanic on service pay. It pays ad hoc labour
-          first, then tops a mechanic up to their cap; the rest, and service above a cap, stays
-          here. Labour beyond it comes out of the reserve.
+          Due to the reserve is all service after Cult Commons less service pay: service above a
+          cap, and other service (on jobs with no mechanic on service pay) after it pays ad hoc
+          labour and tops a mechanic up to their cap, plus the labour itself, which the reserve
+          account pays. The balance is what was transferred less the labour paid from it.
         </p>
       </Card>
 

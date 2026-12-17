@@ -126,7 +126,7 @@ describe("navigation", () => {
     expect(TABS.map((t) => t.label)).toEqual(["Today", "Jobs", "Scan", "Inventory", "More"]);
   });
 
-  it("lists the twelve More destinations, Adventures before Consignment, Sales and Shopify right after it, Payouts after Reports", () => {
+  it("lists the thirteen More destinations, Adventures before Consignment, Sales and Shopify right after it, Payouts after Reports, then My pay", () => {
     expect(MORE_ITEMS.map((i) => i.label)).toEqual([
       "Customers",
       "Bikes",
@@ -139,14 +139,16 @@ describe("navigation", () => {
       "Labels",
       "Reports",
       "Payouts",
+      "My pay",
       "Settings",
     ]);
   });
 
-  it("lists the twelve destinations for admins and ten for others: Shopify (D86) and Payouts (D276) are admin-only", () => {
-    expect(moreItemsFor(true)).toHaveLength(12);
+  it("lists the thirteen destinations for admins and eleven for others: Shopify (D86) and Payouts (D276) are admin-only, My pay (D277) is for everyone", () => {
+    expect(moreItemsFor(true)).toHaveLength(13);
     const others = moreItemsFor(false).map((i) => i.label);
-    expect(others).toHaveLength(10);
+    expect(others).toHaveLength(11);
+    expect(others).toContain("My pay");
     expect(others).not.toContain("Shopify");
     expect(others).not.toContain("Payouts");
     expect(MORE_ITEMS.filter((i) => i.adminOnly).map((i) => i.href)).toEqual([

@@ -3942,7 +3942,7 @@ URLs, or customer data in this file.
 ## R-137 — Month-end payouts: what is derived live and left out
 
 - Category: money, scope.
-- Status and owner: open, accepted; the owner (D276), the build agent.
+- Status and owner: open, accepted; the owner (D276, D277, D278), the build agent.
 - Trigger and impact:
   - **Live restatement after payment.** What is owed (service pay, Cult
     Commons, the reserve) is derived from the Reports rows each time
@@ -3958,14 +3958,21 @@ URLs, or customer data in this file.
     that month's pay. The card then shows "Over by $x" (overpaid), never
     refused (`tests/db/payouts.test.ts` "labour recorded after the
     mechanic was paid").
-  - **The reserve can go negative.** Ad hoc labour is never refused; a
-    month whose labour is more than its other service has a negative
-    change, so the balance can read "Reserve overdrawn by $x" (operator
-    first).
+  - **The reserve account can go negative.** Since D278 the reserve has
+    its own account: the month's transfer due (own + other − pay) is moved
+    there, and ad hoc labour is paid from it, never refused. Its balance
+    (Σ transfers − Σ labour) reads "Reserve overdrawn by $x" while
+    transfers lag behind the labour, or when a month's labour is more than
+    its other service and earlier transfers do not cover it (operator
+    first). Labour recorded after the month's transfer raises
+    that month's transfer due (by the pay it lowers), so the reserve then
+    shows an outstanding amount to move. The due is never below 0 unless a
+    month's service after Cult Commons is negative (`tests/db/payouts.test.ts` "D278").
   - **Several mechanics.** With more than one mechanic on pay (not
     expected), the other revenue tops them up in staff-name order (build
     default).
-  - **Lead-mechanic attribution.** A job's whole service revenue counts
+  - **Lead-mechanic attribution** (confirmed by the owner 2026-12-17,
+    with build-package labour counting as service). A job's whole service revenue counts
     for its lead mechanic (`work_order_assignments` role lead, as the
     Mechanic breakdown on Reports); work by a second mechanic on the same
     job is not split. A job with no lead counts as other service: it pays
@@ -3981,8 +3988,16 @@ URLs, or customer data in this file.
     month on screen only; "Still owed from earlier months" links to the
     earliest month still owed, and Total to transfer counts it until it is
     paid there.
-  - **Admin-only visibility.** Managers, Bobby included, do not see
-    Payouts (build default, owner to confirm). A manager still sees the
+  - **Visibility (D277).** Payouts stays admin-only. Every active staff
+    member opens **My pay**, which shows only their own service pay row
+    and the service pay recorded to them, through `my_service_pay`
+    (`private.require_staff()`; their own staff row only). It reads the
+    same `private.payout_figures` as `payout_summary`, so the figures
+    agree; what it leaves out is Cult Commons, consignors, the reserve,
+    other mechanics, ad hoc labour payees and the totals. Their own pay
+    still reveals, by the formula, roughly what the other service after
+    labour came to in a month they were topped up: an accepted
+    consequence of showing them the top-up. A manager still sees the
     consignor balances on Consignment as before.
   - **Not payroll.** SPEC lists payroll as out of scope. D276 records what
     is owed and paid at month end. It does not cover tax, CPF, payslips,
@@ -3990,8 +4005,11 @@ URLs, or customer data in this file.
     salary.
 - Evidence: `tests/db/payouts.test.ts` (restatement follows the jobs; a
   negative reserve; a job led by nobody as other service; labour after
-  paying; access).
+  paying; the D278 transfers, carry-over and total; D277's own row equal
+  to `payout_summary`, own payouts only, no rule nothing; access).
 - Workaround or containment: a past month that changed shows an
   outstanding or "Over by" amount on Payouts. Pay the difference or let
   the carry-over absorb it.
-- Still open: the owner's confirmation of the build defaults (PLAN D276).
+- Still open: the tracking start and the staff-name order for several
+  mechanics remain build defaults (PLAN D276); the owner answered the rest
+  on 2026-12-17 (D277, D278).

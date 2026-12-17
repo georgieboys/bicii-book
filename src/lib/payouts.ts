@@ -24,6 +24,7 @@ export const PAYOUT_KIND_LABELS: Readonly<Record<PayoutKind, string>> = {
   mechanic_pay: "Service pay",
   cult_commons: "Cult Commons",
   reserve_labour: "Ad hoc labour",
+  reserve_transfer: "Reserve transfer",
 };
 
 // ---------------------------------------------------------------------------
@@ -117,16 +118,27 @@ export type CultCommonsPayout = {
   carryFrom: string | null;
 };
 
+/**
+ * The services reserve (D276, D278): it has its own account. Each month the
+ * shop transfers the reserve's money there; ad hoc labour is paid from it.
+ */
 export type ReservePosition = {
   /** Service on jobs led by nobody on service pay: revenue, and after Cult Commons. */
   otherRevenue: string;
   otherAfterCc: string;
-  /** The month's change: own + other - labour - pay (may be below 0). */
-  added: string;
-  /** The month's ad hoc labour. */
-  paid: string;
-  /** The balance before this month. */
-  before: string;
+  /** The month's transfer due: own + other - pay (the month's change plus its labour). */
+  due: string;
+  /** Transferred to the reserve account for the month. */
+  transferred: string;
+  /** due - transferred (0 in a settled month). */
+  outstanding: string;
+  /** Earlier months' transfers still due. */
+  carryOver: string;
+  /** The earliest earlier month still due ("YYYY-MM-DD"), or null. */
+  carryFrom: string | null;
+  /** The month's ad hoc labour, paid from the reserve account. */
+  labour: string;
+  /** The reserve account: Σ transfers - Σ labour, up to this month. */
   balance: string;
 };
 
@@ -139,7 +151,10 @@ export type PayoutSummary = {
   cultCommons: CultCommonsPayout;
   reserve: ReservePosition;
   consignors: { total: string; count: number; owed: ConsignorOwed[] };
-  /** Mechanics and Cult Commons (with carry-over, never below 0) plus consignors. */
+  /**
+   * Mechanics, Cult Commons and the reserve transfer (each with carry-over,
+   * never below 0) plus consignors.
+   */
   total: string;
   /**
    * "YYYY-MM" tracking starts (the first pay rule's month). A month before
@@ -161,6 +176,39 @@ export type PayoutRecord = {
   reversedAt: string | null;
   reversalReason: string | null;
   reversedBy: string | null;
+};
+
+/**
+ * A staff member's own service pay for a month (D277, my_service_pay): their
+ * payout_summary row, nothing about anyone else. `figures` is null for a
+ * month before their service pay starts.
+ */
+export type MyServicePay = {
+  month: string;
+  currency: string;
+  /** "YYYY-MM" Payouts starts counting; a month before it is settled. */
+  trackedFrom: string | null;
+  settled: boolean;
+  figures: {
+    monthlyCap: string | null;
+    serviceRevenue: string;
+    serviceAfterCc: string;
+    topUp: string;
+    pay: string;
+    paid: string;
+    outstanding: string;
+    carryOver: string;
+    /** "YYYY-MM-DD", or null. */
+    carryFrom: string | null;
+  } | null;
+  payments: {
+    id: string;
+    amount: string;
+    paidAt: string;
+    reference: string | null;
+    reversed: boolean;
+    reversalReason: string | null;
+  }[];
 };
 
 export type ServicePayRule = {
@@ -248,7 +296,7 @@ const monthField = z
 export const recordPayoutSchema = z
   .object({
     id: z.guid({ error: "Start the payment again." }),
-    kind: z.enum(["mechanic_pay", "cult_commons", "reserve_labour"], {
+    kind: z.enum(["mechanic_pay", "cult_commons", "reserve_labour", "reserve_transfer"], {
       error: "Unknown kind of payment.",
     }),
     amount: positive("amount paid"),

@@ -7,8 +7,9 @@ import { TodaySection } from "./stat-tile";
 
 /**
  * "To pay this month" on Today (server; admins only, D276): the Payouts
- * page's Total to transfer for last month (service pay and Cult Commons
- * with earlier months, and what consignors are owed). Hidden when it is 0.
+ * page's Total to transfer for last month (service pay, Cult Commons and
+ * the services reserve transfer with earlier months, D278, and what
+ * consignors are owed). Hidden when it is 0.
  */
 export function ToPay({
   month,
@@ -24,7 +25,7 @@ export function ToPay({
     <TodaySection
       id="today-to-pay"
       title={`To pay this month: ${formatMoney(total, currency)}`}
-      description={`Service pay and Cult Commons for ${formatMonth(month)} and before, and consignors.`}
+      description={`Service pay, Cult Commons and the services reserve for ${formatMonth(month)} and before, and consignors.`}
       actions={
         <Link
           href={`/payouts?month=${month}`}

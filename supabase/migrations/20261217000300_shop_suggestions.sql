@@ -34,10 +34,10 @@ create table private.shop_suggestions (
   kind text not null check (kind in ('new', 'correction')),
   shop_slug text check (shop_slug ~ '^[a-z0-9-]{1,80}$'),
   shop_name text not null check (
-    shop_name = pg_catalog.btrim(shop_name) and pg_catalog.char_length(shop_name) between 1 and 120
+    shop_name = pg_catalog.btrim(shop_name, E' \t\r\n') and pg_catalog.char_length(shop_name) between 1 and 120
   ),
   details text not null check (
-    details = pg_catalog.btrim(details) and pg_catalog.char_length(details) between 10 and 2000
+    details = pg_catalog.btrim(details, E' \t\r\n') and pg_catalog.char_length(details) between 10 and 2000
   ),
   status text not null default 'new' check (status in ('new', 'done', 'dismissed')),
   created_at timestamptz not null default pg_catalog.now(),
@@ -75,9 +75,9 @@ as $$
 declare
   me uuid := auth.uid();
   k text := submit_shop_suggestion.kind;
-  slug text := nullif(pg_catalog.btrim(submit_shop_suggestion.shop_slug), '');
-  v_name text := pg_catalog.btrim(submit_shop_suggestion.shop_name);
-  body text := pg_catalog.btrim(submit_shop_suggestion.details);
+  slug text := nullif(pg_catalog.btrim(submit_shop_suggestion.shop_slug, E' \t\r\n'), '');
+  v_name text := pg_catalog.btrim(submit_shop_suggestion.shop_name, E' \t\r\n');
+  body text := pg_catalog.btrim(submit_shop_suggestion.details, E' \t\r\n');
   recent integer;
   new_id uuid;
 begin
@@ -126,7 +126,7 @@ end;
 $$;
 
 comment on function public.submit_shop_suggestion(text, text, text, text) is
-  'D127: a signed-in account (any authenticated login; 42501 not_signed_in without one) suggests a new shop (kind new, shop_slug optional) or a correction to a listing (kind correction, shop_slug required) for bicii.sg/shops. shop_slug ^[a-z0-9-]{1,80}$ (blank = none), shop_name 1-120 and details 10-2000 characters after trimming, else P0001 shop_suggestion_invalid; more than 10 by the same login in 24 hours: P0001 shop_suggestion_limit. Stores the trimmed values with status new and returns the id. Nothing is published.';
+  'D127: a signed-in account (any authenticated login; 42501 not_signed_in without one) suggests a new shop (kind new, shop_slug optional) or a correction to a listing (kind correction, shop_slug required) for bicii.sg/shops. shop_slug ^[a-z0-9-]{1,80}$ (blank = none), shop_name 1-120 and details 10-2000 characters after trimming spaces, tabs and line breaks at both ends, else P0001 shop_suggestion_invalid; more than 10 by the same login in 24 hours: P0001 shop_suggestion_limit. Stores the trimmed values with status new and returns the id. Nothing is published.';
 
 revoke all on function public.submit_shop_suggestion(text, text, text, text)
   from public, anon, authenticated, service_role;

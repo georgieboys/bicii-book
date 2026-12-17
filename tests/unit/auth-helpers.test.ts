@@ -126,7 +126,7 @@ describe("navigation", () => {
     expect(TABS.map((t) => t.label)).toEqual(["Today", "Jobs", "Scan", "Inventory", "More"]);
   });
 
-  it("lists the thirteen More destinations, Adventures before Consignment, Sales and Shopify right after it, Payouts after Reports, then My pay", () => {
+  it("lists the fourteen More destinations, Adventures before Consignment, Sales and Shopify right after it, Shop suggestions before Reports, Payouts after Reports, then My pay", () => {
     expect(MORE_ITEMS.map((i) => i.label)).toEqual([
       "Customers",
       "Bikes",
@@ -137,6 +137,7 @@ describe("navigation", () => {
       "Shopify",
       "Purchasing",
       "Labels",
+      "Shop suggestions",
       "Reports",
       "Payouts",
       "My pay",
@@ -144,10 +145,18 @@ describe("navigation", () => {
     ]);
   });
 
-  it("lists the thirteen destinations for admins and eleven for others: Shopify (D86) and Payouts (D276) are admin-only, My pay (D277) is for everyone", () => {
-    expect(moreItemsFor(true)).toHaveLength(13);
-    const others = moreItemsFor(false).map((i) => i.label);
+  it("lists fourteen destinations for admins, twelve for managers and eleven for mechanics: Shopify (D86) and Payouts (D276) are admin-only, Shop suggestions (D127) admins and managers, My pay (D277) everyone", () => {
+    expect(moreItemsFor("admin")).toHaveLength(14);
+    const managers = moreItemsFor("manager").map((i) => i.label);
+    expect(managers).toHaveLength(12);
+    expect(managers).toContain("Shop suggestions");
+    expect(managers).not.toContain("Payouts");
+    expect(moreItemsFor(null).map((i) => i.label)).toEqual(
+      moreItemsFor("mechanic").map((i) => i.label),
+    );
+    const others = moreItemsFor("mechanic").map((i) => i.label);
     expect(others).toHaveLength(11);
+    expect(others).not.toContain("Shop suggestions");
     expect(others).toContain("My pay");
     expect(others).not.toContain("Shopify");
     expect(others).not.toContain("Payouts");

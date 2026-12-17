@@ -1,5 +1,29 @@
 # Current state
 
+Updated: 2026-12-17 SGT (D127 shop suggestions; branch
+`feat/shop-suggestions` off `main` at `cd39325`, migration
+`20261217000300_shop_suggestions`, pushed, PR open, not merged, not
+applied to the hosted project). The owner decided that visitors to
+bicii.sg/shops may suggest a new shop or a correction, that the Suggest
+links and /shops/suggest are public while the form shows only when signed
+in ("Sign in to suggest" otherwise), and that staff review the
+suggestions. Built: `private.shop_suggestions` (RLS on, no grants);
+`submit_shop_suggestion(kind, shop_slug, shop_name, details)` for any
+signed-in login (42501 `not_signed_in`, P0001 `shop_suggestion_invalid`,
+P0001 `shop_suggestion_limit` past 10 in 24 hours); `list_shop_suggestions`
+and `review_shop_suggestion` for admins and managers
+(`require_admin_or_manager`); the **Shop suggestions** page
+(`/shop-suggestions`, in More before Reports, admins and managers only:
+filter To review / Done / Dismissed / All, Done and Dismiss). PLAN D127,
+ADR-023 amendment, DATA-MODEL §11/§15/§16, PRODUCT, USER-GUIDE, TESTING,
+R-138. Verified locally: `npm run check` (typecheck, eslint, prettier) and
+`npm run test:unit` pass; `tests/db/shop-suggestions.test.ts` and the API
+surface test run in CI only (no local Postgres here; the local database
+is the hosted one): see the PR's CI run. Not verified: the page in a
+browser against data. The public site's form (repository `BICII`) is
+built against this contract separately. First next action: review the PR;
+the owner approves the merge, which applies the migration (`migrate.yml`).
+Before that,
 Updated: 2026-12-17 SGT (D277 and D278; branch `feat/payouts-d277-d278`
 off `main` at `ff08921`, migrations `20261217000100` and `20261217000200`,
 pushed, PR open, not merged, not applied to the hosted project). The owner

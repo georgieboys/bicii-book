@@ -15,7 +15,7 @@ export default async function MorePage() {
       <PageHeader title="More" />
       <nav aria-label="More sections">
         <RowList>
-          {moreItemsFor(staff.role === "admin").map((item) => {
+          {moreItemsFor(staff.role).map((item) => {
             const Icon = item.icon;
             return (
               <RowLink key={item.href} href={item.href}>

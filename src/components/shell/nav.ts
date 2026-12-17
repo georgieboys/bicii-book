@@ -1,5 +1,7 @@
 import type { ComponentType, SVGProps } from "react";
 
+import type { StaffRole } from "@/lib/auth/permissions";
+
 import {
   BagIcon,
   BikeIcon,
@@ -33,6 +35,11 @@ export type NavItem = {
    * listed for anyone else (as /settings hides Labels and Staff).
    */
   adminOnly?: boolean;
+  /**
+   * Only these roles can open it (its pages call requireRole()), so it is
+   * listed for them only.
+   */
+  roles?: readonly StaffRole[];
 };
 
 /** Bottom tab bar on phones; Scan sits in the middle, raised. */
@@ -91,6 +98,14 @@ export const MORE_ITEMS: readonly NavItem[] = [
     description: "Suppliers, orders and receiving",
   },
   { href: "/labels", label: "Labels", icon: PrinterIcon, description: "QR labels and print jobs" },
+  {
+    // D127: what visitors suggest for the shop directory on bicii.sg/shops.
+    href: "/shop-suggestions",
+    label: "Shop suggestions",
+    icon: BagIcon,
+    description: "New shops and corrections from bicii.sg/shops",
+    roles: ["admin", "manager"],
+  },
   { href: "/reports", label: "Reports", icon: ChartIcon, description: "Daily and period reports" },
   {
     href: "/payouts",
@@ -114,9 +129,16 @@ export const MORE_ITEMS: readonly NavItem[] = [
   },
 ];
 
-/** The More destinations this staff member can open (admin-only ones for admins). */
-export function moreItemsFor(isAdmin: boolean): readonly NavItem[] {
-  return MORE_ITEMS.filter((item) => !item.adminOnly || isAdmin);
+/**
+ * The More destinations this staff member can open (admin-only ones for
+ * admins, role-limited ones for those roles); null before the session is read.
+ */
+export function moreItemsFor(role: StaffRole | null): readonly NavItem[] {
+  return MORE_ITEMS.filter(
+    (item) =>
+      (!item.adminOnly || role === "admin") &&
+      (!item.roles || (role !== null && item.roles.includes(role))),
+  );
 }
 
 /** True when `pathname` is `href` or below it ("/" only matches itself). */

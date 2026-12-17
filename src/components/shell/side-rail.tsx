@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
+import type { StaffRole } from "@/lib/auth/permissions";
 import { cn } from "@/lib/cn";
 
 import { LinkPending } from "./link-pending";
@@ -38,10 +39,11 @@ function RailLink({ item, pathname }: { item: NavItem; pathname: string }) {
 
 /**
  * iPad and desktop navigation: a labelled rail on the left, from md up.
- * Admin-only destinations (Shopify) are listed for admins only; the staff
- * layout passes `isAdmin` once the session is read (StaffSideRail).
+ * Admin-only destinations (Shopify) are listed for admins only, role-limited
+ * ones (Shop suggestions) for those roles; the staff layout passes `role`
+ * once the session is read (StaffSideRail).
  */
-export function SideRail({ isAdmin = false }: { isAdmin?: boolean }) {
+export function SideRail({ role = null }: { role?: StaffRole | null }) {
   const pathname = usePathname();
   const primary = TABS.filter((t) => t.href !== "/more");
   return (
@@ -68,7 +70,7 @@ export function SideRail({ isAdmin = false }: { isAdmin?: boolean }) {
       <div className="flex flex-col gap-1">
         <p className="eyebrow px-3 text-dust-500">More</p>
         <ul className="flex flex-col gap-1">
-          {moreItemsFor(isAdmin).map((item) => (
+          {moreItemsFor(role).map((item) => (
             <RailLink key={item.href} item={item} pathname={pathname} />
           ))}
         </ul>

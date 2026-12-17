@@ -464,6 +464,8 @@ export const AUTHENTICATED_FUNCTIONS: readonly string[] = [
   "public.reverse_payout(uuid, text)",
   "public.payout_summary(date)",
   "public.list_payouts(date)",
+  // D277: a staff member's own service pay (require_staff; their own row only)
+  "public.my_service_pay(date)",
 ];
 
 /**

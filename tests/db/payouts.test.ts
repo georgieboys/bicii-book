@@ -15,8 +15,12 @@
  *                the D273/D274 fees)
  *   outstanding = owed - non-reversed payouts against the month
  *
+ *   reserve transfer due (D278) = own + other - pay; the reserve account
+ *            = Σ transfers - Σ labour; Total to transfer counts the reserve
+ *
  * Payouts are append-only, replay-safe by id with a fingerprint, reversed
- * with a reason; everything is admin only.
+ * with a reason; everything is admin only, except my_service_pay (D277): a
+ * staff member's own payout_summary row and service pay payouts.
  *
  * Jobs are owner inserts in 2023 (no seed reaches it), so the file runs
  * only on a per-file clone, in rolled-back transactions.
@@ -30,7 +34,7 @@ import { paymentIntentObject } from "../fixtures/stripe";
 import { STAFF } from "../fixtures/ids";
 import { createAuthUser, customerClaims } from "./customer-fixtures";
 import { actAs, connect, inTransaction, isolatedDatabase, scalar, type Claims } from "./harness";
-import { ADMIN, MANAGER, MECHANIC1, completeJob, newJob } from "./inventory-fixtures";
+import { ADMIN, MANAGER, MECHANIC1, MECHANIC2, completeJob, newJob } from "./inventory-fixtures";
 import { ANON, SERVICE, pay, tag, type Pay } from "./payment-fixtures";
 import { completedPath, insertJob, money, sgt } from "./reporting-fixtures";
 import { addManualLine, failsWith, ownerMode } from "./workshop-fixtures";
@@ -61,6 +65,7 @@ type Row = {
   carry_over: string | null;
   carry_from: string | null;
   balance: string | null;
+  labour: string | null;
   item_count: number | null;
 };
 
@@ -74,6 +79,7 @@ const MONEY_COLUMNS = [
   "outstanding",
   "carry_over",
   "balance",
+  "labour",
 ] as const;
 
 /** payout_summary for the month, as the admin, money as fixed-2 strings. */
@@ -83,7 +89,7 @@ async function summary(tx: pg.Client, month: string): Promise<Row[]> {
     `select party, staff_id, consignor_id, display_name, to_char(period_month, 'YYYY-MM-DD') as period_month,
             service_revenue::text, service_after_cc::text, top_up::text, monthly_cap::text, owed::text, paid::text,
             outstanding::text, carry_over::text, to_char(carry_from, 'YYYY-MM-DD') as carry_from,
-            balance::text, item_count
+            balance::text, labour::text, item_count
        from public.payout_summary($1::date)`,
     [month],
   );
@@ -132,7 +138,7 @@ async function setRule(tx: pg.Client, staffId: string, cap: string, from: string
 
 type PayoutArgs = {
   id?: string;
-  kind: "mechanic_pay" | "cult_commons" | "reserve_labour";
+  kind: "mechanic_pay" | "cult_commons" | "reserve_labour" | "reserve_transfer";
   amount: string;
   month?: string | null;
   staffId?: string | null;
@@ -196,11 +202,14 @@ describe.skipIf(!isolatedDatabase())("D276: mechanic service pay and the reserve
         outstanding: "3000.00",
         carry_over: "0.00",
       });
+      // D278: the reserve's transfer due; nothing moved to its account yet.
       expect(partyRow(rows, "reserve")).toMatchObject({
         owed: "500.00",
         paid: "0.00",
+        outstanding: "500.00",
         carry_over: "0.00",
-        balance: "500.00",
+        labour: "0.00",
+        balance: "0.00",
       });
       expect(partyRow(rows, "cult_commons")).toMatchObject({
         owed: "1500.00",
@@ -208,9 +217,10 @@ describe.skipIf(!isolatedDatabase())("D276: mechanic service pay and the reserve
         outstanding: "1500.00",
         carry_over: "0.00",
       });
-      // Total = the mechanic + Cult Commons + what consignors are owed now.
+      // Total = the mechanic + Cult Commons + the reserve (D278) + what
+      // consignors are owed now.
       const consignors = partyRow(rows, "consignors");
-      expect(partyRow(rows, "total").owed).toBe((4500 + Number(consignors.owed)).toFixed(2));
+      expect(partyRow(rows, "total").owed).toBe((5000 + Number(consignors.owed)).toFixed(2));
     });
   });
 
@@ -252,7 +262,8 @@ describe.skipIf(!isolatedDatabase())("D276: mechanic service pay and the reserve
       expect(partyRow(feb, "reserve")).toMatchObject({
         owed: "2500.00",
         carry_over: "500.00",
-        balance: "3000.00",
+        carry_from: JAN,
+        balance: "0.00",
       });
       expect(partyRow(feb, "cult_commons")).toMatchObject({
         owed: "1500.00",
@@ -300,7 +311,7 @@ describe.skipIf(!isolatedDatabase())("D276: mechanic service pay and the reserve
         service_revenue: "5000.00",
         service_after_cc: "3500.00",
         owed: "500.00",
-        balance: "500.00",
+        balance: "0.00",
       });
     });
   });
@@ -359,11 +370,14 @@ describe.skipIf(!isolatedDatabase())("D276 amendment: other service, labour and 
         top_up: "400.00",
         owed: "1800.00",
       });
+      // D278: own + other - pay = 300 to move to the reserve account, which
+      // paid the labour.
       expect(reserve).toMatchObject({
         service_after_cc: "700.00",
-        paid: "300.00",
-        owed: "0.00",
-        balance: "0.00",
+        labour: "300.00",
+        owed: "300.00",
+        paid: "0.00",
+        balance: "-300.00",
       });
     });
   });
@@ -378,9 +392,9 @@ describe.skipIf(!isolatedDatabase())("D276 amendment: other service, labour and 
       expect(mech).toMatchObject({ top_up: "1600.00", owed: "3000.00" });
       expect(reserve).toMatchObject({
         service_after_cc: "2800.00",
-        paid: "200.00",
-        owed: "1000.00",
-        balance: "1000.00",
+        labour: "200.00",
+        owed: "1200.00",
+        balance: "-200.00",
       });
     });
   });
@@ -392,7 +406,7 @@ describe.skipIf(!isolatedDatabase())("D276 amendment: other service, labour and 
       await labour(tx, "500.00");
       const { mech, reserve } = await jan(tx);
       expect(mech).toMatchObject({ top_up: "0.00", owed: "1400.00" });
-      expect(reserve).toMatchObject({ paid: "500.00", owed: "-500.00", balance: "-500.00" });
+      expect(reserve).toMatchObject({ labour: "500.00", owed: "0.00", balance: "-500.00" });
     });
   });
 
@@ -417,12 +431,12 @@ describe.skipIf(!isolatedDatabase())("D276 amendment: other service, labour and 
         paid: "2100.00",
         outstanding: "-700.00",
       });
-      expect(reserve).toMatchObject({ owed: "0.00", balance: "0.00" });
+      expect(reserve).toMatchObject({ owed: "700.00", labour: "700.00", balance: "-700.00" });
       // Reversing the labour restores it.
       await reversePayout(tx, l.payout_id, "Not this month");
       ({ mech, reserve } = await jan(tx));
       expect(mech).toMatchObject({ owed: "2100.00", outstanding: "0.00" });
-      expect(reserve).toMatchObject({ paid: "0.00", owed: "0.00" });
+      expect(reserve).toMatchObject({ labour: "0.00", owed: "0.00", balance: "0.00" });
     });
   });
 
@@ -725,7 +739,7 @@ describe.skipIf(!isolatedDatabase())("D276: recording and reversing payouts", ()
     });
   });
 
-  it("the reserve balance runs across months, takes ad hoc labour and may go below zero", async () => {
+  it("the reserve account runs across months: transfers in, ad hoc labour out, and may go below zero", async () => {
     await inTransaction(conn, async (tx) => {
       await setRule(tx, STAFF.mechanic1, "3000.00", JAN);
       await jobOn(tx, "2023-01-10", STAFF.mechanic1, "5000.00"); // own 3,500
@@ -745,10 +759,16 @@ describe.skipIf(!isolatedDatabase())("D276: recording and reversing payouts", ()
         month: FEB,
         paidAt: sgt("2023-02-20", "12:00"),
       });
-      // January: 3,500 + 0 - 200 - 3,000 = +300.
+      // D278: each month's transfer due is moved to the reserve account.
+      await recordPayout(tx, { kind: "reserve_transfer", amount: "500.00", month: JAN });
+      await recordPayout(tx, { kind: "reserve_transfer", amount: "100.00", month: FEB });
+      // January: due 3,500 - 3,000 = 500; the account 500 - 200 = 300 (D276's
+      // 3,500 + 0 - 200 - 3,000).
       expect(partyRow(await summary(tx, JAN), "reserve")).toMatchObject({
-        owed: "300.00",
-        paid: "200.00",
+        owed: "500.00",
+        paid: "500.00",
+        outstanding: "0.00",
+        labour: "200.00",
         carry_over: "0.00",
         balance: "300.00",
       });
@@ -757,9 +777,11 @@ describe.skipIf(!isolatedDatabase())("D276: recording and reversing payouts", ()
       expect(mechanicRow(feb, STAFF.mechanic1)).toMatchObject({ top_up: "600.00", owed: "600.00" });
       expect(partyRow(feb, "reserve")).toMatchObject({
         service_after_cc: "700.00",
-        owed: "0.00",
+        owed: "100.00",
         paid: "100.00",
-        carry_over: "300.00",
+        outstanding: "0.00",
+        labour: "100.00",
+        carry_over: "0.00",
         balance: "300.00",
       });
       await recordPayout(tx, {
@@ -770,9 +792,10 @@ describe.skipIf(!isolatedDatabase())("D276: recording and reversing payouts", ()
         paidAt: sgt("2023-03-02", "12:00"),
       });
       expect(partyRow(await summary(tx, MAR), "reserve")).toMatchObject({
-        owed: "-1000.00",
-        paid: "1000.00",
-        carry_over: "300.00",
+        owed: "0.00",
+        paid: "0.00",
+        labour: "1000.00",
+        carry_over: "0.00",
         balance: "-700.00",
       });
       await actAs(tx, ADMIN);
@@ -800,8 +823,10 @@ describe.skipIf(!isolatedDatabase())("D276: where tracking starts", () => {
       });
       expect(partyRow(before, "reserve")).toMatchObject({
         owed: "500.00",
+        outstanding: "500.00",
         carry_over: "0.00",
-        balance: "500.00",
+        carry_from: null,
+        balance: "0.00",
       });
       expect(mechanicRow(before, STAFF.mechanic1)).toMatchObject({
         carry_over: "0.00",
@@ -833,7 +858,8 @@ describe.skipIf(!isolatedDatabase())("D276: where tracking starts", () => {
       });
       expect(partyRow(feb, "reserve")).toMatchObject({
         service_after_cc: "700.00",
-        owed: "0.00",
+        owed: "700.00",
+        outstanding: "0.00",
         carry_over: "0.00",
         balance: "0.00",
       });
@@ -851,13 +877,421 @@ describe.skipIf(!isolatedDatabase())("D276: where tracking starts", () => {
       });
       expect(partyRow(jan, "reserve")).toMatchObject({
         service_after_cc: "700.00",
-        owed: "0.00",
-        paid: "50.00",
+        owed: "700.00",
+        outstanding: "0.00",
+        labour: "50.00",
         balance: "0.00",
       });
       expect(partyRow(jan, "total").owed).toBe(partyRow(jan, "consignors").owed);
       // A tracked month names where tracking starts too.
       expect(partyRow(before, "total")).toMatchObject({ carry_from: MAR });
+    });
+  });
+});
+
+// ---------------------------------------------------------------------------
+// 3b. D278: the services reserve is moved to its own account each month
+// ---------------------------------------------------------------------------
+
+const transfer = (tx: pg.Client, amount: string, month: string, id?: string) =>
+  recordPayout(tx, { id, kind: "reserve_transfer", amount, month });
+
+describe.skipIf(!isolatedDatabase())("D278: the reserve's transfer and Total to transfer", () => {
+  it("the owner's 5,000 example: transfer due 500, in the total; Record transfer clears it", async () => {
+    await inTransaction(conn, async (tx) => {
+      await setRule(tx, STAFF.mechanic1, "3000.00", JAN);
+      await jobOn(tx, "2023-01-10", STAFF.mechanic1, "5000.00");
+      let rows = await summary(tx, JAN);
+      const consignors = Number(partyRow(rows, "consignors").owed);
+      expect(partyRow(rows, "reserve")).toMatchObject({
+        owed: "500.00",
+        paid: "0.00",
+        outstanding: "500.00",
+        balance: "0.00",
+      });
+      // 3,000 service pay + 1,500 Cult Commons + 500 to the reserve.
+      expect(partyRow(rows, "total").owed).toBe((5000 + consignors).toFixed(2));
+
+      const id = randomUUID();
+      expect(await transfer(tx, "500.00", JAN, id)).toEqual({ payout_id: id, replayed: false });
+      // Replay-safe by id with a fingerprint.
+      expect(await transfer(tx, "500", JAN, id)).toEqual({ payout_id: id, replayed: true });
+      await failsWith(tx, () => transfer(tx, "400.00", JAN, id), {
+        code: "P0001",
+        message: "payout_conflict",
+      });
+      rows = await summary(tx, JAN);
+      expect(partyRow(rows, "reserve")).toMatchObject({
+        owed: "500.00",
+        paid: "500.00",
+        outstanding: "0.00",
+        balance: "500.00",
+      });
+      expect(partyRow(rows, "total").owed).toBe((4500 + consignors).toFixed(2));
+
+      // It is listed as paid to the services reserve.
+      await actAs(tx, ADMIN);
+      const { rows: listed } = await tx.query<{ kind: string; payee: string }>(
+        "select kind::text, payee from public.list_payouts($1::date) where id = $2",
+        [JAN, id],
+      );
+      expect(listed).toEqual([{ kind: "reserve_transfer", payee: "Services reserve" }]);
+
+      // A transfer has a month and no payee.
+      await failsWith(tx, () => recordPayout(tx, { kind: "reserve_transfer", amount: "10.00" }), {
+        code: "P0001",
+        message: "payout_month_required",
+      });
+      await failsWith(
+        tx,
+        () =>
+          recordPayout(tx, {
+            kind: "reserve_transfer",
+            amount: "10.00",
+            month: JAN,
+            payee: "Someone",
+          }),
+        { code: "P0001", message: "payout_payee_unexpected" },
+      );
+    });
+  });
+
+  it("own 1,400, other 700, labour 300: pay 1,800, transfer due 300, and the account is unchanged once transferred", async () => {
+    await inTransaction(conn, async (tx) => {
+      await setRule(tx, STAFF.mechanic1, "3000.00", JAN);
+      await jobOn(tx, "2023-01-10", STAFF.mechanic1, "2000.00");
+      await jobOn(tx, "2023-01-11", null, "1000.00");
+      await recordPayout(tx, {
+        kind: "reserve_labour",
+        amount: "300.00",
+        payee: "Ah Seng",
+        month: JAN,
+      });
+      let rows = await summary(tx, JAN);
+      expect(mechanicRow(rows, STAFF.mechanic1)?.owed).toBe("1800.00");
+      expect(partyRow(rows, "reserve")).toMatchObject({
+        owed: "300.00",
+        labour: "300.00",
+        outstanding: "300.00",
+        balance: "-300.00",
+      });
+      await transfer(tx, "300.00", JAN);
+      rows = await summary(tx, JAN);
+      // D276's change for the month: 1,400 + 700 - 300 - 1,800 = 0.
+      expect(partyRow(rows, "reserve")).toMatchObject({
+        owed: "300.00",
+        paid: "300.00",
+        outstanding: "0.00",
+        balance: "0.00",
+      });
+    });
+  });
+
+  it("labour above the other service: the due stays at or above 0; the account goes below 0 only when transfers lag", async () => {
+    await inTransaction(conn, async (tx) => {
+      await setRule(tx, STAFF.mechanic1, "3000.00", JAN);
+      await jobOn(tx, "2023-01-10", STAFF.mechanic1, "5000.00"); // own 3,500
+      await transfer(tx, "500.00", JAN);
+      await jobOn(tx, "2023-02-10", STAFF.mechanic1, "2000.00"); // own 1,400
+      await jobOn(tx, "2023-02-11", null, "1000.00"); // other 700
+      await recordPayout(tx, {
+        kind: "reserve_labour",
+        amount: "1000.00",
+        payee: "Ah Seng",
+        month: FEB,
+      });
+      let feb = await summary(tx, FEB);
+      expect(mechanicRow(feb, STAFF.mechanic1)).toMatchObject({ top_up: "0.00", owed: "1400.00" });
+      // Due = 1,400 + 700 - 1,400 = 700; the account 500 - 1,000 with
+      // February's transfer still to make.
+      expect(partyRow(feb, "reserve")).toMatchObject({
+        owed: "700.00",
+        labour: "1000.00",
+        outstanding: "700.00",
+        balance: "-500.00",
+      });
+      await transfer(tx, "700.00", FEB);
+      feb = await summary(tx, FEB);
+      expect(partyRow(feb, "reserve")).toMatchObject({ outstanding: "0.00", balance: "200.00" });
+    });
+  });
+
+  it("a reversed transfer is owed again", async () => {
+    await inTransaction(conn, async (tx) => {
+      await setRule(tx, STAFF.mechanic1, "3000.00", JAN);
+      await jobOn(tx, "2023-01-10", STAFF.mechanic1, "5000.00");
+      const t = await transfer(tx, "500.00", JAN);
+      expect(partyRow(await summary(tx, JAN), "reserve").outstanding).toBe("0.00");
+      await reversePayout(tx, t.payout_id, "Transfer bounced");
+      expect(partyRow(await summary(tx, JAN), "reserve")).toMatchObject({
+        paid: "0.00",
+        outstanding: "500.00",
+        balance: "0.00",
+      });
+    });
+  });
+
+  it("an untransferred month carries over into the next month and its total", async () => {
+    await inTransaction(conn, async (tx) => {
+      await setRule(tx, STAFF.mechanic1, "3000.00", JAN);
+      await jobOn(tx, "2023-01-10", STAFF.mechanic1, "5000.00"); // due 500
+      await jobOn(tx, "2023-02-10", STAFF.mechanic1, "4000.00"); // own 2,800, due 0
+      // Pay the mechanic and Cult Commons for both months, so only the
+      // reserve and the consignors are left in the total.
+      for (const [month, pay, cc] of [
+        [JAN, "3000.00", "1500.00"],
+        [FEB, "2800.00", "1200.00"],
+      ] as const) {
+        await recordPayout(tx, {
+          kind: "mechanic_pay",
+          amount: pay,
+          month,
+          staffId: STAFF.mechanic1,
+        });
+        await recordPayout(tx, { kind: "cult_commons", amount: cc, month });
+      }
+      let feb = await summary(tx, FEB);
+      const consignors = Number(partyRow(feb, "consignors").owed);
+      expect(partyRow(feb, "reserve")).toMatchObject({
+        owed: "0.00",
+        outstanding: "0.00",
+        carry_over: "500.00",
+        carry_from: JAN,
+      });
+      expect(partyRow(feb, "total").owed).toBe((500 + consignors).toFixed(2));
+      await transfer(tx, "500.00", JAN);
+      feb = await summary(tx, FEB);
+      expect(partyRow(feb, "reserve")).toMatchObject({
+        carry_over: "0.00",
+        carry_from: null,
+        balance: "500.00",
+      });
+      expect(partyRow(feb, "total").owed).toBe(consignors.toFixed(2));
+    });
+  });
+});
+
+// ---------------------------------------------------------------------------
+// 3c. D277: a staff member sees their own service pay
+// ---------------------------------------------------------------------------
+
+type MyPay = {
+  row_kind: string;
+  period_month: string;
+  tracked_from: string | null;
+  settled: boolean | null;
+  monthly_cap: string | null;
+  service_revenue: string | null;
+  service_after_cc: string | null;
+  top_up: string | null;
+  pay: string | null;
+  paid: string | null;
+  outstanding: string | null;
+  carry_over: string | null;
+  carry_from: string | null;
+  payout_id: string | null;
+  amount: string | null;
+  reference: string | null;
+  reversed: boolean | null;
+  reversal_reason: string | null;
+};
+
+async function myPay(tx: pg.Client, claims: Claims, month: string): Promise<MyPay[]> {
+  await actAs(tx, claims);
+  const { rows } = await tx.query<MyPay>(
+    `select row_kind, to_char(period_month, 'YYYY-MM-DD') as period_month,
+            to_char(tracked_from, 'YYYY-MM-DD') as tracked_from, settled,
+            monthly_cap::text, service_revenue::text, service_after_cc::text, top_up::text,
+            pay::text, paid::text, outstanding::text, carry_over::text,
+            to_char(carry_from, 'YYYY-MM-DD') as carry_from,
+            payout_id, amount::text, reference, reversed, reversal_reason
+       from public.my_service_pay($1::date)`,
+    [month],
+  );
+  return rows.map((r) => ({
+    ...r,
+    monthly_cap: money(r.monthly_cap),
+    service_revenue: money(r.service_revenue),
+    service_after_cc: money(r.service_after_cc),
+    top_up: money(r.top_up),
+    pay: money(r.pay),
+    paid: money(r.paid),
+    outstanding: money(r.outstanding),
+    carry_over: money(r.carry_over),
+    amount: money(r.amount),
+  }));
+}
+
+/** The payout_summary mechanic row, as my_service_pay names it. */
+const asMine = (r: Row | null) => ({
+  monthly_cap: r?.monthly_cap ?? null,
+  service_revenue: r?.service_revenue ?? null,
+  service_after_cc: r?.service_after_cc ?? null,
+  top_up: r?.top_up ?? null,
+  pay: r?.owed ?? null,
+  paid: r?.paid ?? null,
+  outstanding: r?.outstanding ?? null,
+  carry_over: r?.carry_over ?? null,
+  carry_from: r?.carry_from ?? null,
+});
+
+describe.skipIf(!isolatedDatabase())("D277: a staff member sees their own service pay", () => {
+  it("a mechanic and a manager with a rule see exactly their payout_summary row and their own payouts", async () => {
+    await inTransaction(conn, async (tx) => {
+      await setRule(tx, STAFF.mechanic1, "3000.00", JAN);
+      await setRule(tx, STAFF.manager, "2000.00", JAN);
+      await jobOn(tx, "2023-01-10", STAFF.mechanic1, "2000.00"); // own 1,400
+      await jobOn(tx, "2023-01-11", STAFF.manager, "1000.00"); // own 700
+      await jobOn(tx, "2023-01-12", null, "3000.00"); // other 2,100
+      await jobOn(tx, "2023-02-10", STAFF.mechanic1, "5000.00");
+      await recordPayout(tx, {
+        kind: "reserve_labour",
+        amount: "100.00",
+        staffId: STAFF.mechanic1,
+        month: JAN,
+      });
+      const mine = await recordPayout(tx, {
+        kind: "mechanic_pay",
+        amount: "1000.00",
+        month: JAN,
+        staffId: STAFF.mechanic1,
+        reference: "PayNow 1",
+      });
+      const wrong = await recordPayout(tx, {
+        kind: "mechanic_pay",
+        amount: "50.00",
+        month: JAN,
+        staffId: STAFF.mechanic1,
+      });
+      await reversePayout(tx, wrong.payout_id, "Typo");
+      const theirs = await recordPayout(tx, {
+        kind: "mechanic_pay",
+        amount: "500.00",
+        month: JAN,
+        staffId: STAFF.manager,
+      });
+      await recordPayout(tx, { kind: "cult_commons", amount: "100.00", month: JAN });
+      await transfer(tx, "100.00", JAN);
+
+      for (const month of [JAN, FEB]) {
+        const rows = await summary(tx, month);
+        for (const [claims, staffId] of [
+          [MECHANIC1, STAFF.mechanic1],
+          [MANAGER, STAFF.manager],
+        ] as const) {
+          const got = await myPay(tx, claims, month);
+          const pay = got.filter((r) => r.row_kind === "pay");
+          expect(pay).toHaveLength(1);
+          expect(pay[0]).toMatchObject({
+            ...asMine(mechanicRow(rows, staffId)),
+            period_month: month,
+            tracked_from: JAN,
+            settled: false,
+          });
+          // Only their own service pay payouts, for that month.
+          const ids = got.filter((r) => r.row_kind === "payout").map((r) => r.payout_id);
+          if (month === FEB) expect(ids).toEqual([]);
+          else if (staffId === STAFF.mechanic1) {
+            expect(ids.sort()).toEqual([mine.payout_id, wrong.payout_id].sort());
+          } else expect(ids).toEqual([theirs.payout_id]);
+        }
+      }
+
+      // Marcus's own January figures, spelled out.
+      const jan = await myPay(tx, MECHANIC1, JAN);
+      expect(jan.find((r) => r.row_kind === "pay")).toMatchObject({
+        monthly_cap: "3000.00",
+        service_after_cc: "1400.00",
+        paid: "1000.00",
+      });
+      expect(jan.find((r) => r.payout_id === mine.payout_id)).toMatchObject({
+        amount: "1000.00",
+        reference: "PayNow 1",
+        reversed: false,
+        reversal_reason: null,
+      });
+      expect(jan.find((r) => r.payout_id === wrong.payout_id)).toMatchObject({
+        amount: "50.00",
+        reversed: true,
+        reversal_reason: "Typo",
+      });
+      // Nothing about the others leaks into a payout row.
+      expect(jan.every((r) => r.payout_id !== theirs.payout_id)).toBe(true);
+    });
+  });
+
+  it("another mechanic's figures are never returned, and staff without a rule get nothing", async () => {
+    await inTransaction(conn, async (tx) => {
+      await setRule(tx, STAFF.mechanic1, "3000.00", JAN);
+      await jobOn(tx, "2023-01-10", STAFF.mechanic1, "5000.00");
+      await jobOn(tx, "2023-01-11", STAFF.mechanic2, "1000.00");
+      await recordPayout(tx, {
+        kind: "mechanic_pay",
+        amount: "3000.00",
+        month: JAN,
+        staffId: STAFF.mechanic1,
+      });
+      // Nur (mechanic2) and the admin have no rule: an empty result.
+      expect(await myPay(tx, MECHANIC2, JAN)).toEqual([]);
+      expect(await myPay(tx, ADMIN, JAN)).toEqual([]);
+      // Marcus gets one pay row and his payout, nothing else.
+      const got = await myPay(tx, MECHANIC1, JAN);
+      expect(got.map((r) => r.row_kind).sort()).toEqual(["pay", "payout"]);
+      // A month before his rule: the row says so, with no figures.
+      const dec = await myPay(tx, MECHANIC1, "2022-12-01");
+      expect(dec).toHaveLength(1);
+      expect(dec[0]).toMatchObject({
+        row_kind: "pay",
+        tracked_from: JAN,
+        settled: true,
+        pay: null,
+        paid: null,
+        outstanding: null,
+      });
+    });
+  });
+
+  it("customers and anon are refused; the admin-only RPCs stay refused to managers and mechanics", async () => {
+    await inTransaction(conn, async (tx) => {
+      await setRule(tx, STAFF.mechanic1, "3000.00", JAN);
+      await setRule(tx, STAFF.manager, "3000.00", JAN);
+      await ownerMode(tx);
+      const customer = customerClaims(
+        await createAuthUser(tx, `my-pay-${randomUUID().slice(0, 8)}@example.com`),
+      );
+      for (const claims of [customer, ANON]) {
+        await actAs(tx, claims);
+        await failsWith(
+          tx,
+          () => tx.query("select * from public.my_service_pay($1::date)", [JAN]),
+          {
+            code: "42501",
+          },
+        );
+      }
+      for (const claims of [MANAGER, MECHANIC1]) {
+        await actAs(tx, claims);
+        for (const sql of [
+          "select * from public.payout_summary($1::date)",
+          "select * from public.list_payouts($1::date)",
+        ]) {
+          await failsWith(tx, () => tx.query(sql, [JAN]), { code: "42501" });
+        }
+        await failsWith(
+          tx,
+          () =>
+            tx.query("select * from public.record_payout($1, 'reserve_transfer', '1', $2::date)", [
+              randomUUID(),
+              JAN,
+            ]),
+          { code: "42501" },
+        );
+      }
+      // The figures function is not part of the API.
+      await actAs(tx, MECHANIC1);
+      await failsWith(tx, () => tx.query("select * from private.payout_figures($1::date)", [JAN]), {
+        code: "42501",
+      });
     });
   });
 });

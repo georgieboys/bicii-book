@@ -24,6 +24,7 @@ export const PAYOUT_KIND_LABELS: Readonly<Record<PayoutKind, string>> = {
   mechanic_pay: "Service pay",
   cult_commons: "Cult Commons",
   reserve_labour: "Ad hoc labour",
+  reserve_transfer: "Reserve transfer",
 };
 
 // ---------------------------------------------------------------------------
@@ -248,7 +249,7 @@ const monthField = z
 export const recordPayoutSchema = z
   .object({
     id: z.guid({ error: "Start the payment again." }),
-    kind: z.enum(["mechanic_pay", "cult_commons", "reserve_labour"], {
+    kind: z.enum(["mechanic_pay", "cult_commons", "reserve_labour", "reserve_transfer"], {
       error: "Unknown kind of payment.",
     }),
     amount: positive("amount paid"),

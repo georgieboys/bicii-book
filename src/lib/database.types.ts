@@ -10371,6 +10371,31 @@ export type Database = {
           visible: boolean;
         }[];
       };
+      my_service_pay: {
+        Args: { p_month: string };
+        Returns: {
+          amount: number;
+          carry_from: string;
+          carry_over: number;
+          currency: string;
+          monthly_cap: number;
+          outstanding: number;
+          paid: number;
+          paid_at: string;
+          pay: number;
+          payout_id: string;
+          period_month: string;
+          reference: string;
+          reversal_reason: string;
+          reversed: boolean;
+          row_kind: string;
+          service_after_cc: number;
+          service_revenue: number;
+          settled: boolean;
+          top_up: number;
+          tracked_from: string;
+        }[];
+      };
       my_staff_profile: {
         Args: Record<PropertyKey, never>;
         Returns: {
@@ -10500,6 +10525,7 @@ export type Database = {
           currency: string;
           display_name: string;
           item_count: number;
+          labour: number;
           monthly_cap: number;
           outstanding: number;
           owed: number;
@@ -13721,7 +13747,7 @@ export type Database = {
         "proposed" | "quoted" | "approved" | "declined" | "ordered" | "fitted" | "cancelled";
       payment_kind: "deposit" | "balance";
       payment_status: "pending" | "paid" | "failed" | "expired" | "partially_refunded" | "refunded";
-      payout_kind: "mechanic_pay" | "cult_commons" | "reserve_labour";
+      payout_kind: "mechanic_pay" | "cult_commons" | "reserve_labour" | "reserve_transfer";
       permission_key:
         | "view_costs"
         | "manage_inventory"
@@ -15059,7 +15085,7 @@ export const Constants = {
       ],
       payment_kind: ["deposit", "balance"],
       payment_status: ["pending", "paid", "failed", "expired", "partially_refunded", "refunded"],
-      payout_kind: ["mechanic_pay", "cult_commons", "reserve_labour"],
+      payout_kind: ["mechanic_pay", "cult_commons", "reserve_labour", "reserve_transfer"],
       permission_key: [
         "view_costs",
         "manage_inventory",

@@ -335,33 +335,43 @@ describe("held above the bill on a closed job names the source (R-082, D161d)", 
 });
 
 describe("the Collected confirmation's sentences (D154, D161; D149b)", () => {
-  const paid: PaidSummary = {
-    paid: "$2.00",
-    source: "online",
-    online: null,
-    counter: null,
-    stillToPay: "$0.00",
-    paidAhead: "$2.00",
-    moreThanBill: null,
-    processing: null,
+  const paid = {
+    currency: "SGD",
+    netPaid: "2.00",
+    netPaidOnline: "2.00",
+    paidAtCounter: "0.00",
+    processingOnline: "0.00",
+    balanceDue: "85.00",
+    paidAhead: "0.00",
   };
+  const ahead = { ...paid, balanceDue: "0.00", paidAhead: "2.00" };
+  const nothing = { ...paid, netPaid: "0.00", netPaidOnline: "0.00" };
 
-  it("says what was paid online and what to take; nothing when nothing was", () => {
-    expect(collectedNotes(paid)).toEqual([
+  it("says what was paid online and what to take", () => {
+    expect(collectedNotes(ahead)).toEqual([
       "$2.00 was paid online. That is $2.00 more than the job total; take nothing more.",
     ]);
-    expect(collectedNotes({ ...paid, paidAhead: null, stillToPay: "$85.00" })).toEqual([
-      "$2.00 was paid online. Take only $85.00.",
-    ]);
-    expect(collectedNotes({ ...paid, paidAhead: null, stillToPay: null })).toEqual([
+    expect(collectedNotes(paid)).toEqual(["$2.00 was paid online. Take only $85.00."]);
+    expect(collectedNotes({ ...paid, balanceDue: null, paidAhead: null })).toEqual([
       "$2.00 was paid online. Take only what is left of the job total.",
     ]);
+  });
+
+  it("says when nothing is recorded as paid, and what is due; nothing on a bill of 0", () => {
+    expect(collectedNotes(nothing)).toEqual(["Nothing is recorded as paid. Take $85.00."]);
+    expect(collectedNotes({ ...nothing, balanceDue: "0.00" })).toEqual([]);
+    expect(collectedNotes({ ...nothing, balanceDue: null, paidAhead: null })).toEqual([]);
     expect(collectedNotes(null)).toEqual([]);
   });
 
   it("a counter-only job says 'at the counter', so staff never take the full total again", () => {
     expect(
-      collectedNotes({ ...paid, source: "counter", paidAhead: null, stillToPay: "$35.00" }),
+      collectedNotes({
+        ...paid,
+        netPaidOnline: "0.00",
+        paidAtCounter: "2.00",
+        balanceDue: "35.00",
+      }),
     ).toEqual(["$2.00 was paid at the counter. Take only $35.00."]);
   });
 
@@ -369,12 +379,10 @@ describe("the Collected confirmation's sentences (D154, D161; D149b)", () => {
     expect(
       collectedNotes({
         ...paid,
-        paid: "$345.00",
-        source: "both",
-        online: "$300.00",
-        counter: "$45.00",
-        paidAhead: null,
-        stillToPay: "$35.00",
+        netPaid: "345.00",
+        netPaidOnline: "300.00",
+        paidAtCounter: "45.00",
+        balanceDue: "35.00",
       }),
     ).toEqual(["$345.00 was paid ($300.00 online, $45.00 at the counter). Take only $35.00."]);
   });
@@ -382,10 +390,9 @@ describe("the Collected confirmation's sentences (D154, D161; D149b)", () => {
   it("says take nothing once nothing is left to pay, never 'Take only $0.00.'", () => {
     const notes = collectedNotes({
       ...paid,
-      paid: "$135.00",
-      paidAhead: null,
-      stillToPay: "$0.00",
-      nothingLeft: true,
+      netPaid: "135.00",
+      netPaidOnline: "135.00",
+      balanceDue: "0.00",
     });
     expect(notes).toEqual(["$135.00 was paid online. Nothing is left to pay; take nothing."]);
     expect(notes.join(" ")).not.toContain("Take only");
@@ -395,10 +402,10 @@ describe("the Collected confirmation's sentences (D154, D161; D149b)", () => {
     // $200 job, $50 deposit paid, the $150 balance paid by PayNow and pending.
     const confirming = collectedNotes({
       ...paid,
-      paid: "$50.00",
-      paidAhead: null,
-      stillToPay: "$150.00",
-      processing: "$150.00",
+      netPaid: "50.00",
+      netPaidOnline: "50.00",
+      balanceDue: "150.00",
+      processingOnline: "150.00",
     });
     expect(confirming).toEqual([
       "$50.00 was paid online.",
@@ -407,11 +414,9 @@ describe("the Collected confirmation's sentences (D154, D161; D149b)", () => {
     expect(confirming.join(" ")).not.toContain("Take only");
     // Nothing paid yet, only Stripe money being confirmed: the same warning.
     const onlyProcessing = collectedNotes({
-      ...paid,
-      paid: null,
-      paidAhead: null,
-      stillToPay: "$200.00",
-      processing: "$150.00",
+      ...nothing,
+      balanceDue: "200.00",
+      processingOnline: "150.00",
     });
     expect(onlyProcessing).toEqual([
       "Stripe is still confirming $150.00 paid online, so $200.00 still to pay may already be covered. Press Check with Stripe before taking anything.",
@@ -420,9 +425,9 @@ describe("the Collected confirmation's sentences (D154, D161; D149b)", () => {
     // No balance (outside SGD): no amount at all.
     const noBalance = collectedNotes({
       ...paid,
+      balanceDue: null,
       paidAhead: null,
-      stillToPay: null,
-      processing: "$85.00",
+      processingOnline: "85.00",
     });
     expect(noBalance).toEqual([
       "$2.00 was paid online.",
@@ -432,19 +437,11 @@ describe("the Collected confirmation's sentences (D154, D161; D149b)", () => {
   });
 
   it("keeps 'take nothing' and adds the plain sentence when nothing is left anyway", () => {
-    expect(collectedNotes({ ...paid, processing: "$85.00" })).toEqual([
+    expect(collectedNotes({ ...ahead, processingOnline: "85.00" })).toEqual([
       "$2.00 was paid online. That is $2.00 more than the job total; take nothing more.",
       "$85.00 paid online is being confirmed by Stripe; don't take it again.",
     ]);
-    expect(
-      collectedNotes({
-        ...paid,
-        paidAhead: null,
-        stillToPay: "$0.00",
-        nothingLeft: true,
-        processing: "$85.00",
-      }),
-    ).toEqual([
+    expect(collectedNotes({ ...paid, balanceDue: "0.00", processingOnline: "85.00" })).toEqual([
       "$2.00 was paid online. Nothing is left to pay; take nothing.",
       "$85.00 paid online is being confirmed by Stripe; don't take it again.",
     ]);

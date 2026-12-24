@@ -137,23 +137,23 @@ managers.
 - Steps: use the large buttons for the usual next step: **Start work**,
   **Diagnose**, **Waiting on parts**, **Pause**, **Resume**, **Complete**,
   **Ready for collection**, then **Collected…** and **Mark collected**
-  (Collected is final, so it asks again). When the customer paid online
-  or an admin recorded money taken at the counter, the confirmation says
-  so first ("$60.00 was paid online. Take only $85.00.", "$45.00 was paid
-  at the counter. Take only $100.00." or "$345.00 was paid ($300.00
-  online, $45.00 at the counter). Take only $35.00."), or "Nothing is
-  left to pay; take nothing." when the bill is paid. While Stripe is
-  still confirming a payment (PayNow can take a while) it names no amount
-  to take: "Stripe is still confirming $Z paid online, so $Y still to pay
-  may already be covered. Press Check with Stripe before taking
-  anything." Press **Check with Stripe** on the Customer payments card
-  first and take nothing until the payment shows **Paid**. The same
-  figures are under
-  the job's total in **Lines** ("Paid $60.00 · Still to pay $85.00"):
-  take only what is left at the counter (see "Take payment at
-  collection"). Any other allowed move is under **Change status**, beside
-  the status at the top (on a phone it reads **Change**), with an optional
-  **Note**; picking **Collected** there shows the same sentences.
+  (Collected is final, so it asks again). The confirmation first says
+  what is recorded as paid and what to take ("Nothing is recorded as
+  paid. Take $145.00.", "$60.00 was paid online. Take only $85.00.",
+  "$45.00 was paid at the counter. Take only $100.00." or "$345.00 was
+  paid ($300.00 online, $45.00 at the counter). Take only $35.00."), or
+  "Nothing is left to pay; take nothing." when the bill is paid. While
+  Stripe is still confirming a payment (PayNow can take a while) it names
+  no amount to take: "Stripe is still confirming $Z paid online, so $Y
+  still to pay may already be covered. Press Check with Stripe before
+  taking anything." Press **Check with Stripe** on the Customer payments
+  card first and take nothing until the payment shows **Paid**. The same
+  figures are under the job's total in **Lines** ("Paid $60.00 · Still to
+  pay $85.00") and, once the job is completed, under the status buttons
+  (**To pay**, see "Take payment at collection"). Any other allowed move
+  is under **Change status**, beside the status at the top (on a phone it
+  reads **Change**), with an optional **Note**; picking **Collected**
+  there shows the same sentences.
   - Approved indent items come first (D149b): if the job has approved or
     ordered indent items, the button reads **Complete…** and opens
     **Before completing J-…** ("Fit or cancel each approved or ordered
@@ -2161,25 +2161,28 @@ trackers and handovers needs **Manage adventures**.
 ### Take payment at collection
 
 - Before you start: the job is **Ready for collection** (or completed).
-  Read the Customer payments card and the line under **Lines**: they say
-  what was paid, online and at the counter, and what is left.
+  Under its status buttons it says **To pay** with the amount, and what
+  was paid already ("$50.00 paid at the counter"), or "Paid in full,
+  $250.00". The Customer payments card has the details.
 - Steps, by how the customer pays:
   - Through Stripe on their phone: **Send payment link** (any staff
     member, above), the customer pays on the page, and the card shows the
     balance **Paid** (press **Check with Stripe** if it doesn't after a
     minute). Then **Collected…**: it says "$… was paid online. Nothing
     is left to pay; take nothing.", and **Mark collected**.
-  - Cash, the shop's card terminal or the shop's own PayNow: take what
-    **Collected…** says ("Take only $…") and **Mark collected**. Nothing
-    needs recording: money taken as the bike leaves is not recorded in
-    BICII (D161e). Record a counter payment only for
-    money that came in **before** collection (a deposit, or part of the
-    bill on an earlier visit), so the page, the link and Collected ask the
-    right amount.
+  - Cash, the shop's card terminal or the shop's own PayNow: take the
+    amount under **To pay** (**Collected…** says it again) and **Mark
+    collected**. Nothing needs recording: money taken as the bike leaves
+    need not be in BICII (D161e). If you want it there, **Record payment**
+    beside the amount opens the sheet with it filled in. Do record money
+    that came in **before** collection (a deposit, or part of the bill on
+    an earlier visit), so the page, the link and Collected ask the right
+    amount.
 - While Stripe is still confirming a payment, **Collected…** says
   "Stripe is still confirming $Z paid online, so $Y still to pay may
   already be covered. Press Check with Stripe before taking anything."
-  and names no amount to take. Press **Check with Stripe** on the
+  and names no amount to take; the line under the status buttons says the
+  same instead of **To pay**. Press **Check with Stripe** on the
   Customer payments card first, and take nothing until the payment shows
   **Paid**; then **Collected…** says what is left, if anything. BICII
   does not stop you marking the job collected meanwhile
@@ -2195,7 +2198,8 @@ trackers and handovers needs **Manage adventures**.
   manager to check (see "Review counter payments (admins and managers)").
   One an admin or manager records needs no check (D272).
 - Steps: on the job's **Customer payments** card press **Record counter
-  payment**. Under **What it is for** choose a deposit that is due (or
+  payment** (on a completed job also **Record payment** beside the amount
+  to pay). Under **What it is for** choose a deposit that is due (or
   was refunded in Stripe), "Record the $120.00 deposit for the quote
   answered …" (its amount is fixed: the deposit's), or **Towards the
   bill** (any amount, prefilled with what is left to pay, also before the

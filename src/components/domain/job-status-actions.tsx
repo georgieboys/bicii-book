@@ -19,7 +19,6 @@ import {
   type PartRequestStatus,
 } from "@/lib/indent";
 import { reopenUnitNote } from "@/lib/inventory";
-import { collectedNotes, type PaidSummary } from "@/lib/payments";
 import { REASON_MAX_LENGTH } from "@/lib/reasons";
 import {
   STATUS_LABELS,
@@ -68,7 +67,8 @@ function cancelRefusal<T>(result: ActionResult<T>): ActionResult<T> {
  * the customer, focus on Back, whose confirm button is armed after the same
  * guard. Cancelling and reopening need a reason (ReasonConfirm). Both ways
  * to Collected (the button and Change status) say what was paid, online
- * or at the counter, and what Stripe is still confirming (D154, D161).
+ * or at the counter, what is left to take and what Stripe is still
+ * confirming (D154, D161).
  *
  * D149b, D149c(1): a move into completed, ready for collection, collected
  * or cancelled while an indent item is approved or ordered opens the settle
@@ -85,7 +85,7 @@ export function JobStatusActions({
   customerLabel,
   status,
   heldUnits = [],
-  paid = null,
+  collectedNotes: notes = [],
   settle = null,
   badges,
   children,
@@ -95,11 +95,11 @@ export function JobStatusActions({
   customerLabel: string;
   status: WorkOrderStatus;
   /**
-   * D154, D161: money the customer already paid, online or at the counter
-   * (paidSummary), which the Collected confirmation says, so staff take
-   * only what is left and never money Stripe is still confirming.
+   * D154, D161: what the Collected confirmation says about money
+   * (collectedNotes()), so staff take only what is left and never money
+   * Stripe is still confirming.
    */
-  paid?: PaidSummary | null;
+  collectedNotes?: readonly string[];
   /**
    * U- numbers of the unique units on the job's live part lines: a reopen
    * puts them back on hold for the job (D25), which the reopen says.
@@ -129,7 +129,6 @@ export function JobStatusActions({
   const primary = primaryActions(status);
   const transitions = allowedTransitions(status);
   const items = settle?.items ?? [];
-  const notes = collectedNotes(paid);
 
   /** Open the checklist for a move to `to`, keeping its note. */
   const startSettling = (to: ClosingStatus, note?: string) => {
@@ -303,9 +302,9 @@ export function JobStatusActions({
 
 /**
  * "Collected" is final (D15: no reopen, the job locks): a second step that
- * names the job and who collects it and what the customer already paid
- * online (D154), focus on Back, and a confirm button that ignores presses
- * for CONFIRM_GUARD_MS. Approved indent items are never left by then: the
+ * names the job, who collects it, what was paid and what to take (D154,
+ * D161), focus on Back, and a confirm button that ignores presses for
+ * CONFIRM_GUARD_MS. Approved indent items are never left by then: the
  * settle checklist comes first (D149b).
  */
 function CollectedConfirm({
@@ -318,7 +317,7 @@ function CollectedConfirm({
 }: {
   jobNumber: string;
   customerLabel: string;
-  /** collectedNotes(): what was paid, online or at the counter, if anything. */
+  /** collectedNotes(): what was paid and what to take. */
   notes: readonly string[];
   pending: boolean;
   onBack: () => void;
@@ -381,7 +380,7 @@ function ChangeStatusSheet({
   jobNumber: string;
   status: WorkOrderStatus;
   heldUnits: readonly string[];
-  /** The Collected confirmation's sentences (collectedNotes), shown when Collected is picked. */
+  /** The Collected confirmation's sentences, shown when Collected is picked. */
   collectedNotes: readonly string[];
   /** D149b: approved and ordered indent items; a move out of the open statuses settles them first. */
   settleItems: readonly { status: PartRequestStatus }[];

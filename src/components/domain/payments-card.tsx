@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState, useTransition, type ReactNode } from "react";
 
 import {
   checkWithStripeAction,
@@ -105,7 +105,7 @@ export function PaymentsCard({
   emailEnabled?: boolean;
 }) {
   const { deposits, issues, totals, counterPayments, link } = payments;
-  const [sheet, setSheet] = useState<null | "link" | "counter">(null);
+  const [sending, setSending] = useState(false);
   const [sent, setSent] = useState<BalanceLinkSent | null>(null);
   // Earlier attempts that never completed collapse into one line.
   const attempts = payments.payments.filter((p) => p.status !== "failed" && p.status !== "expired");
@@ -134,19 +134,18 @@ export function PaymentsCard({
         sendable || recordable ? (
           <>
             {sendable ? (
-              <Button variant="outline" size="sm" onClick={() => setSheet("link")}>
+              <Button variant="outline" size="sm" onClick={() => setSending(true)}>
                 Send payment link
               </Button>
             ) : null}
             {recordable ? (
-              <Button
-                variant="outline"
-                size="sm"
+              <RecordPaymentButton
+                job={job}
+                payments={payments}
                 icon={<PlusIcon className="size-4" />}
-                onClick={() => setSheet("counter")}
               >
                 Record counter payment
-              </Button>
+              </RecordPaymentButton>
             ) : null}
           </>
         ) : null
@@ -318,7 +317,7 @@ export function PaymentsCard({
         </p>
       </div>
 
-      {sheet === "link" && totals.balanceDue ? (
+      {sending && totals.balanceDue ? (
         <SendBalanceLinkSheet
           workOrderId={job.id}
           stillToPay={totals.balanceDue}
@@ -328,10 +327,10 @@ export function PaymentsCard({
           emailTo={emailEnabled ? customer.email : null}
           replaces={link ? { sentAt: link.sentAt, expiresAt: link.expiresAt } : null}
           onSent={(result) => {
-            setSheet(null);
+            setSending(false);
             setSent(result);
           }}
-          onClose={() => setSheet(null)}
+          onClose={() => setSending(false)}
         />
       ) : null}
       {sent ? (
@@ -348,7 +347,38 @@ export function PaymentsCard({
           onClose={() => setSent(null)}
         />
       ) : null}
-      {sheet === "counter" ? (
+    </Card>
+  );
+}
+
+/**
+ * Opens the counter payment sheet with the job's deposits and what is left
+ * to pay: in the card's header, and beside the amount to pay (ToPayRow).
+ * There a payment that settles the bill hides the button; the sheet stays
+ * until it is closed, since it may have news of an online payment.
+ */
+export function RecordPaymentButton({
+  job,
+  payments: { deposits, counterPayments, totals },
+  hidden = false,
+  icon,
+  children,
+}: {
+  job: PaymentsCardJob;
+  payments: JobPayments;
+  hidden?: boolean;
+  icon?: ReactNode;
+  children: ReactNode;
+}) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      {hidden ? null : (
+        <Button variant="outline" size="sm" icon={icon} onClick={() => setOpen(true)}>
+          {children}
+        </Button>
+      )}
+      {open ? (
         <CounterPaymentSheet
           workOrderId={job.id}
           jobNumber={job.jobNumber}
@@ -359,11 +389,11 @@ export function PaymentsCard({
           counterPayments={counterPayments}
           balanceDue={totals.balanceDue}
           jobTotal={totals.jobTotal}
-          currency={currency}
-          onClose={() => setSheet(null)}
+          currency={totals.currency}
+          onClose={() => setOpen(false)}
         />
       ) : null}
-    </Card>
+    </>
   );
 }
 

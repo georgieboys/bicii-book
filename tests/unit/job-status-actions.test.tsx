@@ -21,6 +21,7 @@ import { ToastProvider } from "@/components/ui/toast";
 import { CONFIRM_GUARD_MS } from "@/components/ui/use-armed";
 import type { PartRequest } from "@/lib/domain/indent";
 import type { Line } from "@/lib/domain/lines";
+import { collectedNotes } from "@/lib/payments";
 import type { WorkOrderStatus } from "@/lib/workshop";
 
 beforeEach(() => {
@@ -95,6 +96,17 @@ const withItems = (status: WorkOrderStatus, settle: SettleContext) => (
   </ToastProvider>
 );
 
+const TOTALS = {
+  currency: "SGD",
+  netPaid: "60.00",
+  netPaidOnline: "60.00",
+  paidAtCounter: "0.00",
+  processingOnline: "0.00",
+  balanceDue: "85.00",
+  paidAhead: "0.00",
+};
+const UNPAID = { ...TOTALS, netPaid: "0.00", netPaidOnline: "0.00", balanceDue: "145.00" };
+
 const ui = (status: WorkOrderStatus) => (
   <ToastProvider>
     <JobStatusActions
@@ -106,15 +118,15 @@ const ui = (status: WorkOrderStatus) => (
   </ToastProvider>
 );
 
-/** A job ready for collection whose customer already paid something (paidSummary). */
-const withPaid = (paid: Parameters<typeof JobStatusActions>[0]["paid"]) => (
+/** A job ready for collection and its money, as work_order_payment_totals has it. */
+const withTotals = (totals: Parameters<typeof collectedNotes>[0]) => (
   <ToastProvider>
     <JobStatusActions
       workOrderId="00000000-0000-4000-8000-000000000001"
       jobNumber="J-000123"
       customerLabel="Priya Raman"
       status="ready_for_collection"
-      paid={paid}
+      collectedNotes={collectedNotes(totals)}
     />
   </ToastProvider>
 );
@@ -155,17 +167,7 @@ describe("JobStatusActions", () => {
   });
 
   it("says what the customer already paid, so staff take only what is left (D154, D161)", async () => {
-    const summary = {
-      paid: "$60.00",
-      source: "online" as const,
-      online: null,
-      counter: null,
-      stillToPay: "$85.00",
-      paidAhead: null,
-      moreThanBill: null,
-      processing: null,
-    };
-    const { unmount } = render(withPaid(summary));
+    const { unmount } = render(withTotals(TOTALS));
     const collected = screen.getByRole("button", { name: "Collected…" });
     await waitFor(() => expect(collected).toBeEnabled());
     fireEvent.click(collected);
@@ -174,7 +176,13 @@ describe("JobStatusActions", () => {
     unmount();
 
     const second = render(
-      withPaid({ ...summary, paid: "$120.00", stillToPay: "$0.00", paidAhead: "$35.00" }),
+      withTotals({
+        ...TOTALS,
+        netPaid: "120.00",
+        netPaidOnline: "120.00",
+        balanceDue: "0.00",
+        paidAhead: "35.00",
+      }),
     );
     const again = screen.getByRole("button", { name: "Collected…" });
     await waitFor(() => expect(again).toBeEnabled());
@@ -186,12 +194,13 @@ describe("JobStatusActions", () => {
 
     // A job paid only at the counter, with a payment Stripe is still confirming.
     render(
-      withPaid({
-        ...summary,
-        paid: "$45.00",
-        source: "counter",
-        stillToPay: "$100.00",
-        processing: "$100.00",
+      withTotals({
+        ...TOTALS,
+        netPaid: "45.00",
+        netPaidOnline: "0.00",
+        paidAtCounter: "45.00",
+        balanceDue: "100.00",
+        processingOnline: "100.00",
       }),
     );
     const third = screen.getByRole("button", { name: "Collected…" });
@@ -207,18 +216,7 @@ describe("JobStatusActions", () => {
   });
 
   it("names no amount to take when the only money is still being confirmed by Stripe", async () => {
-    render(
-      withPaid({
-        paid: null,
-        source: "online",
-        online: null,
-        counter: null,
-        stillToPay: "$200.00",
-        paidAhead: null,
-        moreThanBill: null,
-        processing: "$150.00",
-      }),
-    );
+    render(withTotals({ ...UNPAID, balanceDue: "200.00", processingOnline: "150.00" }));
     const collected = screen.getByRole("button", { name: "Collected…" });
     await waitFor(() => expect(collected).toBeEnabled());
     fireEvent.click(collected);
@@ -231,16 +229,11 @@ describe("JobStatusActions", () => {
 
   it("says take nothing on a job paid in full, never 'Take only $0.00.'", async () => {
     render(
-      withPaid({
-        paid: "$135.00",
-        source: "online",
-        online: null,
-        counter: null,
-        stillToPay: "$0.00",
-        paidAhead: null,
-        moreThanBill: null,
-        processing: null,
-        nothingLeft: true,
+      withTotals({
+        ...TOTALS,
+        netPaid: "135.00",
+        netPaidOnline: "135.00",
+        balanceDue: "0.00",
       }),
     );
     const collected = screen.getByRole("button", { name: "Collected…" });
@@ -253,12 +246,25 @@ describe("JobStatusActions", () => {
     expect(group).not.toHaveTextContent("Take only");
   });
 
-  it("says nothing about online payments when there are none", async () => {
-    render(ui("ready_for_collection"));
+  it("says that nothing is recorded as paid and what to take, on both ways to Collected", async () => {
+    const note = "Nothing is recorded as paid. Take $145.00.";
+    render(withTotals(UNPAID));
+    fireEvent.click(screen.getByRole("button", { name: "Change status" }));
+    const sheet = screen.getByRole("dialog", { name: "Change status" });
+    expect(sheet).not.toHaveTextContent(note);
+    fireEvent.click(within(sheet).getByRole("radio", { name: "Collected" }));
+    expect(sheet).toHaveTextContent(note);
+    fireEvent.click(within(sheet).getAllByRole("button", { name: "Close" })[0]);
+
     const collected = screen.getByRole("button", { name: "Collected…" });
     await waitFor(() => expect(collected).toBeEnabled());
     fireEvent.click(collected);
+    expect(screen.getByRole("group")).toHaveTextContent(note);
     expect(screen.getByRole("group")).not.toHaveTextContent("paid online");
+    // Words only: Mark collected waits for nothing but its guard.
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Mark collected" })).toBeEnabled(),
+    );
   });
 
   it("Back leaves the job as it is", async () => {

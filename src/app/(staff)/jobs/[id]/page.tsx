@@ -17,6 +17,7 @@ import { ManualLineButton } from "@/components/domain/manual-line-sheet";
 import { PhotoGrid } from "@/components/domain/photo-grid";
 import { ShortId } from "@/components/domain/short-id";
 import { TellCustomerButton } from "@/components/domain/tell-customer";
+import { ToPayRow } from "@/components/domain/to-pay-row";
 import { TotalsSummary } from "@/components/domain/totals-summary";
 import { TabTitle } from "@/components/shell/tab-title";
 import { Badge } from "@/components/ui/badge";
@@ -40,7 +41,7 @@ import { formatDateTime, shopDaysBetween } from "@/lib/dates";
 import { getJobPage } from "@/lib/domain/job-page";
 import { TIMELINE_ALL_ROWS, type WorkOrderDetail } from "@/lib/domain/workshop";
 import { fittedIndentLines, isUnfitted, unfittedMemo } from "@/lib/indent";
-import { canSendLink, paidSummary, showsPaymentsCard } from "@/lib/payments";
+import { canSendLink, collectedNotes, paidSummary, showsPaymentsCard } from "@/lib/payments";
 import { telHref } from "@/lib/people";
 import { canTellCustomer, readyMessage } from "@/lib/ready-message";
 import { createClient } from "@/lib/supabase/server";
@@ -165,6 +166,13 @@ export default async function JobPage({ params, searchParams }: PageProps<"/jobs
   // shown by the total and on Collected, with what Stripe is confirming.
   const paid = paidSummary(payments?.totals ?? null);
   const canRecordCounter = canRecordCounterPayment(staff);
+  const paymentsJob = {
+    id: job.id,
+    jobNumber: job.jobNumber,
+    status: job.status,
+    open,
+    checkedInAt: job.stamps.checkedInAt,
+  };
   const showPayments =
     payments !== null &&
     showsPaymentsCard({
@@ -221,7 +229,7 @@ export default async function JobPage({ params, searchParams }: PageProps<"/jobs
         customerLabel={job.customer.label}
         status={job.status}
         heldUnits={heldUnits}
-        paid={paid}
+        collectedNotes={collectedNotes(payments?.totals ?? null)}
         settle={settle}
         badges={
           <>
@@ -281,9 +289,13 @@ export default async function JobPage({ params, searchParams }: PageProps<"/jobs
       </JobStatusActions>
 
       {canTellCustomer(job.status) ? (
-        // The bike is ready: the counter tells the customer in place, with
-        // what is left to pay (balance_due) and where to collect it.
-        <div className="flex flex-wrap items-center gap-2 pb-2">
+        // The bike is ready: what the counter takes first, then telling the
+        // customer in place, with what is left to pay (balance_due) and
+        // where to collect it.
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 pb-2">
+          {payments ? (
+            <ToPayRow job={paymentsJob} payments={payments} canRecord={canRecordCounter} />
+          ) : null}
           <TellCustomerButton
             workOrderId={job.id}
             jobNumber={job.jobNumber}
@@ -516,13 +528,7 @@ export default async function JobPage({ params, searchParams }: PageProps<"/jobs
           {payments && showPayments ? (
             <PaymentsCard
               id="customer-payments"
-              job={{
-                id: job.id,
-                jobNumber: job.jobNumber,
-                status: job.status,
-                open,
-                checkedInAt: job.stamps.checkedInAt,
-              }}
+              job={paymentsJob}
               payments={payments}
               canCheck={stripeOn}
               canOpenStripe={canRecordRefund(staff)}

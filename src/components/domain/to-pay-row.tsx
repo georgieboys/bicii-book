@@ -1,0 +1,69 @@
+import type { JobPayments } from "@/lib/domain/payments";
+import { formatMoney } from "@/lib/money";
+import { collectedNotes, paidHow, paidSummary } from "@/lib/payments";
+
+import { RecordPaymentButton, type PaymentsCardJob } from "./payments-card";
+
+/**
+ * What is left to pay on a completed or ready-for-collection job, where the
+ * counter looks first: the amount, what was paid already, and Record payment
+ * with that amount filled in. The button is outlined and nothing waits for
+ * it: money taken as the bike leaves need not be recorded (D161e). A bill
+ * that is paid says so instead. While Stripe is still confirming a payment
+ * it says what the Collected confirmation says, and leads to the card that
+ * has Check with Stripe. A fragment: the page puts Tell the customer in the
+ * same row. Every figure is Postgres's.
+ */
+export function ToPayRow({
+  job,
+  payments,
+  canRecord,
+}: {
+  job: PaymentsCardJob;
+  payments: JobPayments;
+  canRecord: boolean;
+}) {
+  const { totals } = payments;
+  // Outside SGD there is no balance to show.
+  if (totals.balanceDue === null) return null;
+  const paid = paidSummary(totals);
+  const confirming = Boolean(paid?.processing);
+  const owed = Number(totals.balanceDue) > 0;
+  const money = (amount: string) => formatMoney(amount, totals.currency);
+
+  return (
+    <>
+      {confirming ? (
+        <a
+          href="#customer-payments"
+          className="tap-area grow basis-48 text-sm font-semibold text-waiting-deep underline underline-offset-4"
+        >
+          {collectedNotes(totals).join(" ")}
+        </a>
+      ) : (
+        <p className="flex grow basis-24 flex-col">
+          {owed || Number(totals.jobTotal) === 0 ? (
+            <>
+              <span className="text-sm text-dust-700">To pay</span>
+              <span className="text-2xl font-bold tabular-nums">{money(totals.balanceDue)}</span>
+            </>
+          ) : (
+            <span className="font-semibold text-done-deep">
+              Paid in full, {money(totals.jobTotal)}
+            </span>
+          )}
+          {paid ? (
+            <span className="text-sm">
+              {paid.paid} paid {paidHow(paid)}
+            </span>
+          ) : null}
+        </p>
+      )}
+      {canRecord ? (
+        <RecordPaymentButton job={job} payments={payments} hidden={confirming || !owed}>
+          Record payment
+        </RecordPaymentButton>
+      ) : null}
+    </>
+  );
+}

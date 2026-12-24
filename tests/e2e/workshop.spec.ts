@@ -183,6 +183,13 @@ test("journey 1: a walk-in bike is checked in with photos, priced, completed and
   await expect(section(page, "Intake photos")).toHaveCount(0);
   await page.getByRole("button", { name: "Complete" }).click();
   await expect(toast(page, `${jobNumber}: Completed`)).toBeVisible();
+  // What the counter takes comes first, and can be recorded there.
+  await expect(page.getByText("To pay", { exact: true }).locator("..")).toContainText("$279.00");
+  await page.getByRole("button", { name: "Record payment", exact: true }).click();
+  const payment = page.getByRole("dialog", { name: "Record counter payment" });
+  await expect(payment.getByRole("textbox", { name: /^Amount/ })).toHaveValue("279.00");
+  await payment.getByRole("button", { name: "Cancel" }).click();
+  await expect(payment).toHaveCount(0);
   // D269: a completed job still takes lines; the sheet says what happens.
   await page.getByRole("button", { name: "Add service" }).click();
   const lateSheet = page.getByRole("dialog", { name: "Add service" });
@@ -196,6 +203,7 @@ test("journey 1: a walk-in bike is checked in with photos, priced, completed and
   // Collected is final, so it is a second step naming the job, focus on Back.
   await page.getByRole("button", { name: "Collected…" }).click();
   const collect = page.getByRole("group", { name: new RegExp(`^Mark ${jobNumber} collected by`) });
+  await expect(collect).toContainText("Nothing is recorded as paid. Take $279.00.");
   await expect(collect.getByRole("button", { name: "Back" })).toBeFocused();
   await collect.getByRole("button", { name: "Mark collected" }).click();
   await expect(toast(page, `${jobNumber}: Collected`)).toBeVisible();

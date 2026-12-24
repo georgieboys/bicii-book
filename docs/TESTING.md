@@ -1129,8 +1129,13 @@ own, says "Cancel the job's approved and ordered items before cancelling
 it." and never "Fit or cancel"; one refused for a line
 (`work_order_has_lines`) opens the checklist with that line; the Change
 status note reaches the move after the checklist (Complete job) and after
-the Collected confirmation, and Back drops it. The Collected confirmation's sentence is the paid-online one
-only (`collectedNotes` in `payments.test.ts`). `tests/unit/indent-sheets.test.tsx`
+the Collected confirmation, and Back drops it. The Collected
+confirmation and Change status say the money's sentences (`collectedNotes`
+in `payments.test.ts`), with nothing paid "Nothing is recorded as paid.
+Take $145.00.". `tests/unit/to-pay-row.test.tsx`: the amount to pay with
+what was paid and how, **Record payment** with it filled in, a paid bill
+without the button (the sheet stays while it has news of an online
+payment), no amount while Stripe confirms one. `tests/unit/indent-sheets.test.tsx`
 (the Fit sheet): **Bought outside BICII** only for `canBuyOutside`, the
 cost prefilled from the expected cost with its hint and the total; never
 for an ordered part, a service or without the permission; **Record and
@@ -1435,8 +1440,9 @@ names, the live link without its hash, counter issues),
 `payments.test.ts` (`paidSummary`, the renamed `paidOnlineSummary`, for
 counter-only, mixed and processing jobs, and `nothingLeft` only when
 balance_due is 0 with nothing paid ahead; `collectedNotes`, with "Nothing
-is left to pay; take nothing." and no "Take only" while Stripe is
-confirming a payment, also when nothing else is paid);
+is left to pay; take nothing.", what is due when nothing is recorded, and
+no "Take only" while Stripe is confirming a payment, also when nothing
+else is paid);
 `heldOverSentence` by source), `payments-card.test.tsx` (the render rule,
 header actions, totals, the link line, "Part of the balance", issue keys,
 both voids and Keep payment), `job-status-actions.test.tsx`,
@@ -2027,7 +2033,8 @@ costing $2.00 (after Phase 4's part line) gives $284.00 and $83.46; voiding
 it with the ready reason "Not needed" (two steps, 400 ms guard) brings $279.00 back and the voided line shows its
 reason; Start work (no Intake photos card after it, even with
 `?intake=photos` in the address) → Complete (Add service now disabled with the lock
-explanation) → Ready for collection → Collected, with Completed and
+explanation; To pay $279.00, which Record payment fills in) → Ready for
+collection → Collected, which says to take it, with Completed and
 Collected as separate dated rows; the timeline lists check-in, both
 assignments, the photo, the four lines, the part's stock use, the void and its reason, work
 started, completed, ready for collection and collected. Collected is the

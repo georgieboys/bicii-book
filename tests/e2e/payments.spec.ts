@@ -857,6 +857,8 @@ test("a payment link: sent on a completed job, the bill without serials, paid th
   await expect(totals).toContainText(/Still to pay\s*\$0\.00/);
   await expect(payments.getByRole("button", { name: "Send payment link" })).toHaveCount(0);
   await expect(section(page, "Lines").getByRole("link", { name: "Paid $135.00" })).toBeVisible();
+  await expect(page.getByText("Paid in full, $135.00", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Record payment", exact: true })).toHaveCount(0);
   await expect(timeline).toContainText("Balance of $135.00 paid online");
 
   // 9. Collected says what was paid and takes nothing; it stops the link.

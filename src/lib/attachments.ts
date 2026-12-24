@@ -59,8 +59,9 @@ export function attachmentPath(
 
 /**
  * How long a signed URL for an internal photo lasts. Short on purpose: a
- * copied link stops working within minutes. Pages mint fresh ones on every
- * render, and a thumbnail whose link expired asks for a refresh.
+ * copied link stops working within minutes. A page gets one with at least
+ * half of that left (lib/domain/attachments.ts), and a thumbnail whose link
+ * expired asks for a refresh.
  */
 export const SIGNED_URL_TTL_SECONDS = 300;
 

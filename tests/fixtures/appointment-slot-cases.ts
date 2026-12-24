@@ -381,11 +381,27 @@ export const slotCases: SlotCase[] = [
   },
   {
     ...BASE,
+    name: "staff lose a slot the instant it ends",
+    day: DAY,
+    asOf: at("12:00"),
+    forStaff: true,
+    expected: slots("12:00", "17:30"),
+  },
+  {
+    ...BASE,
     name: "the public with 120 minutes' notice lose the slots starting too soon",
     day: DAY,
     asOf: at("10:05"),
     forStaff: false,
     expected: slots("12:30", "17:30"),
+  },
+  {
+    ...BASE,
+    name: "a slot starting exactly the notice ahead is open to the public",
+    day: DAY,
+    asOf: at("10:00"),
+    forStaff: false,
+    expected: slots("12:00", "17:30"),
   },
   {
     ...BASE,

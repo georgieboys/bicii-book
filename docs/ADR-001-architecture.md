@@ -194,12 +194,15 @@ Image delivery (revised in M1.2): Storage photos render as plain lazy
 `<img>` tags with width and height (`Picture`; at first `next/image`
 `unoptimized`, which writes the same tag with more script), with no
 `images.remotePatterns`. Internal photos are signed URLs that live five
-minutes and change on every render; passing them through the image
-optimizer would cache private photos on the server under ever-new keys, and
-the devstack's loopback Storage host would need
-`images.dangerouslyAllowLocalIP`. See DESIGN.md "Photos and images". If
-thumbnails become a bandwidth problem, Supabase Storage image
-transformations (a paid hosted feature) are the place to add sizes.
+minutes (since 2026-12-24 each server instance uses one again for half
+of that, `signedUrls` in `src/lib/domain/attachments.ts`; before, every
+render signed new ones and the browser loaded every picture again);
+passing them through the image optimizer would cache private photos on
+the server under ever-new keys, and the devstack's loopback Storage host
+would need `images.dangerouslyAllowLocalIP`. See DESIGN.md "Photos and
+images". If thumbnails become a bandwidth problem, Supabase Storage
+image transformations (a paid hosted feature) are the place to add
+sizes.
 
 Webhook and cron routes (revised in Phase 10 step 3): the two Route
 Handlers that act without a session, `api/shopify/webhooks` (POST,

@@ -45,11 +45,14 @@ const CONFIRM_GUARD_MS = 400;
 export function PhotoViewer({
   photo,
   index,
+  attempt,
   onClose,
   onBroken,
 }: {
   photo: Photo;
   index: number;
+  /** Grows when a picture failed and is to be asked for again. */
+  attempt: number;
   onClose: () => void;
   onBroken: () => void;
 }) {
@@ -72,6 +75,7 @@ export function PhotoViewer({
               className="block overflow-hidden rounded-xl bg-ink"
             >
               <Picture
+                key={attempt}
                 src={photo.url}
                 alt={photo.caption ?? `Photo ${index + 1}`}
                 width={photo.width ?? 1200}

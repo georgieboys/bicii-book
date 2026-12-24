@@ -1541,6 +1541,11 @@ not fail one that is only slow. That a page's buttons can be pressed while
 a message shows is E2E's: New job's Next in `consignment.spec.ts`,
 `indent.spec.ts` and `payments.spec.ts` follows a "saved" message.
 
+The pages of a product and a unit (2026-12-24). `inventory.test.ts`:
+`stockPlaces`, where a product is and how many, only for places that have
+any. `money.test.ts`: `priceRange`, one price once and different ones from
+the lowest to the highest.
+
 What a phone downloads (2026-12-24). `client-imports.test.ts` follows the
 imports of every `"use client"` file, and of what those files load later
 with `import()`, and fails, printing the chain, when a heavy module (zod,
@@ -2090,6 +2095,12 @@ the product keeps it (Edit details selects "<name> (archived)") and New
 product no longer offers it. No database test is new: the categories
 table, its per-kind unique name and its RLS are Phase 3's and Phase 4's
 (`workshop-catalog.test.ts`, `inventory-catalog.test.ts`).
+
+The pages of a product and a unit (2026-12-24, phone and iPad; in the
+tests above and below). `inventory.spec.ts`: the counted product's header
+reads "$12.00 Out of stock", then "$12.00 10 at Shop floor", in view
+without scrolling; the unique item's "$900.00 1 available at Shop floor",
+and on its unit's page, once it is on a job, "$900.00 At Shop floor".
 
 Phase 4 Step 4 (`inventory-publish.spec.ts` and `scan.spec.ts`, phone and
 iPad). Publication: the admin creates a tagged counted product with stock

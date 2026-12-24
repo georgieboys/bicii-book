@@ -48,11 +48,13 @@ import {
   publicationLabel,
   publicationTone,
   signedQuantity,
+  stockLabel,
+  stockPlaces,
   unitStatusLabel,
   unitStatusTone,
 } from "@/lib/inventory";
 import { describeProductEvent } from "@/lib/inventory-history";
-import { formatMoney } from "@/lib/money";
+import { formatMoney, priceRange } from "@/lib/money";
 import { parsePrintParams } from "@/lib/printing/print-sheet";
 import { offlineReason, publishBlockedReason, relativeAgo } from "@/lib/shopify";
 import { createClient } from "@/lib/supabase/server";
@@ -65,19 +67,20 @@ export const metadata: Metadata = { title: "Product" };
 const plain = (n: number) => signedQuantity(n).replace(/^\+/, "");
 
 /**
- * One product (SPEC §11, §12, §21): its P- number large, name, SKU, brand,
- * category and publication; stock by location with the total (a low-stock
- * note at or below the reorder point, "recount needed" for a location
- * below zero, D23); for a unique product its units; the selling price
- * (public.selling_prices) and, only for view_costs holders, cost (a
- * consigned product: the amount owed on its next consignment, D44), expected
- * yield and Cult Commons (the DTO has none otherwise); photos (internal or
- * public, never customer); recent movements; history; archive. Adjust
- * stock needs adjust_stock, Transfer, Edit details, Add unit and Archive
- * need manage_inventory. The publication card (D26) shows the status, the
- * manual moves (manage_inventory), what publishing needs, the QR URL and
- * what the public sees; "Split off as unique item" (D28) needs both
- * adjust_stock and manage_inventory and is offered on counted products.
+ * One product (SPEC §11, §12, §21): its P- number large, name, price and
+ * where it is, SKU, brand, category and publication; stock by location with
+ * the total (a low-stock note at or below the reorder point, "recount
+ * needed" for a location below zero, D23); for a unique product its units;
+ * the selling price (public.selling_prices) and, only for view_costs
+ * holders, cost (a consigned product: the amount owed on its next
+ * consignment, D44), expected yield and Cult Commons (the DTO has none
+ * otherwise); photos (internal or public, never customer); recent
+ * movements; history; archive. Adjust stock needs adjust_stock, Transfer,
+ * Edit details, Add unit and Archive need manage_inventory. The
+ * publication card (D26) shows the status, the manual moves
+ * (manage_inventory), what publishing needs, the QR URL and what the public
+ * sees; "Split off as unique item" (D28) needs both adjust_stock and
+ * manage_inventory and is offered on counted products.
  * Phase 6: Sell (any staff, D48) on an active counted product with stock,
  * shop-owned or consigned (its oldest consignment with stock first, D45).
  * Phase 8: Print label (any staff) in the header of a counted product and
@@ -157,6 +160,23 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
   const meta = product.sku ? [product.sku, ...others] : others;
   const money = (v: string | null | undefined) =>
     v === null || v === undefined ? "Not set" : formatMoney(v, product.currency);
+  // What a customer asks first: what it costs and where it is. A unique
+  // product's units may each have a price of their own.
+  const available = product.units.filter((u) => u.status === "available" && !u.archived);
+  const priced = available.length > 0 ? available : product.units;
+  const price = priceRange(
+    priced.length > 0 ? priced.map((u) => u.salePrice) : [product.salePrice],
+    product.currency,
+  );
+  const places = counted
+    ? stockPlaces(product.stock)
+    : stockPlaces(
+        product.stock.map((s) => ({
+          name: s.name,
+          onHand: available.filter((u) => u.location.id === s.locationId).length,
+        })),
+        { unique: true },
+      );
 
   return (
     <>
@@ -231,6 +251,12 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
           ) : null
         }
       >
+        <p className="flex flex-wrap items-baseline gap-x-2.5">
+          <span className="text-xl font-bold tabular-nums">{price ?? "No price yet"}</span>{" "}
+          <span className={places ? "font-medium" : "font-medium text-danger-deep"}>
+            {places ?? (counted ? stockLabel(product.onHand) : "None available")}
+          </span>
+        </p>
         {meta.length > 0 ? (
           <p className="text-dust-700">
             {product.sku ? <span className="font-mono">{product.sku}</span> : null}

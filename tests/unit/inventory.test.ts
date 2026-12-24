@@ -23,6 +23,7 @@ import {
   publicationTone,
   signedQuantity,
   stockLabel,
+  stockPlaces,
   stockTone,
   unitStatusLabel,
   unitStatusTone,
@@ -117,6 +118,19 @@ describe("stock display (Phase 4 screens)", () => {
     expect(signedQuantity(3)).toBe("+3");
     expect(signedQuantity(-2)).toBe("\u22122");
     expect(signedQuantity(0)).toBe("0");
+  });
+
+  it("says where a product is and how many, only for places that have any", () => {
+    const floor = { name: "Shop floor", onHand: 1200 };
+    const store = { name: "Workshop store", onHand: 4 };
+    expect(stockPlaces([floor, { name: "Off-site", onHand: 0 }])).toBe("1,200 at Shop floor");
+    expect(stockPlaces([floor, store])).toBe("1,200 at Shop floor, 4 at Workshop store");
+    expect(stockPlaces([{ ...floor, onHand: -2 }, store])).toBe("4 at Workshop store");
+    expect(stockPlaces([{ ...floor, onHand: 1 }, store], { unique: true })).toBe(
+      "1 available at Shop floor, 4 at Workshop store",
+    );
+    expect(stockPlaces([{ ...floor, onHand: -2 }])).toBeNull();
+    expect(stockPlaces([])).toBeNull();
   });
 
   it("names and colours unit statuses like staff_search does", () => {

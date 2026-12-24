@@ -208,6 +208,22 @@ export function stockLabel(onHand: number): string {
   return `${count(onHand)} in stock`;
 }
 
+/**
+ * Where a product is and how many, for the first lines of its page: "26 at
+ * Shop floor, 4 at Workshop store", or for a unique product "1 available at
+ * Shop floor". Null when no place has any.
+ */
+export function stockPlaces(
+  places: readonly { name: string; onHand: number }[],
+  { unique = false }: { unique?: boolean } = {},
+): string | null {
+  const held = places.filter((p) => p.onHand > 0);
+  if (held.length === 0) return null;
+  return held
+    .map((p, i) => `${count(p.onHand)}${unique && i === 0 ? " available" : ""} at ${p.name}`)
+    .join(", ");
+}
+
 /** "+3", "−2" or "0": a ledger delta with a real minus sign. */
 export function signedQuantity(delta: number): string {
   if (delta > 0) return `+${count(delta)}`;

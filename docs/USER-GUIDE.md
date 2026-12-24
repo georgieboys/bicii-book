@@ -1030,6 +1030,11 @@ while an approved or ordered item is neither fitted nor cancelled:
 - To find one, type its P- number, SKU, or a word of its name or brand. A
   search shows the best matches on one page; add more of the name to
   narrow it.
+- The product's page starts with what a customer asks first: the price, and
+  where it is ("26 at Shop floor, 4 at Workshop store", or "Out of stock" in
+  red). For a unique product it counts the units you can sell ("1 available
+  at Shop floor") and shows the lowest and the highest price where they
+  differ. A unit's page says its price and "At Shop floor".
 
 ### Add a product you already stock
 

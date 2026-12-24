@@ -40,16 +40,17 @@ const OWNERSHIP_LABELS: Record<string, string> = {
 
 /**
  * One unique unit (SPEC §11, §21): its U- number large, the product, its
- * status, location, condition (public once published), serial and
- * ownership; the bike it is (B- link) and the job it is on (J- link: "On
- * job J-…" while held, "Sold on job J-…" once the job is completed, D25);
- * the selling price and, only for view_costs holders, cost, yield and Cult
- * Commons; photos (internal or public), movements and history. Edit
- * details and Transfer need manage_inventory (Transfer only while in
- * stock: available or reserved); Write off needs adjust_stock and is never
- * offered for a consigned unit (D50), which shows its Consignment card
- * instead (C- link, consignor, the agreed amount for money users, D48). Its QR URL
- * and what the public sees (read-only: publication is the product's).
+ * status, price and place (until it has left the shop), condition (public
+ * once published), serial and ownership; the bike it is (B- link) and the
+ * job it is on (J- link: "On job J-…" while held, "Sold on job J-…" once
+ * the job is completed, D25); the selling price and, only for view_costs
+ * holders, cost, yield and Cult Commons; photos (internal or public),
+ * movements and history. Edit details and Transfer need manage_inventory
+ * (Transfer only while in stock: available or reserved); Write off needs
+ * adjust_stock and is never offered for a consigned unit (D50), which shows
+ * its Consignment card instead (C- link, consignor, the agreed amount for
+ * money users, D48). Its QR URL and what the public sees (read-only:
+ * publication is the product's).
  * Phase 6: Sell (any staff, D48) while it is available and shop-owned or
  * consigned; "Sold on S-…" when a sale sold it, with Restock for
  * adjust_stock holders (a consigned unit also needs manage_consignments,
@@ -85,6 +86,8 @@ export default async function UnitPage({ params, searchParams }: PageProps<"/uni
     sale !== null && canAdjust && (!consigned || hasPermission(staff, "manage_consignments"));
 
   const inStock = unit.status === "available" || unit.status === "reserved";
+  // On a job it is still in the shop.
+  const inShop = inStock || unit.status === "held_for_customer";
   const archived = unit.archivedAt !== null;
   const locationName = (lid: string) => locations.locations.find((l) => l.id === lid)?.name ?? null;
   const money = (v: string | null | undefined) =>
@@ -163,6 +166,14 @@ export default async function UnitPage({ params, searchParams }: PageProps<"/uni
           </>
         }
       >
+        {inShop ? (
+          <p className="flex flex-wrap items-baseline gap-x-2.5">
+            <span className="text-xl font-bold tabular-nums">
+              {unit.salePrice === null ? "No price yet" : money(unit.salePrice)}
+            </span>{" "}
+            <span className="font-medium">At {unit.location.name}</span>
+          </p>
+        ) : null}
         <p className="flex flex-wrap items-center gap-2 text-dust-700">
           <ShortIdLink href={`/products/${unit.product.id}`} value={unit.product.shortId} />
           {unit.product.sku ? <span className="font-mono">{unit.product.sku}</span> : null}

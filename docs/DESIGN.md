@@ -110,8 +110,10 @@ came for starts as high on the screen as it can:
   them is a `link`.
 - **A record opens with `RecordHeader`**: its number and state, its name,
   what it belongs to, then what can be done with it, the main action first
-  and solid. A rare or final step (Archive, Change owner) has a card of its
-  own at the end of the page.
+  and solid. Under a product's or a unit's name stands what a customer asks
+  first: the price and where it is ("$12.00 26 at Shop floor"). A rare or
+  final step (Archive, Change owner) has a card of its own at the end of the
+  page.
 - **A search box says in itself what it finds** (`placeholder`); there is
   no line of help under it.
 - **Few controls before the list.** One row of segments (they share the
@@ -465,16 +467,25 @@ upload itself, below).
   `SortSelect`; rows with `StockBadge` and a publication pill when public
   or sold; New product for manage_inventory; Groups, Movements and
   Reconcile stock as links under the title), `/products/[id]` (large P- number,
-  publication pill, stock by location with the total, low-stock and
-  "recount needed" notes, units for unique products, prices, photos,
-  recent movements, history, archive), `/units/[id]` (large U- number,
-  status, location, condition, serial, ownership, the bike and "On job
+  publication pill, price and place, stock by location with the total,
+  low-stock and "recount needed" notes, units for unique products, prices,
+  photos, recent movements, history, archive), `/units/[id]` (large U- number,
+  status, price and place, condition, serial, ownership, the bike and "On job
   J-…" / "Sold on job J-…", prices, photos, movements, history, write
   off) and `/inventory/movements` (product chip, location segments, kind
   chips All / Jobs / Adjustments / Transfers, "Load more" by `?before=`).
   Each has a `loading.tsx`; an unknown id is not-found. The Inventory tab
   and rail item stay active on `/products` and `/units` (`also` in
   `nav.ts`).
+- **Price and place** is the first line under the name in both pages'
+  headers (`priceRange`, `stockPlaces`): "$12.00 26 at Shop floor, 4 at
+  Workshop store"; "Out of stock" or "−2 (recount needed)" in
+  `text-danger-deep` when no location has any; "No price yet". A unique
+  product counts its available units ("1 available at Shop floor", "None
+  available") and gives a range where their prices differ ("$900.00 to
+  $1,200.00"). A unit says "$6,800.00 At Shop floor" until it is sold,
+  written off or returned: its status pill says that, and its asking price
+  beside it would read as what it was sold for.
 - **Permissions shown as absence.** Adjust stock and Write off need
   adjust_stock; Transfer, Edit details, Add unit, New product and Archive
   need manage_inventory; anyone may add a part to a job. Buttons a staff

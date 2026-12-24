@@ -46,6 +46,9 @@ test("journey 3: a product is stocked, used on a job, returned to stock and used
   });
   const stock = section(page, "Stock");
   await expect(stock.getByText("Out of stock")).toBeVisible();
+  // Under the name, what a customer asks first: the price and where it is.
+  const header = page.locator("header").filter({ has: page.getByRole("heading", { level: 1 }) });
+  await expect(header).toContainText("$12.00 Out of stock");
 
   // 2. Opening stock: 10 at the Shop floor.
   await stock.getByRole("button", { name: "Adjust stock" }).click();
@@ -112,6 +115,8 @@ test("journey 3: a product is stocked, used on a job, returned to stock and used
   await expect(printed).toContainText("10 ×");
   await page.goto(product.url);
   await expect(section(page, "Stock").getByText("10 in stock")).toBeVisible();
+  await expect(header).toContainText("$12.00 10 at Shop floor");
+  await expect(header.getByText("10 at Shop floor")).toBeInViewport();
 
   // 3. A walk-in job; 1 × the product from Add part.
   const job = await createJobViaIntake(page, { tag });
@@ -218,6 +223,8 @@ test("a unique item goes on one job only, and is held for it", async ({ page }, 
   await expect(units.getByRole("listitem")).toHaveCount(1);
   await expect(units).toContainText("Available");
   const unitShortId = (await units.getByText(/^U-\d{6}$/).textContent())!.trim();
+  const header = page.locator("header").filter({ has: page.getByRole("heading", { level: 1 }) });
+  await expect(header).toContainText("$900.00 1 available at Shop floor");
 
   // Job A takes it.
   const jobA = await createJobViaIntake(page, { tag });
@@ -237,6 +244,7 @@ test("a unique item goes on one job only, and is held for it", async ({ page }, 
   await expect(page).toHaveURL(/\/units\/[0-9a-f-]{36}$/);
   await expect(page.getByRole("link", { name: `On job ${jobA.jobNumber}` })).toBeVisible();
   await expect(page.locator("header").getByText("On a job", { exact: true })).toBeVisible();
+  await expect(header).toContainText("$900.00 At Shop floor");
 
   // Job B's picker does not offer it.
   await createJobViaIntake(page, { tag });

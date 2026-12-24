@@ -699,8 +699,9 @@ review, on `feat/staff-roles` in the second worktree, database
   free to wrap, sized by `moneySizeClass` smaller for longer amounts and
   never below 1rem; ExceptionList renders two negative_stock rows for one
   product without a duplicate key, says "Showing the N most urgent of
-  M" only when capped, keeps the rows after `first` behind "Show N more"
-  and is one line on a quiet day; AdjustmentList puts significant ones
+  M" only when capped, keeps the rows after `first` behind "Show N more",
+  says what a consignor is owed with `detailed` only and is one line on a
+  quiet day; AdjustmentList puts significant ones
   first, lists `ADJUSTMENT_ROWS` and puts the rest behind "Show N more").
   E2E (`today.spec.ts`) also checks that every label and amount of the
   Money tiles stays inside its tile's padding (`tileOverflow`) at the

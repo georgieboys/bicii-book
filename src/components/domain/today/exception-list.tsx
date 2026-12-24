@@ -29,13 +29,13 @@ export type ExceptionRowAction = { href: string; label: string };
  * `first`, the rows after that many wait behind "Show N more" (no
  * JavaScript). Without any row it is one line.
  *
- * Phase 9 (/reports/exceptions) reuses it with optional props, and Today
- * renders exactly as before without them:
+ * Phase 9 (/reports/exceptions) reuses it with optional props:
  *   * `detailed`: the pill says how serious ("Critical" or "Needs
  *     attention") because the page's section heading names the kind; the
  *     row adds the record's title, the database's detail when it says more
- *     than the subject, and how long ago it started ("45 days", the date on
- *     hover and from md up);
+ *     than the subject, how long ago it started ("45 days", the date on
+ *     hover and from md up) and what a consignor is owed, which Today
+ *     leaves out: customers can read the top of it at the counter;
  *   * `action(row)`: a secondary link under the row;
  *   * `label`: the list's accessible name.
  */
@@ -67,7 +67,7 @@ export function ExceptionList({
   const keys = exceptionKeys(rows);
   const shown = exceptionsShownNote(rows.length, total);
   const items = rows.map((r, i) => {
-    const { text, tone } = exceptionCopy(r.kind, r);
+    const { text, tone } = exceptionCopy(r.kind, detailed ? r : { ...r, amount: null });
     const href = exceptionHref(r);
     const body = detailed ? (
       <DetailedBody row={r} text={text} tone={tone} />

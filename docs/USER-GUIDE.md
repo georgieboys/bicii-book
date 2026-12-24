@@ -1504,7 +1504,9 @@ website's account pages go live when the owner switches them on,
   another currency (job lines and, since Phase 9, sale lines) and units
   whose status disagrees with the stock ledger; consignor money unpaid more
   than 30 days after the sale (D107) only with Manage consignments or View
-  costs (admins and managers by role); failed integrations only admins.
+  costs (admins and managers by role), the amount only on the full list,
+  because customers can read the top of Today; failed integrations only
+  admins.
   Each row opens its record (a job, product, item, consignment item or
   sale). The five most urgent show; **Show N more** opens the others in
   place. **See all** beside the count, or the "Showing the 20 most urgent

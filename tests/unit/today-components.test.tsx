@@ -163,6 +163,26 @@ describe("ExceptionList", () => {
     expect(screen.queryByText(/Show \d+ more/)).toBeNull();
   });
 
+  it("says what a consignor is owed on the exceptions page, not on Today", () => {
+    const rows: OperationalException[] = [
+      {
+        ...negative("Shop floor"),
+        kind: "unsettled_consignment",
+        severity: "warning",
+        subjectLabel: "Lee Wen · Brompton C Line",
+        days: 45,
+        issue: "unsettled_consignment",
+        amount: "2000.00",
+        currency: "SGD",
+      },
+    ];
+    const { container, rerender } = render(<ExceptionList rows={rows} />);
+    expect(container).toHaveTextContent("Sold 45 days ago and not fully paid to the consignor.");
+    expect(container).not.toHaveTextContent("$");
+    rerender(<ExceptionList rows={rows} detailed />);
+    expect(container).toHaveTextContent("Sold 45 days ago; $2,000.00 outstanding to Lee Wen");
+  });
+
   it("is one line on a quiet day", () => {
     const { container } = render(<ExceptionList rows={[]} total={0} first={5} moreHref="/x" />);
     expect(container.children).toHaveLength(1);

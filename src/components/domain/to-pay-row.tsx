@@ -3,6 +3,7 @@ import { formatMoney } from "@/lib/money";
 import { collectedNotes, paidHow, paidSummary } from "@/lib/payments";
 
 import { RecordPaymentButton, type PaymentsCardJob } from "./payments-card";
+import { RefreshPageButton } from "./refresh-page-button";
 
 /**
  * What is left to pay on a completed or ready-for-collection job, where the
@@ -12,8 +13,9 @@ import { RecordPaymentButton, type PaymentsCardJob } from "./payments-card";
  * that is paid says so instead, and so does one with no line on it: it may
  * only have been forgotten. While Stripe is still confirming a payment it
  * says what the Collected confirmation says, and leads to the card that has
- * Check with Stripe. A fragment: the page puts Add service (on an empty
- * bill) and Tell the customer in the same row. Every figure is Postgres's.
+ * Check with Stripe; when the payments could not be read it says that, with
+ * Refresh. A fragment: the page puts Add service (on an empty bill) and Tell
+ * the customer in the same row. Every figure is Postgres's.
  */
 export function ToPayRow({
   job,
@@ -22,11 +24,22 @@ export function ToPayRow({
   canRecord,
 }: {
   job: PaymentsCardJob;
-  payments: JobPayments;
+  /** Null when they could not be read. */
+  payments: JobPayments | null;
   /** No live line: a bill of $0.00 that has one is free work, and is left alone. */
   emptyBill: boolean;
   canRecord: boolean;
 }) {
+  if (!payments) {
+    return (
+      <>
+        <p className="grow basis-48 text-sm font-semibold text-waiting-deep">
+          {collectedNotes(null)}
+        </p>
+        <RefreshPageButton />
+      </>
+    );
+  }
   const { totals } = payments;
   // Outside SGD there is no balance to show.
   if (totals.balanceDue === null) return null;

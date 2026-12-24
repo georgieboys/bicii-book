@@ -361,7 +361,12 @@ describe("the Collected confirmation's sentences (D154, D161; D149b)", () => {
     expect(collectedNotes(nothing)).toEqual(["Nothing is recorded as paid. Take $85.00."]);
     expect(collectedNotes({ ...nothing, balanceDue: "0.00" })).toEqual([]);
     expect(collectedNotes({ ...nothing, balanceDue: null, paidAhead: null })).toEqual([]);
-    expect(collectedNotes(null)).toEqual([]);
+  });
+
+  it("says so when what is paid could not be read", () => {
+    expect(collectedNotes(null)).toEqual([
+      "Couldn't load what is paid. Refresh before you take or give back money.",
+    ]);
   });
 
   it("a counter-only job says 'at the counter', so staff never take the full total again", () => {

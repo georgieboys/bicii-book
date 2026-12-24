@@ -248,7 +248,9 @@ export function processingSentence(amount: string): string {
  * button and Change status), before "Collected is final" (D154, D161):
  * what was paid, online, at the counter or both, and what to take, or that
  * nothing is left to take. With nothing recorded it says that and what is
- * due; the money may well be taken as the bike leaves (D161e).
+ * due; the money may well be taken as the bike leaves (D161e). Without the
+ * totals (null: they could not be read) it says so, since taking the whole
+ * bill then could charge the customer twice.
  *
  * While Stripe is still confirming a payment (processing_online, PayNow)
  * it names no amount to take: that money is never in net_paid or
@@ -260,7 +262,7 @@ export function processingSentence(amount: string): string {
  * they are fitted or cancelled first (D149b, the settle checklist).
  */
 export function collectedNotes(totals: PaidTotals | null): string[] {
-  if (!totals) return [];
+  if (!totals) return ["Couldn't load what is paid. Refresh before you take or give back money."];
   const summary = paidSummary(totals);
   if (!summary) {
     return totals.balanceDue !== null && Number(totals.balanceDue) > 0

@@ -2,7 +2,8 @@
  * What is left to pay on a finished job (ToPayRow; D154, D161e): the amount
  * with what was paid already, Record payment with that amount filled in,
  * "Paid in full" and "Nothing on the bill yet" without a button, and no
- * amount while Stripe is still confirming a payment.
+ * amount while Stripe is still confirming a payment or when the payments
+ * could not be read.
  */
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
@@ -11,6 +12,8 @@ const recordCounterPaymentAction = vi.fn();
 vi.mock("@/app/(staff)/jobs/payment-actions", () => ({
   recordCounterPaymentAction: (...a: unknown[]) => recordCounterPaymentAction(...a),
 }));
+const refresh = vi.fn();
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }) }));
 
 import { ToPayRow } from "@/components/domain/to-pay-row";
 import { ToastProvider } from "@/components/ui/toast";
@@ -31,7 +34,7 @@ const TOTALS: JobPayments["totals"] = {
 };
 const PAID = { ...TOTALS, balanceDue: "0.00", paidAtCounter: "250.00", netPaid: "250.00" };
 
-const row = (totals: JobPayments["totals"], emptyBill = false) => (
+const row = (totals: JobPayments["totals"] | null, emptyBill = false) => (
   <ToastProvider>
     <ToPayRow
       job={{
@@ -41,14 +44,16 @@ const row = (totals: JobPayments["totals"], emptyBill = false) => (
         open: false,
         checkedInAt: "2026-10-01T01:00:00Z",
       }}
-      payments={{
-        deposits: [],
-        payments: [],
-        counterPayments: [],
-        link: null,
-        issues: [],
-        totals,
-      }}
+      payments={
+        totals && {
+          deposits: [],
+          payments: [],
+          counterPayments: [],
+          link: null,
+          issues: [],
+          totals,
+        }
+      }
       emptyBill={emptyBill}
       canRecord
     />
@@ -116,6 +121,17 @@ it("names no amount to take while Stripe is still confirming a payment", () => {
   expect(screen.getByRole("link")).toHaveAttribute("href", "#customer-payments");
   expect(screen.queryByText("To pay")).toBeNull();
   expect(recordButton()).toBeNull();
+});
+
+it("says that the payments could not be read, and reads the page again", () => {
+  render(row(null));
+  expect(
+    screen.getByText("Couldn't load what is paid. Refresh before you take or give back money."),
+  ).toBeInTheDocument();
+  expect(screen.queryByText("To pay")).toBeNull();
+  expect(recordButton()).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Refresh" }));
+  expect(refresh).toHaveBeenCalledTimes(1);
 });
 
 it("keeps the sheet's news of an online payment once the page says the bill is paid", async () => {

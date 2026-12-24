@@ -1135,8 +1135,10 @@ in `payments.test.ts`), with nothing paid "Nothing is recorded as paid.
 Take $145.00.". `tests/unit/to-pay-row.test.tsx`: the amount to pay with
 what was paid and how, **Record payment** with it filled in, a paid or
 empty bill without the button (the sheet stays while it has news of an
-online payment), no amount while Stripe confirms one. A job without a line
-says so on Complete, by either way, and before Collected. `tests/unit/indent-sheets.test.tsx`
+online payment), no amount while Stripe confirms one, nor when the payments
+could not be read (**Refresh** instead). A job without a line says so on
+Complete, by either way, and before Collected.
+`tests/unit/indent-sheets.test.tsx`
 (the Fit sheet): **Bought outside BICII** only for `canBuyOutside`, the
 cost prefilled from the expected cost with its hint and the total; never
 for an ordered part, a service or without the permission; **Record and
@@ -1314,12 +1316,12 @@ money formatted as Postgres sent it, `heldOverTotal` included, processing,
 unknown states and figures that do not apply); `job-page.test.ts`
 (`getJobPage` over a stub client, ADR-031: the whole page from one
 request, costs only where the document holds them, the memo of approved
-items not on the bill (R-082) or the payments card missing on its own,
-with the error's code logged, when that part failed);
+items not on the bill (R-082) or the payments missing on their own, with
+the error's code logged, when that part failed);
 `docs-links.test.ts` (the runbook link is `georgieboys/bicii-book` and
 names headings the runbook has); `job-status-actions.test.tsx` (the
 Collected button's confirmation says what was paid online and what to
-take, and nothing about payments when there were none; Change status warns
+take, or that nothing is recorded as paid; Change status warns
 that Collected is final when it is picked. Neither names approved items
 not on the bill any more (R-082): since D149b the settle checklist comes
 first, below);
@@ -1441,9 +1443,9 @@ names, the live link without its hash, counter issues),
 `payments.test.ts` (`paidSummary`, the renamed `paidOnlineSummary`, for
 counter-only, mixed and processing jobs, and `nothingLeft` only when
 balance_due is 0 with nothing paid ahead; `collectedNotes`, with "Nothing
-is left to pay; take nothing.", what is due when nothing is recorded, and
-no "Take only" while Stripe is confirming a payment, also when nothing
-else is paid);
+is left to pay; take nothing.", what is due when nothing is recorded, that
+what is paid could not be read, and no "Take only" while Stripe is
+confirming a payment, also when nothing else is paid);
 `heldOverSentence` by source), `payments-card.test.tsx` (the render rule,
 header actions, totals, the link line, "Part of the balance", issue keys,
 both voids and Keep payment), `job-status-actions.test.tsx`,

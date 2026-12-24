@@ -10,6 +10,7 @@ import { JobBuildPanel } from "@/components/domain/build-package-controls";
 import { IndentCard } from "@/components/domain/indent-card";
 import { ApprovalSwitch, EditDetailsButton, NoteButtons } from "@/components/domain/job-notes";
 import { PaymentsCard } from "@/components/domain/payments-card";
+import { RefreshPageButton } from "@/components/domain/refresh-page-button";
 import { Timeline } from "@/components/domain/job-timeline";
 import { JobStatusActions } from "@/components/domain/job-status-actions";
 import { LineTable } from "@/components/domain/line-table";
@@ -18,6 +19,7 @@ import { PhotoGrid } from "@/components/domain/photo-grid";
 import { ShortId } from "@/components/domain/short-id";
 import { TellCustomerButton } from "@/components/domain/tell-customer";
 import { ToPayRow } from "@/components/domain/to-pay-row";
+import { SectionError } from "@/components/domain/today/section-loader";
 import { TotalsSummary } from "@/components/domain/totals-summary";
 import { TabTitle } from "@/components/shell/tab-title";
 import { Badge } from "@/components/ui/badge";
@@ -94,8 +96,8 @@ function sharedRate(job: WorkOrderDetail): string | null {
  * parts and quote (Phase 13), the Customer payments card once a deposit,
  * an online payment or a counter payment exists, or when a payment link
  * can be sent or a counter payment recorded (Phase 14, D154, D270,
- * D156, D161; hidden if its read fails), what was paid (online and at the
- * counter) and what is left under the total, approved indent items not on
+ * D156, D161; it says so if its read fails), what was paid (online and at
+ * the counter) and what is left under the total, approved indent items not on
  * the bill as a memo under the total, never in it, and what a closed job
  * holds above its bill (R-082); Complete and the
  * other moves out of the open statuses settle those items first (D149b),
@@ -295,14 +297,12 @@ export default async function JobPage({ params, searchParams }: PageProps<"/jobs
         // customer in place, with what is left to pay (balance_due) and
         // where to collect it.
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2 pb-2">
-          {payments ? (
-            <ToPayRow
-              job={paymentsJob}
-              payments={payments}
-              emptyBill={emptyBill}
-              canRecord={canRecordCounter}
-            />
-          ) : null}
+          <ToPayRow
+            job={paymentsJob}
+            payments={payments}
+            emptyBill={emptyBill}
+            canRecord={canRecordCounter}
+          />
           {emptyBill ? (
             <AddServiceButton
               workOrderId={job.id}
@@ -324,7 +324,13 @@ export default async function JobPage({ params, searchParams }: PageProps<"/jobs
               jobTotal: job.totals.saleTotal,
               currency: payments?.totals.currency ?? job.currency,
             })}
-            note={emptyBill ? "Nothing on the bill yet." : null}
+            note={
+              emptyBill
+                ? "Nothing on the bill yet."
+                : payments
+                  ? null
+                  : "The amount to pay couldn't be loaded, so it is not in the message."
+            }
           />
         </div>
       ) : null}
@@ -560,6 +566,17 @@ export default async function JobPage({ params, searchParams }: PageProps<"/jobs
               emailEnabled={balanceEmailEnabled()}
             />
           ) : null}
+          {payments ? null : (
+            // The read failed: on any job, since what is paid isn't known.
+            <Card
+              title="Customer payments"
+              id="customer-payments"
+              className="scroll-mt-4"
+              actions={<RefreshPageButton />}
+            >
+              <SectionError />
+            </Card>
+          )}
 
           {intake ? null : (
             <Card title="Photos">

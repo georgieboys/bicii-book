@@ -2193,6 +2193,11 @@ trackers and handovers needs **Manage adventures**.
   does not stop you marking the job collected meanwhile
   ([R-093](RISKS.md#r-093--mark-collected-is-allowed-while-stripe-is-confirming-a-payment)).
   Collected stops any payment link.
+- If it fails: "Couldn't load what is paid. Refresh before you take or
+  give back money." instead of **To pay** (rare: the rest of the page
+  loaded, the payments did not). Press **Refresh** beside it, or on the
+  Customer payments card. Until then **Collected…** says the same, and
+  **Tell the customer** leaves the amount out of its message and says so.
 
 ### Record a counter payment
 

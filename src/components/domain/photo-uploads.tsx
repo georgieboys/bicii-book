@@ -34,9 +34,9 @@ function createStore() {
     upload: async (target, blob, onProgress) => {
       const stop = onUploadProgress(target.token, onProgress);
       try {
-        // Loaded on the first upload, not with the layout: supabase-js and
-        // the env check (zod) are about 160 KB gzip every staff page would
-        // otherwise download before it is interactive.
+        // Loaded on the first upload, not with the layout: supabase-js is
+        // about 75 KB compressed that every staff page would otherwise
+        // download before it is interactive.
         const { getBrowserClient } = await import("@/lib/supabase/browser");
         return await getBrowserClient()
           .storage.from(target.bucket)

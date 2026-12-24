@@ -290,6 +290,13 @@ from the code:
   failed form returns its typed values in `ActionResult.values` so the form
   renders them again. Money is `numeric` in Postgres and `decimal.js` in
   TypeScript; the database does the authoritative arithmetic.
+- **What the browser downloads** is everything a `"use client"` file
+  imports, however deep. A Server Action's zod schema belongs in a
+  `*-forms.ts` module that no client file imports; a text limit its sheet
+  shares is in [`form-limits.ts`](../src/lib/form-limits.ts) (or
+  `reasons.ts`). `tests/unit/client-imports.test.ts` follows those imports
+  and fails when zod reaches a client file that is not on its short list
+  (only label settings validates in the browser).
 - **Record ids in forms.** Action schemas check ids with `z.guid()`: any
   8-4-4-4-12 hex id, as Postgres and `UUID_RE` take them. `z.uuid()` also
   demands an RFC 4122 version and variant and refused 23 consignment items

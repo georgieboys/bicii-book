@@ -1419,6 +1419,13 @@ e2e `indent.spec.ts` checks the quote refusal names both items, marks
 both groups invalid and focuses the first, and that the thank-you takes
 focus.
 
+What a phone downloads (2026-12-24). `client-imports.test.ts` follows the
+imports of every `"use client"` file, and of what those files load later
+with `import()`, and fails, printing the chain, when a heavy module (zod)
+reaches a file that is not on its list; an entry nothing needs any more
+fails too. `supabase-browser.test.ts`: the browser's Supabase client reads
+the project's address and key by name, trimmed, without `env.ts`.
+
 ### Database (SPEC §27.2 and §23)
 
 Each invariant from SPEC §23 has at least one test, named after it:

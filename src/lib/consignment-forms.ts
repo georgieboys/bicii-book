@@ -13,9 +13,12 @@
  */
 import { z } from "zod";
 
+import { RECLASSIFY_REASON_MAX } from "@/lib/form-limits";
 import { money, optionalMoney, reason } from "@/lib/inventory-forms";
 import { parseMoney } from "@/lib/money";
 import { REASON_MAX_LENGTH } from "@/lib/reasons";
+
+export { RECLASSIFY_REASON_MAX };
 
 /** Optional text: trimmed, at most `max` characters, blank is null. */
 const text = (max: number, what: string) =>
@@ -146,12 +149,8 @@ export const termsSchema = z.object({
 
 /**
  * Change owner (D162, admins only): a shop product's stock becomes one
- * consignor's, on the same product. The ledger reason is "Reclassified as
- * consigned stock: " plus this, within its 500 characters
- * (reclassify_as_consignment allows 460).
+ * consignor's, on the same product.
  */
-export const RECLASSIFY_REASON_MAX = 460;
-
 export const reclassifySchema = z.object({
   itemId: z.guid({ error: "Open Change owner again." }),
   productId: z.guid({ error: "Unknown product." }),

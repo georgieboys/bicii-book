@@ -234,8 +234,8 @@ linking back (D40). Domain modules: `src/lib/domain/appointments.ts`
 each affects, `getClosure`, `listAppointmentTypes`, `affectedBySchedule`,
 and the admin writes `updateShopSettings`, `setShopHours`, `saveClosure`,
 `deleteClosure`, `saveAppointmentType`); the pure `src/lib/schedule.ts`
-(wording and the form schemas mirroring the database checks) and
-`src/lib/appointments/`. Actions: `appointments/actions.ts`,
+(wording), `src/lib/schedule-forms.ts` (the form schemas mirroring the
+database checks) and `src/lib/appointments/`. Actions: `appointments/actions.ts`,
 `settings/schedule/actions.ts` and `settings/appointment-types/actions.ts`
 (admin). Components: `BookAppointmentSheet` / `BookAppointmentButton`, the
 appointment list, actions, edit and check-in components, `LeadPicker`,

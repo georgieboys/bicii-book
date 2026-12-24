@@ -2,9 +2,32 @@ import "server-only";
 
 import type { IntakeContext } from "@/components/domain/consignment-intake-sheet";
 import { canViewSaleCosts, type StaffDTO } from "@/lib/auth/permissions";
-import { listLocations, listProductCategories } from "@/lib/domain/inventory";
+import {
+  listLocations,
+  listProductCategories,
+  type LocationList,
+  type ProductCategory,
+} from "@/lib/domain/inventory";
 import { currentCultCommonsRate } from "@/lib/domain/services";
 import type { ServerSupabase } from "@/lib/supabase/server";
+
+/** The Receive item sheet's context from what a page has read. */
+export function toIntakeContext(
+  {
+    locations,
+    categories,
+    ccRate,
+  }: { locations: LocationList; categories: ProductCategory[]; ccRate: string | null },
+  staff: StaffDTO,
+): IntakeContext {
+  return {
+    locations: locations.locations.filter((l) => l.active).map((l) => ({ id: l.id, name: l.name })),
+    defaultLocationId: locations.defaultLocationId,
+    categories,
+    canViewSaleCosts: canViewSaleCosts(staff),
+    ccRate,
+  };
+}
 
 /**
  * What the Receive item sheet needs, loaded on the server for staff who
@@ -16,17 +39,10 @@ export async function loadIntakeContext(
   supabase: ServerSupabase,
   staff: StaffDTO,
 ): Promise<IntakeContext> {
-  const costs = canViewSaleCosts(staff);
-  const [locations, categories, rate] = await Promise.all([
+  const [locations, categories, ccRate] = await Promise.all([
     listLocations(supabase),
     listProductCategories(supabase),
-    costs ? currentCultCommonsRate(supabase) : Promise.resolve(null),
+    canViewSaleCosts(staff) ? currentCultCommonsRate(supabase) : Promise.resolve(null),
   ]);
-  return {
-    locations: locations.locations.filter((l) => l.active).map((l) => ({ id: l.id, name: l.name })),
-    defaultLocationId: locations.defaultLocationId,
-    categories,
-    canViewSaleCosts: costs,
-    ccRate: rate,
-  };
+  return toIntakeContext({ locations, categories, ccRate }, staff);
 }

@@ -2,7 +2,7 @@
  * The labels domain module (src/lib/domain/labels.ts) against the devstack,
  * as the app runs it (PLAN D9, D56–D59; DATA-MODEL §12): the print job DTO
  * from the seeded jobs' snapshots, the print history filters and cursor,
- * the record page's label context (including the printing-unavailable
+ * the record pages' label context (including the printing-unavailable
  * results that must never throw), the reprint preset, and one job created
  * and confirmed through the RPCs.
  *
@@ -17,16 +17,17 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 import {
   createPrintJob,
-  getLabelContext,
+  getBikeLabels,
   getPrintJob,
   getReprintPreset,
   resolvePrintPreset,
-  listJobsFor,
   listPrintJobs,
   listProfiles,
   listTemplates,
   setPrintJobStatus,
 } from "@/lib/domain/labels";
+import { getProductPage } from "@/lib/domain/product-page";
+import { getUnitPage } from "@/lib/domain/unit-page";
 import type { ServerSupabase } from "@/lib/supabase/server";
 import { newId } from "@/lib/uuid";
 
@@ -146,23 +147,16 @@ describe.skipIf(!reachable)("print jobs", () => {
       // Confirmed, so the seeded "To confirm" list is unchanged.
       await setPrintJobStatus(staff, { id, status: "printed" });
     }
-    const latest = await listJobsFor(staff, "bike", BIKE.tanTarmac, 2);
-    expect(latest.map((j) => j.id)).toEqual([second, first]);
-    expect(latest.every((j) => j.status === "printed")).toBe(true);
-
-    // The seeded unit's jobs, the reprint after the job it reprints. The
-    // limit leaves room for one E2E run's jobs (global setup resets the
-    // database before each run).
-    const seeded = (await listJobsFor(staff, "unit", UNIT.colnago, 50))
-      .map((j) => j.id)
-      .filter((id) => id === PRINT_JOB.unitReprint || id === PRINT_JOB.unitFailed);
-    expect(seeded).toEqual([PRINT_JOB.unitReprint, PRINT_JOB.unitFailed]);
+    const { recentJobs } = await getBikeLabels(staff, BIKE.tanTarmac);
+    expect(recentJobs.slice(0, 2).map((j) => j.id)).toEqual([second, first]);
+    expect(recentJobs.slice(0, 2).every((j) => j.status === "printed")).toBe(true);
+    expect(recentJobs.length).toBeLessThanOrEqual(3);
   });
 });
 
 describe.skipIf(!reachable)("label context", () => {
   it("offers a counted product's label with templates, printers and its last printed price", async () => {
-    const ctx = await getLabelContext(staff, { kind: "product", entityId: PRODUCT.barTape });
+    const ctx = (await getProductPage(staff, PRODUCT.barTape))!.labels;
     expect(ctx.ok).toBe(true);
     if (!ctx.ok) return;
     expect(ctx.content.qrPayload).toBe(payload(PRODUCT_SHORT_ID.barTape));
@@ -174,16 +168,25 @@ describe.skipIf(!reachable)("label context", () => {
     expect(ctx.recentJobs.length).toBeGreaterThan(0);
   });
 
+  it("offers a unit's label, with its product's publication", async () => {
+    const { unit, labels } = (await getUnitPage(staff, UNIT.colnago))!;
+    expect(labels).toMatchObject({
+      ok: true,
+      defaultTemplateId: LABEL_TEMPLATE.unit,
+      publication: { status: unit.product.publicationStatus },
+    });
+    expect(labels.recentJobs.map((j) => j.shortId)).toEqual(
+      labels.recentJobs.map(() => unit.shortId),
+    );
+  });
+
   it("refuses a unique product's P- label without throwing (D57)", async () => {
-    const ctx = await getLabelContext(staff, { kind: "product", entityId: PRODUCT.colnago });
+    const ctx = (await getProductPage(staff, PRODUCT.colnago))!.labels;
     expect(ctx).toMatchObject({ ok: false, reason: "unique_product" });
   });
 
   it("says an archived record cannot get labels, without throwing", async () => {
-    const ctx = await getLabelContext(staff, {
-      kind: "product",
-      entityId: PRODUCT.chainX10Archived,
-    });
+    const ctx = (await getProductPage(staff, PRODUCT.chainX10Archived))!.labels;
     expect(ctx).toMatchObject({
       ok: false,
       reason: "archived",
@@ -194,12 +197,12 @@ describe.skipIf(!reachable)("label context", () => {
   it("says a record that does not exist cannot get labels, without throwing", async () => {
     // label_preview raises P0002 for it; the bike page calls notFound()
     // before it asks, and a record deleted mid-render must not throw.
-    const ctx = await getLabelContext(staff, { kind: "bike", entityId: newId() });
+    const ctx = await getBikeLabels(staff, newId());
     expect(ctx).toMatchObject({ ok: false, reason: "not_found", recentJobs: [] });
   });
 
   it("gives a bike tag no publication", async () => {
-    const ctx = await getLabelContext(staff, { kind: "bike", entityId: BIKE.tanTarmac });
+    const ctx = await getBikeLabels(staff, BIKE.tanTarmac);
     expect(ctx).toMatchObject({ ok: true, publication: null });
     if (ctx.ok) expect(ctx.content.shortId).toBe(BIKE_SHORT_ID.tanTarmac);
   });

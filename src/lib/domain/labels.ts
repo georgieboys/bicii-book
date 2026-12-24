@@ -7,7 +7,6 @@ import { DbError, constraintOf, unwrap } from "@/lib/db-errors";
 import { isValidQrBase, parseShortId } from "@/lib/ids";
 import { afterKeyset, decodeKeyset, encodeKeyset, type KeysetCursor } from "@/lib/keyset";
 import {
-  LABEL_ENTITY_NOT_FOUND,
   labelUnavailable,
   type LabelUnavailableReason,
 } from "@/lib/printing/availability";
@@ -63,13 +62,7 @@ const profileSnapshotSchema = z.object({
   config: printerConfigSchema,
 });
 
-const ENTITY_COLUMN: Record<LabelKind, "product_id" | "inventory_unit_id" | "bike_id"> = {
-  product: "product_id",
-  unit: "inventory_unit_id",
-  bike: "bike_id",
-};
-
-const nameOf = (names: Map<string, string>, id: string) => names.get(id) ?? "A former colleague";
+const nameOf = (names: ReadonlyMap<string, string>, id: string) => names.get(id) ?? "A former colleague";
 
 // ---------------------------------------------------------------------------
 // Print jobs
@@ -210,7 +203,7 @@ export type PrintJobListItem = {
 const LIST_COLUMNS =
   "id, label_kind, product_id, inventory_unit_id, bike_id, short_id, content, quantity, profile_snapshot, adapter, status, error, requested_by, created_at";
 
-type ListColumns = Pick<
+export type PrintJobListRow = Pick<
   PrintJobRow,
   | "id"
   | "label_kind"
@@ -228,7 +221,10 @@ type ListColumns = Pick<
   | "created_at"
 >;
 
-function toListItem(row: ListColumns, names: Map<string, string>): PrintJobListItem {
+function toListItem(
+  row: PrintJobListRow,
+  names: ReadonlyMap<string, string>,
+): PrintJobListItem {
   const content: LabelContent = labelContentSchema.parse(row.content);
   const profile = profileSnapshotSchema.parse(row.profile_snapshot);
   return {
@@ -303,46 +299,6 @@ export async function listPrintJobs(
   };
 }
 
-/** A record's latest print jobs, newest first. */
-export async function listJobsFor(
-  supabase: ServerSupabase,
-  kind: LabelKind,
-  entityId: string,
-  limit = 3,
-): Promise<PrintJobListItem[]> {
-  const [rows, names] = await Promise.all([
-    supabase
-      .from("print_jobs")
-      .select(LIST_COLUMNS)
-      .eq(ENTITY_COLUMN[kind], entityId)
-      .order("created_at", { ascending: false })
-      .order("id", { ascending: false })
-      .limit(limit)
-      .then(unwrap),
-    staffNames(supabase),
-  ]);
-  return (rows ?? []).map((r) => toListItem(r, names));
-}
-
-/** The newest printed job's price snapshot for a record (D58's "price changed" warning). */
-async function lastPrintedPrice(
-  supabase: ServerSupabase,
-  kind: LabelKind,
-  entityId: string,
-): Promise<{ price: string | null } | null> {
-  const row = unwrap(
-    await supabase
-      .from("print_jobs")
-      .select("content")
-      .eq(ENTITY_COLUMN[kind], entityId)
-      .eq("status", "printed")
-      .order("completed_at", { ascending: false })
-      .limit(1)
-      .maybeSingle(),
-  );
-  return row ? { price: labelContentSchema.parse(row.content).price } : null;
-}
-
 // ---------------------------------------------------------------------------
 // Templates and printers (read)
 // ---------------------------------------------------------------------------
@@ -350,7 +306,17 @@ async function lastPrintedPrice(
 type TemplateRow = Database["public"]["Tables"]["label_templates"]["Row"];
 type ProfileRow = Database["public"]["Tables"]["printer_profiles"]["Row"];
 
-const toTemplate = (r: TemplateRow): LabelTemplate => ({
+/** The columns a screen shows of a template and of a printer. */
+type LabelTemplateColumns = Pick<
+  TemplateRow,
+  "id" | "name" | "kind" | "width_mm" | "height_mm" | "layout" | "is_default" | "active"
+>;
+type PrinterColumns = Pick<
+  ProfileRow,
+  "id" | "name" | "adapter" | "config" | "is_default" | "active" | "sort_order"
+>;
+
+const toTemplate = (r: LabelTemplateColumns): LabelTemplate => ({
   id: r.id,
   name: r.name,
   kind: r.kind,
@@ -361,7 +327,7 @@ const toTemplate = (r: TemplateRow): LabelTemplate => ({
   active: r.active,
 });
 
-const toProfile = (r: ProfileRow): PrinterProfile => ({
+const toProfile = (r: PrinterColumns): PrinterProfile => ({
   id: r.id,
   name: r.name,
   adapter: r.adapter,
@@ -412,10 +378,7 @@ export type LabelContext =
       defaultTemplateId: string | null;
       defaultProfileId: string | null;
       /** Products and units; null for bikes (a bike tag is never public). */
-      publication: {
-        status: Database["public"]["Enums"]["publication_status"];
-        isPublic: boolean;
-      } | null;
+      publication: LabelPublication | null;
       recentJobs: PrintJobListItem[];
       /** The newest printed label's price (D58), or null when none printed yet. */
       lastPrintedPrice: { price: string | null } | null;
@@ -427,112 +390,74 @@ export type LabelContext =
       recentJobs: PrintJobListItem[];
     };
 
-async function labelPreview(
-  supabase: ServerSupabase,
-  kind: LabelKind,
-  entityId: string,
-): Promise<{ ok: true; content: LabelContent } | { ok: false; code: string }> {
-  const { data, error } = await supabase.rpc("label_preview", { kind, entity_id: entityId });
-  if (error) {
-    // P0002: the record is gone (label_content's "… not found"), e.g.
-    // deleted while the page rendered: unavailable, never a page error.
-    if (error.code === "P0002") return { ok: false, code: LABEL_ENTITY_NOT_FOUND };
-    const unavailable = error.code === "P0001" ? labelUnavailable(error.message) : null;
-    if (unavailable) return { ok: false, code: error.message };
-    throw new DbError(error);
-  }
-  return { ok: true, content: labelContentSchema.parse(data) };
-}
+/** What record_labels returns. */
+export type LabelRows = {
+  /** Why no label can be printed (label_preview's refusal), or null. */
+  refusal: string | null;
+  /** What a label printed now would carry; null when refused. */
+  content: unknown;
+  /** The three newest print jobs. */
+  recent: PrintJobListRow[];
+  /** Active ones, the default first; null when refused. */
+  templates: LabelTemplateColumns[] | null;
+  printers: PrinterColumns[] | null;
+  /** The content of the newest printed label. */
+  last_printed: unknown;
+};
 
-async function publicationOf(
-  supabase: ServerSupabase,
-  kind: LabelKind,
-  entityId: string,
-  shortId: string,
-): Promise<{
+/** A product's or unit's publication, as its labels need it. */
+export type LabelPublication = {
   status: Database["public"]["Enums"]["publication_status"];
   isPublic: boolean;
-} | null> {
-  if (kind === "bike") return null;
-  const statusRow =
-    kind === "product"
-      ? unwrap(
-          await supabase
-            .from("products")
-            .select("publication_status")
-            .eq("id", entityId)
-            .maybeSingle(),
-        )
-      : unwrap(
-          await supabase
-            .from("inventory_units")
-            .select("product:products(publication_status)")
-            .eq("id", entityId)
-            .maybeSingle(),
-        )?.product;
-  if (!statusRow) return null;
-  const publicRow = unwrap(
-    await supabase
-      .schema("reporting")
-      .from("public_items")
-      .select("short_id")
-      .eq("short_id", shortId)
-      .maybeSingle(),
-  );
-  return { status: statusRow.publication_status, isPublic: publicRow !== null };
-}
+};
 
 /**
  * Everything a record page needs to offer labels. Never throws for a
  * "printing unavailable" condition (archived, a unique product, the QR
  * address not set, no template, the record gone): it returns { ok: false, reason, message }
  * so one misconfiguration cannot take down the product, unit or bike page.
- * Any other failure throws.
+ * Any other refusal throws.
  */
-export async function getLabelContext(
-  supabase: ServerSupabase,
-  { kind, entityId }: { kind: LabelKind; entityId: string },
-): Promise<LabelContext> {
-  const recent = listJobsFor(supabase, kind, entityId, 3);
-
-  if (kind === "product") {
-    const product = unwrap(
-      await supabase.from("products").select("tracking_type").eq("id", entityId).maybeSingle(),
-    );
-    if (product?.tracking_type === "unique") {
-      const u = labelUnavailable("label_unique_product_needs_unit")!;
-      return { ok: false, ...u, recentJobs: await recent };
-    }
+export function toLabelContext(
+  rows: LabelRows,
+  names: ReadonlyMap<string, string>,
+  /** Null for bikes: a bike tag is never public. */
+  publication: LabelPublication | null,
+): LabelContext {
+  const recentJobs = rows.recent.map((r) => toListItem(r, names));
+  const templates = (rows.templates ?? []).map(toTemplate);
+  const refusal = rows.refusal ?? (templates.length === 0 ? "label_template_missing" : null);
+  if (refusal !== null) {
+    const unavailable = labelUnavailable(refusal);
+    if (!unavailable) throw new DbError({ code: "P0001", message: refusal });
+    return { ok: false, ...unavailable, recentJobs };
   }
-
-  const preview = await labelPreview(supabase, kind, entityId);
-  if (!preview.ok) {
-    const u = labelUnavailable(preview.code)!;
-    return { ok: false, ...u, recentJobs: await recent };
-  }
-
-  const [templates, profiles, publication, recentJobs, lastPrinted] = await Promise.all([
-    listTemplates(supabase, { kind, activeOnly: true }),
-    listProfiles(supabase, { activeOnly: true }),
-    publicationOf(supabase, kind, entityId, preview.content.shortId),
-    recent,
-    lastPrintedPrice(supabase, kind, entityId),
-  ]);
-  if (templates.length === 0) {
-    const u = labelUnavailable("label_template_missing")!;
-    return { ok: false, ...u, recentJobs };
-  }
+  const profiles = (rows.printers ?? []).map(toProfile);
   return {
     ok: true,
-    content: preview.content,
+    content: labelContentSchema.parse(rows.content),
     templates,
     profiles,
     defaultTemplateId: templates.find((t) => t.isDefault)?.id ?? null,
     defaultProfileId: profiles.find((p) => p.isDefault)?.id ?? null,
     publication,
     recentJobs,
-    lastPrintedPrice: lastPrinted,
+    lastPrintedPrice: rows.last_printed
+      ? { price: labelContentSchema.parse(rows.last_printed).price }
+      : null,
   };
+}
+
+/** A bike page's labels. A product's and a unit's come with the rest of their page. */
+export async function getBikeLabels(
+  supabase: ServerSupabase,
+  bikeId: string,
+): Promise<LabelContext> {
+  const [rows, names] = await Promise.all([
+    supabase.rpc("record_labels", { kind: "bike", entity_id: bikeId }).then(unwrap),
+    staffNames(supabase),
+  ]);
+  return toLabelContext(rows as LabelRows, names, null);
 }
 
 /**
@@ -558,31 +483,18 @@ export async function getReprintPreset(
     await supabase
       .from("print_jobs")
       .select(
-        "id, label_kind, product_id, inventory_unit_id, bike_id, quantity, printer_profile_id, label_template_id, content",
+        "id, label_kind, product_id, inventory_unit_id, bike_id, quantity, content, printer:printer_profiles(id, active), template:label_templates(id, active, kind)",
       )
       .eq("id", jobId)
       .maybeSingle(),
   );
   if (!job || job.label_kind !== kind) return null;
   if ((job.product_id ?? job.inventory_unit_id ?? job.bike_id) !== entityId) return null;
-  const [profile, template] = await Promise.all([
-    supabase
-      .from("printer_profiles")
-      .select("id, active")
-      .eq("id", job.printer_profile_id)
-      .maybeSingle()
-      .then(unwrap),
-    supabase
-      .from("label_templates")
-      .select("id, active, kind")
-      .eq("id", job.label_template_id)
-      .maybeSingle()
-      .then(unwrap),
-  ]);
+  const { printer, template } = job;
   return {
     reprintOfId: job.id,
     quantity: Math.min(Math.max(job.quantity, 1), maxLabelQuantity(kind)),
-    profileId: profile?.active ? profile.id : null,
+    profileId: printer?.active ? printer.id : null,
     templateId: template?.active && template.kind === kind ? template.id : null,
     price: labelContentSchema.parse(job.content).price,
   };

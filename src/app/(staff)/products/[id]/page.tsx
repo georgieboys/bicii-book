@@ -38,19 +38,9 @@ import {
   canReceiveOntoProduct,
   consignmentStatusPill,
 } from "@/lib/consignment";
-import { consignmentsForProduct } from "@/lib/domain/consignment";
-import { getIndentReservations } from "@/lib/domain/indent";
-import {
-  getProduct,
-  listFrameGrades,
-  listLocations,
-  listProductCategories,
-} from "@/lib/domain/inventory";
-import { getLabelContext, resolvePrintPreset } from "@/lib/domain/labels";
-import { getProductGrouping, listProductGroups } from "@/lib/domain/product-groups";
-import { getProductOnline } from "@/lib/domain/shopify";
+import { resolvePrintPreset } from "@/lib/domain/labels";
+import { getProductPage } from "@/lib/domain/product-page";
 import { shopifyConnection } from "@/lib/integrations/shopify/client";
-import { getProductPurchasing } from "@/lib/domain/purchasing";
 import {
   publicationLabel,
   publicationTone,
@@ -61,12 +51,11 @@ import {
 import { describeProductEvent } from "@/lib/inventory-history";
 import { formatMoney } from "@/lib/money";
 import { parsePrintParams } from "@/lib/printing/print-sheet";
-import { qrUrl } from "@/lib/qr";
 import { offlineReason, publishBlockedReason, relativeAgo } from "@/lib/shopify";
 import { createClient } from "@/lib/supabase/server";
 import { isUuid } from "@/lib/uuid";
 
-import { loadIntakeContext } from "../../consignment/intake-context";
+import { toIntakeContext } from "../../consignment/intake-context";
 
 export const metadata: Metadata = { title: "Product" };
 
@@ -101,58 +90,50 @@ const plain = (n: number) => signedQuantity(n).replace(/^\+/, "");
  * its product_id), so a consigned product with no stock can be restocked.
  */
 export default async function ProductPage({ params, searchParams }: PageProps<"/products/[id]">) {
+  const [{ id }, query, supabase] = await Promise.all([params, searchParams, createClient()]);
+  if (!isUuid(id)) {
+    await requireStaff();
+    notFound();
+  }
+  // One read holds the whole page (ADR-031). It starts alongside the staff
+  // check, not after it: it runs as the caller, so it finds nothing for
+  // someone who is not active staff, and the check still answers first.
+  const reading = getProductPage(supabase, id);
+  const presetQuery = resolvePrintPreset(supabase, "product", id, parsePrintParams(query));
+  reading.catch(() => {});
+  presetQuery.catch(() => {});
   const staff = await requireStaff();
-  const { id } = await params;
-  if (!isUuid(id)) notFound();
+  const page = await reading;
+  if (!page) notFound();
+  const {
+    product,
+    locations,
+    labels,
+    qr,
+    online,
+    grouping,
+    purchasing,
+    consignments,
+    reserved,
+    categories,
+    frameGrades,
+    groups,
+    ccRate,
+  } = page;
+  const preset = await presetQuery;
   const viewCosts = hasPermission(staff, "view_costs");
   const manage = hasPermission(staff, "manage_inventory");
   const canAdjust = hasPermission(staff, "adjust_stock");
-  const supabase = await createClient();
-  // Reads that need only the id start with the product (audit E1-7) and
-  // are awaited once it exists; the no-op catches keep an unknown id's
-  // refusals from going unhandled before the 404.
-  const labelsQuery = getLabelContext(supabase, { kind: "product", entityId: id });
-  const presetQuery = searchParams.then((sp) =>
-    resolvePrintPreset(supabase, "product", id, parsePrintParams(sp)),
-  );
-  const onlineQuery = getProductOnline(supabase, id);
-  // D241: its product group, and the groups it could join.
-  const groupingQuery = getProductGrouping(supabase, id);
-  const groupsQuery = manage ? listProductGroups(supabase) : Promise.resolve([]);
-  for (const query of [labelsQuery, presetQuery, onlineQuery, groupingQuery, groupsQuery]) {
-    query.catch(() => {});
-  }
-  const [product, locations, categories, purchasing, frameGrades] = await Promise.all([
-    getProduct(supabase, id, { viewCosts }),
-    listLocations(supabase),
-    manage ? listProductCategories(supabase) : Promise.resolve([]),
-    // Purchasing (Phase 7): suppliers and orders for this product.
-    getProductPurchasing(supabase, id, staff),
-    manage ? listFrameGrades(supabase) : Promise.resolve([]),
-  ]);
-  if (!product) notFound();
   // D50: consigned stock moves only through intake, sale, restock, a job,
   // return to the consignor and transfers.
   const consigned = product.ownershipType === "consignment";
   const counted = product.trackingType === "quantity";
-  const [qr, consignments, labels, preset, online, reserved, grouping, groups] = await Promise.all([
-    qrUrl(product.shortId),
-    consigned ? consignmentsForProduct(supabase, product.id) : Promise.resolve([]),
-    labelsQuery,
-    presetQuery,
-    onlineQuery,
-    // Phase 13 (D146): arrived indent parts waiting to be fitted on a job.
-    counted && !consigned ? getIndentReservations(supabase, product.id) : Promise.resolve([]),
-    groupingQuery,
-    groupsQuery,
-  ]);
-
   const archived = product.archivedAt !== null;
   const receive = canReceiveOntoProduct(
     { ownershipType: product.ownershipType, active: product.active, archived },
     hasPermission(staff, "manage_consignments"),
   );
-  const intake = receive ? await loadIntakeContext(supabase, staff) : null;
+  const intake = receive ? toIntakeContext({ locations, categories, ccRate }, staff) : null;
   const sellable =
     counted &&
     !archived &&
@@ -526,7 +507,7 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
         units={product.units.map((u) => ({ id: u.id, shortId: u.shortId }))}
       />
       {/* Purchasing (Phase 7): shop-owned counted products are bought on purchase orders (D62). */}
-      {counted && product.ownershipType === "shop_owned" ? (
+      {purchasing ? (
         <ProductPurchasingCard
           product={{ id: product.id, name: product.name, shortId: product.shortId }}
           purchasing={purchasing}

@@ -19,7 +19,7 @@ import { formatDate, formatDateTime } from "@/lib/dates";
 import { listPhotos } from "@/lib/domain/attachments";
 import { getBike, type OwnershipEvent } from "@/lib/domain/bikes";
 import { getBikeStockUnit } from "@/lib/domain/inventory";
-import { getLabelContext, resolvePrintPreset } from "@/lib/domain/labels";
+import { getBikeLabels, resolvePrintPreset } from "@/lib/domain/labels";
 import { unitStatusLabel, type UnitStatus } from "@/lib/inventory";
 import { parsePrintParams } from "@/lib/printing/print-sheet";
 import { listWorkOrdersForBike } from "@/lib/domain/workshop";
@@ -58,7 +58,7 @@ export default async function BikePage({ params, searchParams }: PageProps<"/bik
   // for a bike that exists (as on the product and unit pages): an unknown
   // id is a 404, never the label code's "not found" error. The no-op catch
   // keeps their refusal for an unknown id from going unhandled.
-  const labelsQuery = getLabelContext(supabase, { kind: "bike", entityId: id });
+  const labelsQuery = getBikeLabels(supabase, id);
   const presetQuery = searchParams.then((sp) =>
     resolvePrintPreset(supabase, "bike", id, parsePrintParams(sp)),
   );

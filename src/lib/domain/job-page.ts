@@ -5,7 +5,7 @@ import { logger } from "@/lib/logger";
 import type { WorkOrderYield } from "@/lib/reports";
 import type { ServerSupabase } from "@/lib/supabase/server";
 
-import { toPhotos, type Photo, type PhotoRow, type StrayObject } from "./attachments";
+import { toPhotos, type Photo, type RecordPhotos } from "./attachments";
 import {
   toBuildOrder,
   toJobBuild,
@@ -37,6 +37,9 @@ import {
   type WorkOrderRows,
 } from "./workshop";
 
+/** A part that may fail alone, by its SQLSTATE: the page goes on without it. */
+type PartError = { error: string };
+
 /**
  * The job page in one read (ADR-031). public.job_page returns every part of
  * the page as one document, read as the signed-in staff member, so row
@@ -51,13 +54,12 @@ type JobPageRows = WorkOrderRows & {
   totals: TotalsRow;
   /** Null without view_costs. */
   yield: YieldRow | null;
-  photos: PhotoRow[];
-  stray_objects: StrayObject[];
+  photos: RecordPhotos;
   locations: LocationRow[];
   requests: PartRequestRow[];
   quote: QuoteRow | null;
-  unfitted: UnfittedRow | null;
-  payments: PaymentRows | { error: string };
+  unfitted: UnfittedRow | PartError | null;
+  payments: PaymentRows | PartError;
   build: JobBuildRow | null;
   packages: PackageRow[];
   build_orders: BuildOrderRow[];
@@ -100,14 +102,14 @@ export async function getJobPage(
 
   const names = new Map(page.staff.map((s) => [s.id, s.display_name]));
   const orders = page.build_orders.map(toBuildOrder);
-  let payments: JobPayments | null = null;
-  if ("error" in page.payments) {
-    // The page goes on without its Customer payments card: the database
-    // rules hold whatever it shows.
-    logger.error({ workOrderId: id, code: page.payments.error }, "job payments read failed");
-  } else {
-    payments = toJobPayments(page.payments, names);
-  }
+  // The page goes on without its Customer payments card, or the memo under
+  // the total: the database rules hold whatever it shows.
+  const part = <T extends object>(value: T | PartError | null, name: string): T | null => {
+    if (value === null || !("error" in value)) return value;
+    logger.error({ workOrderId: id, code: value.error }, `${name} read failed`);
+    return null;
+  };
+  const payments = part(page.payments, "job payments");
 
   return {
     job: toWorkOrderDetail(page, {
@@ -116,15 +118,15 @@ export async function getJobPage(
       totals: toTotals(page.totals, page.yield),
       timelineRows,
     }),
-    photos: await toPhotos(supabase, page.photos, page.stray_objects),
+    photos: await toPhotos(supabase, page.photos),
     activeStaff: page.staff
       .filter((s) => s.active)
       .map((s) => ({ id: s.id, name: s.display_name })),
     locations: toLocationList(page.locations),
     report: page.yield ? toWorkOrderYield(page.yield) : null,
     indent: toIndentPanel(page.requests, page.quote),
-    unfitted: toUnfittedSummary(page.unfitted),
-    payments,
+    unfitted: toUnfittedSummary(part(page.unfitted, "unfitted indent")),
+    payments: payments && toJobPayments(payments, names),
     build: page.build ? toJobBuild(page.build) : null,
     packages: page.packages.map(toPackage),
     linkedOrder: orders.find((o) => o.workOrderId === id) ?? null,

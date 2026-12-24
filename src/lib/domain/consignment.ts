@@ -968,66 +968,55 @@ export async function getConsignmentItem(
   };
 }
 
-/** The consignment behind a consigned unit, for the unit page's card; null for other units. */
-export async function consignmentForUnit(
-  supabase: ServerSupabase,
-  unitId: string,
-): Promise<{
+/** The consignment behind a consigned unit, for the unit page's card. */
+export type UnitConsignment = {
   itemId: string;
   shortId: string;
   consignor: { id: string; name: string };
   /** Consignment money (D48); null when hidden. */
   agreedAmountOwed: Money | null;
   currency: string;
-} | null> {
-  const unit = unwrap(
-    await supabase
-      .from("inventory_units")
-      .select("consignment_item_id")
-      .eq("id", unitId)
-      .maybeSingle(),
-  );
-  if (!unit?.consignment_item_id) return null;
-  const [item, statement] = await Promise.all([
-    supabase
-      .from("consignment_items")
-      .select("id, short_id, currency, consignor:consignors(id, display_name)")
-      .eq("id", unit.consignment_item_id)
-      .maybeSingle(),
-    itemStatement(supabase, unit.consignment_item_id),
-  ]);
-  const row = unwrap(item);
-  if (!row) return null;
-  return {
-    itemId: row.id,
-    shortId: row.short_id,
-    consignor: { id: row.consignor?.id ?? "", name: row.consignor?.display_name ?? "" },
-    agreedAmountOwed: statement?.agreedAmountOwed ?? null,
-    currency: row.currency,
-  };
-}
+};
 
-/** The consignments of a consignment-owned product, for its page (newest intake first). */
-export async function consignmentsForProduct(
-  supabase: ServerSupabase,
-  productId: string,
-): Promise<{ id: string; shortId: string; status: ConsignmentStatus; consignorName: string }[]> {
-  const rows =
-    unwrap(
-      await supabase
-        .from("consignment_items")
-        .select("id, short_id, status, consignor:consignors(display_name)")
-        .eq("product_id", productId)
-        .order("received_at", { ascending: false })
-        .limit(50),
-    ) ?? [];
-  return rows.map((r) => ({
-    id: r.id,
-    shortId: r.short_id,
-    status: r.status,
-    consignorName: r.consignor?.display_name ?? "",
-  }));
-}
+export type UnitConsignmentRow = {
+  item_id: string;
+  short_id: string;
+  currency: string;
+  consignor_id: string;
+  consignor_name: string;
+  /** Masked by consignor_statement (D48). */
+  agreed_amount_owed: number | null;
+};
+
+export const toUnitConsignment = (r: UnitConsignmentRow): UnitConsignment => ({
+  itemId: r.item_id,
+  shortId: r.short_id,
+  consignor: { id: r.consignor_id, name: r.consignor_name },
+  agreedAmountOwed: money(r.agreed_amount_owed),
+  currency: r.currency,
+});
+
+/** One of the consignments of a consignment-owned product, for its page (newest intake first). */
+export type ProductConsignment = {
+  id: string;
+  shortId: string;
+  status: ConsignmentStatus;
+  consignorName: string;
+};
+
+export type ProductConsignmentRow = {
+  id: string;
+  short_id: string;
+  status: ConsignmentStatus;
+  consignor_name: string;
+};
+
+export const toProductConsignment = (r: ProductConsignmentRow): ProductConsignment => ({
+  id: r.id,
+  shortId: r.short_id,
+  status: r.status,
+  consignorName: r.consignor_name,
+});
 
 // ---------------------------------------------------------------------------
 // Writes (RPCs)

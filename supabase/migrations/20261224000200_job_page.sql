@@ -13,6 +13,94 @@ set local statement_timeout = '120s';
 -- checked functions the separate requests used. Someone who is not active
 -- staff sees no job, so gets NULL.
 
+-- ---------------------------------------------------------------------------
+-- A record's photos
+-- ---------------------------------------------------------------------------
+
+-- Which stored objects belong to a record is a range of names, so the
+-- storage index finds them; comparing the start of every name read them all,
+-- each time any record with photos was shown.
+create or replace function public.attachment_stray_objects(entity_type public.attachment_entity, entity_id uuid)
+returns table (bucket text, path text)
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  prefix text;
+begin
+  perform private.require_staff();
+  if attachment_stray_objects.entity_type is null or attachment_stray_objects.entity_id is null then
+    raise exception 'entity_type and entity_id are required' using errcode = '22004';
+  end if;
+  prefix := attachment_stray_objects.entity_type::text || '/' || attachment_stray_objects.entity_id::text || '/';
+
+  return query
+    select o.bucket_id::text, o.name::text
+    from storage.objects o
+    cross join lateral (
+      select case
+        when pg_catalog.substr(o.name, pg_catalog.length(prefix) + 1)
+             ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}[.]'
+          then pg_catalog.substr(o.name, pg_catalog.length(prefix) + 1, 36)::uuid
+      end as attachment_id
+    ) k
+    where o.bucket_id in ('media-internal', 'media-public')
+      -- Everything that starts with the prefix: '0' is the character after '/'.
+      and o.name collate "C" >= prefix
+      and o.name collate "C" < pg_catalog.left(prefix, -1) || '0'
+      and o.created_at < now() - interval '10 minutes'
+      and not private.attachment_object_referenced(o.bucket_id, o.name)
+      and (
+        o.bucket_id = 'media-public'
+        or o.created_at < now() - interval '1 day'
+        or exists (
+          select 1 from public.attachment_events e where e.attachment_id = k.attachment_id
+        )
+      )
+    order by o.bucket_id, o.name
+    limit 100;
+end;
+$$;
+
+create function public.record_photos(entity_type public.attachment_entity, entity_id uuid)
+returns jsonb
+language plpgsql
+stable
+set search_path = ''
+as $$
+declare
+  photos jsonb;
+  stray_objects jsonb;
+begin
+  select coalesce(jsonb_agg(to_jsonb(p) order by p.created_at, p.id), '[]'::jsonb) into photos
+  from (
+    select a.id, a.entity_type, a.entity_id, a.storage_bucket, a.storage_path, a.visibility,
+           a.caption, a.media_type, a.width, a.height, a.byte_size, a.created_at
+    from public.attachments a
+    where a.entity_type = record_photos.entity_type and a.entity_id = record_photos.entity_id
+  ) p;
+
+  -- Housekeeping: finding leftovers never stops a page.
+  begin
+    select coalesce(jsonb_agg(to_jsonb(o)), '[]'::jsonb) into stray_objects
+    from public.attachment_stray_objects(record_photos.entity_type, record_photos.entity_id) o;
+  exception when others then
+    stray_objects := '[]'::jsonb;
+  end;
+
+  return jsonb_build_object('photos', photos, 'stray_objects', stray_objects);
+end;
+$$;
+
+comment on function public.record_photos(public.attachment_entity, uuid) is
+  'Active staff: a record''s photos, oldest first, and its stray objects (attachment_stray_objects), read together (ADR-031). SECURITY INVOKER: anyone else gets two empty lists.';
+
+-- ---------------------------------------------------------------------------
+-- The job page
+-- ---------------------------------------------------------------------------
+
 create function public.job_page(work_order_id uuid, timeline_rows integer default 200)
 returns jsonb
 language plpgsql
@@ -33,7 +121,6 @@ declare
   totals jsonb;
   yield jsonb;
   photos jsonb;
-  stray_objects jsonb;
   locations jsonb;
   requests jsonb;
   quote jsonb;
@@ -159,21 +246,7 @@ begin
   end if;
 
   -- Photos and locations ----------------------------------------------------
-  select coalesce(jsonb_agg(to_jsonb(p) order by p.created_at), empty) into photos
-  from (
-    select a.id, a.entity_type, a.entity_id, a.storage_bucket, a.storage_path, a.visibility,
-           a.caption, a.media_type, a.width, a.height, a.byte_size, a.created_at
-    from public.attachments a
-    where a.entity_type = 'work_order' and a.entity_id = target
-  ) p;
-
-  -- Housekeeping: finding leftovers never stops the page.
-  begin
-    select coalesce(jsonb_agg(to_jsonb(o)), empty) into stray_objects
-    from public.attachment_stray_objects('work_order', target) o;
-  exception when others then
-    stray_objects := empty;
-  end;
+  photos := public.record_photos('work_order', target);
 
   select coalesce(
     jsonb_agg(
@@ -233,14 +306,19 @@ begin
       where r.work_order_id = target
     ) q;
 
-    -- R-082: a job's requests are in its own currency, so one row.
-    select to_jsonb(u) into unfitted
-    from (
-      select x.item_count, x.quoted_total, x.currency
-      from public.work_order_unfitted_requests x
-      where x.work_order_id = target
-      limit 1
-    ) u;
+    -- R-082: a job's requests are in its own currency, so one row. A memo
+    -- under the total, so the page goes on without it when it fails.
+    begin
+      select to_jsonb(u) into unfitted
+      from (
+        select x.item_count, x.quoted_total, x.currency
+        from public.work_order_unfitted_requests x
+        where x.work_order_id = target
+        limit 1
+      ) u;
+    exception when others then
+      unfitted := jsonb_build_object('error', sqlstate);
+    end;
   end if;
 
   select to_jsonb(x) into quote
@@ -423,7 +501,6 @@ begin
     'totals', totals,
     'yield', yield,
     'photos', photos,
-    'stray_objects', stray_objects,
     'locations', locations,
     'requests', coalesce(requests, empty),
     'quote', quote,
@@ -438,10 +515,13 @@ end;
 $$;
 
 comment on function public.job_page(uuid, integer) is
-  'Active staff: everything the job page shows, read once and from one snapshot (ADR-031), or NULL when there is no such job. SECURITY INVOKER: every part is read as the caller, so the cost figures (lines[].costs, yield, requests[].has_cost) come only to a view_costs holder and requests[].purchase only to a view_costs or manage_purchasing holder (D30, D60, D147). timeline holds up to timeline_rows + 1 events, newest first. payments is {"error": sqlstate} when that part could not be read.';
+  'Active staff: everything the job page shows, read once and from one snapshot (ADR-031), or NULL when there is no such job. SECURITY INVOKER: every part is read as the caller, so the cost figures (lines[].costs, yield, requests[].has_cost) come only to a view_costs holder and requests[].purchase only to a view_costs or manage_purchasing holder (D30, D60, D147). timeline holds up to timeline_rows + 1 events, newest first. payments or unfitted is {"error": sqlstate} when that part could not be read.';
 
 -- ---------------------------------------------------------------------------
 -- Privileges
 -- ---------------------------------------------------------------------------
+revoke all on function public.record_photos(public.attachment_entity, uuid)
+  from public, anon, authenticated, service_role;
 revoke all on function public.job_page(uuid, integer) from public, anon, authenticated, service_role;
+grant execute on function public.record_photos(public.attachment_entity, uuid) to authenticated;
 grant execute on function public.job_page(uuid, integer) to authenticated;

@@ -7,7 +7,6 @@ import { toMoneyString } from "@/lib/money";
 import {
   PURCHASE_ORDER_FILTERS,
   canManagePurchasing,
-  canSeeProductPageSupplierCosts,
   canSeePurchaseCosts,
   describePurchaseOrderEvent,
   eventShowsReason,
@@ -960,131 +959,76 @@ export type ProductPurchasing = {
   openOrders: ProductOpenOrder[];
 };
 
-/**
- * A product's suppliers, what is on order and the open orders holding it,
- * for the product page's card. Supplier last costs need view_costs there
- * (canSeeProductPageSupplierCosts): the product page is not a purchasing
- * screen, so manage_purchasing alone shows none (D60).
- */
-export async function getProductPurchasing(
-  supabase: ServerSupabase,
-  productId: string,
-  staff: StaffDTO,
-): Promise<ProductPurchasing> {
-  const seeCosts = canSeeProductPageSupplierCosts(staff);
-  const [linksResult, costsResult, onOrderResult, progressResult] = await Promise.all([
-    supabase
-      .from("supplier_products")
-      .select("supplier_id, supplier_sku, lead_days, preferred, suppliers(name, archived_at)")
-      .eq("product_id", productId),
-    seeCosts
-      ? supabase
-          .from("supplier_products_staff")
-          .select("supplier_id, last_unit_cost, currency, last_received_at")
-          .eq("product_id", productId)
-      : Promise.resolve({ data: [], error: null }),
-    supabase
-      .schema("reporting")
-      .from("product_on_order")
-      .select("quantity_on_order, next_expected_at")
-      .eq("product_id", productId)
-      .maybeSingle(),
-    supabase
-      .schema("reporting")
-      .from("purchase_order_progress")
-      .select("purchase_order_id, po_status, quantity_outstanding, expected_at, is_overdue")
-      .eq("product_id", productId)
-      .in("po_status", ["draft", "submitted", "partially_received"]),
-  ]);
-  const costs = new Map(
-    (
-      (unwrap(costsResult) ?? []) as {
-        supplier_id: string | null;
-        last_unit_cost: number | null;
-        currency: string | null;
-        last_received_at: string | null;
-      }[]
-    ).map((c) => [c.supplier_id, c]),
-  );
-  const links = (unwrap(linksResult) ?? []) as {
+/** The purchasing part of product_page. */
+export type ProductPurchasingRows = {
+  suppliers: {
     supplier_id: string;
     supplier_sku: string | null;
     lead_days: number | null;
     preferred: boolean;
-    suppliers: { name: string; archived_at: string | null } | null;
+    name: string;
+    archived_at: string | null;
+    /** Null without view_costs (D60). */
+    costs: {
+      last_unit_cost: number | null;
+      currency: string;
+      last_received_at: string | null;
+    } | null;
   }[];
-  const suppliers = links
-    .map((l) => {
-      const c = costs.get(l.supplier_id);
-      return {
-        supplierId: l.supplier_id,
-        supplierName: l.suppliers?.name ?? "Supplier",
-        supplierArchived: l.suppliers?.archived_at != null,
-        supplierSku: l.supplier_sku,
-        leadDays: l.lead_days,
-        preferred: l.preferred,
-        ...(seeCosts && c
+  on_order: { quantity: number | null; next_expected_at: string | null } | null;
+  /** Newest first. */
+  open_orders: {
+    id: string;
+    po_number: string;
+    status: PurchaseOrderStatus;
+    supplier_name: string;
+    quantity_outstanding: number;
+    expected_at: string | null;
+    is_overdue: boolean;
+  }[];
+};
+
+/**
+ * A product's suppliers, what is on order and the open orders holding it,
+ * for the product page's card. Supplier last costs need view_costs there:
+ * the product page is not a purchasing screen, so manage_purchasing alone
+ * shows none (D60).
+ */
+export function toProductPurchasing(rows: ProductPurchasingRows): ProductPurchasing {
+  return {
+    suppliers: rows.suppliers
+      .map((s) => ({
+        supplierId: s.supplier_id,
+        supplierName: s.name,
+        supplierArchived: s.archived_at !== null,
+        supplierSku: s.supplier_sku,
+        leadDays: s.lead_days,
+        preferred: s.preferred,
+        ...(s.costs
           ? {
               costs: {
-                lastUnitCost: money(c.last_unit_cost),
-                currency: c.currency ?? "SGD",
-                lastReceivedAt: c.last_received_at,
+                lastUnitCost: money(s.costs.last_unit_cost),
+                currency: s.costs.currency,
+                lastReceivedAt: s.costs.last_received_at,
               },
             }
           : {}),
-      };
-    })
-    .sort(
-      (a, b) =>
-        Number(b.preferred) - Number(a.preferred) || a.supplierName.localeCompare(b.supplierName),
-    );
-
-  const progress = (unwrap(progressResult) ?? []) as {
-    purchase_order_id: string | null;
-    po_status: PurchaseOrderStatus | null;
-    quantity_outstanding: number | null;
-    expected_at: string | null;
-    is_overdue: boolean | null;
-  }[];
-  const poIds = [
-    ...new Set(progress.map((p) => p.purchase_order_id).filter((v): v is string => !!v)),
-  ];
-  const poRows =
-    poIds.length > 0
-      ? ((unwrap(
-          await supabase
-            .from("purchase_orders")
-            .select("id, po_number, status, created_at, suppliers(name)")
-            .in("id", poIds)
-            .order("created_at", { ascending: false }),
-        ) ?? []) as {
-          id: string;
-          po_number: string;
-          status: PurchaseOrderStatus;
-          suppliers: { name: string } | null;
-        }[])
-      : [];
-  const openOrders = poRows.map((po) => {
-    const p = progress.find((x) => x.purchase_order_id === po.id);
-    return {
-      id: po.id,
-      poNumber: po.po_number,
-      status: po.status,
-      supplierName: po.suppliers?.name ?? "Supplier",
-      outstanding: p?.quantity_outstanding ?? 0,
-      expectedAt: p?.expected_at ?? null,
-      overdue: p?.is_overdue === true,
-    };
-  });
-  const onOrder = unwrap(onOrderResult) as {
-    quantity_on_order: number | null;
-    next_expected_at: string | null;
-  } | null;
-  return {
-    suppliers,
-    onOrder: onOrder?.quantity_on_order ?? 0,
-    nextExpectedAt: onOrder?.next_expected_at ?? null,
-    openOrders,
+      }))
+      .sort(
+        (a, b) =>
+          Number(b.preferred) - Number(a.preferred) || a.supplierName.localeCompare(b.supplierName),
+      ),
+    onOrder: rows.on_order?.quantity ?? 0,
+    nextExpectedAt: rows.on_order?.next_expected_at ?? null,
+    openOrders: rows.open_orders.map((o) => ({
+      id: o.id,
+      poNumber: o.po_number,
+      status: o.status,
+      supplierName: o.supplier_name,
+      outstanding: o.quantity_outstanding,
+      expectedAt: o.expected_at,
+      overdue: o.is_overdue,
+    })),
   };
 }
 

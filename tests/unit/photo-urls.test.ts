@@ -39,17 +39,17 @@ function supabaseWith({ thumbFails = false } = {}) {
           error: null,
         },
   );
-  const query = {
-    select: () => query,
-    eq: () => query,
-    order: async () => ({
-      data: [row("a", "media-internal", "job/a.jpg"), row("b", "media-public", "job/b.jpg")],
-      error: null,
-    }),
-  };
   const client = {
-    from: () => query,
-    rpc: async () => ({ data: [], error: null }),
+    rpc: async (name: string) => {
+      expect(name).toBe("record_photos");
+      return {
+        data: {
+          photos: [row("a", "media-internal", "job/a.jpg"), row("b", "media-public", "job/b.jpg")],
+          stray_objects: [],
+        },
+        error: null,
+      };
+    },
     storage: {
       from: (bucket: string) => ({
         createSignedUrls: async (paths: string[]) => ({

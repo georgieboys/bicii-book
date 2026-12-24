@@ -392,28 +392,15 @@ export async function getSale(
  * "Sold on S-…" and the Restock control. Null when no sale holds it (in
  * stock, on a job, or restocked).
  */
-export async function saleForUnit(
-  supabase: ServerSupabase,
-  unitId: string,
-): Promise<{ saleId: string; saleNumber: string; lineId: string } | null> {
-  const unit = unwrap(
-    await supabase
-      .from("inventory_units")
-      .select("id, sold_sale_line_id")
-      .eq("id", unitId)
-      .maybeSingle(),
-  );
-  if (!unit?.sold_sale_line_id) return null;
-  const line = unwrap(
-    await supabase
-      .from("sale_lines")
-      .select("id, sale_id, sale:sales(sale_number)")
-      .eq("id", unit.sold_sale_line_id)
-      .maybeSingle(),
-  );
-  if (!line) return null;
-  return { saleId: line.sale_id, saleNumber: line.sale?.sale_number ?? "", lineId: line.id };
-}
+export type UnitSale = { saleId: string; saleNumber: string; lineId: string };
+
+export type UnitSaleRow = { sale_id: string; sale_number: string; line_id: string };
+
+export const toUnitSale = (r: UnitSaleRow): UnitSale => ({
+  saleId: r.sale_id,
+  saleNumber: r.sale_number,
+  lineId: r.line_id,
+});
 
 // ---------------------------------------------------------------------------
 // The sale sheet's picker

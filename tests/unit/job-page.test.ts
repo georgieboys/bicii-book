@@ -154,8 +154,7 @@ const PAGE = {
   lines: [LINE_ROW],
   totals: { currency: "SGD", line_count: 1, sale_total: 120 },
   yield: null,
-  photos: [],
-  stray_objects: [],
+  photos: { photos: [], stray_objects: [] },
   locations: [
     { id: "loc2", name: "Shop floor", kind: "shop", active: true, sort_order: 2 },
     { id: "loc1", name: "Workshop", kind: "workshop", active: true, sort_order: 1 },
@@ -386,6 +385,15 @@ describe("getJobPage", () => {
     ).toBeNull();
   });
 
+  it("goes on without that memo when its read failed, logged by its code only", async () => {
+    const page = (await read({ ...PAGE, unfitted: { error: "57014" } }))!;
+    expect(page.unfitted).toBeNull();
+    expect(page.payments).not.toBeNull();
+    expect(error.mock.calls).toEqual([
+      [{ workOrderId: JOB, code: "57014" }, "unfitted indent read failed"],
+    ]);
+  });
+
   it("goes on without the payments card when that part failed, logged by its code only", async () => {
     const page = (await read({ ...PAGE, payments: { error: "42P01" } }))!;
     expect(page.payments).toBeNull();
@@ -425,23 +433,25 @@ describe("getJobPage", () => {
     const path = `work_order/${JOB}/99999999-0000-4000-8000-000000000001.jpg`;
     const { supabase, rpc, bucket } = client({
       ...PAGE,
-      photos: [
-        {
-          id: "99999999-0000-4000-8000-000000000001",
-          entity_type: "work_order",
-          entity_id: JOB,
-          storage_bucket: "media-internal",
-          storage_path: path,
-          visibility: "internal",
-          caption: "Front",
-          media_type: "image/jpeg",
-          width: 800,
-          height: 600,
-          byte_size: 1000,
-          created_at: AT,
-        },
-      ],
-      stray_objects: [{ bucket: "media-internal", path: "work_order/left-over.jpg" }],
+      photos: {
+        photos: [
+          {
+            id: "99999999-0000-4000-8000-000000000001",
+            entity_type: "work_order",
+            entity_id: JOB,
+            storage_bucket: "media-internal",
+            storage_path: path,
+            visibility: "internal",
+            caption: "Front",
+            media_type: "image/jpeg",
+            width: 800,
+            height: 600,
+            byte_size: 1000,
+            created_at: AT,
+          },
+        ],
+        stray_objects: [{ bucket: "media-internal", path: "work_order/left-over.jpg" }],
+      },
     });
     const page = (await getJobPage(supabase, JOB))!;
     expect(rpc).toHaveBeenCalledTimes(1);

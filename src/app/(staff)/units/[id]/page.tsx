@@ -18,16 +18,13 @@ import { StatusPill } from "@/components/ui/status-pill";
 import { canViewConsignmentMoney, hasPermission } from "@/lib/auth/permissions";
 import { requireStaff } from "@/lib/auth/session";
 import { CONSIGNED_STOCK_NOTE } from "@/lib/consignment";
-import { consignmentForUnit } from "@/lib/domain/consignment";
 import { formatDateTime } from "@/lib/dates";
-import { getUnit, listLocations } from "@/lib/domain/inventory";
-import { getLabelContext, resolvePrintPreset } from "@/lib/domain/labels";
-import { saleForUnit } from "@/lib/domain/sales";
+import { resolvePrintPreset } from "@/lib/domain/labels";
+import { getUnitPage } from "@/lib/domain/unit-page";
 import { publicationLabel, unitStatusLabel, unitStatusTone } from "@/lib/inventory";
 import { describeUnitEvent } from "@/lib/inventory-history";
 import { formatMoney } from "@/lib/money";
 import { parsePrintParams } from "@/lib/printing/print-sheet";
-import { qrUrl } from "@/lib/qr";
 import { createClient } from "@/lib/supabase/server";
 import { isUuid } from "@/lib/uuid";
 
@@ -59,28 +56,29 @@ const OWNERSHIP_LABELS: Record<string, string> = {
  * (D57); `?print=1&qty=N&reprint={job}` opens the print sheet preset.
  */
 export default async function UnitPage({ params, searchParams }: PageProps<"/units/[id]">) {
+  const [{ id }, query, supabase] = await Promise.all([params, searchParams, createClient()]);
+  if (!isUuid(id)) {
+    await requireStaff();
+    notFound();
+  }
+  // One read holds the whole page (ADR-031), started alongside the staff
+  // check: it runs as the caller, so it finds nothing for someone who is
+  // not active staff, and the check still answers first.
+  const reading = getUnitPage(supabase, id);
+  const presetQuery = resolvePrintPreset(supabase, "unit", id, parsePrintParams(query));
+  reading.catch(() => {});
+  presetQuery.catch(() => {});
   const staff = await requireStaff();
-  const { id } = await params;
-  if (!isUuid(id)) notFound();
+  const page = await reading;
+  if (!page) notFound();
+  const { unit, locations, labels, qr, consignment, sale } = page;
+  const preset = await presetQuery;
   const viewCosts = hasPermission(staff, "view_costs");
   const manage = hasPermission(staff, "manage_inventory");
   const canAdjust = hasPermission(staff, "adjust_stock");
-  const supabase = await createClient();
-  const [unit, locations] = await Promise.all([
-    getUnit(supabase, id, { viewCosts }),
-    listLocations(supabase),
-  ]);
-  if (!unit) notFound();
   // D50: consigned stock is never written off; D44: its consignment card.
   const consigned = unit.ownershipType === "consignment";
   const seesConsignmentMoney = canViewConsignmentMoney(staff);
-  const [qr, consignment, sale, labels, preset] = await Promise.all([
-    qrUrl(unit.shortId),
-    consigned ? consignmentForUnit(supabase, unit.id) : Promise.resolve(null),
-    unit.status === "sold" ? saleForUnit(supabase, unit.id) : Promise.resolve(null),
-    getLabelContext(supabase, { kind: "unit", entityId: unit.id }),
-    searchParams.then((sp) => resolvePrintPreset(supabase, "unit", unit.id, parsePrintParams(sp))),
-  ]);
   const sellable =
     unit.status === "available" &&
     unit.archivedAt === null &&

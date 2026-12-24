@@ -10697,6 +10697,7 @@ export type Database = {
           tracking_type: Database["public"]["Enums"]["tracking_type"];
         }[];
       };
+      product_page: { Args: { product_id: string }; Returns: Json };
       product_sync_state: {
         Args: { product_id: string };
         Returns: Database["public"]["CompositeTypes"]["shopify_product_sync_state"];
@@ -11177,6 +11178,10 @@ export type Database = {
           stripe_checkout_session_id: string;
         }[];
       };
+      record_labels: {
+        Args: { entity_id: string; kind: Database["public"]["Enums"]["label_kind"] };
+        Returns: Json;
+      };
       record_payout: {
         Args: {
           p_amount: unknown;
@@ -11193,6 +11198,10 @@ export type Database = {
           payout_id: string;
           replayed: boolean;
         }[];
+      };
+      record_photos: {
+        Args: { entity_id: string; entity_type: Database["public"]["Enums"]["attachment_entity"] };
+        Returns: Json;
       };
       record_product_group_push: {
         Args: {
@@ -12983,6 +12992,17 @@ export type Database = {
           value_at_cost: number;
         }[];
       };
+      stock_movements: {
+        Args: {
+          before_id?: number;
+          location_id?: string;
+          max_rows?: number;
+          product_id?: string;
+          types?: Database["public"]["Enums"]["movement_type"][];
+          unit_id?: string;
+        };
+        Returns: Json;
+      };
       store_tracking_messages: {
         Args: {
           complete: boolean;
@@ -13199,6 +13219,7 @@ export type Database = {
           isSetofReturn: false;
         };
       };
+      unit_page: { Args: { unit_id: string }; Returns: Json };
       unlink_shopify_customer: {
         Args: { customer_id: string; reason: string };
         Returns: Database["public"]["CompositeTypes"]["shopify_customer_unlink_result"];

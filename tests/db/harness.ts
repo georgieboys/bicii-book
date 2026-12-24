@@ -241,3 +241,11 @@ export async function scalar<T>(tx: Connection, sql: string, params: unknown[] =
   const { rows } = await tx.query({ text: sql, values: params, rowMode: "array" });
   return rows[0]?.[0] as T;
 }
+
+/** A query's rows as one JSON array: numbers and times read as a function's own JSON gives them. */
+export const rowsAsJson = <T = Record<string, unknown>>(
+  tx: Connection,
+  sql: string,
+  params: unknown[] = [],
+) =>
+  scalar<T[]>(tx, `select coalesce(jsonb_agg(to_jsonb(x)), '[]'::jsonb) from (${sql}) x`, params);

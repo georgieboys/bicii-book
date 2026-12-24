@@ -255,21 +255,18 @@ export function toUnfittedSummary(row: UnfittedRow | null): UnfittedSummary | nu
 
 export type IndentReservation = { workOrderId: string; jobNumber: string; quantity: number };
 
+export type IndentReservationRow = { work_order_id: string; job_number: string; quantity: number };
+
 /**
- * Arrived, unfitted indent quantities of a product by job (D146): shown on
- * the product page as reserved for those jobs, though nothing holds them.
+ * Arrived, unfitted indent quantities of a product by job (D146,
+ * indent_reservations): shown on the product page as reserved for those
+ * jobs, though nothing holds them.
  */
-export async function getIndentReservations(
-  supabase: ServerSupabase,
-  productId: string,
-): Promise<IndentReservation[]> {
-  const rows = unwrap(await supabase.rpc("indent_reservations", { product_id: productId }));
-  return (rows ?? []).map((r) => ({
-    workOrderId: r.work_order_id,
-    jobNumber: r.job_number,
-    quantity: r.quantity,
-  }));
-}
+export const toIndentReservation = (r: IndentReservationRow): IndentReservation => ({
+  workOrderId: r.work_order_id,
+  jobNumber: r.job_number,
+  quantity: r.quantity,
+});
 
 export type IndentProductOption = {
   id: string;

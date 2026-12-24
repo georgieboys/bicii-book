@@ -230,44 +230,34 @@ async function removeStrays(supabase: ServerSupabase, strays: StrayObject[]): Pr
   return removed;
 }
 
-/** Finds and removes a record's stray objects; returns how many went. */
-export async function sweepStrayPhotos(
-  supabase: ServerSupabase,
-  target: PhotoTarget,
-): Promise<number> {
-  const { data, error } = await supabase.rpc("attachment_stray_objects", {
-    entity_type: target.entityType,
-    entity_id: target.entityId,
-  });
-  return error || !data ? 0 : removeStrays(supabase, data);
-}
+/** What record_photos returns: a record's photo rows, oldest first, and its stray objects. */
+export type RecordPhotos = { photos: PhotoRow[]; stray_objects: StrayObject[] };
 
-/** Photo rows a page read already, with URLs to show them; clears the record's stray objects. */
+/** A record's photos as a page read them, with URLs to show them; clears its stray objects. */
 export async function toPhotos(
   supabase: ServerSupabase,
-  rows: PhotoRow[],
-  strays: StrayObject[],
+  { photos, stray_objects }: RecordPhotos,
 ): Promise<Photo[]> {
-  const [urls] = await Promise.all([urlsFor(supabase, rows), removeStrays(supabase, strays)]);
-  return rows.map((r) => toPhoto(r, urls.get(r.storage_path)));
+  const [urls] = await Promise.all([
+    urlsFor(supabase, photos),
+    removeStrays(supabase, stray_objects),
+  ]);
+  return photos.map((r) => toPhoto(r, urls.get(r.storage_path)));
 }
 
 /**
  * A record's photos, oldest first, with URLs to show them. Also clears the
- * record's stray objects (sweepStrayPhotos), so a cleanup that failed
- * finishes the next time anyone looks at the record.
+ * record's stray objects (record_photos lists them), so a cleanup that
+ * failed finishes the next time anyone looks at the record.
  */
 export async function listPhotos(supabase: ServerSupabase, target: PhotoTarget): Promise<Photo[]> {
-  const [result] = await Promise.all([
-    supabase
-      .from("attachments")
-      .select(COLUMNS)
-      .eq("entity_type", target.entityType)
-      .eq("entity_id", target.entityId)
-      .order("created_at", { ascending: true }),
-    sweepStrayPhotos(supabase, target),
-  ]);
-  return toPhotos(supabase, unwrap(result) as PhotoRow[], []);
+  const rows = unwrap(
+    await supabase.rpc("record_photos", {
+      entity_type: target.entityType,
+      entity_id: target.entityId,
+    }),
+  );
+  return toPhotos(supabase, rows as RecordPhotos);
 }
 
 /** The table holding each kind of record a photo can belong to. */

@@ -1174,7 +1174,8 @@ a stale `work_order_has_unfitted_requests` toasts, refreshes and opens the
 checklist; a stale Cancel job, from Change status or from the checklist's
 own, says "Cancel the job's approved and ordered items before cancelling
 it." and never "Fit or cancel"; one refused for a line
-(`work_order_has_lines`) opens the checklist with that line; the Change
+(`work_order_has_lines`) shows that line with the fresh page, by either
+way, and never "All settled." while the page is on its way; the Change
 status note reaches the move after the checklist (Complete job) and after
 the Collected confirmation, and Back drops it. The Collected
 confirmation and Change status say the money's sentences (`collectedNotes`
@@ -1470,8 +1471,9 @@ channels and replaces line, live or already expired,
 `BalanceLinkSentSheet`'s alerts, `CounterPaymentSheet`'s choices, fixed
 deposit amount, prefill, warnings, a payment that looks recorded twice
 named in the form and in the question, two-step commit and dates, the cap
-before the confirm step and focus on the first invalid field after a
-refusal); `payment-step3.test.ts` (labels, warnings, the same amount the
+before the confirm step, focus on the first invalid field after a refusal,
+and the recorded deposit's amount once the page no longer offers it);
+`payment-step3.test.ts` (labels, warnings, the same amount the
 same way within 15 minutes among them, notes, `linkLine`, `payPath`,
 `canSendLink`, the message and email, `counterReceivedAt`,
 `depositBadge`); `balance-email.test.ts` (the key
@@ -2105,9 +2107,10 @@ Commons $81.00, after Cult Commons $189.00; a manual "Valve core" 1 × $5.00
 costing $2.00 (after Phase 4's part line) gives $284.00 and $83.46; voiding
 it with the ready reason "Not needed" (two steps, 400 ms guard) brings $279.00 back and the voided line shows its
 reason; Start work (no Intake photos card after it, even with
-`?intake=photos` in the address) → Complete (Add service now disabled with the lock
-explanation; To pay $279.00, which Record payment fills in) → Ready for
-collection → Collected, which says to take it, with Completed and
+`?intake=photos` in the address) → Complete (To pay $279.00, which Record
+payment fills in; Add service says that the job is completed again, D269)
+→ Ready for collection → Collected, which says to take it (Add service
+then disabled with the lock explanation), with Completed and
 Collected as separate dated rows; the timeline lists check-in, both
 assignments, the photo, the four lines, the part's stock use, the void and its reason, work
 started, completed, ready for collection and collected. Collected is the

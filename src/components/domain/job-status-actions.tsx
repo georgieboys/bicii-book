@@ -80,7 +80,7 @@ function cancelRefusal<T>(result: ActionResult<T>): ActionResult<T> {
  * is left, with the note typed in Change status, if any. Cancel job opens
  * it for live lines too (D16), which are voided in it. A stale page refused
  * by the database (work_order_has_unfitted_requests, work_order_has_lines)
- * refreshes and opens it.
+ * refreshes, and opens it once the fresh page is there.
  */
 export function JobStatusActions({
   workOrderId,
@@ -164,9 +164,13 @@ export function JobStatusActions({
       description: error,
       tone: "error",
     });
-    router.refresh();
-    setConfirmingCollected(false);
-    startSettling(to, note);
+    // All with the fresh page: on the stale one the checklist says "All settled."
+    startTransition(() => {
+      router.refresh();
+      setSheetOpen(false);
+      setConfirmingCollected(false);
+      startSettling(to, note);
+    });
   };
 
   const move = (to: WorkOrderStatus, note?: string) => {
@@ -273,10 +277,7 @@ export function JobStatusActions({
             setSheetOpen(false);
             startSettling(to, note);
           }}
-          onRefused={(to, error, note) => {
-            setSheetOpen(false);
-            refusedUnsettled(to, error, note);
-          }}
+          onRefused={refusedUnsettled}
           onMoved={(to) => {
             setSheetOpen(false);
             moved(to);

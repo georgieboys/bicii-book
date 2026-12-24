@@ -9044,6 +9044,10 @@ export type Database = {
           isSetofReturn: false;
         };
       };
+      change_line_quantity: {
+        Args: { line_id: string; new_line_id: string; quantity: unknown };
+        Returns: string;
+      };
       check_in_appointment: {
         Args: {
           appointment_id: string;

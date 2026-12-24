@@ -222,6 +222,8 @@ export const BUSINESS_ERRORS: Record<string, string> = {
   assignment_immutable: "Assignments are closed, never edited. Assign again instead.",
   line_conflict: "That line clashes with another one. Add it again.",
   line_immutable: "Lines can't be edited or deleted. Void the line and add a new one.",
+  line_voided: "Someone changed or voided that line meanwhile. The job now shows how it stands.",
+  line_quantity_fixed: "This line's quantity can't be changed. Void the line and add it again.",
   service_unavailable: "That service is inactive or archived.",
   service_conflict: "That service clashes with another one. Save it again.",
   category_kind_mismatch:

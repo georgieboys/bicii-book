@@ -399,6 +399,28 @@ export async function addManualLine(
 }
 
 /**
+ * Puts a line's quantity right (RPC change_line_quantity): the line is
+ * voided with "Quantity 1 to 2" as its reason and added again at the same
+ * price, both or neither. `newLineId` is the replay key.
+ */
+export async function changeLineQuantity(
+  supabase: ServerSupabase,
+  input: { lineId: string; newLineId: string; quantity: string },
+): Promise<void> {
+  try {
+    unwrap(
+      await supabase.rpc("change_line_quantity", {
+        line_id: input.lineId,
+        new_line_id: input.newLineId,
+        quantity: input.quantity,
+      }),
+    );
+  } catch (err) {
+    rethrowOnField(err, { quantity_invalid: "quantity" });
+  }
+}
+
+/**
  * Voids a line with a reason (RPC void_line; only while the job is open,
  * D15). The line stays, struck through, with who, when and why; voiding
  * again changes nothing.

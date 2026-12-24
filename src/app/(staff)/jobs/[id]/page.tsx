@@ -384,6 +384,7 @@ export default async function JobPage({ params, searchParams }: PageProps<"/jobs
               // D160: voiding a line a fitted indent item became puts the
               // item back to approved or ordered; the confirmation says so.
               indentLines={fittedIndentLines(indent.requests)}
+              labourLineId={build?.labourLineId}
             />
             <div className="mt-3">
               <TotalsSummary totals={job.totals} ccRate={sharedRate(job)} report={report} />

@@ -61,6 +61,8 @@ If it fails:
   press **Send a new code** (it unlocks 60 seconds after the last one) or
   **Use a different email**. The screen says "Check your email" for every
   address, also one without a login, so a typo shows no error.
+- The phone closed the Admin while you read the email: open it again. It
+  still asks for the code.
 - "That code is wrong or has expired. Check your latest email or send a new
   code." (an older code stops working when a new one is sent).
 - "This email doesn't have access to BICII Admin. Ask an admin to invite or
@@ -80,6 +82,19 @@ Back, as long as you entered nothing. Once you did, those only make it
 twitch: close it with its cross or **Cancel**. The keyboard's Return key goes
 to the next field and never saves. A save that takes long says "Still saving.
 The connection is slow; keep this open."
+
+Without a connection the Admin stays open and says **No connection** under
+its header. You can read what is on the screen; a page you tapped, a search
+and photos you took go on by themselves when the connection is back. A save
+does not: it says "Couldn't reach the server.", keeps what you typed, and
+you press its button again. Nothing is saved twice, even if the first try
+had arrived. (Two forms say "check the record before trying again" instead:
+adding an adventure date, and an observation.) A note you were typing on a
+job is still there when you press **Add note** again, also if you left the
+page.
+
+"You're signed out, so this wasn't saved.": copy what you typed if you need
+it, then tap **Today** to sign in again.
 
 A page that can't be shown says **Something went wrong** and a reference.
 The menus stay, and photos you added keep uploading. Press **Try again**, or

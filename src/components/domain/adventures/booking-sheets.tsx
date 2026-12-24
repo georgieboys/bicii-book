@@ -55,6 +55,7 @@ export function FormSheet({
   success,
   action,
   hidden,
+  unreachable,
   onClose,
   children,
 }: {
@@ -66,13 +67,15 @@ export function FormSheet({
   success: string;
   action: FormAction;
   hidden: Record<string, string>;
+  /** What to say when no answer came, if sending it again would add a second one. */
+  unreachable?: string;
   onClose: () => void;
   children: (errors: Record<string, string[] | undefined> | undefined) => ReactNode;
 }) {
   const { toast } = useToast();
   const formId = useId();
   const [state, formAction, pending] = useActionState<State, FormData>(async (prev, formData) => {
-    const result = await callAction(() => action(prev, formData), formData);
+    const result = await callAction(() => action(prev, formData), formData, unreachable);
     if (result.ok) {
       toast({ title: success, tone: "success" });
       onClose();

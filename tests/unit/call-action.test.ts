@@ -5,7 +5,7 @@
  */
 import { describe, expect, it } from "vitest";
 
-import { callAction, NOT_SEARCHED, searchWith, UNREACHABLE } from "@/lib/call-action";
+import { callAction, MAYBE_SAVED, NOT_SEARCHED, searchWith, UNREACHABLE } from "@/lib/call-action";
 
 describe("callAction", () => {
   it("passes an answer through untouched", async () => {
@@ -23,6 +23,14 @@ describe("callAction", () => {
       throw new TypeError("Failed to fetch");
     }, form);
     expect(result).toEqual({ ok: false, error: UNREACHABLE, values: { note: "Brake bleed" } });
+  });
+
+  it("says that trying again is safe, unless the form would add a second one", async () => {
+    const lost = async () => Promise.reject(new TypeError("Failed to fetch"));
+    expect(await callAction(lost)).toMatchObject({ error: expect.stringMatching(/saved twice/) });
+    expect(await callAction(lost, undefined, MAYBE_SAVED)).toMatchObject({
+      error: expect.stringMatching(/check the record/),
+    });
   });
 
   it("lets Next's control flow through", async () => {

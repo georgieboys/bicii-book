@@ -230,9 +230,13 @@ repo and may cache; this app does not.
 
 - `src/app/manifest.ts` exports the web manifest (name "BICII Admin",
   standalone, theme `#fbfaf7`, icons from the brand mark).
-- A hand-written `public/sw.js` registered from the root layout; MVP scope is
-  install + app-shell caching of static assets only. No offline mutations:
-  stock and money commits require a live connection by design.
+- A hand-written `public/sw.js` registered from the root layout. It caches
+  static assets only, never a page or a record. Without a connection it keeps
+  the app open (since 2026-12-24): it asks again for the page that was tapped
+  until the connection is back, and answers a page the browser opens itself
+  with "No connection". No offline mutations: stock and money commits require
+  a live connection by design, and nothing is kept to be sent later but photos
+  on a page that is still open.
 - Downloads (the report CSV exports) open in a new window
   (`target="_blank" rel="noopener"`): in the iOS standalone PWA a download
   in the app's own window replaces the app with the file, while a new

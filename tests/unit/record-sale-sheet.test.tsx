@@ -93,6 +93,59 @@ describe("RecordSaleSheet quantity", () => {
   });
 });
 
+describe("RecordSaleSheet, the item Sell was pressed on", () => {
+  const open = async () => {
+    render(
+      <ToastProvider>
+        <RecordSaleButton viewCosts={false} preset={{ q: "P-000010", productId: PRODUCT }} />
+      </ToastProvider>,
+    );
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "New sale" }));
+    });
+  };
+  const items = () => screen.queryByRole("list", { name: "Items on this sale" });
+
+  it("is gone only when the answer does not hold it", async () => {
+    searchSaleableAction.mockResolvedValue({ ok: true, data: { rows: [], rate: null } });
+    await open();
+    expect(screen.getByText(/no longer available to sell/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+  });
+
+  it("is looked up again with Try again after the connection dropped", async () => {
+    searchSaleableAction.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    await open();
+    expect(screen.getByText("No connection, so the item wasn't looked up.")).toBeInTheDocument();
+    expect(screen.queryByText(/no longer available/)).toBeNull();
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    });
+    expect(items()).toHaveTextContent("Inner tube 700c");
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+  });
+
+  it("is looked up again by itself when the connection is back", async () => {
+    const online = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+    searchSaleableAction.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    await open();
+    expect(items()).toBeNull();
+    online.mockReturnValue(true);
+    await act(async () => {
+      window.dispatchEvent(new Event("online"));
+    });
+    expect(items()).toHaveTextContent("Inner tube 700c");
+    expect(searchSaleableAction).toHaveBeenCalledTimes(2);
+    online.mockRestore();
+  });
+
+  it("says the server's own words when it refused", async () => {
+    searchSaleableAction.mockResolvedValue({ ok: false, error: "You can't do this." });
+    await open();
+    expect(screen.getByText("You can't do this.")).toBeInTheDocument();
+  });
+});
+
 describe("RecordSaleSheet consigned stock BICII holds too little of (D267)", () => {
   const CONSIGNED = {
     ...ROW,

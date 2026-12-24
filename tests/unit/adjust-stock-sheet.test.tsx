@@ -115,6 +115,17 @@ describe("AdjustStockSheet", () => {
     expect(second.requestId).not.toBe(first.requestId);
   });
 
+  it("counts against what it opened with when the page refreshes under it", async () => {
+    const { rerender } = open();
+    type("24");
+    // One was sold, then a photo that was still uploading refreshed the page.
+    // Whether the 24 were counted before or after that, only staff can say.
+    rerender(page(25));
+    expect(screen.getByText("Shop floor: 26 → 24")).toBeInTheDocument();
+    await save();
+    expect(adjustStock.mock.calls[0][0]).toMatchObject({ quantity: "24", recorded: "26" });
+  });
+
   it("sends the same request again after a lost answer", async () => {
     adjustStock.mockRejectedValueOnce(new TypeError("Failed to fetch"));
     open();

@@ -89,7 +89,11 @@ function AdjustStockSheet({
   const { toast } = useToast();
   const formId = useId();
   const [requestId, setRequestId] = useState(newId);
-  const active = stock.filter((l) => l.active);
+  // A count is compared with what the sheet showed, so that stays as it opened
+  // even if the page refreshes under it (a photo has finished uploading).
+  // Null, after a refusal: as the page says now.
+  const [shown, setShown] = useState<SheetLocation[] | null>(stock);
+  const active = (shown ?? stock).filter((l) => l.active);
   const [locationId, setLocationId] = useState(
     active.some((l) => l.locationId === defaultLocationId)
       ? (defaultLocationId as string)
@@ -126,6 +130,7 @@ function AdjustStockSheet({
     } else if (isStaleRefusal(result)) {
       // The page has the new number by now. The count stays, and saving it is
       // another change than the one that was asked for with this id.
+      setShown(null);
       setCount((typed) => typed ?? entered);
       setRequestId(newId());
     }

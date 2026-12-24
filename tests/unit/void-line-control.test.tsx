@@ -64,4 +64,23 @@ describe("VoidLineControl", () => {
     );
     expect(await screen.findByText("Wheel True is back to ordered")).toBeInTheDocument();
   });
+
+  it("says a refusal above the reason, not in a message over it, until the next try", async () => {
+    voidLine.mockResolvedValueOnce({ ok: false, error: "This job is no longer open." });
+    open();
+    const reason = screen.getByRole("textbox");
+    fireEvent.change(reason, { target: { value: "Not needed" } });
+    await new Promise((resolve) => setTimeout(resolve, CONFIRM_GUARD_MS + 20));
+    fireEvent.click(screen.getByRole("button", { name: "Void line" }));
+    // One element, so not in a message too.
+    const refusal = await screen.findByText("Line not voided. This job is no longer open.");
+    expect(refusal).toHaveAttribute("role", "alert");
+    expect(refusal.compareDocumentPosition(reason)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(screen.getAllByText(/no longer open/)).toHaveLength(1);
+    expect(reason).toHaveValue("Not needed");
+
+    voidLine.mockReturnValueOnce(new Promise(() => {}));
+    fireEvent.click(screen.getByRole("button", { name: "Void line" }));
+    await waitFor(() => expect(screen.queryByText(/no longer open/)).toBeNull());
+  });
 });

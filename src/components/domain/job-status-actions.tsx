@@ -137,12 +137,13 @@ export function JobStatusActions({
     setSettleNote(undefined);
   };
 
-  /**
-   * The database refused a stale page: refresh, then show what is left
-   * (`error` null when a ReasonConfirm already said why).
-   */
-  const refusedUnsettled = (to: ClosingStatus, error: string | null, note?: string) => {
-    if (error) toast({ title: "Status not changed", description: error, tone: "error" });
+  /** The database refused a stale page: say why, refresh, then show what is left. */
+  const refusedUnsettled = (to: ClosingStatus, error: string, note?: string) => {
+    toast({
+      title: to === "cancelled" ? "Job not cancelled" : "Status not changed",
+      description: error,
+      tone: "error",
+    });
     router.refresh();
     setConfirmingCollected(false);
     startSettling(to, note);
@@ -378,8 +379,8 @@ function ChangeStatusSheet({
   settleItems: readonly { status: PartRequestStatus }[];
   /** Open the settle checklist for this move instead (this sheet closes), keeping the note. */
   onSettle: (to: ClosingStatus, note?: string) => void;
-  /** The database refused the move for unsettled items (a stale page); null: already said. */
-  onRefused: (to: ClosingStatus, error: string | null, note?: string) => void;
+  /** The database refused the move for unsettled items (a stale page). */
+  onRefused: (to: ClosingStatus, error: string, note?: string) => void;
   onClose: () => void;
 }) {
   const { toast } = useToast();
@@ -427,11 +428,10 @@ function ChangeStatusSheet({
     const result = await callAction(() =>
       setWorkOrderStatus({ workOrderId, status: target, note: reason }),
     );
-    // A stale page: ReasonConfirm says why (cancel only, as the checklist
-    // that opens on the refresh offers); the reason was the cancel's own.
+    // A stale page: the checklist takes the place of this sheet and of the
+    // refusal in it (cancel only, as it offers); the reason was the cancel's own.
     if (!result.ok && result.code === UNSETTLED && target === "cancelled") {
-      onRefused("cancelled", null);
-      return cancelRefusal(result);
+      onRefused("cancelled", CANCEL_UNSETTLED_REFUSAL);
     }
     return result;
   };

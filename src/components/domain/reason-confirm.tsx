@@ -19,7 +19,9 @@ import { REASON_MAX_LENGTH } from "@/lib/reasons";
  * by default; "Keep job" where the action itself is "Cancel job") hands
  * focus back to the first button. `onConfirmingChange` tells a container
  * that the confirmation is open, so it can hide its own submit meanwhile.
- * Used to void a line and to cancel or reopen a job.
+ * A refusal is said here, above the field: a message would lie on the
+ * reason and the two buttons. Used to void a line and to cancel or reopen
+ * a job.
  */
 export function ReasonConfirm({
   startLabel,
@@ -71,6 +73,7 @@ export function ReasonConfirm({
   const [confirming, setConfirming] = useState(false);
   const [reason, setReason] = useState("");
   const [error, setError] = useState<string | undefined>();
+  const [refusal, setRefusal] = useState<string | null>(null);
   const openedAt = useRef(0);
   const reasonRef = useRef<HTMLTextAreaElement>(null);
   const startRef = useRef<HTMLButtonElement>(null);
@@ -91,11 +94,13 @@ export function ReasonConfirm({
     openedAt.current = Date.now();
     setReason("");
     setError(undefined);
+    setRefusal(null);
     setConfirming(true);
   };
 
   const confirm = () => {
     if (Date.now() - openedAt.current < CONFIRM_GUARD_MS) return;
+    setRefusal(null);
     const trimmed = reason.trim();
     if (!trimmed) {
       setError("Give a reason.");
@@ -110,7 +115,7 @@ export function ReasonConfirm({
           setError(fieldError);
           reasonRef.current?.focus();
         } else {
-          toast({ title: failureTitle, description: result.error, tone: "error" });
+          setRefusal(result.error);
         }
         return;
       }
@@ -142,6 +147,11 @@ export function ReasonConfirm({
   return (
     <div key="confirm" className="flex flex-col gap-3 rounded-xl bg-danger-soft p-4">
       {children ? <p className="text-sm text-danger-deep">{children}</p> : null}
+      {refusal ? (
+        <p role="alert" className="text-sm font-medium text-danger-deep">
+          {failureTitle}. {refusal}
+        </p>
+      ) : null}
       <Field label={question} hint={hint} error={error} required>
         <Textarea
           ref={reasonRef}

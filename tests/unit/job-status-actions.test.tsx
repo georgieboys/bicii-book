@@ -521,14 +521,12 @@ describe("settle before closing (D149b, D149c)", () => {
     ).toBeInTheDocument();
     expect(screen.queryByText(/Fit or cancel the job's/)).toBeNull();
     const sheet = screen.getByRole("dialog", { name: "Before cancelling J-000123" });
-    // The checklist's own Cancel job, still stale: the same sentence.
+    // The checklist's own Cancel job, still stale: the same sentence, in place.
     fireEvent.click(within(sheet).getByRole("button", { name: "Cancel job…" }));
     await confirmCancel(sheet);
     expect(setWorkOrderStatus).toHaveBeenCalledTimes(2);
-    await waitFor(() =>
-      expect(
-        screen.getAllByText("Cancel the job's approved and ordered items before cancelling it."),
-      ).toHaveLength(2),
+    expect(await within(sheet).findByRole("alert")).toHaveTextContent(
+      "Job not cancelled. Cancel the job's approved and ordered items before cancelling it.",
     );
     expect(screen.queryByText(/Fit or cancel the job's/)).toBeNull();
   });

@@ -2,8 +2,10 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const setWorkOrderStatus = vi.fn();
+const voidLine = vi.fn();
 vi.mock("@/app/(staff)/jobs/actions", () => ({
   setWorkOrderStatus: (...args: unknown[]) => setWorkOrderStatus(...args),
+  voidLine: (...args: unknown[]) => voidLine(...args),
 }));
 const refresh = vi.fn();
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh, push: vi.fn() }) }));
@@ -18,11 +20,14 @@ import type { SettleContext } from "@/components/domain/settle-items-sheet";
 import { ToastProvider } from "@/components/ui/toast";
 import { CONFIRM_GUARD_MS } from "@/components/ui/use-armed";
 import type { PartRequest } from "@/lib/domain/indent";
+import type { Line } from "@/lib/domain/lines";
 import type { WorkOrderStatus } from "@/lib/workshop";
 
 beforeEach(() => {
   setWorkOrderStatus.mockReset();
   setWorkOrderStatus.mockResolvedValue({ ok: true, data: null });
+  voidLine.mockReset();
+  voidLine.mockResolvedValue({ ok: true, data: null });
   refresh.mockReset();
 });
 
@@ -42,8 +47,33 @@ const brakePad: PartRequest = {
   order: null,
 };
 
+const chainLine: Line = {
+  id: "00000000-0000-4000-8000-0000000000c1",
+  type: "inventory",
+  description: "Chain",
+  quantity: "2.00",
+  unitSalePrice: "40.00",
+  saleTotal: "80.00",
+  currency: "SGD",
+  createdAt: "2026-10-15T02:00:00Z",
+  createdByName: "Marcus Tan",
+  voided: null,
+  costPending: false,
+  part: {
+    productId: "00000000-0000-4000-8000-0000000000b2",
+    unitId: null,
+    shortId: "P-000002",
+    quantity: 2,
+    locationId: null,
+    locationName: "Shop floor",
+    onHandAtLocation: 5,
+  },
+};
+
 const settleWith = (items: PartRequest[], extra: Partial<SettleContext> = {}): SettleContext => ({
   items,
+  lines: [],
+  indentLines: {},
   quote: null,
   quotedItems: 0,
   purchaseData: false,
@@ -297,6 +327,22 @@ describe("Change status sheet", () => {
   });
 });
 
+/** Gives a reason and confirms past the reason step's double-tap guard. */
+const confirmCancel = async (container: HTMLElement) => {
+  fireEvent.change(within(container).getByRole("textbox", { name: /Why is this job/ }), {
+    target: { value: "Customer withdrew" },
+  });
+  const later = Date.now() + 1_000;
+  const clock = vi.spyOn(Date, "now").mockReturnValue(later);
+  try {
+    await act(async () => {
+      fireEvent.click(within(container).getByRole("button", { name: "Cancel job" }));
+    });
+  } finally {
+    clock.mockRestore();
+  }
+};
+
 describe("settle before closing (D149b, D149c)", () => {
   it("Complete with approved items opens the checklist and changes nothing", async () => {
     render(withItems("in_progress", settleWith([brakePad])));
@@ -369,6 +415,61 @@ describe("settle before closing (D149b, D149c)", () => {
     );
     expect(within(sheet).getByRole("button", { name: "Cancel job…" })).toBeDisabled();
     expect(setWorkOrderStatus).not.toHaveBeenCalled();
+  });
+
+  it("Cancel job lists the lines on the bill too, and is settled only without either", () => {
+    const { rerender } = render(
+      withItems("in_progress", settleWith([brakePad], { lines: [chainLine] })),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Change status" }));
+    fireEvent.click(screen.getByRole("button", { name: "Cancel job…" }));
+    const sheet = screen.getByRole("dialog", { name: "Before cancelling J-000123" });
+    expect(sheet).toHaveTextContent("Cancel each approved or ordered item and void each line");
+    const bill = within(sheet).getByRole("list", { name: "On the bill" });
+    expect(within(bill).getByRole("listitem", { name: "Chain" })).toHaveTextContent(
+      "2 × Chain · $80.00",
+    );
+
+    // The item cancelled: a line still stops the cancel, so nothing says settled.
+    rerender(withItems("in_progress", settleWith([], { lines: [chainLine] })));
+    expect(sheet).toHaveTextContent("Void each line first.");
+    expect(within(sheet).queryByRole("list", { name: "Items to settle" })).toBeNull();
+    expect(sheet).not.toHaveTextContent("All settled.");
+    expect(within(sheet).getByRole("button", { name: "Cancel job…" })).toBeDisabled();
+
+    rerender(withItems("in_progress", settleWith([])));
+    expect(sheet).toHaveTextContent("All settled.");
+    expect(within(sheet).getByRole("button", { name: "Cancel job…" })).toBeEnabled();
+  });
+
+  it("Cancel job opens the checklist for lines alone, and voids one in it", async () => {
+    render(withItems("in_progress", settleWith([], { lines: [chainLine] })));
+    fireEvent.click(screen.getByRole("button", { name: "Change status" }));
+    fireEvent.click(screen.getByRole("button", { name: "Cancel job…" }));
+    const sheet = screen.getByRole("dialog", { name: "Before cancelling J-000123" });
+    fireEvent.click(within(sheet).getByRole("button", { name: "Void Chain" }));
+    expect(sheet).toHaveTextContent("Voiding returns 2 to Shop floor");
+    fireEvent.click(within(sheet).getByRole("button", { name: "Customer changed their mind" }));
+    await new Promise((resolve) => setTimeout(resolve, CONFIRM_GUARD_MS + 20));
+    await act(async () => {
+      fireEvent.click(within(sheet).getByRole("button", { name: "Void line" }));
+    });
+    expect(voidLine).toHaveBeenCalledWith({
+      lineId: chainLine.id,
+      reason: "Customer changed their mind",
+    });
+    expect(setWorkOrderStatus).not.toHaveBeenCalled();
+  });
+
+  it("the lines stop a cancel only: Complete goes on", async () => {
+    render(withItems("in_progress", settleWith([], { lines: [chainLine] })));
+    const complete = screen.getByRole("button", { name: "Complete" });
+    await waitFor(() => expect(complete).toBeEnabled());
+    await act(async () => {
+      fireEvent.click(complete);
+    });
+    expect(setWorkOrderStatus).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 
   it("a job completed before the guard: Collected lists the items, to reopen and fit or to cancel", async () => {
@@ -512,21 +613,6 @@ describe("settle before closing (D149b, D149c)", () => {
       error: "Fit or cancel the job's approved and ordered items first.",
       code: "work_order_has_unfitted_requests",
     });
-    // Confirms past the reason step's double-tap guard.
-    const confirmCancel = async (container: HTMLElement) => {
-      fireEvent.change(within(container).getByRole("textbox", { name: /Why is this job/ }), {
-        target: { value: "Customer withdrew" },
-      });
-      const later = Date.now() + 1_000;
-      const clock = vi.spyOn(Date, "now").mockReturnValue(later);
-      try {
-        await act(async () => {
-          fireEvent.click(within(container).getByRole("button", { name: "Cancel job" }));
-        });
-      } finally {
-        clock.mockRestore();
-      }
-    };
     render(withItems("in_progress", settleWith([])));
     // Change status: the page showed nothing to settle.
     fireEvent.click(screen.getByRole("button", { name: "Change status" }));
@@ -548,6 +634,24 @@ describe("settle before closing (D149b, D149c)", () => {
       "Job not cancelled. Cancel the job's approved and ordered items before cancelling it.",
     );
     expect(screen.queryByText(/Fit or cancel the job's/)).toBeNull();
+  });
+
+  it("a stale Cancel job refused for a line opens the checklist, which then lists it", async () => {
+    setWorkOrderStatus.mockResolvedValue({
+      ok: false,
+      error: "Void the job's lines before cancelling it. Voiding a part returns it to stock.",
+      code: "work_order_has_lines",
+    });
+    const { rerender } = render(withItems("in_progress", settleWith([])));
+    fireEvent.click(screen.getByRole("button", { name: "Change status" }));
+    const change = screen.getByRole("dialog", { name: "Change status" });
+    fireEvent.click(within(change).getByRole("button", { name: "Cancel job…" }));
+    await confirmCancel(change);
+    expect(refresh).toHaveBeenCalled();
+    expect(await screen.findByText(/^Void the job's lines before cancelling it\./)).toBeVisible();
+    rerender(withItems("in_progress", settleWith([], { lines: [chainLine] })));
+    const sheet = screen.getByRole("dialog", { name: "Before cancelling J-000123" });
+    expect(within(sheet).getByRole("button", { name: "Void Chain" })).toBeInTheDocument();
   });
 
   it("a stale page refused by the database toasts, refreshes and opens the checklist", async () => {

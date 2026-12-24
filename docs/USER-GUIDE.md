@@ -175,11 +175,13 @@ managers.
     **Reopen job**. A unique item sold on the job goes back on hold
     for it. (Reopen is not covered by an E2E spec.)
   - Cancel an open job: **Change status** → **Cancel job…**, answer "Why
-    is this job being cancelled?", then **Cancel job**. With approved or
-    ordered indent items, **Cancel job…** opens **Before cancelling J-…**
-    ("Cancel each approved or ordered item first. A cancelled job can't
-    keep items waiting."): press **Cancel item…** on each (no Fit: a line
-    would stop the cancel), then **Cancel job…** in that sheet.
+    is this job being cancelled?", then **Cancel job**. A cancelled job
+    keeps nothing on its bill, so with lines on it, or approved or ordered
+    indent items, **Cancel job…** opens **Before cancelling J-…**, which
+    lists them: press **Cancel item…** on each item (no Fit: a line would
+    stop the cancel) and **Void…** on each line under **On the bill** (a
+    part goes back to stock). Once it says "All settled.", press **Cancel
+    job…** in that sheet.
 - Success looks like: a toast "J-…: <new status>" and the status in the
   timeline. A completed job still takes new lines without a reopen (D269,
   see [add lines](#add-services-parts-and-other-lines-to-a-job)); voiding

@@ -322,11 +322,23 @@ export function settleTitle(to: ClosingStatus, jobNumber: string): string {
   return SETTLE_TITLES[to](jobNumber);
 }
 
-/** The checklist's description: Fit or cancel, or (cancelling the job) cancel only. */
-export function settleDescription(to: ClosingStatus): string {
-  return to === "cancelled"
-    ? "Cancel each approved or ordered item first. A cancelled job can't keep items waiting."
-    : "Fit or cancel each approved or ordered item first.";
+/**
+ * The checklist's description: Fit or cancel; cancelling the job, what is
+ * left of its items (cancel only) and of its lines (void, D16).
+ */
+export function settleDescription(
+  to: ClosingStatus,
+  left: { items: number; lines: number },
+): string | undefined {
+  if (to !== "cancelled") return "Fit or cancel each approved or ordered item first.";
+  if (left.items > 0 && left.lines > 0) {
+    return "Cancel each approved or ordered item and void each line first. A cancelled job can't keep items waiting or lines on its bill.";
+  }
+  if (left.items > 0) {
+    return "Cancel each approved or ordered item first. A cancelled job can't keep items waiting.";
+  }
+  if (left.lines > 0) return "Void each line first. A cancelled job can't keep lines on its bill.";
+  return undefined;
 }
 
 /**

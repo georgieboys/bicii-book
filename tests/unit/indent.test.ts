@@ -288,13 +288,22 @@ describe("settle before closing (D149b, D149c)", () => {
     expect(settleTitle("ready_for_collection", "J-000123")).toBe("Before marking J-000123 ready");
     expect(settleTitle("collected", "J-000123")).toBe("Before marking J-000123 collected");
     expect(settleTitle("cancelled", "J-000123")).toBe("Before cancelling J-000123");
-    expect(settleDescription("completed")).toBe(
+    const items = { items: 1, lines: 0 };
+    expect(settleDescription("completed", items)).toBe(
       "Fit or cancel each approved or ordered item first.",
     );
-    expect(settleDescription("collected")).toBe(settleDescription("completed"));
-    expect(settleDescription("cancelled")).toBe(
+    expect(settleDescription("collected", items)).toBe(settleDescription("completed", items));
+    expect(settleDescription("cancelled", items)).toBe(
       "Cancel each approved or ordered item first. A cancelled job can't keep items waiting.",
     );
+    // D16: a cancel waits for the lines too.
+    expect(settleDescription("cancelled", { items: 1, lines: 2 })).toBe(
+      "Cancel each approved or ordered item and void each line first. A cancelled job can't keep items waiting or lines on its bill.",
+    );
+    expect(settleDescription("cancelled", { items: 0, lines: 2 })).toBe(
+      "Void each line first. A cancelled job can't keep lines on its bill.",
+    );
+    expect(settleDescription("cancelled", { items: 0, lines: 0 })).toBeUndefined();
   });
 
   it("says an open quote is withdrawn by the move, and its items go back to Proposed", () => {

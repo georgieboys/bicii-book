@@ -183,10 +183,14 @@ export default async function JobPage({ params, searchParams }: PageProps<"/jobs
   const memo = unfittedMemo(unfitted, open);
   const defaultLocationName =
     locations.locations.find((l) => l.id === locations.defaultLocationId)?.name ?? null;
+  const indentLines = fittedIndentLines(indent.requests);
   // D149b, D149c: what the settle checklist lists before the job leaves the
-  // open statuses (approved and ordered items) and the quote it withdraws.
+  // open statuses (approved and ordered items; for a cancel the live lines
+  // too, D16) and the quote it withdraws.
   const settle = {
     items: indent.requests.filter((r) => isUnfitted(r.status)),
+    lines: job.lines.filter((l) => !l.voided),
+    indentLines,
     quote: indent.quote,
     quotedItems: indent.requests.filter((r) => r.status === "quoted").length,
     purchaseData,
@@ -383,7 +387,7 @@ export default async function JobPage({ params, searchParams }: PageProps<"/jobs
               canVoid={open}
               // D160: voiding a line a fitted indent item became puts the
               // item back to approved or ordered; the confirmation says so.
-              indentLines={fittedIndentLines(indent.requests)}
+              indentLines={indentLines}
             />
             <div className="mt-3">
               <TotalsSummary totals={job.totals} ccRate={sharedRate(job)} report={report} />

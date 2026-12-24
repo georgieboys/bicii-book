@@ -1118,15 +1118,18 @@ with items reads **Complete…**, opens "Before completing J-…" and calls
 nothing; **Complete job** is disabled until the page's list is empty, then
 completes; Change status opens the same checklist; Cancel job offers only
 **Cancel item…** (an ordered part's PO link for Manage purchasing) and its
-own **Cancel job…** waits; a job completed before the guard lists its
-items with "Reopen the job…" on Collected; after the checklist Collected…
-still asks for the confirmation; the open-quote note; a stale
-`work_order_has_unfitted_requests` toasts, refreshes and opens the
+own **Cancel job…** waits; it lists the lines on the bill too, or alone,
+voids one in the sheet, and says "All settled." only without items and
+lines, while Complete goes straight on with lines; a job completed before
+the guard lists its items with "Reopen the job…" on Collected; after the
+checklist Collected… still asks for the confirmation; the open-quote note;
+a stale `work_order_has_unfitted_requests` toasts, refreshes and opens the
 checklist; a stale Cancel job, from Change status or from the checklist's
 own, says "Cancel the job's approved and ordered items before cancelling
-it." and never "Fit or cancel"; the Change status note reaches the move
-after the checklist (Complete job) and after the Collected confirmation,
-and Back drops it. The Collected confirmation's sentence is the paid-online one
+it." and never "Fit or cancel"; one refused for a line
+(`work_order_has_lines`) opens the checklist with that line; the Change
+status note reaches the move after the checklist (Complete job) and after
+the Collected confirmation, and Back drops it. The Collected confirmation's sentence is the paid-online one
 only (`collectedNotes` in `payments.test.ts`). `tests/unit/indent-sheets.test.tsx`
 (the Fit sheet): **Bought outside BICII** only for `canBuyOutside`, the
 cost prefilled from the expected cost with its hint and the total; never
@@ -2550,13 +2553,15 @@ completes the job, the part is in Lines and the timeline reads "Bought
 outside BICII · Bike Hub receipt 4471"; the product's Recent movements
 are exactly "Bought outside BICII +1" and "Used on job". Test 3, "Cancel
 job lists the approved items with Cancel only, and withdraws the open
-quote" (D149c): Wheel True approved on one quote, Basic Service on a
-second, open one; **Change status** says to cancel the approved and
-ordered indent items too, and its **Cancel job…** opens "Before cancelling
-J-…" ("Cancel each approved or ordered item first…", "Cancelling the job
-withdraws the quote sent …", "its item goes back to Proposed.") with no
-**Add to job** and its own **Cancel job…** disabled; **Cancel item…**
-with a reason, then "All settled.", **Cancel job…** with a reason (after
+quote" (D149c): Full Service on the bill, Wheel True approved on one
+quote, Basic Service on a second, open one; **Change status** says to
+cancel the approved and ordered indent items too, and its **Cancel job…**
+opens "Before cancelling J-…" ("Cancel each approved or ordered item and
+void each line first…", "Cancelling the job withdraws the quote sent …",
+"its item goes back to Proposed.") with no **Add to job** and its own
+**Cancel job…** disabled; **Cancel item…** with a reason, then "Void each
+line first…", **Void…** on Full Service with a ready reason in the same
+sheet, then "All settled.", **Cancel job…** with a reason (after
 the 400 ms confirm guard), the toast "J-… cancelled", the header
 Cancelled, the quote line "The last quote was withdrawn." and Basic
 Service back to Proposed. Test 4, "Voiding a fitted indent part puts it

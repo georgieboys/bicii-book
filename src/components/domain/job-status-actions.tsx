@@ -38,6 +38,9 @@ const REOPEN_REASONS = ["Completed by mistake", "More work found"] as const;
 /** The code the settle guard refuses a move with (D149b, D149c). */
 const UNSETTLED = "work_order_has_unfitted_requests";
 
+/** A cancel refused for what its checklist lists, items or live lines (D16): a stale page. */
+const staleCancel = (code?: string) => code === UNSETTLED || code === "work_order_has_lines";
+
 /**
  * A cancel refused for unsettled items (a stale page) says to cancel them,
  * not the mapped "Fit or cancel": a fitted line would stop the cancel too
@@ -71,9 +74,10 @@ function cancelRefusal<T>(result: ActionResult<T>): ActionResult<T> {
  * or cancelled while an indent item is approved or ordered opens the settle
  * checklist instead (SettleItemsSheet: Fit and Cancel, Cancel only for
  * Cancel job), whichever way it was chosen; its button continues once none
- * is left, with the note typed in Change status, if any. A stale page
- * refused by the database (work_order_has_unfitted_requests) refreshes and
- * opens it.
+ * is left, with the note typed in Change status, if any. Cancel job opens
+ * it for live lines too (D16), which are voided in it. A stale page refused
+ * by the database (work_order_has_unfitted_requests, work_order_has_lines)
+ * refreshes and opens it.
  */
 export function JobStatusActions({
   workOrderId,
@@ -102,8 +106,8 @@ export function JobStatusActions({
    */
   heldUnits?: readonly string[];
   /**
-   * D149b: the job's approved and ordered indent items and what the settle
-   * checklist needs; null (or no items) moves straight on.
+   * D149b: the job's approved and ordered indent items, its live lines and
+   * what else the settle checklist needs; null (or none) moves straight on.
    */
   settle?: SettleContext | null;
   /** The page's first line: the job number and its status, which Change sits beside. */
@@ -250,6 +254,7 @@ export function JobStatusActions({
           heldUnits={heldUnits}
           collectedNotes={notes}
           settleItems={items}
+          hasLines={settle !== null && settle.lines.length > 0}
           onSettle={(to, note) => {
             setSheetOpen(false);
             startSettling(to, note);
@@ -286,7 +291,7 @@ export function JobStatusActions({
                 note: reason,
               }),
             );
-            if (!result.ok && result.code === UNSETTLED) router.refresh();
+            if (!result.ok && staleCancel(result.code)) router.refresh();
             return cancelRefusal(result);
           }}
           onCancelled={stopSettling}
@@ -367,6 +372,7 @@ function ChangeStatusSheet({
   heldUnits,
   collectedNotes: notes,
   settleItems,
+  hasLines,
   onSettle,
   onRefused,
   onClose,
@@ -379,9 +385,11 @@ function ChangeStatusSheet({
   collectedNotes: readonly string[];
   /** D149b: approved and ordered indent items; a move out of the open statuses settles them first. */
   settleItems: readonly { status: PartRequestStatus }[];
+  /** D16: live lines, which the checklist voids before a cancel. */
+  hasLines: boolean;
   /** Open the settle checklist for this move instead (this sheet closes), keeping the note. */
   onSettle: (to: ClosingStatus, note?: string) => void;
-  /** The database refused the move for unsettled items (a stale page). */
+  /** The database refused the move for what the checklist settles (a stale page). */
   onRefused: (to: ClosingStatus, error: string, note?: string) => void;
   onClose: () => void;
 }) {
@@ -427,13 +435,13 @@ function ChangeStatusSheet({
   };
 
   const withReason = (target: WorkOrderStatus) => async (reason: string) => {
-    const result = await callAction(() =>
-      setWorkOrderStatus({ workOrderId, status: target, note: reason }),
+    const result = cancelRefusal(
+      await callAction(() => setWorkOrderStatus({ workOrderId, status: target, note: reason })),
     );
-    // A stale page: the checklist takes the place of this sheet and of the
-    // refusal in it (cancel only, as it offers); the reason was the cancel's own.
-    if (!result.ok && result.code === UNSETTLED && target === "cancelled") {
-      onRefused("cancelled", CANCEL_UNSETTLED_REFUSAL);
+    // The checklist takes the place of this sheet and of the refusal in it,
+    // so a message says it; the reason was the cancel's own.
+    if (!result.ok && target === "cancelled" && staleCancel(result.code)) {
+      onRefused("cancelled", result.error);
     }
     return result;
   };
@@ -559,8 +567,8 @@ function ChangeStatusSheet({
               Cancelling is final. Void the job&apos;s lines first
               {unsettled ? ", and cancel its approved and ordered indent items" : ""}.
             </p>
-            {unsettled ? (
-              // D149c(1): the checklist first; its own Cancel job… asks why.
+            {unsettled || hasLines ? (
+              // D149c(1), D16: the checklist first; its own Cancel job… asks why.
               <Button
                 variant="outline"
                 className="self-start"

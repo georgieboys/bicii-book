@@ -118,11 +118,10 @@ Supabase client (RLS) and Postgres RPCs (security definer, transactional)
   through RLS, and throw `redirect('/login')` or `forbidden()` as appropriate.
   `experimental.authInterrupts` is on so `forbidden.tsx` / `unauthorized.tsx`
   render 403/401.
-- A page may start its read beside that guard, not after it
-  (`requireStaffWith`; ADR-031): the read goes to the database as the
-  caller, where RLS and the functions refuse it on their own, and the guard
-  still answers first. A page that needs a permission checks it before it
-  reads.
+- A page starts its reads beside that guard, not after it
+  (`requireStaffWith`, `early`; ADR-031): they go to the database as the
+  caller, where RLS and the functions refuse or leave out on their own, and
+  the guard, with the permission the page names, still answers first.
 - `/login` (PLAN D10, D70, D72) calls Supabase Auth from Server Actions, so
   Auth sees the Admin's server as the caller and its per-IP limits are one
   bucket for everyone. The login actions therefore count each code request

@@ -75,7 +75,7 @@ The repository follows
      Records: ADR-017 labels,
      ADR-018 purchasing, ADR-019 email sign-in, ADR-020 Shopify, ADR-021
      staff roles, ADR-022 reporting, ADR-023 public site, ADR-024 indent
-     parts and quotes, ADR-025 Stripe payments, ADR-026 adventures, ADR-027 product groups, ADR-028 build packages, ADR-029 frame grades, ADR-030 payouts. RISKS: R-028–R-029 labels
+     parts and quotes, ADR-025 Stripe payments, ADR-026 adventures, ADR-027 product groups, ADR-028 build packages, ADR-029 frame grades, ADR-030 payouts, ADR-031 one read per screen. RISKS: R-028–R-029 labels
      (its later entries R-075–R-077), R-030–R-034 purchasing, R-035–R-039
      email sign-in, R-040–R-049 Shopify, R-050–R-054 roles, R-055–R-064
      reporting, R-065–R-074 public site, R-078–R-084 indent parts and

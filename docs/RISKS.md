@@ -2021,7 +2021,15 @@ URLs, or customer data in this file.
 ## R-059 — Today and the exception counts are slow at a busy year's volume
 
 - Category: performance (measured).
-- Status and owner: open; build agent (Phase 9 step 4 or a follow-up).
+- Status and owner: reduced 2026-12-24 (`20261224000100_day_figures`,
+  `20261224001300_today_lists`, [ADR-031](decisions/ADR-031-one-read-per-screen.md));
+  open for the exception counts only; build agent.
+- What changed: the figures of a day are worked out for the days asked for,
+  not for every day since the first activity. On the same volume, old and
+  new side by side on one loaded laptop: one day 28.9 s to 0.08 s, a week
+  80.3 s to 0.19 s, `today_dashboard(null)` 38.2 s to 1.2–2.1 s. What is
+  left of `today_dashboard` is mostly the exceptions count, which Today no
+  longer asks it for: `operational_exceptions` says how many there are.
 - Trigger: a year of busy-shop data: the bench in
   `scripts/bench/report-volume.sql` (15,021 jobs, 51,025 work-order lines,
   10,004 sale lines, about 110,000 movements, 3,006 unique units, 1,503
@@ -2052,16 +2060,12 @@ URLs, or customer data in this file.
   page never waits for it).
 - Workaround or containment: none needed at today's volume. The
   reconciliation RPCs are well inside target (48–90 ms).
-- Next action: rewrite `public.daily_summary(d, d)` to compute only the
-  requested days from the source tables (the same columns, proved equal
-  by `period-reports.test.ts`' daily_summary comparison), and consider
-  `jit = off` on `today_dashboard` (an attribute change the brief kept out
-  of this step); only if the counts still miss, a trigger-maintained
-  projection of the exception counts (the documented D106 follow-up), never
-  a hand-maintained total.
+- Next action: none at today's volume. If the counts are ever felt, a
+  trigger-maintained projection of them (the documented D106 follow-up),
+  never a hand-maintained total.
 - Revisit trigger: Today takes more than a second in use, or the shop's
   data approaches the bench volume.
-- Last checked: 2026-10-06 (Phase 9 step 4).
+- Last checked: 2026-12-24.
 
 ## R-065 — A mistyped customer email lets someone else claim that record
 

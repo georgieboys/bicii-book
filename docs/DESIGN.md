@@ -968,10 +968,10 @@ slot functions exactly, `status.ts`, `history.ts`, `time.ts`,
   the timeline's `appointment_linked` line reads "Opened from the
   appointment on …" (check-in created the job) or "Linked to the
   appointment on …", and its title is a link (`EventDescription.href`).
-- **Booking emails** (D163): a card on the schedule settings page between
-  Booking capacity and Weekly hours, readable by every staff member:
-  "Shop alerts go to" (the chosen active staff by name, then the other
-  addresses, or "Nobody yet"; "When a customer books or cancels online.")
+- **Booking emails** (D163): the last card on the schedule settings page,
+  readable by every staff member: "Shop alerts go to" (the chosen active
+  staff by name, then the other addresses, or "Nobody yet"; "When a
+  customer books or cancels online.")
   and "Customers get: A confirmation" ("When they book online, and an
   email if the booking is cancelled."), with "Bookings made by staff send
   no emails. Emails go out within a minute." Admins get **Edit**
@@ -981,7 +981,9 @@ slot functions exactly, `status.ts`, `history.ts`, `time.ts`,
   Save toasts "Booking emails saved".
 - **Schedule settings** (`schedule-settings.tsx`, client sheets; admin
   only, each submits through `onSubmit` with controlled state and stays
-  open on a refusal): Booking capacity (`NumberInput`s: slot length,
+  open on a refusal). The cards stand by how often they change: Closures
+  and short days, Weekly hours, Booking capacity, Booking emails. In them:
+  Booking capacity (`NumberInput`s: slot length,
   bikes per slot, minimum notice, how far ahead, online bookings per
   customer, online cancellation cutoff; read-only it shows the D2 sentence
   "Up to 2 bikes can be booked in for each 30-minute slot.", "Customers

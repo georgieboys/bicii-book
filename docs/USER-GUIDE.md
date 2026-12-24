@@ -821,14 +821,14 @@ while an approved or ordered item is neither fitted nor cancelled:
     in stock are offered. If the bike is registered to the consignor,
     first open the bike and **Transfer** it to the shop with a reason such
     as "Consigned by Daniel Ong" (D51).
-  - **Name**, **Brand**, **Description**, **Category**; for one item the
-    **Serial number** and **Condition** (public once published); for
-    several, the **Quantity**; **Kept at**.
+  - **Name**; for several, the **Quantity**.
   - **Amount owed to the consignor when it sells** (per item; 0 is
     allowed) and the **Asking price** (the public, label and sale price).
     With View costs, **Cost and yield** opens "If it sells at the asking
     price: yield … · Cult Commons … · BICII keeps …"; closed, the
     consignor beside you does not see it.
+  - **Brand**, **Description**, **Category**; for one item the **Serial
+    number** and **Condition** (public once published); **Kept at**.
   - **Received** (today unless you change it), **Agreement notes**,
     **Internal notes**. Press **Receive item**.
 - Success looks like: "C-000123 received" and the item's page, where you
@@ -861,10 +861,10 @@ while an approved or ordered item is neither fitted nor cancelled:
   be sold or added to a job until stock comes in.
 - Steps: open the product → **Consignments** → **Receive consigned
   stock**. The sheet shows the product's name and how it is counted (both
-  fixed). Choose the **Consignor**, the **Quantity** (several identical)
-  or the **Serial number** and **Condition** (one item), **Kept at**, the
-  **Amount owed to the consignor when it sells**, the **Asking price**,
-  **Received** and notes. Press **Receive stock**.
+  fixed). Choose the **Consignor**, the **Quantity** (several identical),
+  the **Amount owed to the consignor when it sells**, the **Asking
+  price**, for one item the **Serial number** and **Condition**, **Kept
+  at**, **Received** and notes. Press **Receive stock**.
 - Success looks like: "C-000124 received" and the new consignment's page;
   the product's stock goes up and it can be sold or added to a job.
 - If it fails: "That product is archived. Unarchive it first.", "That

@@ -835,8 +835,9 @@ review, on `feat/staff-roles` in the second worktree, database
   included. `consignment-item-page.test.tsx`: an item for sale keeps what
   the consignor gets and what the shop keeps folded away, the amounts in
   Charges and History too; a sold one says "$455.00 owed" in the open.
-  `consignment-intake-sheet.test.tsx`: what the shop keeps is folded away
-  on Receive item. `attachments.test.ts`:
+  `consignment-intake-sheet.test.tsx`: Receive item asks for the money
+  straight after the name, numbers its steps in the order they stand, and
+  keeps what the shop earns folded away. `attachments.test.ts`:
   `consignment_item` holds photos and offers Internal with Customer and
   Public blocked by D52's sentence. `ids.test.ts` / `search.test.ts`: `C-`
   opens `/consignment/items/{id}`; the `consignor` and `consignment_item`

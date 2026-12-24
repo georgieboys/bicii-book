@@ -101,15 +101,17 @@ export function ReceiveItemButton({
  *   1. Who: the consignor (preset, or a ConsignorPicker whose "New
  *      consignor" row reveals name, phone, email and an optional customer
  *      link; created in the same commit with its own id).
- *   2. What: one item (a bike, frame, wheelset: its own U- number, serial
- *      and condition; it may link an existing shop bike record, D51) or
- *      several identical (a quantity), the name, brand, description,
- *      category, and where it is kept.
- *   3. Money: the amount owed to the consignor per item when it sells (0
- *      is allowed, D24) and the asking price (the public, label and sale
+ *   2. What: one item (a bike, frame, wheelset, with its own U- number; it
+ *      may link an existing shop bike record, D51) or several identical (a
+ *      quantity), and the name.
+ *   3. Money, straight after the name because it is what is being agreed:
+ *      the amount owed to the consignor per item when it sells (0 is
+ *      allowed, D24) and the asking price (the public, label and sale
  *      price, D45); a yield preview for view_costs holders, folded away
  *      because the consignor may be reading along.
- *   4. Received date (today unless changed; sent as NULL then) and notes.
+ *   4. Details: brand, description, category, for one item the serial
+ *      number and condition, and where it is kept.
+ *   5. Received date (today unless changed; sent as NULL then) and notes.
  *
  * With `presetProduct` the stock goes on that consignment product: its
  * name is shown, not typed, its tracking type is fixed, and the brand,
@@ -417,66 +419,15 @@ function ConsignmentIntakeSheet({
               ) : null}
             </div>
           ) : (
-            <>
-              <Field label="Name" required error={err("productName")}>
-                <Input
-                  autoComplete="off"
-                  value={productName}
-                  onChange={(e) => setProductName(e.target.value)}
-                />
-              </Field>
-              <Field label="Brand" error={err("brand")}>
-                <Input
-                  autoComplete="off"
-                  value={brand}
-                  onChange={(e) => setBrand(e.target.value)}
-                />
-              </Field>
-              <Field label="Description" error={err("description")}>
-                <Textarea
-                  rows={2}
-                  value={description}
-                  onChange={(e) => setDescription(e.target.value)}
-                />
-              </Field>
-            </>
-          )}
-          {!presetProduct && context.categories.length > 0 ? (
-            <Field label="Category" error={err("categoryId")}>
-              <Select value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>
-                <option value="">No category</option>
-                {context.categories.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                  </option>
-                ))}
-              </Select>
+            <Field label="Name" required error={err("productName")}>
+              <Input
+                autoComplete="off"
+                value={productName}
+                onChange={(e) => setProductName(e.target.value)}
+              />
             </Field>
-          ) : null}
-          {kind === "unique" ? (
-            <>
-              <Field label="Serial number" error={err("serialNumber")}>
-                <Input
-                  autoComplete="off"
-                  autoCapitalize="characters"
-                  spellCheck={false}
-                  value={serialNumber}
-                  onChange={(e) => setSerialNumber(e.target.value)}
-                />
-              </Field>
-              <Field
-                label="Condition"
-                hint="Shown on the public page once the item is published."
-                error={err("condition")}
-              >
-                <Textarea
-                  rows={2}
-                  value={condition}
-                  onChange={(e) => setCondition(e.target.value)}
-                />
-              </Field>
-            </>
-          ) : (
+          )}
+          {kind === "quantity" ? (
             <Field label="Quantity" required error={err("quantity")}>
               <NumberInput
                 kind="quantity"
@@ -487,42 +438,7 @@ function ConsignmentIntakeSheet({
                 onValueChange={setQuantity}
               />
             </Field>
-          )}
-          <div className="flex flex-col gap-2">
-            <span
-              id={`${formId}-location`}
-              className="font-display text-xs font-bold tracking-wide uppercase"
-            >
-              Kept at
-            </span>
-            {context.locations.length === 0 ? (
-              <p className="text-sm text-danger-deep">
-                No active location. Add one under Settings first.
-              </p>
-            ) : fewLocations ? (
-              <SegmentedControl
-                label="Kept at"
-                value={locationId ?? undefined}
-                onValueChange={setLocationId}
-                options={context.locations.map((l) => ({ value: l.id, label: l.name }))}
-              />
-            ) : (
-              <Select
-                aria-labelledby={`${formId}-location`}
-                value={locationId ?? ""}
-                onChange={(e) => setLocationId(e.target.value || null)}
-              >
-                {context.locations.map((l) => (
-                  <option key={l.id} value={l.id}>
-                    {l.name}
-                  </option>
-                ))}
-              </Select>
-            )}
-            {err("locationId") ? (
-              <p className="text-sm text-danger-deep">{err("locationId")}</p>
-            ) : null}
-          </div>
+          ) : null}
         </fieldset>
 
         <fieldset className="flex min-w-0 flex-col gap-4">
@@ -565,7 +481,102 @@ function ConsignmentIntakeSheet({
 
         <fieldset className="flex min-w-0 flex-col gap-4">
           <legend className="mb-2 font-display text-xs font-bold tracking-wide uppercase">
-            4. Paperwork
+            4. Details
+          </legend>
+          {presetProduct ? null : (
+            <>
+              <Field label="Brand" error={err("brand")}>
+                <Input
+                  autoComplete="off"
+                  value={brand}
+                  onChange={(e) => setBrand(e.target.value)}
+                />
+              </Field>
+              <Field label="Description" error={err("description")}>
+                <Textarea
+                  rows={2}
+                  value={description}
+                  onChange={(e) => setDescription(e.target.value)}
+                />
+              </Field>
+              {context.categories.length > 0 ? (
+                <Field label="Category" error={err("categoryId")}>
+                  <Select value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>
+                    <option value="">No category</option>
+                    {context.categories.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name}
+                      </option>
+                    ))}
+                  </Select>
+                </Field>
+              ) : null}
+            </>
+          )}
+          {kind === "unique" ? (
+            <>
+              <Field label="Serial number" error={err("serialNumber")}>
+                <Input
+                  autoComplete="off"
+                  autoCapitalize="characters"
+                  spellCheck={false}
+                  value={serialNumber}
+                  onChange={(e) => setSerialNumber(e.target.value)}
+                />
+              </Field>
+              <Field
+                label="Condition"
+                hint="Shown on the public page once the item is published."
+                error={err("condition")}
+              >
+                <Textarea
+                  rows={2}
+                  value={condition}
+                  onChange={(e) => setCondition(e.target.value)}
+                />
+              </Field>
+            </>
+          ) : null}
+          <div className="flex flex-col gap-2">
+            <span
+              id={`${formId}-location`}
+              className="font-display text-xs font-bold tracking-wide uppercase"
+            >
+              Kept at
+            </span>
+            {context.locations.length === 0 ? (
+              <p className="text-sm text-danger-deep">
+                No active location. Add one under Settings first.
+              </p>
+            ) : fewLocations ? (
+              <SegmentedControl
+                label="Kept at"
+                value={locationId ?? undefined}
+                onValueChange={setLocationId}
+                options={context.locations.map((l) => ({ value: l.id, label: l.name }))}
+              />
+            ) : (
+              <Select
+                aria-labelledby={`${formId}-location`}
+                value={locationId ?? ""}
+                onChange={(e) => setLocationId(e.target.value || null)}
+              >
+                {context.locations.map((l) => (
+                  <option key={l.id} value={l.id}>
+                    {l.name}
+                  </option>
+                ))}
+              </Select>
+            )}
+            {err("locationId") ? (
+              <p className="text-sm text-danger-deep">{err("locationId")}</p>
+            ) : null}
+          </div>
+        </fieldset>
+
+        <fieldset className="flex min-w-0 flex-col gap-4">
+          <legend className="mb-2 font-display text-xs font-bold tracking-wide uppercase">
+            5. Paperwork
           </legend>
           <Field label="Received" error={err("receivedAt")}>
             <Input

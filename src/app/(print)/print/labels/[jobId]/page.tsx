@@ -14,10 +14,11 @@ import { ChevronLeftIcon } from "@/components/ui/icons";
 import { StatusPill } from "@/components/ui/status-pill";
 import { requireStaffWith } from "@/lib/auth/session";
 import { getPrintJob } from "@/lib/domain/labels";
+import { getPurchaseOrderRef } from "@/lib/domain/purchasing";
 import { LabelSheet } from "@/lib/printing/adapters/browser";
 import { buildLabelDocument } from "@/lib/printing/document";
 import { isPrintable, printStatusLabel, printStatusTone } from "@/lib/printing/job";
-import { pdfPath, recordPath } from "@/lib/printing/links";
+import { orderReceiptsPath, pdfPath, recordPath } from "@/lib/printing/links";
 import { createClient } from "@/lib/supabase/server";
 import { isUuid } from "@/lib/uuid";
 
@@ -37,11 +38,25 @@ export const metadata: Metadata = { title: "Print labels" };
  * does not scroll. Finished jobs (printed, failed) are history: an outcome
  * banner and "Print again" (a new job from the record page, D59); their
  * sheet does not print.
+ *
+ * Back leads to the record, or, for the labels of a delivery
+ * (`?order={id}`, printLabelsPath), to the purchase order's receipts,
+ * where the other products' labels wait.
  */
-export default async function PrintLabelsPage({ params }: PageProps<"/print/labels/[jobId]">) {
-  const [{ jobId }, supabase] = await Promise.all([params, createClient()]);
-  const [, job] = await requireStaffWith(
-    isUuid(jobId) ? getPrintJob(supabase, jobId) : Promise.resolve(null),
+export default async function PrintLabelsPage({
+  params,
+  searchParams,
+}: PageProps<"/print/labels/[jobId]">) {
+  const [{ jobId }, { order: orderId }, supabase] = await Promise.all([
+    params,
+    searchParams,
+    createClient(),
+  ]);
+  const [, [job, order]] = await requireStaffWith(
+    Promise.all([
+      isUuid(jobId) ? getPrintJob(supabase, jobId) : null,
+      isUuid(orderId) ? getPurchaseOrderRef(supabase, orderId) : null,
+    ]),
   );
   if (!job) notFound();
 
@@ -50,7 +65,9 @@ export default async function PrintLabelsPage({ params }: PageProps<"/print/labe
   const adapter = job.adapter === "pdf" ? "pdf" : "browser";
   const w = job.template.widthMm;
   const h = job.template.heightMm;
-  const record = recordPath(job.kind, job.entityId);
+  const back = order
+    ? { href: orderReceiptsPath(order.id), shortId: order.poNumber }
+    : { href: recordPath(job.kind, job.entityId), shortId: job.shortId };
   const pageCss = `@page { size: ${w.toFixed(1)}mm ${h.toFixed(1)}mm; margin: 0; }
 @media print { html, body { margin: 0 !important; padding: 0 !important; background: #fff !important; } }`;
 
@@ -62,11 +79,11 @@ export default async function PrintLabelsPage({ params }: PageProps<"/print/labe
         className="gutter sticky top-0 z-10 flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-hairline bg-paper/95 pt-[max(env(safe-area-inset-top),0.5rem)] pb-2 backdrop-blur print:hidden"
       >
         <Link
-          href={record}
+          href={back.href}
           className="inline-flex min-h-tap items-center gap-1 text-sm font-semibold underline-offset-4 hover:underline"
         >
           <ChevronLeftIcon className="size-5" />
-          Back to {job.shortId}
+          Back to {back.shortId}
         </Link>
         <StatusPill status={printStatusTone(job.status)}>{printStatusLabel(job.status)}</StatusPill>
         {printable ? (
@@ -97,12 +114,12 @@ export default async function PrintLabelsPage({ params }: PageProps<"/print/labe
             <PrintJobConfirmWhenSent
               jobId={job.id}
               quantity={job.quantity}
-              shortId={job.shortId}
-              recordHref={record}
+              shortId={back.shortId}
+              recordHref={back.href}
             />
           </>
         ) : (
-          <PrintJobOutcome job={job} />
+          <PrintJobOutcome job={job} order={order} />
         )}
       </section>
 

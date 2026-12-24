@@ -568,7 +568,12 @@ review, on `feat/staff-roles` in the second worktree, database
   to `onCreated` instead of navigating, and navigate as before without it
   (`record-sheets.test.tsx`, actions mocked); the product sheet's frame
   grade (D260) offered only for frames, its base price put in with **Use
-  it**, and the chosen grade kept and sent again after a failed save
+  it**, and the chosen grade kept and sent again after a failed save, and
+  a new product: it starts in the name, is counted with the same save
+  (asked of adjust_stock holders with an active location), sends the same
+  fields and ids again after a lost answer, opens when only its count was
+  refused, asks a unique one for one price and one cost, and unfolds More
+  details for an error in it
   (`product-sheet.test.tsx`, actions mocked); stale edit sheets (audit
   A-11, `stale-edit.test.ts`, a fake client): `updateProduct`,
   `updateUnit` and `updateCustomer` filter the update on the
@@ -622,9 +627,10 @@ review, on `feat/staff-roles` in the second worktree, database
   `defaultLocation` = active, sort order, then name, like
   `add_inventory_line`; `adjustmentPreview`; the D23 `overdrawWarning`);
   the action schemas and history wording (`inventory-forms.test.ts`:
-  part quantities 1..999, adjustments never 0 and within ±100,000,
-  Damaged only removing, a cost only on stock added, money parsed to
-  fixed-point strings, required and capped reasons, transfers between two
+  part quantities 1..999, adjustments never 0 and within ±100,000, a count
+  as its difference from what the sheet showed, a new product's count only
+  with a location, Damaged only removing, a cost only on stock added, money
+  parsed to fixed-point strings, required and capped reasons, transfers between two
   locations, blank optional fields to null; product and unit events read
   without ever a cost, "Sold when J-… was completed" / "Back on hold: J-…
   was reopened"; the D25 reopen note); products and units in search
@@ -636,6 +642,19 @@ review, on `feat/staff-roles` in the second worktree, database
   Shop floor", "Returned … to Shop floor", no cost). No product or unit
   subtitle is rebuilt in TypeScript, so `display-parity.test.ts` is
   unchanged.
+- Counting stock: `adjust-stock.test.ts` (a fake client): a count is
+  recorded while the location still says what the sheet showed, refused
+  with `stale_edit` and no RPC once it says something else, and changes
+  nothing when they agree, or when it was saved already and only its answer
+  was lost; Add and Remove read nothing first; a new product's first count
+  goes by a request id of its own, and refused it is logged and its reason
+  returned.
+  `adjust-stock-sheet.test.tsx` (action mocked): the count starts at the
+  chosen location's, one number is enough, an overtaken count stays and is
+  sent again with the new number and a new request id, a page refreshed
+  under the sheet does not change what a typed count is compared with, a
+  lost answer is sent again with the same id, Type and Unit cost only where
+  they belong, never below zero.
 - Phase 4 Step 4: `hrefForRecord` (`ids.test.ts`: B/J/P/U to their pages,
   C, PO and S null until Phases 6 and 7, every kind covered);
   `typedShortId` (a typed number without its dash and zeros; a bare one only
@@ -687,9 +706,9 @@ review, on `feat/staff-roles` in the second worktree, database
   picker's search text and a control that saves at once do not count; a sheet
   with something shown only then is guarded from the start; a field is
   scrolled back into view when a stand-in keyboard covers the sheet; Return
-  goes from field to field and then to the button that saves, and never
-  saves; the focus is back after a refused save; a save of 8 seconds says
-  so; on a touch screen a filled-in first field is not entered.
+  goes from field to field, past what is folded away, and then to the
+  button that saves, and never saves; the focus is back after a refused
+  save; a save of 8 seconds says so; on a touch screen a filled-in first field is not entered.
   `number-input.test.tsx`: entering a number selects it.
   `keyboard-away.test.ts`: a choice puts an on-screen keyboard away and
   leaves a real one alone. `toast-action.test.tsx`: a confirmation leaves
@@ -707,10 +726,41 @@ review, on `feat/staff-roles` in the second worktree, database
   hours typed at check-in are billed as 1.5 (they became 15).
   `record-sale-sheet.test.tsx`: the search
   stays under the items, and no cost, yield or Cult Commons shows until it is
-  opened. `today-lists.test.ts` (unit): Today's lists come from one
+  opened; an item with nothing recorded is named, and counted in by one tap
+  of those who may adjust stock, never by Enter; above the count the same
+  button is on the line and says how many it adds; a lost answer is asked for
+  again under the same id.
+  `today-lists.test.ts` (unit): Today's lists come from one
   request; a list that failed is null and logged while the others show, a
   list left out (a past day, or no permission) is null without a word, and
   the reason a future day has no lists is kept.
+
+- Finding stock and taking in a delivery (2026-12-24).
+  `product-row.test.tsx`: a row says the price, the lowest and the highest
+  of several, or "No price", how many and where ("9 at Shop floor", "12 at Shop floor · 20 total"), and keeps
+  "Out of stock", "−2 (recount needed)" and "1 available".
+  `product-list.test.ts` (a fake client): the Inventory list reads counts,
+  places and prices at once and asks for no cost, and a unique product has
+  the prices of its units, those available first of all. `search-page.test.tsx`:
+  Search asks for prices and places beside the search and without costs, and
+  keeps the search's own words for what is inactive, sold or further down
+  the list, or when that read fails. `movement-list.test.tsx`: a movement
+  links its sale or its purchase order, shows the rest as before while the
+  database names neither, and says what one cost only while costs stand open
+  on the device; `inventory.test.ts`: every kind of movement has one filter
+  chip. `delivery-labels.test.tsx`: a finished order offers the labels of
+  the last day's deliveries at the top, the print view of a delivery leads
+  back to its order (and to the record for an id that is none), and the card
+  named in the address is brought into view.
+  `receive-form-view.test.tsx`: the message after a part delivery leads to
+  its labels, the one of a finished order only when it was dated back, and
+  so does the note after a lost answer; the lines are a list, each item a
+  group of fields named by its product.
+  `purchasing-components.test.tsx`: Add line says what was added and stands
+  empty for the next, with a new id, the product just added not offered
+  again; a chosen product puts the cursor in the quantity; a line added
+  before its last cost is there takes it along, never the cost of a product
+  chosen by mistake; a refused line is sent again under the same id.
 
 - Phase 5 (M1.5) app: shop days for people (`dates.test.ts`: today
   flips at 16:00:00Z, `shopDayToDate` is noon Singapore time and reads back
@@ -831,8 +881,27 @@ review, on `feat/staff-roles` in the second worktree, database
   cost (D1, D24); `priceWarnings` (D53: below asking for everyone, below
   cost only with a cost, 0 read as a price); the status words; `saleRange`
   around Singapore midnight and the 7- and 30-day spans; `readSaleRange`;
-  `refundableAmount` (D49); and the `saleSchema`, `restockSchema` and
-  `refundSchema` inputs. `ids.test.ts`, `search.test.ts` and
+  `refundableAmount` (D49); and the `saleSchema`, `countInSchema`,
+  `restockSchema`, `putBackSchema` and `refundSchema` inputs.
+  `sale-page.test.tsx`: costs and what a consignor is owed stand in one
+  closed fold under the total, for those who may see them, and nowhere else
+  on the page; each line can go back into stock only for those who may,
+  once, and says who put it back; a consigned line that went back says that
+  nothing is owed for it; who cannot refund reads who can.
+  `sale-reads.test.ts`: the sale sheet's search asks for items at zero only
+  when nothing is in stock, and names the shop's own counted ones;
+  `countIn` adds what is missing by then, or nothing; the sale is read in
+  the same requests as before, with what was put back on its line;
+  `putBackLine` sends the line's id, the place it was sold from and "Back
+  from S-…: …" to `adjust_stock`, and refuses units, consigned stock and
+  more than the line sold. `sale-controls.test.tsx`: in the refund sheet
+  nothing is ticked beforehand; the refund is recorded first, then what was
+  ticked, with the same reason; when something did not go back the sheet
+  says that the refund is recorded and tries only that again; a wrong count
+  is refused before any money; the sheet stays open while it saves; that a
+  refund alone puts nothing back is said once; and a line on its own goes
+  back with how many, where and why. `ids.test.ts`,
+  `search.test.ts` and
   `reports.test.ts` cover `S-` → `/sales/[id]` and the sale search group;
   `reports.test.ts` reads Today's consignment figures as numbers (a
   missing value is 0); `auth-helpers.test.ts` lists Sales in More, whose
@@ -871,7 +940,12 @@ review, on `feat/staff-roles` in the second worktree, database
   (R-095) passes Edit terms, a charge and a return, and "C-000002" does
   not. `change-owner.test.ts`: the stock Change owner
   moves is every location whose count is not zero, a location below zero
-  included. `attachments.test.ts`:
+  included. `consignment-item-page.test.tsx`: an item for sale keeps what
+  the consignor gets and what the shop keeps folded away, the amounts in
+  Charges and History too; a sold one says "$455.00 owed" in the open.
+  `consignment-intake-sheet.test.tsx`: Receive item asks for the money
+  straight after the name, numbers its steps in the order they stand, and
+  keeps what the shop earns folded away. `attachments.test.ts`:
   `consignment_item` holds photos and offers Internal with Customer and
   Public blocked by D52's sentence. `ids.test.ts` / `search.test.ts`: `C-`
   opens `/consignment/items/{id}`; the `consignor` and `consignment_item`
@@ -1621,6 +1695,29 @@ not fail one that is only slow. That a page's buttons can be pressed while
 a message shows is E2E's: New job's Next in `consignment.spec.ts`,
 `indent.spec.ts` and `payments.spec.ts` follows a "saved" message.
 
+The pages of a product and a unit (2026-12-24). `inventory.test.ts`:
+`stockPlaces`, where a product is and how many, only for places that have
+any. `money.test.ts`: `priceRange`, one price once and different ones from
+the lowest to the highest. `product-page.test.tsx` renders both pages from
+made-up data: the header's price and place in every state (a unique
+product's from the units that can be sold, none for a unit that has left the
+shop), what Sell starts with and when it is absent (nothing recorded: there
+for consigned stock and for those who may count it in), the order of the cards
+(a unique product's units first), and costs closed or, without view_costs,
+absent. `photo-grid.test.tsx`: internal photos of a product or a unit say so
+and "Show all 3 to customers" sends those still internal in one request,
+never an original that may say where it was taken; no badge and no button on
+a customer's, bike's, job's or agreement's photos; a refusal says why.
+`photos-public.test.ts`: the request makes each photo public, side by side,
+goes on past one that is gone, and draws the page once.
+`publication-card.test.tsx`: a draft has Publish once nothing is missing,
+armed only after a moment, and a refusal still says why when the listing is
+internal only by then.
+`publication-moves.test.ts`: publishing a draft asks the database for
+internal only and then public; a product that is public or archived by now
+is asked for public alone, so a page out of date takes nothing down and
+brings nothing back.
+
 What a phone downloads (2026-12-24). `client-imports.test.ts` follows the
 imports of every `"use client"` file, and of what those files load later
 with `import()`, and fails, printing the chain, when a heavy module (zod,
@@ -1746,7 +1843,7 @@ Each invariant from SPEC §23 has at least one test, named after it:
 | A line's quantity changed | `change-line-quantity.test.ts` (14): price, cost, words and pending cost kept, whoever changes it; the Cult Commons rate in force now; a part goes back to its own shelf and comes from there again, below zero if need be; consigned stock over two consignments; a discounted line, a build's part and an extra; refused for a unique item, a quoted line, a labour line, a completed job, impossible quantities and a line somebody else changed; a retry and two people at once count once |
 | Workshop concurrency (SPEC §25, D18, D22) | `workshop-concurrency.test.ts` (committed, real connections): same-id check-ins → one job, one `checked_in`; a check-in waiting on a bike being transferred fails with `bike_owner_mismatch`; a transfer is still pending (and waiting on a lock in `pg_stat_activity`) while a check-in holds the bike, and succeeds once it commits; two leads at once → one active lead mirrored on the job; a line racing completion is either before `completed_at` or refused with `work_order_locked` (both orders and a free race); same line id twice → one line, one event; two collections → one `collected`; two voids → one `line_voided`. |
 | Customer job projection (SPEC §4.2, §23; D8, D17, D19) | `workshop-customer-access.test.ts`, on the seeded jobs: a signed-in customer reads 0 rows from `work_orders`, `work_order_assignments`, `work_order_events`, `work_order_line_items`, `services`, `categories`, `cult_commons_rates`, `work_order_totals` and the three `_staff` views; `my_work_orders` returns exactly their non-cancelled jobs newest first (Tan: J-000001, not the cancelled J-000008) with exactly the documented keys and the coarse status (Priya's diagnosing J-000009 reads `received`, its voided line out of the total); `private.customer_job_status` maps all 11 statuses; `my_work_order_lines` has exactly description, quantity, unit price, total, currency and id, live lines only; `my_work_order_timeline` is check-in plus customer-status changes only (received → diagnosing, notes, approvals, assignments, lines and in_progress ↔ paused add nothing; completing and reopening do) plus customer photos still on the job (internal, re-hidden and deleted ones absent); `my_work_order_attachments` never internal; cancelled jobs and another customer's job return nothing; D17: after a transfer the previous owner keeps the job and the new owner does not see it (also on the seeded Bianchi sale), a job on a bike archived afterwards is still listed; staff without a customers row and archived customers get nothing; anon is refused (42501). |
-| Jobs in staff search (SPEC §7.2, §20) | `staff-search.test.ts`: "J-000004", "j000004", "J000004" and, without the zeros, "J-4", "j4" rank 1.0 with Chloe's Giant as title, "customer · requested work" as subtitle and the job number as short_id; "000004" contains-match at 0.6; at least three characters; cancelled and collected jobs found; the kinds filter keeps jobs in or out; `archived = true` returns no jobs; an unknown kind is 22023 (`supplier` since Phase 4 made `product` known). By customer and bike (`20261224001700`): Priya's name, phone (whole or in part) and email find her four jobs, newest check-in first, from 0.92 down, above every match by words and below an exact phone number or email; 60 more customers of the same name do not push them off a page of 30; a bike's name, serial number (whole or in part) and B- number find its jobs; Completed and Ready for collection are found, collected and cancelled only by number; a job found by number and by name is one row; part of a B- number brings no jobs; a name in Chinese does; when more than 100 match, the newest are listed. |
+| Jobs in staff search (SPEC §7.2, §20) | `staff-search.test.ts`: "J-000004", "j000004", "J000004" and, without the zeros, "J-4", "j4" rank 1.0 with Chloe's Giant as title, "customer · requested work" as subtitle and the job number as short_id; "000004" contains-match at 0.6; at least three characters; cancelled and collected jobs found; the kinds filter keeps jobs in or out; `archived = true` returns no jobs; an unknown kind is 22023 (`supplier` since Phase 4 made `product` known). By customer and bike (`20261224001700`): Priya's name, phone (whole or in part) and email find her four jobs, newest check-in first, from 0.92 down, above every match by words and below an exact phone number or email; 60 more customers of the same name do not push them off a page of 30; a bike's name, serial number (whole or in part) and B- number find its jobs; Completed and Ready for collection are found, collected and cancelled only by number; a job found by number and by name is one row; part of a B- number brings no jobs; a name in Chinese does; when more than 100 match, the newest are listed. "105" and "700" (`20261225000100`) bring no job of somebody with those digits in their phone or serial number, only the customer and the bike themselves; a bike called "FX 700" still brings its job, and four digits ("0700", "k105") do again. |
 | The seed's timelines read true (TESTING "Seed data") | `workshop-seed.test.ts`: J-000001…J-000009 with their customer, bike, status, lead (= the active lead assignment) and stamps at their exact offsets from check-in; J-000001/J-000002 totals exactly as documented through `work_order_totals_staff`; J-000009's voided line out of its total; exactly one D20-overdue job at seed time (J-000006, through `isOverdue` with `now` pinned to J-000007's check-in, so an existing seeded database that has aged still passes); for every job: events in id order strictly increasing in time, exactly the expected events by type, nothing but J-000007 stamped within 30 minutes of the seed, every trigger-written actor equal to the row's `created_by` / `assigned_by` / `voided_by` and every status change by the job's lead, costed lines added by a view_costs holder, no line event after completion; J-000007 checked in after the Bianchi's `transferred` event. |
 | Stock-consuming line consumes once (Phase 4) | `inventory-ledger.test.ts` "a stock-consuming work-order line cannot consume inventory twice": a replay of `add_inventory_line` → one line, one `job_consumption`, stock decremented once, `replayed = true`, also after completion; the same line id with other arguments or on another job → `line_conflict`; concurrent (committed) for a quantity part and a unique unit → one line and one movement, the second call `replayed = true`. |
 | Void creates reversal, never deletes (Phase 4) | `inventory-ledger.test.ts`: original intact, one `reversal` with `reversal_of_id`, stock restored, `stock_reversed` and `line_voided` once each, second void a no-op, two concurrent voids one reversal; "voiding is never blocked by publication rules" (photo removed and price cleared after the sale, then reopen and void → unit available, product public). `work-order-lines.test.ts` proves the same through Phase 3's void path. |
@@ -1766,9 +1863,9 @@ Each invariant from SPEC §23 has at least one test, named after it:
 | Each consignor's stock where it is (D54, the Phase 6 review) | `consignment-locations.test.ts` (per-file clone), two consignors' items of one product, the older at the Workshop store and the newer on the Shop floor: `saleable_stock` offers each only where its stock is (10 offered against 10, never 20); a sale on the Shop floor with no item named is the newer consignor's at their price and payout, naming the older there sells the newer's stock there instead, and more than the newer has there sells all of it and receives the rest on use (D267); a job part draws FIFO among the items at its location; a transfer moves the oldest item with the whole quantity at the source and both rows name it, then a sale there takes it, and a quantity no single consignor has there is `consignment_quantity_unavailable`; a return gives back only that consignor's stock at that location (by default all of it) and never another's; a consigned unit's transfer takes its item; an owner-inserted consigned movement without an item is `movement_invalid`; after every case the items' on-hand sums to the product's at every location and no movement lacks its item. |
 | Shop stock reclassified as consigned (D162; `20261028000100`; DATA-MODEL §9 "Reclassifying shop stock"; R-095) | `reclassify-consignment.test.ts` (11, per-file clone): a shop product with stock counts at one location becomes consignment-owned with the same id and P- number, the same on-hand, one offsetting `stock_adjustment` with the reason, one `consignment_received` movement and one item (agreed 8.00, asking = the product's 20.00); an asking price and intake date when given; no stock → the owner only, then an ordinary intake; a transfer is counted, stock at two locations is `reclassify_several_locations`; a replay returns the same item, the item id on another product is `consignment_item_conflict`, a second call `product_not_shop_owned`; a job line → `product_has_trading_history`; unique (`reclassify_not_quantity`), archived and consigned products refused; reason and agreed amount required; a `manage_consignments` holder and a manager get 42501; the owner's direct update is still `product_ownership_immutable`; afterwards a job part snapshots the agreed amount as cost and payout and the asking price as its price. |
 | A consigned product's cost is its amount owed (D44; `20261029000100`; DATA-MODEL §6) | `consigned-product-costs.test.ts` (2, per-file clone; both failed first with `column "effective_cost" does not exist`): a shop product reclassified at 8.00 owed keeps `default_direct_cost` 4.00 while `effective_cost` is 8.00 and expected yield 12.00 (Cult Commons at today's rate); Edit terms to 6.00 moves them to 6.00 and 14.00; a later consignment of the same product leaves the first in front (selling price 20.00, cost 6.00); returning the first makes the second next (30.00, 10.00, yield 20.00); with nothing left, cost, yield and Cult Commons are NULL. A shop product's effective cost is its own cost, NULL when it has none. |
-| In-store sales (Phase 6 step 2; D9, D24, D26, D45, D48, D53) | `sales.test.ts` (per-file clone): a shop-owned unit sale (an `S-` number, price = `selling_price`, cost and generated totals, one linked `retail_sale` −1, the unit `sold` with `sold_sale_line_id` and `sold_at = recognized_at`, a public unique product → `sold`, `shopify_line_item_id` immutable); quantity sales (on-hand drops, `insufficient_stock` here and at another location, `sale_product_is_unique`, `ownership_not_saleable`, `product_inactive`, `sale_price_required`, an override supplying it, `sale_cost_missing`); D24: price 0 and cost 0 snapshot as 0; D45 FIFO across two consignors (oldest that covers it at its own price = `selling_price`, a named item at its own price, `consignment_item_not_active`; a line no single item covers is split, D267); a partly sold, partly returned item stays `sold` either way round; "Historical line price/cost/yield snapshots do not change with catalog edits" (product price and cost, new terms, a rate from tomorrow); a backdated sale takes the rate then in force; idempotency ("1000", 1000, "1000.00" one request; replay after the customer is archived and after the unit was sold by it; `sale_conflict`); validation (`sale_lines_required`, `sale_too_many_lines`, `sale_duplicate_unit`, `sale_recognized_in_future`, NaN 23514, malformed 22P02, negative price 23514, `sale_line_invalid`, `sale_quantity_invalid`, 22004, P0002); mechanic2 sells, a customer and anon 42501; immutability. Review fixes: "when a sale may be dated (D55)": mechanic2's sale of a consigned unit dated 400 days back, or an hour before its intake, is `sale_before_stock` and leaves the item active, at the intake instant it is recorded; a consigned quantity line (named or FIFO) before its item's intake is refused; a restocked unit cannot be sold again before its restock, while a shop unit registered now may still be sold two days back; mechanic2 cannot put a `shopify_line_item_id` on an in-store sale (quantity or unit → `sale_line_invalid`, no line stored). |
+| In-store sales (Phase 6 step 2; D9, D24, D26, D45, D48, D53) | `sales.test.ts` (per-file clone): a shop-owned unit sale (an `S-` number, price = `selling_price`, cost and generated totals, one linked `retail_sale` −1, the unit `sold` with `sold_sale_line_id` and `sold_at = recognized_at`, a public unique product → `sold`, `shopify_line_item_id` immutable); quantity sales (on-hand drops, `insufficient_stock` here and at another location, a product with nothing recorded left out of `saleable_stock` but named by `part_options`, and counted in first, once per request, sold down to zero again, `sale_product_is_unique`, `ownership_not_saleable`, `product_inactive`, `sale_price_required`, an override supplying it, `sale_cost_missing`); D24: price 0 and cost 0 snapshot as 0; D45 FIFO across two consignors (oldest that covers it at its own price = `selling_price`, a named item at its own price, `consignment_item_not_active`; a line no single item covers is split, D267); a partly sold, partly returned item stays `sold` either way round; "Historical line price/cost/yield snapshots do not change with catalog edits" (product price and cost, new terms, a rate from tomorrow); a backdated sale takes the rate then in force; idempotency ("1000", 1000, "1000.00" one request; replay after the customer is archived and after the unit was sold by it; `sale_conflict`); validation (`sale_lines_required`, `sale_too_many_lines`, `sale_duplicate_unit`, `sale_recognized_in_future`, NaN 23514, malformed 22P02, negative price 23514, `sale_line_invalid`, `sale_quantity_invalid`, 22004, P0002); mechanic2 sells, a customer and anon 42501; immutability. Review fixes: "when a sale may be dated (D55)": mechanic2's sale of a consigned unit dated 400 days back, or an hour before its intake, is `sale_before_stock` and leaves the item active, at the intake instant it is recorded; a consigned quantity line (named or FIFO) before its item's intake is refused; a restocked unit cannot be sold again before its restock, while a shop unit registered now may still be sold two days back; mechanic2 cannot put a `shopify_line_item_id` on an in-store sale (quantity or unit → `sale_line_invalid`, no line stored). |
 | Receive on use at the counter (D267, D268) | `counter-receive-on-use.test.ts` (per-file clone): `saleable_stock` offers a consigned quantity product with nothing recorded (on hand 0, "Consigned · none recorded: received when sold"); `record_retail_sale` receives it on use (half the price owed, `received_on_use`, note "Received on use for counter sale S-…") and sells it, on hand never below zero; a short line sells the named item's stock, then the oldest item's, then the received rest, one line each at each item's price and payout; a line one item covers is unchanged; a backdated sale receives at the sale's time (D55); shop stock is still `insufficient_stock`; a replay makes one receipt and another payload is `sale_conflict`. |
-| Restocks and refunds (Phase 6 step 2; D7, D29, D44, D46, D49) | `sales.test.ts`: `restock_unit` needs `adjust_stock` (mechanic2 42501) and a reason; a `return` +1 movement linked by `sale_line_id` beside the line's `retail_sale`; the unit available at the chosen location, the product sold → public, the line restocked, the sale untouched; a replay writes nothing; "A delayed restock never restocks a later sale"; `restock_line_mismatch` (another unit's line, a unit sold by a job); `unit_not_sold`; a consigned unit also needs `manage_consignments`, then the item is active again with the reason and liability 0.00 and sells again; `bike_with_customer`; review fix "an archived consignor (D47)": a restock of a consigned unit whose consignor was settled and archived is `consignor_archived` (item and unit stay sold) and goes through after unarchiving. "Refunds are financial only (D7, D49)": partially refunded then refunded, movements and units untouched, `refund_exceeds_sale`, reason required, mechanic1, mechanic2 and a `view_financial_reports`-only member 42501, replay and `sale_refund_conflict`. |
+| Restocks and refunds (Phase 6 step 2; D7, D29, D44, D46, D49) | `sales.test.ts`: `restock_unit` needs `adjust_stock` (mechanic2 42501) and a reason; a `return` +1 movement linked by `sale_line_id` beside the line's `retail_sale`; the unit available at the chosen location, the product sold → public, the line restocked, the sale untouched; a replay writes nothing; "A delayed restock never restocks a later sale"; `restock_line_mismatch` (another unit's line, a unit sold by a job); `unit_not_sold`; a consigned unit also needs `manage_consignments`, then the item is active again with the reason and liability 0.00 and sells again; `bike_with_customer`; review fix "an archived consignor (D47)": a restock of a consigned unit whose consignor was settled and archived is `consignor_archived` (item and unit stay sold) and goes through after unarchiving. "Refunds are financial only (D7, D49)": partially refunded then refunded, movements and units untouched, `refund_exceeds_sale`, reason required, mechanic1, mechanic2 and a `view_financial_reports`-only member 42501, replay and `sale_refund_conflict`. "Counted stock back from its sale line": `adjust_stock` with the line's id puts it back once; a replay writes nothing and keeps the first reason and name, another quantity or place is `request_conflict`, and so is the second of two people at once (one movement); the sale, its line and its totals stay as they were; everyone on the staff may read who and when; mechanic2 42501, a consigned quantity line `consignment_stock_adjust_blocked`. |
 | Settlements and the ledgers (Phase 6 step 2; D4, D44, D46, D47) | `settlements.test.ts` (per-file clone): separate facts; partial settlements; consignor charges reduce owed and voiding one restores it; the override rule; a consigned job part's liability settled the same way and removed by a reopen (overpaid) until re-completion; validation codes; mechanic1 and mechanic2 42501, a `manage_consignments`-only member records and reverses; `consignor_archived`; replay ("200" vs "200.00", allocations reordered, after the outstanding changed, `settlement_conflict`; NULL `paid_at` records now() and a NULL replay matches); reversal (paid drops, rows stay, replay, `settlement_already_reversed`, `settlement_reversal_conflict`, reason rules) and `settlement_immutable`; D46 (a restock after a settlement → −500.00, a resale → 0.00); "Owed, paid and outstanding are derived, never stored" (no base-table column of those names); consignor ledger = Σ item ledgers; archiving (`consignor_has_balance` owed or overpaid; at 0 a `manage_consignments`-only member archives and the ledgers and old lines still join: "Archived entities remain available to historical references"). |
 | Sales and consignment in the reports (Phase 6 step 2; D1, D30, D44, D46, D48, D49) | `consignment-reporting.test.ts` (reads the seed; one block on a per-file clone): "Cult Commons is 30% of positive yield after the consignor payout": each seeded sale's `financial_lines` entry equals `EXPECTED_SALE` on its shop day (S-000003: source sale, channel retail, its document, line, `recognized_at`, null lead mechanic, ownership consignment); refunds not netted; `entry_key` unique; work-order entries carry their line's item; the reading path (admin costs; a `view_financial_reports`-only member with cost columns and `new_consignor_liability` NULL; mechanics as in Phase 5); `daily_summary`'s consignment columns on S-000004's and S-000003's days by Phase 5's day bucket, equal to the consigned entries' sums on every day, and `today_dashboard` agreeing; a consigned job part counts on its completion day; the seeded ledger = `EXPECTED_CONSIGNOR_LEDGER` = Σ items; `list_consignors` (since the review its awaiting-payment count is NULL without consignment money access and `sold_items` is for everyone), `consignor_statement` (22023), `list_sales`, `sale_lines_detail`, `saleable_stock`, `consignor_payout_details` with the D48 gating per role (NULL, never omitted); a customer and anon refused all six; snapshots survive catalogue edits. |
 | Consigned stock and sales in staff search (Phase 6 step 2) | `staff-search.test.ts`: `C-000002`, `c000002`, `C 000002` → the item at 1.0; product and consignor words find items; `kelvin`, phone digits and the exact email find consignors; `S-000003`, `s000003` → the sale at 1.0 with "Hafiz Rahman · date" (a walk-in reads "Walk-in"); archived consignors only with `archived` true; items and sales never. |
@@ -1844,7 +1941,7 @@ Each invariant from SPEC §23 has at least one test, named after it:
 | The app's report reads and export pagers (Phase 9 step 2; D30, D100) | `period-report-exports.stack.test.ts` (through PostgREST on the devstack, as the app calls it): walking `report_breakdown` two groups at a time with the cursor passed back as received visits every group once, in one page's order (job, product and mechanic); the breakdown export's groups add up to the summary's `line_count` and end with the summary's own TOTAL row; the lines export of the period and of J-000013 number their counts, newest first; mechanic1 (View costs only) and mechanic2 get 42501 from the summary; the by-mechanic rows are for any staff, the lead-less one "Unassigned" |
 | Stock reconciles with the ledger (Phase 9 step 3; SPEC §12, §23, §26; D106) | `stock-reconciliation.test.ts`: the seed has no unit or stock issue (no seeded negative_on_hand) and every unit's ledger equals the on-hand its status implies; running both RPCs and the exceptions writes nothing (movement, unit, unit-event and consignment row counts and stamps unchanged); the exact columns, none a cost, the 1..1000 clamp. Every RPC-reachable unit state reconciles after EVERY step, with the expected disposition: unit 1 held (`add_inventory_line`), voided back to available, held again, sold at completion, reopened to held (D25), sold again; unit 2 sold by `record_retail_sale`, refunded (still sold_by_sale, D7), restocked (in_stock while the old sale line still names it), transferred (ledger location = the new one); unit 3 held, voided, job cancelled (D16); unit 4 a consigned unit sold on a job (D44, item sold); unit 5 consigned and returned; unit 6 written off; none of them is an exception, and Phase 4's deferred check agrees. Each corruption, written as the owner with `session_replication_role = replica` and rolled back, gives exactly its code and the same `issue` in `operational_exceptions` (as the admin): an extra +1 at a second location `ledger_out_of_range`; a sold unit set available `sale_without_sold_status`; a sold unit given a later +1 `sold_without_sale`; a held unit whose job is cancelled without a void `held_without_open_job`, listed once as Phase 5's `unit_hold_stale`; an available unit given −1 `in_stock_without_ledger`; set written_off without a movement `ledger_without_stock_status`; location changed without movements `location_mismatch`; the item set sold while its unit is available `consignment_status_mismatch`; a quantity product below zero `negative_on_hand`, mirrored by exactly one `negative_stock` row; a unitless unique-product movement `unique_movement_without_unit` (the unit itself still clean); a moved unit `unit_count_mismatch` at both locations. `unit_expected_on_hand` equals `assert_unit_consistent`'s rule for all six statuses (consistent at net 1 exactly when it says 1, at net 0 exactly when it says 0). Access: every seeded staff member may call both RPCs; a customer gets 42501, anon has no EXECUTE, no API role selects the three views; a mechanic without `view_costs` reads the same unit row as the admin. |
 | Operational exceptions, extended (Phase 9 step 3; D34, D104, D107, D108) | `operational-exceptions.test.ts`: with one row of each Phase 5 kind, the first nine columns of `reporting.operational_exceptions` for Phase 5's kinds equal exactly what Phase 5's own view body (read from `20261004002500_daily_summary.sql`) returns, and the appended columns are `issue` (the kind; `negative_on_hand` for negative_stock), `short_id` = `title` = `entity_label`, `detail` = `subject_label`, `amount` and `currency` NULL; the RPC returns `OPERATIONAL_EXCEPTIONS_COLUMNS` (Phase 5's nine, then the six appended). D107: an item received 60 and sold 45 shop days ago is raised for the admin with amount 300.00, currency SGD, days 45, since = the sale and the consignor's name in subject and title; the threshold hides it at 60 and 45 and shows it at 44 and 30; the current value again writes no `schedule_events` row and a change writes one with `{from, to}`; 0, 366 and NULL are `alert_days_out_of_range`; a direct UPDATE as the admin is 42501 and changes nothing; a mechanic with `manage_consignments`, mechanic2, mechanic1 and the manager get 42501; a partial settlement leaves 200.00, a full one clears it, a restock clears another item, and a sale 5 days ago is not raised. D108: the admin, the manager, mechanic1 (`view_costs`) and a mechanic with `manage_consignments` see the unsettled row, a mechanic with only `view_financial_reports` and mechanic2 do not; everyone sees a `unit_state_mismatch`; for each of the six, `report_exception_counts` per kind equals the list per kind and `today_dashboard(null).exceptions_now` its length. `private.integration_exceptions()` has exactly Phase 10's nine-column signature (from the catalogue), is definer, stable, `search_path=""`, executable by no API role, and is Phase 10's body (since reporting joined `main`): the admin sees each seeded `needs_attention` job once, as `integration_failed` with `issue`, `title` and `detail` filled by the view, and mechanic2 sees none (R-058); `exception_visible` gives the per-kind rule for the admin, the manager and mechanic2 (since Phase 14 step 2 also `payment_attention` and `stripe_attention`; the integration count is by kind). D104: an owner-written USD work-order line and a two-line USD sale are listed (`work_order_line` and `sale`, with S- number, description · USD and since = `recognized_at`), and they are exactly the documents `private.report_rows(…, true)` returns and `excluded_foreign_line_count` counts (1, 2 and 3). |
-| One read per screen shows what the separate reads would (ADR-031; `20261224000200`, `…000300`, `…000400`, `…001300`, `…001400`; DATA-MODEL §16) | `job-page.test.ts`, `item-pages.test.ts`, `order-pages.test.ts`, `item-searches.test.ts`, `today-lists.test.ts` (each a per-file clone with one committed world, then rolled-back reads). **Each part is its own query:** every part of `job_page`, `product_page`, `unit_page`, `consignment_item_page`, `purchase_order_page`, `list_consignment_items`, `record_photos`, `record_labels`, `stock_movements` and `today_lists` equals the plain query or function it replaced, for an admin, a manager and mechanics holding one permission each; order and limits (201 events, 21 and 50 movements, 5 arrivals, 20 exceptions with their total). **Who sees what:** no cost, yield, agreed amount or supplier cost anywhere in a document for staff without the permission; charges, history and agreement photos only with consignment money access (D48, D52), order totals and history only with a purchase cost permission (D60); a withdrawn payment link is no link, and a refund is pending only until Stripe decides it; NULL for a record that is not there; signed-out visitors, customers and inactive staff get nothing. **A part that fails alone:** the job's payments, unfitted memo and suggested consignor, and a list on Today (To pay and Pay owners each), come back as `{"error": …}` (the suggestion as null) with everything else as it was, and with everything read before it when it ran out of the caller's time limit (R-141). **Searches:** the price, the cost and the consignment an option shows are what `add_inventory_line` and `record_retail_sale` then record; the next consignment is named when the first runs out; order as `staff_search` found them; counts at every active location. **The app reads what is there:** each page's own reader runs on these documents through `tests/db/app-client.ts`, which fails on a key the document does not have. |
+| One read per screen shows what the separate reads would (ADR-031; `20261224000200`, `…000300`, `…000400`, `…001300`, `…001400`; DATA-MODEL §16) | `job-page.test.ts`, `item-pages.test.ts`, `order-pages.test.ts`, `item-searches.test.ts`, `today-lists.test.ts` (each a per-file clone with one committed world, then rolled-back reads). **Each part is its own query:** every part of `job_page`, `product_page`, `unit_page`, `consignment_item_page`, `purchase_order_page`, `list_consignment_items`, `record_photos`, `record_labels`, `stock_movements` and `today_lists` equals the plain query or function it replaced, for an admin, a manager and mechanics holding one permission each; order and limits (201 events, 21 and 50 movements, 5 arrivals, 20 exceptions with their total). **Who sees what:** no cost, yield, agreed amount or supplier cost anywhere in a document for staff without the permission; charges, history and agreement photos only with consignment money access (D48, D52), order totals and history only with a purchase cost permission (D60); a withdrawn payment link is no link, and a refund is pending only until Stripe decides it; NULL for a record that is not there; signed-out visitors, customers and inactive staff get nothing. A movement names the sale it was sold in or came back from and the order it was delivered for, to every staff member (`20261225000200`). **A part that fails alone:** the job's payments, unfitted memo and suggested consignor, and a list on Today (To pay and Pay owners each), come back as `{"error": …}` (the suggestion as null) with everything else as it was, and with everything read before it when it ran out of the caller's time limit (R-141). **Searches:** the price, the cost and the consignment an option shows are what `add_inventory_line` and `record_retail_sale` then record; the next consignment is named when the first runs out; order as `staff_search` found them; counts at every active location. **The app reads what is there:** each page's own reader runs on these documents through `tests/db/app-client.ts`, which fails on a key the document does not have. |
 | A day's figures are the same however many days are asked for (ADR-031, R-059; `20261224000100`) | `today-lists.test.ts` "the figures of a day": each of 17 days read alone equals its row of the range, from before the seed's history to after today (0 flows, NULL appointment and consignment columns); `today_dashboard` carries `daily_summary`'s figures; money and cost columns NULL exactly for who may not see them; without the count of exceptions nothing else changes; an infinite day is refused at once. `reporting.test.ts` and `period-reports.test.ts` still hold the figures themselves to the entries. |
 
 ### End-to-end (SPEC §27.3)
@@ -2083,8 +2180,8 @@ adjust_stock), sells it with the cost preview, records a partial refund
 with a reason ("Refund of $6.00 recorded"), and their profile shows the
 Manager badge, View costs, View financial reports and Record refunds but
 not Manage staff or Admin settings. **A mechanic** (mechanic2) sees no
-Money, no cost on J-000002, no Record refund on the seeded S-000004, a 403
-on `/settings/staff`, and a profile reading Mechanic and "Workshop access
+Money, no cost on J-000002, no Record refund on the seeded S-000004 (its
+Refunds card says who records them), a 403 on `/settings/staff`, and a profile reading Mechanic and "Workshop access
 only". **An admin** finds their own row's role picker disabled with "You
 can't change your own role." and nothing extra to grant; invites a
 colleague (unique per project and run) with the Role picker offering
@@ -2180,9 +2277,9 @@ but no cost, yield or Cult Commons, and the page's data holds no cost key.
 Phase 4 (`inventory.spec.ts`, phone and iPad, every record tagged and
 stock asserted on the test's own product): journey 3 without receiving
 (the label step was added by Phase 8 step 4, below): the admin creates a counted product (tag in name and SKU,
-$12.00, cost $5.00, reorder point 3), records 10 opening stock at the Shop
-floor with the "Opening stock count" chip (preview "Shop floor: 0 → 10"),
-finds it by SKU on /inventory with "10 in stock", adds 1 to a walk-in job
+$12.00, cost $5.00, reorder point 3), counts 10 on the Shop floor's shelf
+with the "Opening stock count" chip (preview "Shop floor: 0 → 10"), counts
+again ("Shop floor already says 10"), finds it by SKU on /inventory with "$12.00" and "10 at Shop floor", adds 1 to a walk-in job
 from Add part (the option reads "10 at Shop floor · 10 total"; toast
 "Added 1 × …. 9 left at Shop floor."), the line shows the P- number and
 "9 left at Shop floor", the product 9, the movements list "Used on job"
@@ -2190,7 +2287,13 @@ with the J- link; voiding the line (the confirmation says it returns 1 to
 the Shop floor) toasts "Returned to stock", the timeline shows "Used 1 × …
 (P-…) from Shop floor" and "Returned 1 × … to Shop floor", stock is 10
 again and "Returned from job" links "Reverses #n" to the original's
-"Reversed by #m"; adding it again gives 9. A tagged unique item with its
+"Reversed by #m"; adding it again gives 9. One count of 24 against 26,
+while a second page removes one, is not recorded: the sheet keeps it, says
+"it went from 26 to 25" and saves it as 25 → 24. "Chain lube <tag>" is
+counted on New product itself (In stock now 6, Kept at the Shop floor); a
+SKU that is taken unfolds More details with the focus on it; its page then
+says "6 in stock", lists the "Opening stock count" and offers Sell. A
+tagged unique item (asked for no Unit sale price or Unit cost) with its
 first unit goes on job A ("It is on hold for this job"), the unit page
 says "On job J-…" and job B's picker offers nothing. mechanic2 sees the
 road tube's stock with no Adjust stock, Transfer, Edit details, Add unit,
@@ -2211,15 +2314,25 @@ product no longer offers it. No database test is new: the categories
 table, its per-kind unique name and its RLS are Phase 3's and Phase 4's
 (`workshop-catalog.test.ts`, `inventory-catalog.test.ts`).
 
+The pages of a product and a unit (2026-12-24, phone and iPad; in the
+tests above and below). `inventory.spec.ts`: the counted product's header
+reads "$12.00 Out of stock", then "$12.00 10 at Shop floor", in view
+without scrolling; its $7.00 yield shows only once "Cost and yield" is
+opened (`change-owner.spec.ts` opens it for the amount owed); the unique
+item's header reads "$900.00 1 available at Shop floor" and its Sell opens
+the sale with the unit in it; on its unit's page, once it is on a job, the
+header reads "$900.00 At Shop floor".
+
 Phase 4 Step 4 (`inventory-publish.spec.ts` and `scan.spec.ts`, phone and
 iPad). Publication: the admin creates a tagged counted product with stock
 and a price and makes it internal; Publish is disabled with "Still needed:
 A public photo." and the checklist marks the photo missing and the price
 done, the preview reads "Not public. Anonymous scans show nothing." and
-the QR URL ends in `/q/P-…`; a photo through "Choose photos" made Public in
-the viewer (which offers no Customer level on stock) enables Publish; once
-published the pill reads Public and the preview shows the name, $25.00,
-Available and "1 public photo"; Unpublish brings "Not public" back.
+the QR URL ends in `/q/P-…`; two photos through "Choose photos" say Internal
+until "Show all 2 to customers" makes both Public (the viewer offers no
+Customer level on stock) and so enables Publish; once published the pill
+reads Public and the preview shows the name, $25.00, Available and "2 public
+photos"; Unpublish brings "Not public" back.
 Locations: a tagged location with sort order 900 is added from
 /settings/locations (Shop floor keeps the "Default" pill), is offered in
 the Adjust stock sheet, and once its switch is off it reads Inactive and is
@@ -2244,8 +2357,8 @@ environment's scan-only base, `http://localhost:4001` by default) scanning
 lands on the unit; with `https://example.com/phish` the page shows "Not a BICII
 label" with the text, keeps detecting, stays on /scan and links nothing on
 example.com, and typing a code still works. The header search finds
-"shi-l05a-rf" as P-000001 with "N in stock", and `p-000001` + Enter opens
-the product directly (`customers-bikes.spec.ts` and
+"shi-l05a-rf" as P-000001 with its price and "N at Shop floor", and
+`p-000001` + Enter opens the product directly (`customers-bikes.spec.ts` and
 `workshop-board.spec.ts` now expect the same jump for a B- or J- number,
 and still check the results page for an exact J- number).
 
@@ -2408,17 +2521,19 @@ chip) in `tests/e2e/helpers.ts`.
 
 Phase 6 step 3 (`consignment.spec.ts`, phone and tablet, every record
 tagged): an admin creates "Consignor <tag>" with a phone; receives one item
-"Colnago Master <tag>" (serial, owed 500, asking 1000) → the item page
-shows a `C-` number, a `U-` link and "For sale"; an agreement photo is
-uploaded and its viewer has Internal checked with Customer and Public
-`aria-disabled` and D52's sentence; a 120.00 charge cannot be added until
+"Colnago Master <tag>" (serial, owed 500, asking 1000; what the shop keeps
+folded away) → the item page shows a `C-` number, a `U-` link and "For
+sale", and its Money only once "What we pay and keep" is opened; an
+agreement photo is uploaded and its viewer has Internal checked with
+Customer and Public `aria-disabled` and D52's sentence; a 120.00 charge cannot be added until
 "Shop pays" is chosen (D4), then is voided with a reason, and the
 "Timeline" shows Received, Charge added and Charge voided; a job made
 through `createJobViaIntake` (lead Marcus Tan) takes the consigned bike
 from Add part (the option reads "Consigned · Consignor <tag>" and
 $1,000.00) and is started and completed → the item reads "Sold, awaiting
-payment" with "Job J-…" and "Sold on J-…", and the consignor's Balance
-reads Outstanding $500.00 with the item under Awaiting payment (D44);
+payment", "$500.00 owed" above the closed fold, "Job J-…" and "Sold on
+J-…", and the consignor's Balance reads Outstanding $500.00 with the item
+under Awaiting payment (D44);
 mechanic2, in a second context, sees the consignor's item under Sold but
 no "Outstanding", "Owed", "Paid", "$500.00", Record payment, Show payout
 details or Receive item, and on the item page the asking price but no
@@ -2456,13 +2571,14 @@ asserted relative to a reading taken first):
 `consignment-journey.spec.ts` is journey 4 below (its label step was added
 by Phase 8 step 4, above): an admin creates "Consignor <tag>", receives
 "Colnago Master <tag>" (owed 500, asking 1000; `C-`, `U-` link, "For
-sale"), uploads a listing photo and makes it Public while the agreement
-photo offers no Public (D52), makes the product internal and publishes
-it, and "What the public sees" shows it Available at $1,000.00 with no
+sale"), uploads a listing photo, which "Show to customers" makes Public (an
+agreement photo offers neither, D52), publishes the draft product with one
+press, and "What the public sees" shows it Available at $1,000.00 with no
 "$500.00" (D45); Sell on the item page prefills 1000.00 and records
-"S-…"; the sale page shows $1,000.00, Direct cost (incl. consignor payout)
-$500.00, Yield $500.00, Cult Commons (30% of positive yield) $150.00 and
-BICII after Cult Commons $350.00 with "owed $500.00, paid separately"; the
+"S-…"; the sale page shows $1,000.00 and, only once "Cost and yield" is
+opened, Direct cost (incl. consignor payout) $500.00, Yield $500.00, Cult
+Commons (30% of positive yield) $150.00 and BICII after Cult Commons
+$350.00 with "owed $500.00, paid separately"; the
 public preview then reads Sold (D26); the consignor shows Outstanding
 $500.00 with the item under Awaiting payment; mechanic2 sees $1,000.00 but
 no "Yield", "Cult Commons", "Direct cost" or "$500.00" on the sale, and no
@@ -2473,10 +2589,18 @@ settles it ("Settled", D47); Today's "Consignment sales" tile is at least
 $1,000.00, says "sales or jobs with consigned items", and opens
 `/sales?day=<today>`, which lists the sale. `sales.spec.ts`: an
 admin sells one "Dry chain lube 120ml" through New sale and the picker
-(price 16.00; "Cost and yield" hides the $9.00 yield until it is opened) → the product has one less
-in stock; a $5.00 partial refund with a reason marks it Partly refunded
-on the sale and in the list and leaves the stock unchanged (D7, D49); a
-tagged unique "Frameset <tag>" made in New product is sold from its unit
+(price 16.00; "Cost and yield" hides the $9.00 yield until it is opened,
+then the sale page and the Sales list show it too) → the product has one
+less in stock; a $5.00 partial refund with a reason marks it Partly refunded
+on the sale and in the list and leaves the stock unchanged (D7, D49), and
+"Put back in stock…" on its line raises it again, once, by whom and when;
+a wrong sale of two lubes and one tape is undone in the refund sheet
+(nothing ticked beforehand; one of the two lubes goes back with the
+refund), and the tape goes back from its own line; a tagged "Grips <tag>"
+with nothing recorded is named in New sale's empty answer, counted in there
+and once more on its line for two, sold for $60.00 and out of stock again,
+with "Counted in for a sale" on its movements; a tagged
+unique "Frameset <tag>" made in New product is sold from its unit
 page (450 warns "Below the asking price" and "Below cost: this sale loses
 money", D53; "Sold earlier?" with a time next year marks Sold at with
 "Enter a date and time that is not in the future." and aria-invalid and
@@ -2484,13 +2608,15 @@ records nothing), the unit reads "Sold on S-…", and Restock… with a reason
 from the sale line → "Restocked" and the unit Available again (D46);
 mechanic2 sells one "DSP 3.2mm bar tape" (only "Below the asking price"
 warns; no Preview, cost, yield or Cult Commons in the sheet or on the
-sale, no "$26.00", no Record refund) and the stock drops by one.
+sale, no "$26.00", no Record refund; New sale opens the next one) and the
+stock drops by one.
 
 Phase 7 (`purchasing.spec.ts`, phone and iPad; suppliers, products and
 orders tagged with `tagFor`, the seeded orders `PURCHASE_ORDER` only read;
 helpers in `tests/e2e/purchasing-helpers.ts`: `createSupplier`,
-`startOrderFromSupplier`, `addOrderLine`, `submitOrder`,
-`createSubmittedOrder`, `openReceive`, `receiveLine` and
+`startOrderFromSupplier`, `addOrderLine` (the sheet stays after Add line,
+Done closes it), `submitOrder`, `createSubmittedOrder`, `openReceive`,
+`receiveLine` and
 `interceptReceiveActions`, which drops the receive page's Server Action
 POSTs (`next-action` header) on purpose). Suppliers and orders: a buyer
 adds a supplier (tel: and https links), orders from it with the supplier
@@ -2503,11 +2629,13 @@ product (reorder point 20, cost 12.00) and a tagged supplier; an order of
 actual cost of $12.50 ("Differs"), the default location, the commit
 button DOUBLE-CLICKED; the order shows the toast "Received 18 items. 2
 still to come.", Partially received and "18 of 20 received · 2 to come"
-with one receipt, whose line's "Print 18 labels" opens the product's
-print sheet at 18 (closed without printing; R-029); the product shows 18
-in stock before and after a reload,
-exactly one `Received +18` movement, the supplier with "Last cost $12.50"
-and "On order: 2"; one part used on a job → 17; `/purchasing/reorder` for
+with one receipt; the toast's "Print labels" brings it into view, its
+"Print 18 labels" opens the product's print sheet at 18 (R-029), and once
+they are printed "Back to PO-…" is back on it; the product shows 18 in
+stock before and after a reload, exactly one `Received +18` movement,
+which stands under Deliveries and links the order, the supplier with "Last
+cost $12.50" and "On order: 2"; one part used on a job → 17;
+`/purchasing/reorder` for
 the supplier lists it ticked with on order 2 and "Suggested 21", and
 Create draft order opens a draft with it × 21 at $12.50. Lost response:
 the receive POST reaches the server and the connection is then reset →
@@ -2517,7 +2645,8 @@ was recorded … (6 items)" with no Retry; one receipt, stock +6 once;
 and typing the same note (any case) shows the duplicate warning with the
 commit disabled until "This is a different delivery" is ticked. Lost
 request: the next POST is reset before it leaves → checking → "It was not
-recorded. Retrying is safe…" → Retry → "Order fully received.", exactly
+recorded. Retrying is safe…" → Retry → "Order fully received.", the
+order opening on "Print 4 labels: …" and "Print 6 labels: …", exactly
 two receipts, 10 in stock. The receive page of PO-000001 shows the closed
 state; mechanic2 gets a real 403 on `/purchasing/receive/<PO-000002>` and
 `/purchasing/reorder` and sees no Receive or Reorder link; the admin sees

@@ -930,24 +930,32 @@ while an approved or ordered item is neither fitted nor cancelled:
     name and choose **New consignor "…"**; fill in phone or email and,
     optionally, link their **Customer record** (it fills in the name,
     phone and email). They are created with the item.
-  - **One item (bike, frame, wheelset)** or **Several identical**. A bike
-    may link a **Shop bike record**; only bikes with no owner that are not
-    in stock are offered. If the bike is registered to the consignor,
+  - **One item** (a bike, a frame, a wheelset) or **Several identical**. A
+    bike may link a **Shop bike record**; only bikes with no owner that are
+    not in stock are offered. If the bike is registered to the consignor,
     first open the bike and **Transfer** it to the shop with a reason such
     as "Consigned by Daniel Ong" (D51).
-  - **Name**, **Brand**, **Description**, **Category**; for one item the
-    **Serial number** and **Condition** (public once published); for
-    several, the **Quantity**; **Kept at**.
+  - **Name**; for several, the **Quantity**.
   - **Amount owed to the consignor when it sells** (per item; 0 is
     allowed) and the **Asking price** (the public, label and sale price).
-    With View costs you see "If it sells at the asking price: yield … ·
-    Cult Commons … · BICII keeps …".
+    With View costs, **Cost and yield** opens "If it sells at the asking
+    price: yield … · Cult Commons … · BICII keeps …"; closed, the
+    consignor beside you does not see it.
+  - **Brand**, **Description**, **Category**; for one item the **Serial
+    number** and **Condition** (public once published); **Kept at**.
   - **Received** (today unless you change it), **Agreement notes**,
     **Internal notes**. Press **Receive item**.
 - Success looks like: "C-000123 received" and the item's page, where you
-  add **Listing photos** (on the product; public once published) and
+  add **Listing photos** (on the product; press **Show all … to
+  customers** under them, and they are public once it is published) and
   **Agreement photos** (the signed agreement; always internal: "Agreement
   photos show the consignor's terms, so they stay internal.").
+- The buyer often reads the item's page with you, so under **Money** what
+  the consignor gets and what the shop keeps show only after you open
+  **What we pay and keep**, and with them the amounts under **Charges** and
+  **History**. It stays as you leave it on that device, together with
+  **Cost and yield** elsewhere. Once everything is sold, what is still
+  owed ("$455.00 owed") stands above it.
 - If it fails: "That consignor is archived. Unarchive them first."; "The
   intake date can't be in the future."; "That bike belongs to a customer
   …" (transfer it to the shop first). Change terms later with **Edit
@@ -968,10 +976,10 @@ while an approved or ordered item is neither fitted nor cancelled:
   be sold or added to a job until stock comes in.
 - Steps: open the product → **Consignments** → **Receive consigned
   stock**. The sheet shows the product's name and how it is counted (both
-  fixed). Choose the **Consignor**, the **Quantity** (several identical)
-  or the **Serial number** and **Condition** (one item), **Kept at**, the
-  **Amount owed to the consignor when it sells**, the **Asking price**,
-  **Received** and notes. Press **Receive stock**.
+  fixed). Choose the **Consignor**, the **Quantity** (several identical),
+  the **Amount owed to the consignor when it sells**, the **Asking
+  price**, for one item the **Serial number** and **Condition**, **Kept
+  at**, **Received** and notes. Press **Receive stock**.
 - Success looks like: "C-000124 received" and the new consignment's page;
   the product's stock goes up and it can be sold or added to a job.
 - If it fails: "That product is archived. Unarchive it first.", "That
@@ -1049,7 +1057,8 @@ while an approved or ordered item is neither fitted nor cancelled:
 
 - Before you start: anyone signed in can sell (D48). The item is in stock
   (a unique item is Available; it is not on a job).
-- Steps: **More → Sales → New sale**, or **Sell** on a consignment item, a
+- Steps: **More → Sales → New sale**, **New sale** on the sale you just
+  recorded for the next customer, or **Sell** on a consignment item, a
   unit or a counted product (it starts with that item). Search the name,
   SKU or U-/P-/C- number under **Add item** and choose a result (each
   shows where it is, how many and the price; consigned ones show
@@ -1065,25 +1074,40 @@ while an approved or ordered item is neither fitted nor cancelled:
   receives the rest from the product's usual consignor at the last amount
   owed (never consigned before: half the price, D268), listed under
   "Received on use · to check" on **Consignment**. Shop stock is still
-  capped at what is there. **Add another item**, under the items, adds more.
+  capped at what is recorded. **Add another item**, under the items, adds more.
   Choose the **Customer** if they are on
   file (empty is a walk-in); someone new can be added from the list
   (**New customer "…"**) without leaving the sale. **Sold earlier?** lets you enter when it was
   sold (not in the future, and not before the item came into the shop:
   a consigned item's intake, or the restock of a returned unit; D55).
   Press **Record sale · $x**.
+- If the count misses what you have in your hand: when nothing is in
+  stock, the search names the item, "Lock-on grips: none recorded at Shop
+  floor." With **Adjust stock**, press **Count it in**: the count goes up
+  to one, with the reason "Counted in for a sale", and the item is on the
+  sale. If several such items are listed, choose yours and press **Count
+  it in** on it. For more than are recorded, set the **Quantity** and
+  press the button under it, which says how many it adds (**Count it in**,
+  **Count in 3 more**); **Record sale** stays off until then.
+  Without Adjust stock, ask someone who has it. An item from a delivery
+  that is not received yet would be counted twice: receive the delivery
+  instead.
 - Success looks like: "S-000123 recorded" and the sale's page: the items,
   the total and who recorded it; the stock is lower, a unique item reads
   Sold ("Sold on S-…" on its page) and a consigned item is owed to its
   consignor. With View costs, **Cost and yield** in the sheet opens a preview
   of cost, yield and Cult Commons (it starts closed, because the customer may
-  see the screen; this device remembers how you left it), and the sale page
-  shows them.
+  see the screen; this device remembers how you left it). The sale page has
+  the same **Cost and yield** under the total, with what a consignor is owed
+  for it. In the Sales list, **Show costs** adds each sale's yield and Cult
+  Commons. They are one setting: open in one place, costs stand open
+  everywhere on this device until you close them.
 - If it fails: "Below the asking price" and "Below cost: this sale loses
   money" are warnings, not blocks (D53). "That item has already been
   sold." outlines the line that went meanwhile: remove it and record the
   rest. "There isn't that much stock at that location." means the count
-  changed: lower the quantity. "This item has no selling price. Enter
+  changed: lower the quantity, or press **Count it in** if you do have it
+  (Adjust stock). "This item has no selling price. Enter
   one." needs a price. A date in the future is marked on **Sold at**;
   "A sale can't be dated before the item came into the shop." needs a
   later date. "That consigned item is no longer with the shop." means the
@@ -1098,18 +1122,25 @@ while an approved or ordered item is neither fitted nor cancelled:
 
 - Before you start: an admin or a manager records a refund (D94, amending
   D49). A mechanic does not see **Record refund**, whatever extra access
-  they have.
+  they have; the sale says "An admin or manager records them."
 - Steps: open the sale (Sales, or search its S- number) → **Record
   refund**. The **Amount** starts at what is left to refund; change it for
-  a partial refund. Press **Record refund of $x…**, answer "Why is it
-  being refunded?" and press **Refund $x**.
+  a partial refund. Under **What came back?** tick each item that is back
+  in the shop; of several, say how many. Nothing is ticked for you: a
+  refund alone puts nothing back in stock (D7). Press **Record refund of
+  $x…**, answer "Why is it being refunded?" (tap **Wrong item**,
+  **Changed their mind** or **Faulty**, or type) and press **Refund $x**.
 - Success looks like: "Refund of $x recorded"; the sale reads Partly
-  refunded or Refunded and lists the refund with its reason. Nothing goes
-  back into stock: if the item came back, restock it (below) (D7). A sale
+  refunded or Refunded and lists the refund with its reason. What you
+  ticked is back in stock, where it was sold from, and its line says so.
+  Something you did not tick can still go back later (below). A sale
   with consigned stock counted by quantity says "A returned consigned item
-  can't be restocked yet; keep it aside and tell a manager.": only units
-  can be restocked.
-- If it fails: "That's more than is left to refund on this sale." The
+  can't be restocked yet; keep it aside and tell a manager.": of consigned
+  stock only units can be restocked.
+- If it fails: "The refund of $x is recorded. Not put back in stock:"
+  means that the money is done and only the items it names are not: press
+  **Put back in stock** to try those again, or **Close** and put them back
+  from the sale later. "That's more than is left to refund on this sale." The
   financial reports still count the sale in full: the period reports
   (Phase 9, screens to come) show refunds as "refunds recorded" beside
   gross sales on the day the refund is recorded, never taken off (D102, a
@@ -1118,16 +1149,20 @@ while an approved or ordered item is neither fitted nor cancelled:
 ### Restock an item that came back
 
 - Before you start: you need **Adjust stock**; for a consigned item also
-  **Manage consignments** (D46). Only a single item (U- number) sold on a
-  sale is restocked; an item sold through a job goes back by reopening the
-  job and voiding the line.
-- Steps: open the sale (or the unit's page, "Sold on S-…") → **Restock…**
-  on the item → choose where it goes back if asked (default: where it was
-  sold) → answer why → **Restock**.
+  **Manage consignments** (D46). An item sold through a job goes back by
+  reopening the job and voiding the line.
+- Steps: open the sale (or, for a single item, the unit's page, "Sold on
+  S-…"). On a single item (U- number) press **Restock…**; on anything
+  counted by quantity, **Put back in stock…** and, if several were sold,
+  how many came back. Choose where it goes back if asked (default: where it
+  was sold) → answer why, or tap a reason → **Restock** or **Put back**.
 - Success looks like: "U-000123 is back in stock"; the line reads
   Restocked and the unit Available again. A consigned item goes back on
   sale for its consignor and is no longer owed to them; money already paid
-  for it stays paid (the balance may read Overpaid).
+  for it stays paid (the balance may read Overpaid). A counted item's line
+  says "Put back 24 Dec 2026, 10:31 pm by …", or "1 of 2 put back …".
+- A counted line goes back once. If more of the same line comes back
+  another day, open the product and add it with **Adjust stock**.
 - If it fails: a unit whose bike now belongs to a customer cannot go back
   into stock (D29); a consigned item whose consignor is archived cannot
   either: "That consignor is archived. Unarchive them first." (the same
@@ -1143,9 +1178,37 @@ while an approved or ordered item is neither fitted nor cancelled:
   Newest added.
   **Low stock** and **Archived** page the same way (Low stock is always
   largest shortfall first).
+- Each row shows the selling price, how many there are and where: "9 at Shop
+  floor", or "12 at Shop floor · 20 total" when another location has some
+  too. The search at the top of the screen shows the same for what it finds
+  in stock. Where units of one item have different prices, its row shows the
+  lowest and the highest. Costs are never in these lists, so a customer may
+  look along.
+- **Movements**, under the title, lists every change to stock, newest first:
+  all of them, or one location's, or only **Jobs**, **Sales** (and what came
+  back), **Deliveries**, **Adjustments** or **Transfers**. The J-, S- or PO-
+  number on a row opens the job, the sale or the order it belongs to. With
+  View costs, **Show costs** adds the unit cost to the rows; they start
+  without it, because a customer may be looking. A product's page has its
+  own under **All movements**.
 - To find one, type its P- number, SKU, or a word of its name or brand. A
   search shows the best matches on one page; add more of the name to
   narrow it.
+- The product's page starts with what a customer asks first: the price, and
+  where it is ("26 at Shop floor, 4 at Workshop store", or "Out of stock" in
+  red). For a unique product it counts the units you can sell ("1 available
+  at Shop floor") and shows the lowest and the highest price where they
+  differ. A unit's page says its price and "At Shop floor".
+- **Sell** starts a sale with the item in it, on a product counted by
+  quantity and on a unique product with one unit to sell. With none recorded
+  it is there for consigned stock and, with **Adjust stock**, for the shop's
+  own: you count in on the sale what you have in your hand. With several
+  units, open the one the customer wants under **Units** (those you can sell
+  come first) and press **Sell** there.
+- With View costs, **Cost and yield** on the Prices card opens what the shop
+  paid, the yield and the Cult Commons share. It starts closed, because the
+  customer may see the screen; this device remembers how you left it. On a
+  consigned unit, **What we pay the consignor** opens with it.
 
 ### Add a product you already stock
 
@@ -1155,20 +1218,28 @@ while an approved or ordered item is neither fitted nor cancelled:
 - Steps: **Inventory** → **New product**. Choose **How it is counted**
   (fixed once the product exists):
   - **Quantity** for identical items counted together (tubes, pads,
-    chains): **Name**, and if you like **SKU**, **Brand**, **Category**,
-    **Description**, **Sale price**, **Cost** and **Reorder point**
-    ("Listed under Low stock at or below this count"). Press **Add
-    product**, then record what is on the shelf: **Stock** → **Adjust
-    stock**, **Add**, the **Quantity**, the quick reason **Opening stock
-    count**, **Save adjustment** (the next task).
+    chains): **Name**, and if you like **Category**, **Sale price**, how
+    many are **In stock now** and, above 0, where they are **Kept at**
+    (both need Adjust stock), and **Cost**. Press **Add product**: with a
+    price and some in stock, **Sell** is there at once, and the count is
+    in the stock history as "Opening stock count".
   - **Unique** for one-of-a-kind items (a complete bike, a used frame):
-    the same fields, then **First unit**: **Location**, **Serial
-    number**, **Condition (shown publicly when published)**, **Unit sale
-    price** and **Unit cost** (both optional: the product's when empty)
-    and **This is a complete bike**. Press **Add product**. More of the
-    same model: **Add unit** on the product.
+    **Name**, **Category**, **Sale price** and **Cost**, then **First
+    unit**: **Location**, **Serial number**, **Condition (shown publicly
+    when published)** and **This is a complete bike**. Press **Add
+    product**. More of the same model: **Add unit** on the product, where
+    a unit can have a price and a cost of its own.
+  - What can wait is under **More details** at the end: **SKU**, **Brand**,
+    **Description** and, for counted stock, **Reorder point** ("Listed
+    under Low stock at or below this count"). **Edit details** has them
+    all later.
 - Success looks like: toast "Product added" and the product's page with
   its P- number (a unique item's unit gets its own U- number).
+- If it fails: the sheet names the field to fix beside it. "Added. The
+  count wasn't saved: use Adjust stock." means the product is there, and
+  only its stock is to be counted again
+  ([below](#adjust-stock-or-move-it-between-locations)). If the unit is
+  refused, the product still exists and its page offers **Add unit**.
 - A frame's grade: in a frames category, choose **Frame grade** (C to
   S++, S best) on **New product** or **Edit details**. Grade the frame
   itself, before any work done to it. Its base price shows under **Sale
@@ -1213,19 +1284,17 @@ while an approved or ordered item is neither fitted nor cancelled:
 - Success looks like: toast "C-000123 received from …" and the new
   consignment item's page. The product keeps its P- number, labels,
   photos and count; its page says "Consigned stock", shows the **Amount
-  owed per item** where the cost was (change it with **Edit terms** on
-  the item; the product's old cost is no longer used), and its stock now
-  moves only the consignment way (sell, use on a job, return to the
-  consignor, transfer). With no stock, only the owner changes ("Now
-  consigned stock").
+  owed per item** under **Cost and yield**, where the cost was (change it
+  with **Edit terms** on the item; the product's old cost is no longer
+  used), and its stock now moves only the consignment way (sell, use on a
+  job, return to the consignor, transfer). With no stock, only the owner
+  changes ("Now consigned stock").
 - If it fails: "This product has been sold, used on a job, ordered or
   linked, so it can't change owner." (count its stock out, archive it and
   [receive the items](#receive-a-consigned-item) as a consignment
   instead); "This stock is at more than one location." (transfer it to
   one first). It cannot be changed back: a wrong amount owed is fixed with
   **Edit terms** on the item before it sells.
-- If it fails: the sheet names the field to fix beside it. If the unit is
-  refused, the product still exists and its page offers **Add unit**.
 
 ### Add product categories
 
@@ -1266,16 +1335,29 @@ while an approved or ordered item is neither fitted nor cancelled:
 - Before you start: Adjust stock needs the Adjust stock permission;
   Transfer needs Manage inventory. Open the product (Inventory, search, or
   scan).
-- Steps (adjust): **Stock** → **Adjust stock**. Choose the **Location**,
-  **Add or remove**, the **Quantity**, the **Type** (Adjustment, or
-  Damaged for stock removed) and a **Reason** (or a quick reason such as
-  "Opening stock count" or "Stock count correction"). Check "After saving"
-  ("Shop floor: 0 → 10") and press **Save adjustment**.
+- Steps (you counted the shelf): **Stock** → **Adjust stock**. Choose the
+  **Location**, type how many are **On the shelf now**, check "After
+  saving" ("Shop floor: 26 → 24") and press **Save adjustment**. The Admin
+  works out the difference, and the reason is "Stock count correction"
+  unless you choose **Opening stock count** or type another.
+- Steps (you know how many came or went): the same sheet, **Add** or
+  **Remove**, the **Quantity** and a **Reason** (or a quick reason such as
+  "Found stock"). Remove also asks for the **Type**: Adjustment, or
+  Damaged.
 - Steps (transfer): **Stock** → **Transfer**. Choose **From**, **To** and
   **Quantity**, optionally a **Reason**, then **Move stock**.
 - Success looks like: "Stock saved. Shop floor: 10", or "Moved 2 to
   <location>"; the movement appears under Recent movements and **All
   movements**, with the reason. (Transfer is not covered by an E2E spec.)
+  "Shop floor already says 26" means your count was right and nothing
+  changed.
+- If it says "Stock moved while you were counting: it went from 26 to
+  25": somebody sold or used one, or counted too, while the sheet was
+  open, and your count is not saved yet. It is still there. Look at the
+  shelf once more, change the number if it is different now, and press
+  **Save adjustment** again. "Stock saved. Shop floor: 23" with "this
+  isn't the 24 you counted" means one went in the very moment you saved:
+  count again.
 - Consigned stock moves one consignor's stock at a time: the oldest
   consignment with that many at **From** (D54). "No single consignor has
   that many of this item at that location." means move fewer, in two
@@ -1305,9 +1387,11 @@ while an approved or ordered item is neither fitted nor cancelled:
     **Supplier reference** and an expected date; **Create order** opens
     the draft.
   - **Add line**: search the product (each option shows on hand and on
-    order), then **Quantity** and **Unit cost**, prefilled from the
-    supplier's last cost or the product's cost when there is one;
-    **Add line**. Change a line with its **Change line** button.
+    order), type the **Quantity** and check the **Unit cost**, prefilled
+    from the supplier's last cost or the product's cost when there is one;
+    **Add line**. "Added 6 × …" shows at the top and the sheet is ready for
+    the next product; after the last one press **Done**. Change a line with
+    its **Change line** button.
   - **Submit order** when it is sent to the supplier.
 - Success looks like: the order's `PO-` number and the status Submitted;
   the product page's **Suppliers & orders** card shows "On order".
@@ -1341,9 +1425,13 @@ while an approved or ordered item is neither fitted nor cancelled:
 - Success looks like: "Received 18 items. 2 still to come.", the order
   Partially received with "18 of 20 received · 2 to come", or Received when
   everything has come. The stock goes up once, and the product's cost and
-  the supplier's last cost become the actual cost (D5, D63). Each line of
-  the order's **Receipts** has **Print N labels** (N = the count received):
-  it opens the product's print sheet at that count, for anyone signed in
+  the supplier's last cost become the actual cost (D5, D63).
+- Labels: each line of the order's **Receipts** has **Print N labels** (N =
+  the count received): it opens the product's print sheet at that count, for
+  anyone signed in. **Print labels** in the "Received…" message goes there;
+  an order that is complete shows the same links at the top for a day
+  ("Print 4 labels: Bottle cage"). After **Yes, all printed**, **Back to
+  PO-…** returns to the Receipts for the next product
   (`tests/e2e/purchasing.spec.ts`, journey 3).
 - If it fails: more than is to come is refused; raise the line's ordered
   quantity on the order first (D65). If the connection drops, the screen
@@ -1375,19 +1463,23 @@ while an approved or ordered item is neither fitted nor cancelled:
 - Before you start: Manage inventory. Publishing needs **A name**, **A sale
   price**, **A public photo** and, for a unique item, **An available
   unit**.
-- Steps: on the product, **Publication** → **Make internal** (a new
-  product starts as Draft). Add a photo with **Choose photos**, open it and
-  choose **Public** in the viewer ("Photo is now public"). Then
-  **Publish**. **What the public sees** previews the public listing and the
-  QR label URL is shown (the shop's public website address + `/q/` + the
-  short ID; "QR address not set" until an admin sets that address, and
-  then no label can be printed either).
+- Steps: on the product, under **Photos**, add them with **Take photo** or
+  **Choose photos**. Each says **Internal** until you press **Show all 3 to
+  customers** ("3 photos are public"); to choose photo by photo, open one and
+  pick **Internal** or **Public**. Then, under **Publication**, press
+  **Publish** (a new product starts as Draft; **Make internal** takes it out
+  of Draft without publishing it). **What the public sees** previews the
+  public listing and the QR label URL is shown (the shop's public website
+  address + `/q/` + the short ID; "QR address not set" until an admin sets
+  that address, and then no label can be printed either).
 - Success looks like: toast "Published" and "Public" in the header.
   **Unpublish** makes it internal again ("Listing is internal only").
-- If it fails: Publish stays disabled and the card says what is missing,
-  e.g. "Still needed: A public photo." The database refuses with "Add a
-  public photo before publishing.", "Set a selling price before
-  publishing." or "There is no available unit to publish."
+- If it fails: a draft has no Publish until everything under **Publishing
+  needs** is ticked; on an internal listing it stays disabled and the card
+  says what is missing, e.g. "Still needed: A public photo." The database
+  refuses with "Add a public photo before publishing.", "Set a selling price
+  before publishing." or "There is no available unit to publish.": a draft is
+  then internal only, and **Publish** is there again once that is put right.
 
 ### Scan a label or type a code
 
@@ -1433,7 +1525,8 @@ while an approved or ordered item is neither fitted nor cancelled:
   all printed**, or **Something went wrong…**, say what went wrong and
   **Mark as failed**.
 - Success looks like: "Marked as printed" (or "Marked as failed") and
-  links **Back to P-…** and **Print history**. The record's Labels card
+  links **Back to P-…** (**Back to PO-…** when the labels were for a
+  delivery) and **Print history**. The record's Labels card
   lists its last three prints and **All label jobs**; **Labels** (More)
   lists every print newest first; **To confirm** shows jobs sent but not
   confirmed, **Failed** the failed ones with their reason; search by short
@@ -1478,7 +1571,7 @@ while an approved or ordered item is neither fitted nor cancelled:
   tap a printer to rename it, nudge its **Calibration offset X / Y** in
   0.5 mm steps when labels come out off-centre, switch it off, or **Make
   default**; **Add printer** for another browser-print or PDF printer
-  (network and Bluetooth printers need Phase 12). **Label templates**: tap
+  (network and Bluetooth printers can't be added yet). **Label templates**: tap
   one, or **Add template**, to set the size, QR size and margin, QR side,
   which fields print, name lines and text size, watching the preview.
 - Success looks like: toasts "QR address saved", "… saved", "… is the
@@ -1670,18 +1763,18 @@ website's account pages go live when the owner switches them on,
   same order twice, or under a new webhook id, still records one sale.
 - A refund made in Shopify marks the sale Partly refunded or Refunded, like
   an in-store refund: the stock and the item's status do not change; use
-  **Restock…** on the sale if the item came back.
+  **Restock…** or **Put back in stock…** on the sale if the item came back.
 - Shopify Payments fees (D274, View costs): BICII reads what Shopify kept
   on the order and takes it off the sale's Cult Commons (less GST, never
-  below $0.00; BICII bears the rest). The sale's **Yield** card shows
+  below $0.00; BICII bears the rest). **Cost and yield** on the sale shows
   **Shopify fees (less GST)**, **Shopify fees borne by Cult Commons**,
   **Cult Commons after Shopify fees** and **BICII after Cult Commons and
-  Shopify fees**; the Sales list adds "Shopify fees $… · Cult Commons
-  after fees $…". When the order also bought a build package, that
+  Shopify fees**; while it is open, the Sales list adds "Shopify fees $… ·
+  Cult Commons after fees $…". When the order also bought a build package, that
   package's share goes to its job instead (on completion; BICII bears it
   while the build order is not linked to a job, or if the job is
   cancelled). A refund does
-  not give the fee back. Until Shopify reports it the card says "Not
+  not give the fee back. Until Shopify reports it the sale says "Not
   reported yet" and "Provisional…".
 - A Shopify customer becomes a BICII customer when an admin links them,
   or when the Shopify customer's email is the email a customer verified by
@@ -2565,7 +2658,7 @@ from your role or as extra access:
 |---|---|
 | View costs | Cost, yield and Cult Commons on jobs, lines, products, units, movements and sales (the sale sheet's preview and "Below cost" warning); Unit cost on manual lines and adjustments; the Cult Commons rate card; consignment money (balances, amounts owed, charges, payments, item history, agreement photos) read-only |
 | View financial reports | The Money section on Today, and on Reports the figures, date basis, breakdown, line drill-down, stock at cost now, Customer payments (with **See each payment**) and their CSV exports (costs inside them also need View costs) |
-| Adjust stock | **Adjust stock** on a product; **Restock…** a unit sold on a sale (a consigned one also needs Manage consignments) |
+| Adjust stock | **Adjust stock** on a product; **Count it in** while selling; **Restock…** a unit sold on a sale (a consigned one also needs Manage consignments) and **Put back in stock…** what the shop sold by quantity |
 | Manage inventory | New and edited products and units, **Transfer**, publication, **Publish online** and **Sync now**, services, categories and locations; with Adjust stock also **Split off as unique item** |
 | Manage staff | Settings → Staff: invite (the colleague signs in with an emailed code; no password to hand over), extra access and deactivation (it ends their sessions at once). Without the Admin role: mechanics only, only within your own permissions, never Manage staff and never your own row ([OPERATIONS.md](OPERATIONS.md#product-administration), D93) |
 | Manage consignments | **Receive item**, **New consignor**, edit and archive consignors, **Show payout details**, **Edit terms**, **Add charge** and **Void…**, **Return to consignor…**, **Record payment** and **Reverse…**; with Adjust stock, **Restock…** a consigned unit; sees consignment money |

@@ -272,6 +272,10 @@ describe("Return in a sheet", () => {
         <input type="checkbox" aria-label="Member" />
         <input aria-label="Phone" />
         <input aria-label="Shop number" disabled />
+        <details>
+          <summary>More details</summary>
+          <input aria-label="Nickname" />
+        </details>
       </form>
     </Sheet>
   );
@@ -283,7 +287,8 @@ describe("Return in a sheet", () => {
     const phone = screen.getByLabelText("Phone");
     expect(first).toHaveFocus();
     expect(first).toHaveAttribute("enterkeyhint", "next");
-    // Not prevented, the browser would submit the form.
+    // Not prevented, the browser would submit the form. What is folded away or
+    // disabled could not take the focus.
     expect(fireEvent.keyDown(first, { key: "Enter" })).toBe(false);
     expect(phone).toHaveFocus();
     expect(phone).toHaveAttribute("enterkeyhint", "done");

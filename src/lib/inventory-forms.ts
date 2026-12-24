@@ -5,7 +5,8 @@
  *
  *   - quantities on a job or a transfer: whole numbers 1..999 (a transfer
  *     of counted stock up to 100,000);
- *   - adjustments: whole numbers −100,000..100,000, never 0;
+ *   - adjustments: how many were counted (0 too), or how many are added or
+ *     removed (at least 1), up to 100,000;
  *   - money: what staff typed, parsed with parseMoney, 0 or more, sent on
  *     as a fixed-point string (never a float);
  *   - reasons: trimmed, at most REASON_MAX_LENGTH, required where the RPC
@@ -46,14 +47,13 @@ export const money = (what: string) =>
     })
     .transform((v) => toMoneyString(parseMoney(v)!));
 
+/** A field left blank is one that was not sent. */
+const blankIsNone = (v: unknown) =>
+  v === null || (typeof v === "string" && v.trim() === "") ? undefined : v;
+
 /** An optional amount: blank (or missing) is null. */
 export const optionalMoney = (what: string) =>
-  z
-    .preprocess(
-      (v) => (v === null || (typeof v === "string" && v.trim() === "") ? undefined : v),
-      money(what).optional(),
-    )
-    .transform((v) => v ?? null);
+  z.preprocess(blankIsNone, money(what).optional()).transform((v) => v ?? null);
 
 /** Optional text: trimmed, at most `max` characters, blank is null. */
 const text = (max: number, what: string) =>
@@ -85,10 +85,10 @@ export const transferQuantity = wholeNumber(1, 100_000, {
   range: "Move between 1 and 100,000.",
 });
 
-/** How many an adjustment adds or removes (the direction is separate): 1..100,000. */
-export const adjustmentQuantity = wholeNumber(1, 100_000, {
+/** How many were counted, or are added or removed (the direction is separate): 0..100,000. */
+export const adjustmentQuantity = wholeNumber(0, 100_000, {
   invalid: "Enter a whole number, like 1 or 10.",
-  range: "Enter between 1 and 100,000.",
+  range: "Enter between 0 and 100,000.",
 });
 
 export const reason = (what: string) =>
@@ -120,7 +120,7 @@ const toggle = z
 
 const reorderPoint = z
   .preprocess(
-    (v) => (v === null || (typeof v === "string" && v.trim() === "") ? undefined : v),
+    blankIsNone,
     wholeNumber(0, 1_000_000, {
       invalid: "Enter the reorder point as a whole number, like 5.",
       range: "The reorder point can't be negative.",
@@ -165,12 +165,26 @@ export const unitFields = {
   bikeId: optionalId("Choose the bike from the list."),
 };
 
-export const createProductSchema = z.object({
-  /** The form's idempotency key. */
-  id: z.guid({ error: "Open New product again." }),
-  trackingType: z.enum(["quantity", "unique"], { error: "Choose Quantity or Unique." }),
-  ...productFields,
-});
+export const createProductSchema = z
+  .object({
+    /** The form's idempotency key. */
+    id: z.guid({ error: "Open New product again." }),
+    trackingType: z.enum(["quantity", "unique"], { error: "Choose Quantity or Unique." }),
+    ...productFields,
+    /** Counted stock that is on the shelf already (adjust_stock); blank or 0: none. */
+    inStock: z.preprocess(blankIsNone, adjustmentQuantity.default(0)),
+    locationId: optionalId("Choose where it is kept."),
+    /** The count's own request id, so a retry never counts twice. */
+    countId: optionalId("Open New product again."),
+  })
+  .transform(({ inStock, locationId, countId, ...product }, ctx) => {
+    if (inStock === 0) return { ...product, opening: null };
+    if (locationId && countId) {
+      return { ...product, opening: { requestId: countId, locationId, quantity: inStock } };
+    }
+    ctx.addIssue({ code: "custom", path: ["inStock"], message: "Choose where it is kept." });
+    return z.NEVER;
+  });
 
 export const createUniqueItemSchema = z.object({
   id: z.guid({ error: "Open New product again." }),
@@ -206,8 +220,13 @@ export const adjustStockSchema = z
     requestId: z.guid({ error: "Open Adjust stock again." }),
     productId: z.guid({ error: "Unknown product." }),
     locationId: z.guid({ error: "Choose a location." }),
-    direction: z.enum(["add", "remove"], { error: "Choose Add or Remove." }),
+    direction: z.enum(["counted", "add", "remove"], { error: "Choose Counted, Add or Remove." }),
     quantity: adjustmentQuantity,
+    /** Counted only: how many the sheet said there were, which the count is compared with. */
+    recorded: wholeNumber(-1_000_000, 1_000_000, {
+      invalid: "Open Adjust stock again.",
+      range: "Open Adjust stock again.",
+    }).optional(),
     type: z
       .enum(["stock_adjustment", "damaged"], { error: "Choose Adjustment or Damaged." })
       .default("stock_adjustment"),
@@ -215,14 +234,21 @@ export const adjustStockSchema = z
     unitCost: optionalMoney("unit cost"),
   })
   .superRefine((v, ctx) => {
-    if (v.type === "damaged" && v.direction === "add") {
+    if (v.quantity === 0 && v.direction !== "counted") {
+      ctx.addIssue({
+        code: "custom",
+        path: ["quantity"],
+        message: "Enter between 1 and 100,000.",
+      });
+    }
+    if (v.type === "damaged" && v.direction !== "remove") {
       ctx.addIssue({
         code: "custom",
         path: ["type"],
         message: "Damaged stock is always removed.",
       });
     }
-    if (v.unitCost !== null && v.direction === "remove") {
+    if (v.unitCost !== null && v.direction !== "add") {
       ctx.addIssue({
         code: "custom",
         path: ["unitCost"],
@@ -230,9 +256,10 @@ export const adjustStockSchema = z
       });
     }
   })
-  .transform(({ direction, quantity, ...v }) => ({
+  .transform(({ direction, quantity, recorded = 0, ...v }) => ({
     ...v,
-    delta: direction === "add" ? quantity : -quantity,
+    delta: { counted: quantity - recorded, add: quantity, remove: -quantity }[direction],
+    recorded: direction === "counted" ? recorded : null,
   }));
 
 export const transferStockSchema = z

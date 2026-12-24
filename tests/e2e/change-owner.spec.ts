@@ -41,7 +41,7 @@ test("an admin makes shop stock a consignor's on the same product", async ({
   const stock = section(page, "Stock");
   await stock.getByRole("button", { name: "Adjust stock" }).click();
   const adjust = page.getByRole("dialog", { name: "Adjust stock" });
-  await adjust.getByLabel("Quantity").fill("5");
+  await adjust.getByLabel("On the shelf now").fill("5");
   await adjust.getByRole("button", { name: "Opening stock count" }).click();
   await adjust.getByRole("button", { name: "Save adjustment" }).click();
   await expect(toast(page, "Stock saved. Shop floor: 5")).toBeVisible();
@@ -79,6 +79,8 @@ test("an admin makes shop stock a consignor's on the same product", async ({
   // Edit terms sets on the item. Edit details no longer offers a Cost.
   await page.goto(new URL(product.url).pathname);
   const prices = section(page, "Prices");
+  await expect(prices.getByText("$8.00")).toBeHidden();
+  await prices.getByText("Cost and yield", { exact: true }).click();
   await expect(prices).toContainText("Amount owed per item$8.00");
   await expect(prices).toContainText("Expected yield$12.00");
   await page.getByRole("button", { name: "Edit details" }).click();

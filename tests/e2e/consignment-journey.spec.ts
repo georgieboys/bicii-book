@@ -73,28 +73,27 @@ test("journey 4: a consigned bike is listed, sold in store, its yield split and 
   const unitShortId = (await unitLink.textContent())!.trim();
   await expect(header.getByText("For sale", { exact: true })).toBeVisible();
 
-  // 3. A listing photo, made public; the agreement photos offer no Public (D52).
+  // 3. A listing photo, shown to customers; the agreement photos never are (D52).
   const listing = section(page, "Listing photos");
   await listing.getByLabel("Choose photos").setInputFiles(PHOTO);
   const listingGrid = listing.getByRole("list", { name: "Photos", exact: true });
   await expect(listingGrid.getByRole("listitem")).toHaveCount(1);
-  await listingGrid.getByRole("button", { name: /^Open photo 1/ }).click();
-  const viewer = page.getByRole("dialog", { name: "Photo 1" });
-  await viewer.getByRole("radio", { name: "Public" }).click();
+  await listing.getByRole("button", { name: "Show to customers" }).click();
   await expect(toast(page, "Photo is now public")).toBeVisible();
-  await viewer.getByRole("button", { name: "Close" }).click();
 
   const agreement = section(page, "Agreement photos");
   await agreement.getByLabel("Choose photos").setInputFiles(PHOTO);
   const agreementGrid = agreement.getByRole("list", { name: "Photos", exact: true });
   await expect(agreementGrid.getByRole("listitem")).toHaveCount(1);
+  await expect(agreement.getByRole("button", { name: /to customers$/ })).toHaveCount(0);
   await agreementGrid.getByRole("button", { name: /^Open photo 1/ }).click();
   const who = page.getByRole("radiogroup", { name: "Who can see this photo" });
   await expect(who.getByRole("radio", { name: "Public" })).toHaveAttribute("aria-disabled", "true");
   await page.keyboard.press("Escape");
   await expect(who).toBeHidden();
 
-  // 4. Publish the product: the public sees it available at the asking price, no cost.
+  // 4. Publish the product, a draft with all it needs, in one press: the
+  // public sees it available at the asking price, no cost.
   await header.getByRole("link", { name: /^U-\d{6}$/ }).click();
   await expect(page).toHaveURL(/\/units\/[0-9a-f-]{36}$/);
   const unitUrl = page.url();
@@ -102,11 +101,8 @@ test("journey 4: a consigned bike is listed, sold in store, its yield split and 
   await expect(page).toHaveURL(/\/products\/[0-9a-f-]{36}$/);
   const productUrl = page.url();
   const publication = section(page, "Publication");
-  await publication.getByRole("button", { name: "Make internal" }).click();
-  await expect(toast(page, "Listing is internal only")).toBeVisible();
-  const publish = publication.getByRole("button", { name: "Publish", exact: true });
-  await expect(publish).toBeEnabled();
-  await publish.click();
+  await expect(publication).toContainText("Draft");
+  await publication.getByRole("button", { name: "Publish", exact: true }).click();
   await expect(toast(page, "Published")).toBeVisible();
   const preview = publication.getByRole("region", { name: "What the public sees" });
   await expect(preview).toContainText(bikeName);
@@ -162,8 +158,12 @@ test("journey 4: a consigned bike is listed, sold in store, its yield split and 
   expect(saleNumber).toMatch(/^S-\d{6}$/);
 
   // 6. The Cult Commons calculation (D1, D44): the payout is the direct cost.
+  // Closed until it is opened: the page comes up with the customer still there.
   await expect(page.getByLabel("Sale total")).toHaveText("$1,000.00");
   const economics = page.getByLabel("Sale economics");
+  await expect(economics).toBeHidden();
+  await section(page, "Items").getByText("Cost and yield", { exact: true }).click();
+  await expect(economics).toBeVisible();
   await expect(economics).toContainText(/Sale\s*\$1,000\.00/);
   await expect(economics).toContainText(/Direct cost \(incl\. consignor payout\)\s*\$500\.00/);
   await expect(economics).toContainText(/Yield\s*\$500\.00/);
@@ -171,7 +171,10 @@ test("journey 4: a consigned bike is listed, sold in store, its yield split and 
   await expect(economics).toContainText(/BICII after Cult Commons\s*\$350\.00/);
   const saleLine = page.getByRole("listitem", { name: new RegExp(bikeName) });
   await expect(saleLine).toContainText(`Consigned by ${consignorName}`);
-  await expect(saleLine).toContainText("owed $500.00, paid separately");
+  await expect(saleLine).not.toContainText("$500.00");
+  await expect(page.getByRole("list", { name: "Per item" })).toContainText(
+    "owed $500.00, paid separately",
+  );
 
   // 7. The public listing now shows it sold (D26).
   await page.goto(productUrl);

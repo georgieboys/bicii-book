@@ -213,7 +213,7 @@ export function QrAddressForm({
 // Printers
 // ---------------------------------------------------------------------------
 
-const HARDWARE_NOTE = "Network and Bluetooth need the printer's hardware adapter (Phase 12).";
+const HARDWARE_NOTE = "Network and Bluetooth printers can't be added yet.";
 
 function RowButton({ onClick, children }: { onClick: () => void; children: ReactNode }) {
   return (
@@ -409,12 +409,10 @@ export function ProfileSheet({
               <SegmentedControl
                 label="Printer type"
                 value={adapter}
-                onValueChange={(v) => setAdapter(v === "pdf" ? "pdf" : "browser")}
+                onValueChange={setAdapter}
                 options={[
                   { value: "browser", label: "Browser print" },
                   { value: "pdf", label: "PDF download" },
-                  { value: "network_raw", label: "Network", disabled: true },
-                  { value: "bluetooth", label: "Bluetooth", disabled: true },
                 ]}
               />
               <p className="text-sm text-dust-500">

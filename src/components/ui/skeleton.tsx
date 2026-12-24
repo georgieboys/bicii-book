@@ -6,7 +6,14 @@ import { cn } from "@/lib/cn";
  */
 export function Skeleton({ className }: { className?: string }) {
   return (
-    <div aria-hidden="true" className={cn("animate-pulse rounded-lg bg-dust-200", className)} />
+    <div
+      aria-hidden="true"
+      className={cn(
+        "animate-pulse bg-dust-200",
+        className?.includes("rounded-") ? null : "rounded-lg",
+        className,
+      )}
+    />
   );
 }
 

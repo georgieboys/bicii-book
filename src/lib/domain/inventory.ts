@@ -5,6 +5,7 @@ import type { Logger } from "pino";
 import { bikeTitle } from "@/lib/bikes";
 import { DbError, constraintOf, mapDbError, unwrap } from "@/lib/db-errors";
 import {
+  countOvertaken,
   defaultLocation,
   type MovementType,
   type PublicationRequirements,
@@ -18,7 +19,7 @@ import type { ServerSupabase } from "@/lib/supabase/server";
 import type { WorkOrderStatus } from "@/lib/workshop";
 
 import type { Photo } from "./attachments";
-import { DomainError, staleEdit } from "./errors";
+import { DomainError, STALE_EDIT_CODE, staleEdit } from "./errors";
 import { completedMeanwhile, placementOf, type LinePlacement } from "./lines";
 import type { ListPage } from "./list";
 import { staffSearch } from "./search";
@@ -259,16 +260,19 @@ export type ProductListItem = {
   ownershipType: OwnershipType;
   /** Ledger on-hand across every location (D23: may be below zero). */
   onHand: number;
+  /** The same by location id; a location that never had any is missing. */
+  onHandAt: ReadonlyMap<string, number>;
   /** Unique products: units available to sell. */
   availableUnits: number;
-  /** Locations whose ledger is below zero ("recount needed"). */
-  negativeLocations: number;
   reorderPoint: number | null;
   /** At or below the reorder point, or below zero anywhere (reporting.low_stock's rule). */
   low: boolean;
   publicationStatus: PublicationStatus;
-  /** public.selling_prices; null when none is set. */
-  salePrice: Money | null;
+  /**
+   * public.selling_prices, null where none is set: a counted product's one, a
+   * unique product's one for each unit available (all units once none is left).
+   */
+  salePrices: (Money | null)[];
   currency: string;
   active: boolean;
   archived: boolean;
@@ -277,7 +281,7 @@ export type ProductListItem = {
 type OwnershipType = Database["public"]["Enums"]["ownership_type"];
 
 const LIST_COLUMNS =
-  "id, short_id, name, sku, brand, tracking_type, ownership_type, publication_status, currency, reorder_point, active, archived_at, updated_at";
+  "id, short_id, name, sku, brand, tracking_type, ownership_type, publication_status, currency, reorder_point, active, archived_at, updated_at, units:inventory_units!inventory_units_product_id_fkey(id, status)";
 
 type ListRow = {
   id: string;
@@ -292,6 +296,7 @@ type ListRow = {
   reorder_point: number | null;
   active: boolean;
   archived_at: string | null;
+  units: { id: string; status: UnitStatus }[];
 };
 
 /** Product rows (explicit columns), their stock and selling prices, in `ids` order. */
@@ -301,7 +306,7 @@ async function productItems(
   preloaded?: readonly ListRow[],
 ): Promise<ProductListItem[]> {
   if (ids.length === 0) return [];
-  const [rowsResult, stockResult, priceResult] = await Promise.all([
+  const [rowsResult, stockResult, levelResult, priceResult] = await Promise.all([
     preloaded
       ? Promise.resolve({ data: [...preloaded], error: null })
       : supabase.from("products").select(LIST_COLUMNS).in("id", ids),
@@ -311,20 +316,29 @@ async function productItems(
       .select("product_id, on_hand, available_units, negative_locations, below_reorder")
       .in("product_id", ids),
     supabase
+      .schema("reporting")
+      .from("stock_levels")
+      .select("product_id, location_id, on_hand")
+      .in("product_id", ids),
+    supabase
       .from("selling_prices")
-      .select("product_id, selling_price")
-      .is("inventory_unit_id", null)
+      .select("product_id, inventory_unit_id, selling_price")
       .in("product_id", ids),
   ]);
   const rows = new Map((unwrap(rowsResult) ?? []).map((r) => [r.id, r as ListRow]));
   const stock = new Map((unwrap(stockResult) ?? []).map((s) => [s.product_id, s]));
-  const prices = new Map((unwrap(priceResult) ?? []).map((p) => [p.product_id, p.selling_price]));
+  const levels = unwrap(levelResult) ?? [];
+  const prices = unwrap(priceResult) ?? [];
   return ids.flatMap((id) => {
     const r = rows.get(id);
     if (!r) return [];
     const s = stock.get(id);
     const onHand = s?.on_hand ?? 0;
     const negativeLocations = s?.negative_locations ?? 0;
+    // What its units sell for: those available, or all once none is left.
+    const available = r.units.filter((u) => u.status === "available");
+    const units = available.length > 0 ? available : r.units;
+    const priced: (string | null)[] = units.length > 0 ? units.map((u) => u.id) : [null];
     return [
       {
         id: r.id,
@@ -335,14 +349,20 @@ async function productItems(
         trackingType: r.tracking_type,
         ownershipType: r.ownership_type,
         onHand,
+        onHandAt: new Map(
+          levels
+            .filter((l) => l.product_id === id)
+            .map((l) => [l.location_id!, l.on_hand ?? 0] as const),
+        ),
         availableUnits: s?.available_units ?? 0,
-        negativeLocations,
         reorderPoint: r.reorder_point,
         low:
           r.tracking_type === "quantity" &&
           (s?.below_reorder === true || onHand < 0 || negativeLocations > 0),
         publicationStatus: r.publication_status,
-        salePrice: money(prices.get(id)),
+        salePrices: prices
+          .filter((p) => p.product_id === id && priced.includes(p.inventory_unit_id))
+          .map((p) => money(p.selling_price)),
         currency: r.currency,
         active: r.active,
         archived: r.archived_at !== null,
@@ -469,6 +489,10 @@ export type Movement = {
   actorName: string | null;
   reason: string | null;
   job: { id: string; jobNumber: string } | null;
+  /** The sale that took it, or that it came back from. */
+  sale: { id: string; saleNumber: string } | null;
+  /** The purchase order it was delivered for. */
+  order: { id: string; poNumber: string } | null;
   /** This row reverses movement #id. */
   reversesId: number | null;
   /** Movement #id reverses this row. */
@@ -511,6 +535,9 @@ type MovementRow = {
   unit: { id: string; short_id: string } | null;
   location: { id: string; name: string };
   job: { id: string; job_number: string } | null;
+  /** Both missing until 20261225000200_movement_sources is applied. */
+  sale?: { id: string; sale_number: string } | null;
+  purchase_order?: { id: string; po_number: string } | null;
 };
 
 /** Movement rows with who recorded them; the unit cost only for view_costs holders. */
@@ -531,6 +558,10 @@ function toMovements(
       actorName: actorOf(names, r.created_by),
       reason: r.reason,
       job: r.job ? { id: r.job.id, jobNumber: r.job.job_number } : null,
+      sale: r.sale ? { id: r.sale.id, saleNumber: r.sale.sale_number } : null,
+      order: r.purchase_order
+        ? { id: r.purchase_order.id, poNumber: r.purchase_order.po_number }
+        : null,
       reversesId: r.reversal_of_id,
       reversedById: r.reversed_by_id,
       currency: r.currency,
@@ -541,9 +572,9 @@ function toMovements(
 }
 
 /**
- * Newest first (id desc), keyset by id; each row with its actor, job and
- * reversal links. Whether the reader may see costs can be told later: the
- * rows themselves do not wait for it.
+ * Newest first (id desc), keyset by id; each row with its actor, its job,
+ * sale or purchase order, and reversal links. Whether the reader may see
+ * costs can be told later: the rows themselves do not wait for it.
  */
 export async function listMovements(
   supabase: ServerSupabase,
@@ -1195,13 +1226,43 @@ export async function addUnit(
 }
 
 /**
+ * A new product's second step (its unit, its count) failed. The action still
+ * succeeds (the product was saved), so the swallowed failure is logged here
+ * with its kind, code and error, at error level for infrastructure failures
+ * (unknown, unavailable) and warn for refusals, as staffAction would have
+ * logged it (ADR-001 A2). Returns the words for staff.
+ */
+function secondStepFailed(
+  err: unknown,
+  step: "unit" | "count",
+  productId: string,
+  log: Pick<Logger, "warn" | "error">,
+): string {
+  const what = `product saved without its ${step}`;
+  if (err instanceof DomainError) {
+    log.warn({ outcome: `${step}_rejected`, productId, reason: err.message }, what);
+    return err.message;
+  }
+  const mapped = mapDbError(err);
+  log[mapped.kind === "unknown" || mapped.kind === "unavailable" ? "error" : "warn"](
+    {
+      outcome: `${step}_failed`,
+      productId,
+      kind: mapped.kind,
+      code: mapped.code,
+      reason: mapped.reason,
+      err,
+    },
+    what,
+  );
+  return mapped.message;
+}
+
+/**
  * A unique item in one go: the product (its form id, idempotent), then its
  * first unit (create_unique_unit, idempotent by the unit id). If the second
  * step fails the product exists, and its page offers "Add unit"; the
- * returned `unitError` says why. The action still succeeds (the product was
- * saved), so the swallowed failure is logged here with its kind, code and
- * error, at error level for infrastructure failures (unknown, unavailable)
- * and warn for refusals, as staffAction would have logged it (ADR-001 A2).
+ * returned `unitError` says why.
  */
 export async function createUniqueItem(
   supabase: ServerSupabase,
@@ -1221,26 +1282,35 @@ export async function createUniqueItem(
     });
     return { productId: input.productId, unit, unitError: null };
   } catch (err) {
-    if (err instanceof DomainError) {
-      log.warn(
-        { outcome: "unit_rejected", productId: input.productId, reason: err.message },
-        "unique item saved without its unit",
-      );
-      return { productId: input.productId, unit: null, unitError: err.message };
-    }
-    const mapped = mapDbError(err);
-    log[mapped.kind === "unknown" || mapped.kind === "unavailable" ? "error" : "warn"](
-      {
-        outcome: "unit_failed",
-        productId: input.productId,
-        kind: mapped.kind,
-        code: mapped.code,
-        reason: mapped.reason,
-        err,
-      },
-      "unique item saved without its unit",
-    );
-    return { productId: input.productId, unit: null, unitError: mapped.message };
+    const unitError = secondStepFailed(err, "unit", input.productId, log);
+    return { productId: input.productId, unit: null, unitError };
+  }
+}
+
+/**
+ * What is on the shelf already of a product made a moment ago (adjust_stock,
+ * by a request id of its own, so a retry never counts twice). If it fails the
+ * product exists, and its page offers "Adjust stock"; the returned text says
+ * why.
+ */
+export async function recordOpeningCount(
+  supabase: ServerSupabase,
+  productId: string,
+  { quantity, ...opening }: { requestId: string; locationId: string; quantity: number },
+  log: Pick<Logger, "warn" | "error">,
+): Promise<string | null> {
+  try {
+    await adjustStock(supabase, {
+      ...opening,
+      productId,
+      delta: quantity,
+      type: "stock_adjustment",
+      reason: "Opening stock count",
+      unitCost: null,
+    });
+    return null;
+  } catch (err) {
+    return secondStepFailed(err, "count", productId, log);
   }
 }
 
@@ -1326,6 +1396,11 @@ export async function writeOffUnit(
  * entering public needs a price, a public photo and, for a unique product,
  * an available unit (publication_requires_*). Their mapped messages reach
  * the card. The slug is assigned at first publish and never changes.
+ *
+ * Publishing a draft makes both its moves in turn, internal only and then
+ * public; refused the second, it stays internal only. The status is read
+ * here because the page may be out of date: the first move would take down
+ * a listing somebody has published since, or bring back an archived one.
  */
 export async function setPublicationStatus(
   supabase: ServerSupabase,
@@ -1333,13 +1408,25 @@ export async function setPublicationStatus(
   status: PublicationStatus,
   reason?: string | null,
 ): Promise<{ status: PublicationStatus; slug: string | null }> {
-  const result = unwrap(
-    await supabase.rpc("set_publication_status", {
-      product_id: productId,
-      status,
-      reason: reason?.trim() || undefined,
-    }),
-  );
+  const move = async (to: PublicationStatus) =>
+    unwrap(
+      await supabase.rpc("set_publication_status", {
+        product_id: productId,
+        status: to,
+        reason: reason?.trim() || undefined,
+      }),
+    );
+  if (status === "public") {
+    const now = unwrap(
+      await supabase
+        .from("products")
+        .select("publication_status")
+        .eq("id", productId)
+        .maybeSingle(),
+    );
+    if (now?.publication_status === "draft") await move("internal_only");
+  }
+  const result = await move(status);
   return { status: result?.publication_status ?? status, slug: result?.public_slug ?? null };
 }
 
@@ -1427,27 +1514,66 @@ export type AdjustmentInput = {
   requestId: string;
   productId: string;
   locationId: string;
-  /** Non-zero; negative removes. */
+  /** Negative removes; 0 only for a count that finds nothing to correct. */
   delta: number;
   type: "stock_adjustment" | "damaged";
   reason: string;
   /** Stock added only; view_costs only. */
   unitCost: Money | null;
+  /** A count's: how many the sheet said there were, which `delta` was taken from. */
+  recorded?: number | null;
 };
 
 /**
  * A manual stock change with a reason (adjust_stock). Never below zero at
  * the location (insufficient_stock: only a part used on a job may, D23).
+ *
+ * A count is recorded as the difference from what the sheet showed. Once
+ * something was sold or moved in the meantime that difference is wrong, and
+ * only the person at the shelf can say whether they counted before or after
+ * it. So how many are recorded is read again first: an overtaken count is
+ * refused (STALE_EDIT_CODE: the page refreshes, the sheet stays open). A
+ * count that agrees with the record changes nothing (`movementId` null).
+ * One saved already, whose answer was lost, is found by its request id even
+ * if something was sold after it, so pressing Save again counts it once.
  */
 export async function adjustStock(
   supabase: ServerSupabase,
   input: AdjustmentInput,
-): Promise<{ movementId: number; onHand: number }> {
+): Promise<{ movementId: number | null; onHand: number }> {
   const reason = input.reason.trim();
   if (!reason) {
     throw new DomainError("Say why the stock is changing.", {
       reason: ["Say why the stock is changing."],
     });
+  }
+  const shown = input.recorded ?? null;
+  if (shown !== null) {
+    const level = unwrap(
+      await supabase
+        .schema("reporting")
+        .from("stock_levels")
+        .select("on_hand")
+        .eq("product_id", input.productId)
+        .eq("location_id", input.locationId)
+        .maybeSingle(),
+    );
+    const onHand = level?.on_hand ?? 0;
+    if (onHand === shown + input.delta) return { movementId: null, onHand };
+    if (onHand !== shown) {
+      const saved = unwrap(
+        await supabase
+          .from("inventory_movements")
+          .select("id")
+          .eq("request_id", input.requestId)
+          .eq("location_id", input.locationId)
+          .eq("quantity_delta", input.delta)
+          .maybeSingle(),
+      );
+      if (saved) return { movementId: saved.id, onHand };
+      const message = countOvertaken(shown, onHand);
+      throw new DomainError(message, { quantity: [message] }, STALE_EDIT_CODE);
+    }
   }
   try {
     const rows = unwrap(
@@ -1542,6 +1668,9 @@ export type PartOption = {
    */
   consignedEmpty?: true;
 };
+
+/** part_options offers from the first 20 products and units staff_search finds, in its order. */
+export const PART_HITS = 20;
 
 /**
  * Parts for the job's Add part picker (part_options, ADR-031): products and

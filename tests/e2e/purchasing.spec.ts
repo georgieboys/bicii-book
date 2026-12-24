@@ -190,6 +190,9 @@ test("journey 3, receiving: a double-tapped delivery is received once, sets the 
   const sku = `BC-${tag}`;
   const supplierName = `Cables ${tag}`;
 
+  await page.addInitScript(() => {
+    window.print = () => {};
+  });
   await signIn(page, "admin");
   // 1. A counted product (reorder at 20, cost 12.00) and a tagged supplier.
   const product = await createProduct(page, {
@@ -239,15 +242,33 @@ test("journey 3, receiving: a double-tapped delivery is received once, sets the 
   );
   await expect(receipts).toContainText("18 ×");
   await expect(receipts).toContainText("$12.50 each");
-  // Phase 8 on the received line (R-029): "Print 18 labels" opens the
-  // product's print sheet at the received count; closed without printing.
-  await receipts.getByRole("link", { name: `Print 18 labels for ${name}` }).click();
-  await expect(page).toHaveURL(new RegExp(`/products/${productId(product.url)}\\?print=1&qty=18$`));
+  // Phase 8 on the received line (R-029): the message leads to the delivery,
+  // "Print 18 labels" opens the product's print sheet at the received count,
+  // and once they are printed the way back is the delivery again.
+  await page
+    .getByRole("list", { name: "Notifications" })
+    .getByRole("button", { name: "Print labels" })
+    .click();
+  const printLabels = receipts.getByRole("link", { name: `Print 18 labels for ${name}` });
+  await expect(printLabels).toBeInViewport();
+  await printLabels.click();
+  await expect(page).toHaveURL(
+    new RegExp(`/products/${productId(product.url)}\\?print=1&qty=18&order=${order.id}$`),
+  );
   const printSheet = page.getByRole("dialog");
   await expect(printSheet.getByRole("heading")).toHaveText(`Print labels · ${product.shortId}`);
-  await expect(printSheet.getByRole("button", { name: "Print 18 labels" })).toBeVisible();
-  await page.keyboard.press("Escape");
-  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await printSheet.getByRole("radio", { name: "This device (browser print)" }).click();
+  await printSheet.getByRole("button", { name: "Print 18 labels" }).click();
+  await expect(page).toHaveURL(new RegExp(`/print/labels/[0-9a-f-]{36}\\?order=${order.id}$`));
+  await page.getByRole("button", { name: "Print", exact: true }).click();
+  await page.getByRole("button", { name: "Yes, all printed" }).click();
+  await expect(page.getByText(/^Printed .+ by /)).toBeVisible();
+  await page
+    .getByRole("link", { name: `Back to ${order.poNumber}` })
+    .last()
+    .click();
+  await expect(page).toHaveURL(new RegExp(`/purchasing/orders/${order.id}#receipts$`));
+  await expect(printLabels).toBeInViewport();
 
   // 4. The product: 18 on hand (also after a reload), one Received +18
   // movement, the supplier with last cost $12.50 (D63), 2 on order.
@@ -257,15 +278,26 @@ test("journey 3, receiving: a double-tapped delivery is received once, sets the 
   await expect(section(page, "Stock").getByText("18 in stock")).toBeVisible();
   const purchasing = section(page, "Suppliers & orders");
   await expect(purchasing).toContainText("On order: 2");
-  await expect(
-    purchasing
-      .getByRole("list", { name: "Suppliers" })
-      .getByRole("link", { name: new RegExp(supplierName) }),
-  ).toContainText("Last cost $12.50");
+  const supplied = purchasing
+    .getByRole("list", { name: "Suppliers" })
+    .getByRole("link", { name: new RegExp(supplierName) });
+  await expect(supplied).toBeVisible();
+  await expect(supplied).not.toContainText("$12.50");
+  await page.getByText("Cost and yield", { exact: true }).click();
+  await expect(supplied).toContainText("Last cost $12.50");
   await page.goto(`/inventory/movements?product=${productId(product.url)}`);
   const movements = page.getByRole("list", { name: "Stock movements" });
   await expect(movements.getByRole("listitem", { name: "Received +18" })).toHaveCount(1);
   await expect(movements.getByRole("listitem", { name: /^Received/ })).toHaveCount(1);
+  // The delivery's order is one tap away; Deliveries keeps the row.
+  await page
+    .getByRole("navigation", { name: "Kind of movement" })
+    .getByRole("link", { name: "Deliveries" })
+    .click();
+  await expect(page).toHaveURL(/type=deliveries/);
+  await expect(
+    movements.getByRole("listitem").getByRole("link", { name: order.poNumber }),
+  ).toHaveAttribute("href", `/purchasing/orders/${order.id}`);
 
   // 5. One used on a job: 17.
   await createJobViaIntake(page, { tag });
@@ -376,6 +408,9 @@ test.describe("a connection lost while receiving", () => {
     await page.getByRole("button", { name: "Retry" }).click();
     await expect(toast(page, "Order fully received.")).toBeVisible();
     await expect(page).toHaveURL(new RegExp(`/purchasing/orders/${order.id}$`));
+    // The finished order opens on the labels of the day's deliveries.
+    await expect(page.getByRole("link", { name: `Print 4 labels: ${name}` })).toBeInViewport();
+    await expect(page.getByRole("link", { name: `Print 6 labels: ${name}` })).toBeVisible();
     await expect(
       section(page, "Receipts").getByRole("list", { name: "Receipts" }).locator(":scope > li"),
     ).toHaveCount(2);
@@ -485,16 +520,21 @@ test("purchasing fits a phone: no sideways scroll, names in full, the Receive fo
   expect(footerBox && commitBox).toBeTruthy();
   // One row: the footer is no taller than its button plus its own padding.
   expect(footerBox!.height).toBeLessThan(commitBox!.height + 40);
-  const quantity = page
+  const line = page
     .getByRole("list", { name: "Lines to receive" })
-    .getByRole("group")
+    .getByRole("listitem")
     .first()
-    .getByRole("textbox")
-    .first();
+    .getByRole("group");
+  const quantity = line.getByLabel("Receive now");
+  if (testInfo.project.name !== "phone") {
+    // An iPad has the quantity and the cost side by side, level.
+    const cost = await line.getByLabel("Actual unit cost").boundingBox();
+    expect(cost!.y).toBeCloseTo((await quantity.boundingBox())!.y, 0);
+    return;
+  }
   // On a phone (the iPad's page is too short to scroll there), park the
   // field inside the viewport but under the footer, where a Tab would
   // otherwise leave it hidden, then focus it (WCAG 2.4.11).
-  if (testInfo.project.name !== "phone") return;
   const [field, bar] = await Promise.all([quantity.boundingBox(), footer.boundingBox()]);
   await page.evaluate(
     (by) => window.scrollBy({ top: by, behavior: "instant" }),

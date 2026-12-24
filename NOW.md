@@ -1,7 +1,29 @@
 # Current state
 
-Updated: 2026-12-25 SGT (the office's screens; branch `ux/office` off
-`ux/workshop`, no migrations, PR to follow). From the audit of every screen.
+Updated: 2026-12-25 SGT (the stock and sales screens; branch `ux/stock`,
+migrations `20261225000100_find_jobs_not_by_a_size` and
+`20261225000200_movement_sources`, PR to follow). From the audit of every
+screen. **An item's page** begins with what a customer asks: the price and
+where it is. Costs, and what a consignor is owed, stay folded away there and on
+a sale until staff open them; one setting per device. **Selling:** a
+one-of-a-kind item has Sell on its product's page, New sale stands on the sale
+just recorded, and an item the count misses is counted in on the sale itself by
+who may adjust stock. **What came back** goes into stock from its sale, and the
+refund sheet asks about it; a refund alone still puts nothing back (D7).
+**Counting:** Adjust stock starts from how many are on the shelf, and a count
+is not recorded over a sale made meanwhile. New product takes its opening count
+and one photo button shows all its photos to customers. **Finding:** Inventory
+and Search show price, count and place; a stock movement links its sale or
+delivery. **Purchasing:** Add line stays open for the next line, and a
+delivery's labels lead back to its order. No figure, access or stock rule
+changes. Verified: unit tests for each, database tests for both migrations; the
+pages and sheets looked at on a local production build, phone and iPad; CI and
+E2E on the branch (see the pull request). Not verified: a real iPhone or iPad.
+First next action: merge when green, then the browser tests in Safari's engine
+(branch `test/webkit`) and a second audit of what has not been covered.
+Before that,
+Updated: 2026-12-25 SGT (the office's screens; PR #151, merged as `4158337`,
+no migrations). From the audit of every screen.
 **Today:** what needs attention comes right after the arrivals, and no first
 screen says what a consignor is owed. **Appointments:** the day's list prints
 what the customer wants done and the staff note; before its day the main
@@ -16,13 +38,12 @@ confirming a payment. No figure, access or stock rule changes. Verified: unit
 tests for each; the pages and sheets looked at on a local production build,
 phone and iPad; `payouts.spec.ts`, the first browser test of Payouts and My
 pay; CI and E2E on the branch (see the pull request). Not verified: a real
-iPhone or iPad. First next action: merge when green, then the stock batch of
-the same audit.
+iPhone or iPad.
 Before that,
-Updated: 2026-12-25 SGT (the workshop's screens; PR #150, migrations
-`20261224001700_find_jobs_by_name` and
-`20261224001900_change_line_quantity`). From the audit of every
-screen. **Finding a job:** the search finds it by its customer or its bike, a
+Updated: 2026-12-25 SGT (the workshop's screens; PR #150, merged as
+`e995eb8`, migrations `20261224001700_find_jobs_by_name` and
+`20261224001900_change_line_quantity`, applied to the hosted project by
+`migrate.yml`). From the audit of every screen. **Finding a job:** the search finds it by its customer or its bike, a
 number may be typed short (`J28`), and a bike's and a customer's page begin
 with what is in the shop. **Checking in:** a bike that is found goes straight
 to the work, **Create job** is there as soon as the work is typed, and the app

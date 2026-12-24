@@ -38,8 +38,22 @@ export function CostDetails({
 
 /**
  * The same figures within a row of a list, which has no room for a fold:
- * there only while CostDetails stands open on this device.
+ * there only while costs stand open on this device.
  */
 export function WhenCostsOpen({ children }: { children: ReactNode }) {
   return useCostsOpen() ? children : null;
+}
+
+/** Opens and closes them on a page of rows only, where no CostDetails stands. */
+export function ShowCostsButton() {
+  const open = useCostsOpen();
+  return (
+    <button
+      type="button"
+      onClick={() => setCostsOpen(!open)}
+      className="tap-area cursor-pointer text-sm font-medium underline underline-offset-4"
+    >
+      {open ? "Hide costs" : "Show costs"}
+    </button>
+  );
 }

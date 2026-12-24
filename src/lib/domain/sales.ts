@@ -5,17 +5,19 @@ import type { Database } from "@/lib/database.types";
 import type { UnitStatus } from "@/lib/inventory";
 import { DEFAULT_CURRENCY, sumMoney, toMoneyString } from "@/lib/money";
 import { customerLabel } from "@/lib/people";
+import { REASON_MAX_LENGTH } from "@/lib/reasons";
 import type { SaleStatus } from "@/lib/sales";
 import type { ServerSupabase } from "@/lib/supabase/server";
 
-import { DomainError } from "./errors";
+import { DomainError, STALE_EDIT_CODE } from "./errors";
+import { adjustStock, searchParts } from "./inventory";
 import { currentCultCommonsRate } from "./services";
 import { staffNames } from "@/lib/domain/staff-directory";
 
 /**
  * In-store sales (SPEC §10, §13, §21, §23; DATA-MODEL §8, §15, §16; PLAN
  * D1, D7, D44–D49, D51, D53). A DTO mapper over the Phase 6 read RPCs and
- * the three sale writes:
+ * the sale writes:
  *
  *   record_retail_sale(sale_id, lines, customer_id, recognized_at, notes)
  *     any active staff (D48); keyed by the sheet's sale id, so a retry has
@@ -23,6 +25,9 @@ import { staffNames } from "@/lib/domain/staff-directory";
  *   restock_unit(unit_id, sale_line_id, location_id, reason)
  *     adjust_stock, plus manage_consignments for a consigned unit (D46);
  *     keyed by the sale line (a restocked line is a no-op);
+ *   adjust_stock, for the shop's own stock counted by quantity
+ *     keyed by the sale line too, so a line goes back once (putBackLine);
+ *     and before a sale, for what is there but not recorded (countIn);
  *   record_sale_refund(refund_id, sale_id, amount, reason)
  *     admins and managers (D94); financial only (D7).
  *
@@ -180,7 +185,12 @@ export type SaleLine = {
   quantity: number;
   unitPrice: Money;
   total: Money;
+  /** A unit put back into stock (restock_unit). */
   restocked: { at: string; byName: string | null } | null;
+  /** Counted stock put back, all of it or some (putBackLine). */
+  putBack: { quantity: number; at: string; byName: string | null } | null;
+  /** Where counted stock was sold from (a unit: see `unit.locationId`). */
+  soldFrom: string | null;
   product: { id: string; shortId: string };
   unit: {
     id: string;
@@ -244,9 +254,19 @@ export type SaleDetail = {
   shopifyFees: SaleShopifyFees | null;
 };
 
-/** The sale with its refunds, and where each of its unique items is now. */
+/**
+ * How the reason of stock put back from a sale starts: "Back from S-000012:
+ * Wrong item". It also keeps a product's other movements out of the sale's
+ * read; the sale line's id says whose it is.
+ */
+const BACK_FROM = "Back from ";
+
+/**
+ * The sale with its refunds, where each of its unique items is now, where
+ * its lines were sold from and what was put back of their products.
+ */
 const SALE_COLUMNS =
-  "id, sale_number, source, status, recognized_at, created_at, currency, notes, created_by, shopify_customer_id, customer:customers(id, first_name, last_name, display_name, email, phone), refunds:sale_refunds(id, amount, currency, reason, recorded_by, created_at), lines:sale_lines(unit:inventory_units!sale_lines_inventory_unit_id_fkey(id, location_id))";
+  "id, sale_number, source, status, recognized_at, created_at, currency, notes, created_by, shopify_customer_id, customer:customers(id, first_name, last_name, display_name, email, phone), refunds:sale_refunds(id, amount, currency, reason, recorded_by, created_at), lines:sale_lines(id, unit:inventory_units!sale_lines_inventory_unit_id_fkey(id, location_id), sold:inventory_movements(location_id), product:products(back:inventory_movements(request_id, quantity_delta, created_by, created_at)))";
 
 /**
  * One sale with its lines (sale_lines_detail) and refunds, or null if
@@ -259,6 +279,7 @@ export async function getSale(supabase: ServerSupabase, id: string): Promise<Sal
       .from("sales")
       .select(SALE_COLUMNS)
       .eq("id", id)
+      .like("lines.product.back.reason", `${BACK_FROM}S-%`)
       .order("created_at", { referencedTable: "refunds", ascending: true })
       .maybeSingle(),
     supabase.rpc("sale_lines_detail", { sale_id: id }),
@@ -267,9 +288,7 @@ export async function getSale(supabase: ServerSupabase, id: string): Promise<Sal
   const header = unwrap(headerResult);
   if (!header) return null;
   const rows = unwrap(linesResult) ?? [];
-  const unitLocations = new Map(
-    header.lines.flatMap(({ unit }) => (unit ? [[unit.id, unit.location_id] as const] : [])),
-  );
+  const goods = new Map(header.lines.map((l) => [l.id, l]));
   const [fees, shopifyCustomer] = await Promise.all([
     // D274: only an online sale has Shopify fees.
     header.source === "online_shopify"
@@ -279,41 +298,55 @@ export async function getSale(supabase: ServerSupabase, id: string): Promise<Sal
       ? linkedShopifyCustomer(supabase, header.shopify_customer_id)
       : null,
   ]);
-  const lines: SaleLine[] = rows.map((r) => ({
-    id: r.id,
-    lineNumber: r.line_number,
-    description: r.description_snapshot,
-    quantity: Number(r.quantity ?? 0),
-    unitPrice: toMoneyString(r.unit_sale_price_snapshot ?? 0),
-    total: toMoneyString(r.sale_total ?? 0),
-    restocked: r.restocked_at ? { at: r.restocked_at, byName: r.restocked_by_name ?? null } : null,
-    product: { id: r.product_id, shortId: r.product_short_id },
-    unit: r.inventory_unit_id
-      ? {
-          id: r.inventory_unit_id,
-          shortId: r.unit_short_id,
-          status: r.unit_status,
-          ownership: r.unit_ownership_type,
-          soldOnLineId: r.unit_sold_sale_line_id ?? null,
-          locationId: unitLocations.get(r.inventory_unit_id) ?? null,
-        }
-      : null,
-    bike: r.bike_id ? { id: r.bike_id, shortId: r.bike_short_id } : null,
-    consignment: r.consignment_item_id
-      ? {
-          itemId: r.consignment_item_id,
-          shortId: r.consignment_short_id,
-          consignorId: r.consignor_id,
-          consignorName: r.consignor_name,
-        }
-      : null,
-    unitCost: money(r.unit_direct_cost_snapshot),
-    costTotal: money(r.cost_total),
-    yieldTotal: money(r.yield_total),
-    rate: r.cult_commons_rate_snapshot === null ? null : String(r.cult_commons_rate_snapshot),
-    cultCommons: money(r.cult_commons_share),
-    payout: money(r.consignor_payout_snapshot),
-  }));
+  const lines: SaleLine[] = rows.map((r) => {
+    const line = goods.get(r.id);
+    const back = line?.product.back.find((m) => m.request_id === r.id);
+    return {
+      id: r.id,
+      lineNumber: r.line_number,
+      description: r.description_snapshot,
+      quantity: Number(r.quantity ?? 0),
+      unitPrice: toMoneyString(r.unit_sale_price_snapshot ?? 0),
+      total: toMoneyString(r.sale_total ?? 0),
+      restocked: r.restocked_at
+        ? { at: r.restocked_at, byName: r.restocked_by_name ?? null }
+        : null,
+      putBack: back
+        ? {
+            quantity: back.quantity_delta,
+            at: back.created_at,
+            byName: nameOf(names, back.created_by),
+          }
+        : null,
+      soldFrom: r.inventory_unit_id ? null : (line?.sold[0]?.location_id ?? null),
+      product: { id: r.product_id, shortId: r.product_short_id },
+      unit: r.inventory_unit_id
+        ? {
+            id: r.inventory_unit_id,
+            shortId: r.unit_short_id,
+            status: r.unit_status,
+            ownership: r.unit_ownership_type,
+            soldOnLineId: r.unit_sold_sale_line_id ?? null,
+            locationId: line?.unit?.location_id ?? null,
+          }
+        : null,
+      bike: r.bike_id ? { id: r.bike_id, shortId: r.bike_short_id } : null,
+      consignment: r.consignment_item_id
+        ? {
+            itemId: r.consignment_item_id,
+            shortId: r.consignment_short_id,
+            consignorId: r.consignor_id,
+            consignorName: r.consignor_name,
+          }
+        : null,
+      unitCost: money(r.unit_direct_cost_snapshot),
+      costTotal: money(r.cost_total),
+      yieldTotal: money(r.yield_total),
+      rate: r.cult_commons_rate_snapshot === null ? null : String(r.cult_commons_rate_snapshot),
+      cultCommons: money(r.cult_commons_share),
+      payout: money(r.consignor_payout_snapshot),
+    };
+  });
   const refunds: SaleRefund[] = header.refunds.map((r) => ({
     id: r.id,
     amount: toMoneyString(r.amount),
@@ -424,19 +457,30 @@ export type SaleableRow = {
    * unit (D44, D45).
    */
   cost?: Money | null;
+  /**
+   * Staff who hold more of it than `onHand` may count that in here: the
+   * shop's own counted stock, for adjust_stock holders (countIn).
+   */
+  mayCountIn: boolean;
 };
+
+/** The same stock has the same key in every search: found again, it joins its line. */
+const productKey = (productId: string, locationId: string, itemId: string | null) =>
+  `product:${productId}:${locationId}:${itemId ?? "shop"}`;
 
 /**
  * What the sale sheet can sell for `q` (saleable_stock), with, for
  * view_costs holders, each row's cost and the Cult Commons rate in force
  * now (for the labelled preview; the sale snapshots the rate at its own
- * recognized_at).
+ * recognized_at). `atZero`, when that is nothing: the shop's own counted
+ * products that do match but have nothing recorded anywhere, at the default
+ * location, so that the sheet can name them.
  */
 export async function searchSaleable(
   supabase: ServerSupabase,
   q: string,
-  { viewCosts }: { viewCosts: boolean },
-): Promise<{ rows: SaleableRow[]; rate: string | null }> {
+  { viewCosts, mayCountIn }: { viewCosts: boolean; mayCountIn: boolean },
+): Promise<{ rows: SaleableRow[]; atZero: SaleableRow[]; rate: string | null }> {
   const [found, rate] = await Promise.all([
     supabase.rpc("saleable_stock", { q, max_results: 20 }),
     viewCosts ? currentCultCommonsRate(supabase) : null,
@@ -445,7 +489,7 @@ export async function searchSaleable(
     key:
       r.kind === "unit"
         ? `unit:${r.inventory_unit_id}`
-        : `product:${r.product_id}:${r.location_id}:${r.consignment_item_id ?? "shop"}`,
+        : productKey(r.product_id, r.location_id, r.consignment_item_id),
     kind: r.kind === "unit" ? "unit" : "product",
     productId: r.product_id,
     productShortId: r.product_short_id,
@@ -466,13 +510,80 @@ export async function searchSaleable(
         }
       : null,
     ...(viewCosts ? { cost: money(r.unit_cost) } : {}),
+    mayCountIn: mayCountIn && r.kind !== "unit" && r.ownership_type === "shop_owned",
   }));
-  return { rows, rate };
+  const others = rows.length > 0 ? [] : await searchParts(supabase, q, { viewCosts });
+  const atZero = others.flatMap((p): SaleableRow[] => {
+    const home = p.byLocation.find((l) => l.locationId === p.defaultLocationId);
+    const own = p.kind === "product" && !p.consigned && !p.consignedEmpty;
+    if (!own || !home || p.byLocation.some((l) => l.onHand > 0)) return [];
+    return [
+      {
+        key: productKey(p.productId, home.locationId, null),
+        kind: "product",
+        productId: p.productId,
+        productShortId: p.shortId,
+        unitId: null,
+        unitShortId: null,
+        title: p.title,
+        subtitle: "",
+        locationId: home.locationId,
+        locationName: home.name,
+        onHand: home.onHand,
+        unitPrice: p.salePrice,
+        ownership: "shop_owned",
+        consignment: null,
+        ...(viewCosts ? { cost: p.cost ?? null } : {}),
+        mayCountIn,
+      },
+    ];
+  });
+  return { rows, atZero, rate };
 }
 
 // ---------------------------------------------------------------------------
 // Writes
 // ---------------------------------------------------------------------------
+
+export type CountInInput = {
+  requestId: string;
+  productId: string;
+  locationId: string;
+  /** How many a sale is to take from there. */
+  quantity: number;
+};
+
+/**
+ * Staff hold more of the shop's own counted stock than the record says:
+ * raises the count at that place to `quantity`, with a reason, so that the
+ * sale can take it (adjust_stock; a sale never takes stock below zero, D23).
+ * Adds only what is missing by now, so a retry whose first answer was lost,
+ * or a delivery booked meanwhile, adds nothing.
+ */
+export async function countIn(
+  supabase: ServerSupabase,
+  { quantity, ...stock }: CountInInput,
+): Promise<{ onHand: number }> {
+  const level = unwrap(
+    await supabase
+      .schema("reporting")
+      .from("stock_levels")
+      .select("on_hand")
+      .eq("product_id", stock.productId)
+      .eq("location_id", stock.locationId)
+      .maybeSingle(),
+  );
+  const onHand = level?.on_hand ?? 0;
+  if (onHand >= quantity) return { onHand };
+  const counted = await adjustStock(supabase, {
+    ...stock,
+    delta: quantity - onHand,
+    type: "stock_adjustment",
+    reason: "Counted in for a sale",
+    unitCost: null,
+  });
+  return { onHand: counted.onHand };
+}
 
 export type SaleLineInput =
   | { kind: "unit"; key: string; unitId: string; unitSalePrice: string | null }
@@ -593,6 +704,62 @@ export async function restockUnit(supabase: ServerSupabase, input: RestockInput)
     const mapped = mapDbError(err);
     if (mapped.reason === "reason_required" || mapped.reason === "reason_too_long") {
       throw new DomainError(mapped.message, { reason: [mapped.message] });
+    }
+    throw err;
+  }
+}
+
+export type PutBackInput = {
+  saleLineId: string;
+  quantity: number;
+  /** Null: where it was sold from. */
+  locationId: string | null;
+  reason: string;
+};
+
+/**
+ * Puts the shop's own counted stock of a sale line back (adjust_stock): a
+ * stock movement of its own, as a refund is a fact of its own (D7). Its
+ * request id is the line's, so a line goes back once: the same quantity and
+ * place again change nothing and keep the first reason, anything else is
+ * refused, and the refusal reads the page again to show what was put back.
+ * A single item goes back with restockUnit; consigned counted stock cannot
+ * (D50).
+ */
+export async function putBackLine(supabase: ServerSupabase, input: PutBackInput): Promise<void> {
+  const line = unwrap(
+    await supabase
+      .from("sale_lines")
+      .select(
+        "product_id, quantity, inventory_unit_id, consignment_item_id, sale:sales(sale_number), sold:inventory_movements(location_id)",
+      )
+      .eq("id", input.saleLineId)
+      .maybeSingle(),
+  );
+  const soldFrom = line?.sold[0]?.location_id;
+  if (!line || !soldFrom || line.inventory_unit_id || line.consignment_item_id) {
+    throw new DomainError("This item can't be put back from its sale.");
+  }
+  if (input.quantity > line.quantity) {
+    throw new DomainError(`Put back between 1 and ${line.quantity}.`);
+  }
+  try {
+    await adjustStock(supabase, {
+      requestId: input.saleLineId,
+      productId: line.product_id,
+      locationId: input.locationId ?? soldFrom,
+      delta: input.quantity,
+      type: "stock_adjustment",
+      reason: `${BACK_FROM}${line.sale.sale_number}: ${input.reason}`.slice(0, REASON_MAX_LENGTH),
+      unitCost: null,
+    });
+  } catch (err) {
+    if (err instanceof DbError && mapDbError(err).reason === "request_conflict") {
+      throw new DomainError(
+        "This was put back already: the sale says how many, by whom and when. Put more back with Adjust stock.",
+        undefined,
+        STALE_EDIT_CODE,
+      );
     }
     throw err;
   }

@@ -30,6 +30,7 @@ import { newId } from "@/lib/uuid";
 import { callAction, searchWith } from "@/lib/call-action";
 
 import { ConsignorPicker } from "./consignor-picker";
+import { CostDetails } from "./cost-details";
 import { CustomerPicker } from "./customer-picker";
 
 /** What the intake needs from the page (loaded on the server). */
@@ -100,14 +101,17 @@ export function ReceiveItemButton({
  *   1. Who: the consignor (preset, or a ConsignorPicker whose "New
  *      consignor" row reveals name, phone, email and an optional customer
  *      link; created in the same commit with its own id).
- *   2. What: one item (a bike, frame, wheelset: its own U- number, serial
- *      and condition; it may link an existing shop bike record, D51) or
- *      several identical (a quantity), the name, brand, description,
- *      category, and where it is kept.
- *   3. Money: the amount owed to the consignor per item when it sells (0
- *      is allowed, D24) and the asking price (the public, label and sale
- *      price, D45); a yield preview for view_costs holders.
- *   4. Received date (today unless changed; sent as NULL then) and notes.
+ *   2. What: one item (a bike, frame, wheelset, with its own U- number; it
+ *      may link an existing shop bike record, D51) or several identical (a
+ *      quantity), and the name.
+ *   3. Money, straight after the name because it is what is being agreed:
+ *      the amount owed to the consignor per item when it sells (0 is
+ *      allowed, D24) and the asking price (the public, label and sale
+ *      price, D45); a yield preview for view_costs holders, folded away
+ *      because the consignor may be reading along.
+ *   4. Details: brand, description, category, for one item the serial
+ *      number and condition, and where it is kept.
+ *   5. Received date (today unless changed; sent as NULL then) and notes.
  *
  * With `presetProduct` the stock goes on that consignment product: its
  * name is shown, not typed, its tracking type is fixed, and the brand,
@@ -374,15 +378,22 @@ function ConsignmentIntakeSheet({
             2. What
           </legend>
           {presetProduct ? null : (
-            <SegmentedControl
-              label="How many"
-              value={kind}
-              onValueChange={(v) => setKind(v)}
-              options={[
-                { value: "unique", label: "One item (bike, frame, wheelset)" },
-                { value: "quantity", label: "Several identical" },
-              ]}
-            />
+            <div className="flex flex-col gap-2">
+              <SegmentedControl
+                label="How many"
+                value={kind}
+                onValueChange={(v) => setKind(v)}
+                options={[
+                  { value: "unique", label: "One item" },
+                  { value: "quantity", label: "Several identical" },
+                ]}
+              />
+              <p className="text-sm text-dust-500">
+                {kind === "unique"
+                  ? "A bike, a frame, a wheelset: it gets its own U- number."
+                  : "Counted together, each on the same terms (jerseys, tyres)."}
+              </p>
+            </div>
           )}
           {kind === "unique" ? (
             <Field
@@ -415,14 +426,72 @@ function ConsignmentIntakeSheet({
               ) : null}
             </div>
           ) : (
+            <Field label="Name" required error={err("productName")}>
+              <Input
+                autoComplete="off"
+                value={productName}
+                onChange={(e) => setProductName(e.target.value)}
+              />
+            </Field>
+          )}
+          {kind === "quantity" ? (
+            <Field label="Quantity" required error={err("quantity")}>
+              <NumberInput
+                kind="quantity"
+                stepper
+                minValue={1}
+                maxValue={9999}
+                value={quantity}
+                onValueChange={setQuantity}
+              />
+            </Field>
+          ) : null}
+        </fieldset>
+
+        <fieldset className="flex min-w-0 flex-col gap-4">
+          <legend className="mb-2 font-display text-xs font-bold tracking-wide uppercase">
+            3. Money
+          </legend>
+          <Field
+            label="Amount owed to the consignor when it sells"
+            hint={
+              kind === "quantity"
+                ? "Per item. 0 is allowed. It is the cost of each sale."
+                : "0 is allowed. It is the cost of the sale."
+            }
+            required
+            error={err("agreedAmountOwed")}
+          >
+            <NumberInput kind="money" value={agreed} onValueChange={setAgreed} />
+          </Field>
+          <Field
+            label="Asking price"
+            hint={
+              kind === "quantity"
+                ? "Per item. The public, label and sale price."
+                : "The public, label and sale price."
+            }
+            error={err("askingPrice")}
+          >
+            <NumberInput kind="money" value={asking} onValueChange={setAsking} />
+          </Field>
+          {preview ? (
+            <CostDetails>
+              <p role="status" className="text-sm text-dust-700 tabular-nums">
+                If it sells at the asking price: yield {formatMoney(preview.yield)} · Cult Commons{" "}
+                {formatMoney(preview.ccShare)} · BICII keeps {formatMoney(preview.yieldAfterCc)}
+                {kind === "quantity" ? " (each)" : ""}
+              </p>
+            </CostDetails>
+          ) : null}
+        </fieldset>
+
+        <fieldset className="flex min-w-0 flex-col gap-4">
+          <legend className="mb-2 font-display text-xs font-bold tracking-wide uppercase">
+            4. Details
+          </legend>
+          {presetProduct ? null : (
             <>
-              <Field label="Name" required error={err("productName")}>
-                <Input
-                  autoComplete="off"
-                  value={productName}
-                  onChange={(e) => setProductName(e.target.value)}
-                />
-              </Field>
               <Field label="Brand" error={err("brand")}>
                 <Input
                   autoComplete="off"
@@ -437,20 +506,20 @@ function ConsignmentIntakeSheet({
                   onChange={(e) => setDescription(e.target.value)}
                 />
               </Field>
+              {context.categories.length > 0 ? (
+                <Field label="Category" error={err("categoryId")}>
+                  <Select value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>
+                    <option value="">No category</option>
+                    {context.categories.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name}
+                      </option>
+                    ))}
+                  </Select>
+                </Field>
+              ) : null}
             </>
           )}
-          {!presetProduct && context.categories.length > 0 ? (
-            <Field label="Category" error={err("categoryId")}>
-              <Select value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>
-                <option value="">No category</option>
-                {context.categories.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-          ) : null}
           {kind === "unique" ? (
             <>
               <Field label="Serial number" error={err("serialNumber")}>
@@ -474,18 +543,7 @@ function ConsignmentIntakeSheet({
                 />
               </Field>
             </>
-          ) : (
-            <Field label="Quantity" required error={err("quantity")}>
-              <NumberInput
-                kind="quantity"
-                stepper
-                minValue={1}
-                maxValue={9999}
-                value={quantity}
-                onValueChange={setQuantity}
-              />
-            </Field>
-          )}
+          ) : null}
           <div className="flex flex-col gap-2">
             <span
               id={`${formId}-location`}
@@ -525,46 +583,7 @@ function ConsignmentIntakeSheet({
 
         <fieldset className="flex min-w-0 flex-col gap-4">
           <legend className="mb-2 font-display text-xs font-bold tracking-wide uppercase">
-            3. Money
-          </legend>
-          <Field
-            label="Amount owed to the consignor when it sells"
-            hint={
-              kind === "quantity"
-                ? "Per item. 0 is allowed. It is the cost of each sale."
-                : "0 is allowed. It is the cost of the sale."
-            }
-            required
-            error={err("agreedAmountOwed")}
-          >
-            <NumberInput kind="money" value={agreed} onValueChange={setAgreed} />
-          </Field>
-          <Field
-            label="Asking price"
-            hint={
-              kind === "quantity"
-                ? "Per item. The public, label and sale price."
-                : "The public, label and sale price."
-            }
-            error={err("askingPrice")}
-          >
-            <NumberInput kind="money" value={asking} onValueChange={setAsking} />
-          </Field>
-          {preview ? (
-            <p
-              role="status"
-              className="rounded-xl bg-sunken px-4 py-3 text-sm text-dust-700 tabular-nums"
-            >
-              If it sells at the asking price: yield {formatMoney(preview.yield)} · Cult Commons{" "}
-              {formatMoney(preview.ccShare)} · BICII keeps {formatMoney(preview.yieldAfterCc)}
-              {kind === "quantity" ? " (each)" : ""}
-            </p>
-          ) : null}
-        </fieldset>
-
-        <fieldset className="flex min-w-0 flex-col gap-4">
-          <legend className="mb-2 font-display text-xs font-bold tracking-wide uppercase">
-            4. Paperwork
+            5. Paperwork
           </legend>
           <Field label="Received" error={err("receivedAt")}>
             <Input

@@ -1,17 +1,16 @@
 import type { Metadata } from "next";
 
+import { PlacedStock, ProductRow } from "@/components/domain/product-row";
 import { NewProductButton } from "@/components/domain/product-sheet";
 import { SearchField } from "@/components/domain/search-field";
-import { ShortId } from "@/components/domain/short-id";
-import { StockBadge } from "@/components/domain/stock-badge";
 import { Badge } from "@/components/ui/badge";
 import { ButtonLink } from "@/components/ui/button-link";
 import { EmptyState } from "@/components/ui/empty-state";
-import { BoxIcon, ChevronRightIcon } from "@/components/ui/icons";
+import { BoxIcon } from "@/components/ui/icons";
 import { LinkSegments } from "@/components/ui/link-segments";
 import { PageHeader } from "@/components/ui/page-header";
 import { PageNav, pageRange } from "@/components/ui/page-nav";
-import { RowLink, RowList } from "@/components/ui/row-list";
+import { RowList } from "@/components/ui/row-list";
 import { SortSelect } from "@/components/ui/sort-select";
 import { StatusPill } from "@/components/ui/status-pill";
 import { hasPermission } from "@/lib/auth/permissions";
@@ -50,8 +49,9 @@ const readFilter = (value: string | string[] | undefined): ProductFilter => {
  * Inventory (SPEC §11, §21): search products by P- number, SKU, name or
  * brand; with nothing typed, the most recently updated. Filters All · Low
  * stock (at or below the reorder point, or below zero anywhere, D23) ·
- * Archived, kept with the query in the URL. Each row: name, P- number,
- * SKU, its stock as a badge and, when public or sold, the publication.
+ * Archived, kept with the query in the URL. Each row (ProductRow): name and
+ * selling price, P- number, how many there are and where, SKU and, when
+ * public or sold, the publication.
  */
 /** The page asked for in the address: a whole number from 1, else 1. */
 function readPage(value: string | string[] | undefined): number {
@@ -84,6 +84,8 @@ export default async function InventoryPage({ searchParams }: PageProps<"/invent
   const sortable = !q && filter !== "low";
   const sort = sortable ? readSort(params.sort) : "recent";
   const list = early(listProducts(supabase, { q, filter, page, sort }));
+  // For the rows' places, so for all staff.
+  const places = early(listLocations(supabase));
   const staff = await requireStaff();
   const manage = hasPermission(staff, "manage_inventory");
   const viewCosts = hasPermission(staff, "view_costs");
@@ -91,7 +93,7 @@ export default async function InventoryPage({ searchParams }: PageProps<"/invent
     await Promise.all([
       list,
       manage ? listProductCategories(supabase) : Promise.resolve([]),
-      manage ? listLocations(supabase) : Promise.resolve(null),
+      places,
       manage ? listFrameGrades(supabase) : Promise.resolve([]),
       // Reorder lists only shop-owned stock (D62); consigned products are
       // low too but are restocked by intake.
@@ -108,6 +110,7 @@ export default async function InventoryPage({ searchParams }: PageProps<"/invent
         locations={locations.locations}
         defaultLocationId={locations.defaultLocationId}
         viewCosts={viewCosts}
+        adjustStock={hasPermission(staff, "adjust_stock")}
       />
     ) : null;
 
@@ -200,7 +203,7 @@ export default async function InventoryPage({ searchParams }: PageProps<"/invent
                   : filter === "archived"
                     ? "Products you archive appear here, with their history intact."
                     : manage
-                      ? "Add the first product with New product: counted stock like tubes and pads, or a unique item like a complete bike. Then record its opening stock with Adjust stock."
+                      ? "Add the first product with New product: counted stock like tubes and pads, or a unique item like a complete bike."
                       : "Someone with inventory access adds products; they appear here."
             }
             action={
@@ -216,35 +219,35 @@ export default async function InventoryPage({ searchParams }: PageProps<"/invent
         ) : (
           <RowList label="Products">
             {products.map((p) => (
-              <RowLink key={p.id} href={`/products/${p.id}`}>
-                <span className="flex min-w-0 flex-1 flex-col gap-1">
-                  <span className="flex flex-wrap items-center gap-2">
-                    <span className="line-clamp-2 font-medium break-words">{p.name}</span>
-                    {p.archived ? <Badge>Archived</Badge> : null}
-                    {!p.active && !p.archived ? <Badge>Inactive</Badge> : null}
-                  </span>
-                  <span className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-sm text-dust-500">
-                    <ShortId value={p.shortId} />
-                    {p.sku ? <span className="font-mono">{p.sku}</span> : null}
-                    {p.publicationStatus === "public" || p.publicationStatus === "sold" ? (
-                      <StatusPill status={publicationTone(p.publicationStatus)}>
-                        {publicationLabel(p.publicationStatus)}
-                      </StatusPill>
-                    ) : null}
-                    <StockBadge
-                      onHand={p.onHand}
-                      reorderPoint={p.reorderPoint}
-                      negativeLocations={p.negativeLocations}
-                      unique={p.trackingType === "unique"}
-                      availableUnits={p.availableUnits}
-                    />
-                    {p.low && p.ownershipType === "consignment" ? (
-                      <span>{CONSIGNED_LOW_STOCK_NOTE}</span>
-                    ) : null}
-                  </span>
-                </span>
-                <ChevronRightIcon className="size-5 shrink-0 text-dust-500" />
-              </RowLink>
+              <ProductRow
+                key={p.id}
+                href={`/products/${p.id}`}
+                name={p.name}
+                shortId={p.shortId}
+                price={p}
+              >
+                <PlacedStock
+                  onHand={p.onHand}
+                  places={locations.locations.map((l) => ({
+                    name: l.name,
+                    onHand: p.onHandAt.get(l.id) ?? 0,
+                  }))}
+                  reorderPoint={p.reorderPoint}
+                  unique={p.trackingType === "unique"}
+                  availableUnits={p.availableUnits}
+                />
+                {p.archived ? <Badge>Archived</Badge> : null}
+                {!p.active && !p.archived ? <Badge>Inactive</Badge> : null}
+                {p.publicationStatus === "public" || p.publicationStatus === "sold" ? (
+                  <StatusPill status={publicationTone(p.publicationStatus)}>
+                    {publicationLabel(p.publicationStatus)}
+                  </StatusPill>
+                ) : null}
+                {p.sku ? <span className="min-w-0 font-mono break-words">{p.sku}</span> : null}
+                {p.low && p.ownershipType === "consignment" ? (
+                  <span>{CONSIGNED_LOW_STOCK_NOTE}</span>
+                ) : null}
+              </ProductRow>
             ))}
           </RowList>
         )}

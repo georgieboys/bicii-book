@@ -103,11 +103,16 @@ export async function addOrderLine(
   const choice = sheet.getByRole("option", { name: option });
   await expect(choice).toBeVisible();
   await choice.click();
+  await expect(sheet.getByLabel(/^Quantity/)).toBeFocused();
   // The cost prefill has arrived (its hint names where it came from).
   await expect(sheet.getByText(/Prefilled with|No earlier cost/)).toBeVisible();
   await sheet.getByLabel(/^Quantity/).fill(quantity);
   await sheet.getByLabel(/^Unit cost/).fill(unitCost);
   await sheet.getByRole("button", { name: "Add line" }).click();
+  // The sheet stays, empty for the next line.
+  await expect(sheet.getByText(new RegExp(`^Added ${quantity} × `))).toBeVisible();
+  await expect(sheet.getByRole("combobox")).toBeFocused();
+  await sheet.getByRole("button", { name: "Done" }).click();
   await expect(sheet).toBeHidden();
 }
 

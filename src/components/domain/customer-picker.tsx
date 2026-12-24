@@ -6,6 +6,7 @@ import { searchCustomers } from "@/app/(staff)/customers/actions";
 import { Button } from "@/components/ui/button";
 import { PlusIcon } from "@/components/ui/icons";
 import { SearchPicker, type PickerOption } from "@/components/ui/search-picker";
+import { useToast } from "@/components/ui/toast";
 import { searchWith } from "@/lib/call-action";
 
 import { CustomerSheet } from "./customer-sheet";
@@ -39,6 +40,7 @@ export function CustomerPicker({
   /** Offer "New customer" from the list (opens the customer sheet), or with a button too. */
   allowCreate?: boolean | "button";
 }) {
+  const { toast } = useToast();
   // The customer sheet: closed, or started with what was typed here.
   const [creating, setCreating] = useState<string | null>(null);
   const search = async (q: string): Promise<PickerOption[]> => {
@@ -90,8 +92,9 @@ export function CustomerPicker({
           typed={creating ?? ""}
           onCreated={(created) => {
             setCreating(null);
-            // It may be somebody on file: not the one who can't be chosen here.
-            if (created.id !== currentId) onSelect?.({ id: created.id, label: created.label });
+            // It may be somebody on file, and the one who can't be chosen here.
+            if (created.id === currentId) toast({ title: `${created.label} is the current owner` });
+            else onSelect?.({ id: created.id, label: created.label });
           }}
         />
       ) : null}

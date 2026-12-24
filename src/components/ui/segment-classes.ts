@@ -23,7 +23,7 @@ export function segmentClasses({
   disabled?: boolean;
 }): string {
   return cn(
-    "tap-area inline-flex min-h-9 shrink-0 items-center justify-center gap-2 rounded-full px-1.5 font-display text-xs font-bold whitespace-nowrap uppercase focus-inset max-sm:grow sm:px-4 sm:tracking-wide",
+    "tap-area inline-flex min-h-9 shrink-0 items-center justify-center gap-2 rounded-full px-1.5 font-display text-xs font-bold whitespace-nowrap uppercase focus-inset max-[374px]:px-1 max-sm:grow sm:px-4 sm:tracking-wide",
     "transition-colors duration-150",
     // One branch per state: cn() does not resolve conflicting utilities, so
     // stacking them leaves the winner to CSS order.

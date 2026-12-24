@@ -144,7 +144,8 @@ test("the header search finds a SKU in lower case and jumps straight to an exact
   const products = page.getByRole("list", { name: "Products" });
   const hit = products.getByRole("link", { name: /Road disc brake pads/ });
   await expect(hit).toContainText(PRODUCT_SHORT_ID.brakePads);
-  await expect(hit).toContainText(/\d+ in stock/);
+  await expect(hit).toContainText("$28.00");
+  await expect(hit).toContainText(/\d+ at Shop floor/);
 
   await page.goto("/");
   await header.fill(PRODUCT_SHORT_ID.brakePads.toLowerCase());

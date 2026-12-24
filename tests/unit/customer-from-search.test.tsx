@@ -140,7 +140,7 @@ describe("a new customer who is on file already", () => {
     expect(screen.queryByText(/already has/)).toBeNull();
   });
 
-  it("is not chosen where the list doesn't let staff choose them", async () => {
+  it("is not chosen where the list doesn't let staff choose them, and staff are told why", async () => {
     searchCustomers.mockResolvedValue({ ok: true, data: [SENG] });
     const onSelect = vi.fn();
     render(
@@ -157,6 +157,7 @@ describe("a new customer who is on file already", () => {
     await press("Use Skeptic Seng");
     expect(screen.queryByLabelText("Phone")).toBeNull();
     expect(onSelect).not.toHaveBeenCalled();
+    expect(screen.getByText("Skeptic Seng is the current owner")).toBeVisible();
   });
 
   it("is looked for when the search that found nobody was a number", async () => {

@@ -728,7 +728,7 @@ URLs, or customer data in this file.
   `list_sales` (`refunded_total`, `restocked_lines`) and on the consignor
   ledger; refunds are for admins and managers (D94) and capped at the sale
   total (D49). Since
-  Phase 6 step 4 the sale page's Yield card says "Refunds and restocks do
+  Phase 6 step 4 the sale page's Cost and yield says "Refunds and restocks do
   not change these figures yet", the Sales list marks Partly refunded /
   Refunded and Restocked, and `tests/e2e/sales.spec.ts` shows a partial
   refund on the sale and in the list.
@@ -4221,3 +4221,25 @@ URLs, or customer data in this file.
   them on again; then leave the iPad asleep for ten minutes and wake it on
   Today.
 - Last checked: 2026-12-24.
+
+## R-143 — A count saved in the same moment as a sale is off by that sale
+
+- Category: concurrency.
+- Status and owner: accepted for now; the build agent.
+- Trigger: somebody saves a count (Adjust stock, **Counted**) or presses
+  **Count it in** in the fraction of a second in which the same item is sold,
+  used on a job or counted elsewhere.
+- Impact: `adjust_stock` records a difference, not a number. The sheet's own
+  number is compared with the database just before the difference is sent, and
+  an overtaken count is not recorded; a change after that comparison still
+  slips through, and the shelf then says one item too many or too few. Two
+  people pressing **Count it in** for the same item can both add it.
+- Evidence: `adjustStock` and `countIn` in `src/lib/domain/inventory.ts` and
+  `src/lib/domain/sales.ts`: the read and the change are two requests.
+- Workaround or containment: the message after a count says the number the
+  database has now, and "Stock moved as you saved, so this isn't the 12 you
+  counted. Count it again." where it differs. Every change is on **Stock
+  movements** with its reason.
+- Next action: if it ever happens, give `adjust_stock` the number the count
+  started from, so the database refuses it in the same transaction.
+- Last checked: 2026-12-25.

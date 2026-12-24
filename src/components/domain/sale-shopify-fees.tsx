@@ -3,7 +3,7 @@ import { formatMoney, toDecimal } from "@/lib/money";
 
 /**
  * D274: an online sale's share of its order's Shopify Payments fees (less
- * GST) on the sale's Yield card and the Sales list (view_costs only), from
+ * GST) in the sale's Cost and yield and the Sales list (view_costs only), from
  * public.sale_shopify_fees: what Cult Commons bore of them (never more than
  * its share; BICII bears the rest), Cult Commons and BICII after them, and
  * "Not reported yet" while Shopify has not put the fee on the charge (never
@@ -14,7 +14,7 @@ import { formatMoney, toDecimal } from "@/lib/money";
 const minus = (v: string, currency: string) =>
   toDecimal(v).isZero() ? formatMoney(v, currency) : `−${formatMoney(v, currency)}`;
 
-/** The Yield card's rows (dt/dd pairs inside its grid), after the gross Cult Commons. */
+/** The rows of the sale's figures (dt/dd pairs inside their grid), after the gross Cult Commons. */
 export function SaleShopifyFeeRows({
   fees,
   currency,
@@ -48,7 +48,7 @@ export function SaleShopifyFeeRows({
 }
 
 /**
- * The notes under the Yield card: provisional while unread, and the build
+ * The notes under those figures: provisional while unread, and the build
  * orders' share. The share is reported for every build order on the sale,
  * linked or not (D1, D2), so the note says both outcomes: it comes off a
  * linked job's Cult Commons once that job is completed, and BICII bears it

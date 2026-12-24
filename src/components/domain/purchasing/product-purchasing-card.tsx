@@ -8,6 +8,7 @@ import type { ProductPurchasing } from "@/lib/domain/purchasing";
 import { formatMoney } from "@/lib/money";
 import { formatExpected, leadTimeText } from "@/lib/purchasing";
 
+import { WhenCostsOpen } from "../cost-details";
 import { ShortId } from "../short-id";
 import { PurchaseOrderStatusPill } from "./purchase-order-status-pill";
 import { AddSupplierProductButton } from "./supplier-product-sheet";
@@ -78,16 +79,16 @@ export function ProductPurchasingCard({
                         .filter(Boolean)
                         .join(" · ") || "No SKU or lead time"}
                     </span>
-                    {s.costs ? (
-                      <span className="text-sm text-dust-700 tabular-nums">
-                        {s.costs.lastUnitCost !== null
-                          ? `Last cost ${formatMoney(s.costs.lastUnitCost, s.costs.currency)}${
-                              s.costs.lastReceivedAt
-                                ? ` · ${formatDate(s.costs.lastReceivedAt)}`
-                                : ""
-                            }`
-                          : "Not received from them yet"}
-                      </span>
+                    {s.costs?.lastUnitCost ? (
+                      <WhenCostsOpen>
+                        <span className="text-sm text-dust-700 tabular-nums">
+                          {`Last cost ${formatMoney(s.costs.lastUnitCost, s.costs.currency)}${
+                            s.costs.lastReceivedAt ? ` · ${formatDate(s.costs.lastReceivedAt)}` : ""
+                          }`}
+                        </span>
+                      </WhenCostsOpen>
+                    ) : s.costs ? (
+                      <span className="text-sm text-dust-700">Not received from them yet</span>
                     ) : null}
                   </span>
                   <ChevronRightIcon className="size-5 shrink-0 text-dust-500" />

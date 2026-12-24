@@ -13,6 +13,11 @@ const SERVICE_IMPORT_PATTERN = {
   group: ["@/lib/supabase/service", "**/supabase/service", "**/supabase/service.ts"],
   message: SERVICE_MESSAGE,
 };
+// Nothing is resized (images.unoptimized), so next/image only adds a script.
+const NEXT_IMAGE = {
+  name: "next/image",
+  message: "Use Picture (src/components/ui/picture.tsx), a plain <img>.",
+};
 // An esquery regex cannot contain "/", so "." stands for it.
 const SERVICE_DYNAMIC_IMPORT = {
   selector: "ImportExpression[source.value=/supabase.service/]",
@@ -31,7 +36,10 @@ const eslintConfig = defineConfig([
     files: ["**/*.{ts,tsx,mts,cts,js,jsx,mjs}"],
     ignores: SERVICE_ROLE_ALLOWED,
     rules: {
-      "no-restricted-imports": ["error", { patterns: [SERVICE_IMPORT_PATTERN] }],
+      "no-restricted-imports": [
+        "error",
+        { paths: [NEXT_IMAGE], patterns: [SERVICE_IMPORT_PATTERN] },
+      ],
       "no-restricted-syntax": ["error", SERVICE_DYNAMIC_IMPORT],
     },
   },

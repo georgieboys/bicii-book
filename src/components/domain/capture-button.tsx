@@ -1,11 +1,11 @@
 "use client";
 
-import Image from "next/image";
 import { useEffect, useRef, type ChangeEvent, type ReactNode } from "react";
 
 import { buttonClasses, type ButtonVariant } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
 import { AlertIcon, CameraIcon, CheckIcon, CloseIcon, PlusIcon } from "@/components/ui/icons";
+import { Picture } from "@/components/ui/picture";
 import { Spinner } from "@/components/ui/spinner";
 import type { PhotoTarget } from "@/lib/attachments";
 import { cn } from "@/lib/cn";
@@ -187,12 +187,11 @@ function PendingTile({
       className="relative aspect-square overflow-hidden rounded-xl bg-sunken"
       aria-label={`${item.label}: ${text}${item.error ? `. ${item.error}` : ""}`}
     >
-      <Image
+      <Picture
         src={item.previewUrl}
         alt=""
         width={300}
         height={300}
-        unoptimized
         className={cn("size-full object-cover", !done && "opacity-60")}
       />
       {failed ? (

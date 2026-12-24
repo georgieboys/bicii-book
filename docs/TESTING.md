@@ -1431,6 +1431,10 @@ the date form, a short ID in the header and Go to Today wait in a
 transition and show it; a picked date opens once, after its pause).
 `nav-prefetch.test.tsx` holds what the menus fetch ahead against the
 `loading.tsx` files: a page without one is never fetched, every other is.
+`picture.test.tsx` covers what a plain `<img>` had to keep from
+`next/image`: the alt text shows only once the picture failed, and a photo
+link that expired before the page became interactive is still renewed,
+once.
 
 ### Database (SPEC §27.2 and §23)
 

@@ -1,6 +1,5 @@
 "use client";
 
-import Image from "next/image";
 import {
   useActionState,
   useEffect,
@@ -18,6 +17,7 @@ import {
 } from "@/app/(staff)/attachments/actions";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
+import { Picture } from "@/components/ui/picture";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Sheet } from "@/components/ui/sheet";
 import { Textarea } from "@/components/ui/textarea";
@@ -71,12 +71,11 @@ export function PhotoViewer({
               rel="noopener noreferrer"
               className="block overflow-hidden rounded-xl bg-ink"
             >
-              <Image
+              <Picture
                 src={photo.url}
                 alt={photo.caption ?? `Photo ${index + 1}`}
                 width={photo.width ?? 1200}
                 height={photo.height ?? 900}
-                unoptimized
                 onError={onBroken}
                 className="mx-auto max-h-[55dvh] w-auto object-contain"
               />

@@ -296,6 +296,10 @@ from the code:
   made in SQL on 2026-10-28 (R-095), so ESLint's
   `no-restricted-properties` forbids it in `src/`. New ids still come from
   `newId()` (version 4).
+- **Pictures.** Use `Picture` ([`src/components/ui/picture.tsx`](../src/components/ui/picture.tsx)),
+  not `next/image`: images are never resized (`images.unoptimized`), so it
+  would only add its script to every page. ESLint's `no-restricted-imports`
+  refuses it.
 - **QR URLs and labels** (Phase 8, ADR-017). Never build a QR URL from
   `NEXT_PUBLIC_PUBLIC_SITE_URL` or anywhere but
   [`src/lib/qr.ts`](../src/lib/qr.ts) (`qrUrl`, display only); printed

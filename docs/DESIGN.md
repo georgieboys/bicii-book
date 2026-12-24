@@ -74,6 +74,7 @@ Server components unless they need state or browser APIs.
 | `Card`, `EmptyState`, `Skeleton`, `Spinner`, `PageHeader` | Layout and feedback. `Card` never clips (no `overflow-hidden`), so pickers, menus and focus rings inside it can extend past its edge; flush content rounds its own corners. Its header wraps: an action too wide to sit beside the title (a half-width card on iPad) moves under it rather than squeezing it, and several actions wrap among themselves (a job's Add service, Add part, Add manual line on a phone). |
 | `RowList`, `RowLink` | Edge-to-edge list of tappable rows (More, Settings, Staff; later jobs, products, customers). Rows use the inset focus ring and round their own first/last corners; the list does not clip. |
 | `TapLink` (client) | A `next/link` that dims from the tap until the page it opens is there ([Loading](#loading)). `RowLink`, `ButtonLink` and every segment, chip, tile, arrow, strip and section link are one; a link inside a record's text may stay a plain `Link`. |
+| `Picture` (client) | Photos and the mark: a plain `<img>` with its size, lazy unless `loading="eager"` (the mark). Not `next/image` (ESLint refuses it): it would resize nothing here and add its script to every page. The alt text shows only once the picture failed, and `onError` also hears a failure from before the page became interactive ([Photos and images](#photos-and-images)). |
 | `SearchPicker` (client) | ARIA 1.2 combobox + listbox; async `search(query)` (may be a Server Action), debounce, stale-response guard, ↑/↓/Enter/Escape, hidden input for forms. `action` adds a last option ("Create new customer") reached with the arrows and Enter like any result. Optional pickers (`clearable`, default `!required`) can go back to nothing: a 44px clear button, emptying the field and leaving it, or Escape on an empty field; `onSelect(null)` reports it. Inside a `Sheet` (`InSheetBodyContext`, `src/components/ui/sheet-context.ts`) the results take space in the flow and are scrolled into view, because the sheet body clips an absolute popup behind its footer when the sheet is short (Add part on a phone); elsewhere they float under the input. SPEC §22: use it instead of any large `<select>`. |
 | `Chip`, `ChipRadioGroup` (client) | A 48px choice chip: a toggle button (`aria-pressed`) for several choices. `ChipRadioGroup` for one choice (the intake's lead, Assign's who, the board's mechanic filter): a radio group with one Tab stop (the chosen chip, or the first) and Arrow / Home / End moving and choosing, like `SegmentedControl`. |
 | `Select` (client) | A native select styled like `Input`, wired by `Field`. Only for short fixed lists (fewer than 15 options: a service's category); anything that grows uses `SearchPicker`. |
@@ -1058,8 +1059,8 @@ unit numbers, serials, Stripe ids or other jobs, ever (D156f).
 
 ### Photos and images
 
-- Photos are shown with `next/image` **unoptimized** (a plain lazy `<img>`
-  with width and height), not through the image optimizer, so there is no
+- Photos are shown with `Picture` (a plain lazy `<img>` with width and
+  height), not through the image optimizer, so there is no
   `images.remotePatterns` entry for Storage: internal photos are
   short-lived signed URLs (5 minutes, minted on every render, one
   `createSignedUrls` call per record), which the optimizer would fetch and
@@ -1069,7 +1070,9 @@ unit numbers, serials, Stripe ids or other jobs, ever (D156f).
   photos use their public URL. Thumbnails are therefore the uploaded
   photos (at most 2048 px, typically 200–600 KB), loaded lazily.
 - A signed URL that has expired by the time it loads (a page left open)
-  triggers one `router.refresh()` (at most once a minute) to mint new ones.
+  triggers one `router.refresh()` (at most once a minute) to mint new ones,
+  also when it failed before the page became interactive (a tab the browser
+  brought back): `Picture` asks for it again then.
 - Who sees what: **Internal**, staff only; **Customer**, staff and the
   bike's current owner (or the customer, for a customer-record photo) on
   the BICII website once customer accounts launch (Phase 11); both live in

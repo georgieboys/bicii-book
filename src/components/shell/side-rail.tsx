@@ -1,8 +1,8 @@
 "use client";
 
-import Image from "next/image";
 import { usePathname } from "next/navigation";
 
+import { Picture } from "@/components/ui/picture";
 import { TapLink } from "@/components/ui/tap-link";
 import type { StaffRole } from "@/lib/auth/permissions";
 import { cn } from "@/lib/cn";
@@ -55,12 +55,11 @@ export function SideRail({ role = null }: { role?: StaffRole | null }) {
         className="flex min-h-tap items-center px-3"
         aria-label="BICII Admin, Today"
       >
-        <Image
+        <Picture
           src="/logo.svg"
           alt=""
           width={2016}
           height={952}
-          unoptimized
           loading="eager"
           className="h-7 w-auto"
         />

@@ -34,6 +34,7 @@ import {
   completeJob,
   makeProduct,
   newJob,
+  readAsOwner,
 } from "./inventory-fixtures";
 import { COST_COLUMNS, FIN_COLUMNS, TEST_DAY } from "./reporting-fixtures";
 import { addManualLine, failsWith, makeCustomer, ownerMode } from "./workshop-fixtures";
@@ -308,10 +309,13 @@ describe.skipIf(!isolatedDatabase())("Today in two reads (ADR-031)", () => {
     await each(async (tx, who) => {
       const { payouts } = await lists(tx);
       const owners = () =>
-        rowsAsJson(
-          tx,
-          `select consignor_id as id, display_name as name, outstanding, awaiting_settlement_items as items
-             from reporting.consignor_ledger where outstanding > 0 order by consignor_id`,
+        readAsOwner(tx, () =>
+          rowsAsJson(
+            tx,
+            `select consignor_id as id, display_name as name, outstanding,
+                    awaiting_settlement_items as items
+               from reporting.consignor_ledger where outstanding > 0 order by consignor_id`,
+          ),
         );
       const byId = (rows: Json[]) => [...rows].sort((a, b) => (a.id! < b.id! ? -1 : 1));
       if (who === "admin") {

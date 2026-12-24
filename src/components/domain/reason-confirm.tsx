@@ -126,7 +126,9 @@ export function ReasonConfirm({
           setError(fieldError);
           reasonRef.current?.focus();
         } else {
-          setRefusal(result.error);
+          // With the page, where the action asked for it again: the refusal
+          // stands beside what it is about, not beside what was there before.
+          startTransition(() => setRefusal(result.error));
         }
         return;
       }

@@ -1127,7 +1127,8 @@ a stale `work_order_has_unfitted_requests` toasts, refreshes and opens the
 checklist; a stale Cancel job, from Change status or from the checklist's
 own, says "Cancel the job's approved and ordered items before cancelling
 it." and never "Fit or cancel"; one refused for a line
-(`work_order_has_lines`) opens the checklist with that line; the Change
+(`work_order_has_lines`) shows that line with the fresh page, by either
+way, and never "All settled." while the page is on its way; the Change
 status note reaches the move after the checklist (Complete job) and after
 the Collected confirmation, and Back drops it. The Collected
 confirmation and Change status say the money's sentences (`collectedNotes`

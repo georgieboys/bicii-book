@@ -265,6 +265,15 @@ test("journey 3, receiving: a double-tapped delivery is received once, sets the 
   const movements = page.getByRole("list", { name: "Stock movements" });
   await expect(movements.getByRole("listitem", { name: "Received +18" })).toHaveCount(1);
   await expect(movements.getByRole("listitem", { name: /^Received/ })).toHaveCount(1);
+  // The delivery's order is one tap away; Deliveries keeps the row.
+  await page
+    .getByRole("navigation", { name: "Kind of movement" })
+    .getByRole("link", { name: "Deliveries" })
+    .click();
+  await expect(page).toHaveURL(/type=deliveries/);
+  await expect(
+    movements.getByRole("listitem").getByRole("link", { name: order.poNumber }),
+  ).toHaveAttribute("href", `/purchasing/orders/${order.id}`);
 
   // 5. One used on a job: 17.
   await createJobViaIntake(page, { tag });

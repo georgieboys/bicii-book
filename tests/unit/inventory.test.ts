@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
 
+import { Constants } from "@/lib/database.types";
 import {
   PUBLICATION_STATUSES,
   PUBLICATION_TRANSITIONS,
@@ -157,6 +158,13 @@ describe("stock display (Phase 4 screens)", () => {
       "reversal",
       "outside_purchase",
     ]);
+    expect(MOVEMENT_FILTERS.sales.types).toEqual(["retail_sale", "online_sale", "return"]);
+    // Every kind there is has one chip.
+    expect(
+      Object.values(MOVEMENT_FILTERS)
+        .flatMap((f) => f.types ?? [])
+        .sort(),
+    ).toEqual([...Constants.public.Enums.movement_type].sort());
     expect(MOVEMENT_FILTERS.all.types).toBeNull();
     expect(isMovementFilter("transfers")).toBe(true);
     expect(isMovementFilter("toString")).toBe(false);

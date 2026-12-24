@@ -1031,6 +1031,11 @@ while an approved or ordered item is neither fitted nor cancelled:
   floor", or "12 at Shop floor · 20 total" when another location has some
   too. The search at the top of the screen shows the same for what it finds
   in stock. Costs are never in these lists, so a customer may look along.
+- **Movements**, under the title, lists every change to stock, newest first:
+  all of them, or one location's, or only **Jobs**, **Sales** (and what came
+  back), **Deliveries**, **Adjustments** or **Transfers**. The J-, S- or PO-
+  number on a row opens the job, the sale or the order it belongs to. A
+  product's page has its own under **All movements**.
 - To find one, type its P- number, SKU, or a word of its name or brand. A
   search shows the best matches on one page; add more of the name to
   narrow it.

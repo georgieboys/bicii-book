@@ -479,6 +479,10 @@ export type Movement = {
   actorName: string | null;
   reason: string | null;
   job: { id: string; jobNumber: string } | null;
+  /** The sale that took it, or that it came back from. */
+  sale: { id: string; saleNumber: string } | null;
+  /** The purchase order it was delivered for. */
+  order: { id: string; poNumber: string } | null;
   /** This row reverses movement #id. */
   reversesId: number | null;
   /** Movement #id reverses this row. */
@@ -521,6 +525,9 @@ type MovementRow = {
   unit: { id: string; short_id: string } | null;
   location: { id: string; name: string };
   job: { id: string; job_number: string } | null;
+  /** Both missing until 20261224001800_movement_sources is applied. */
+  sale?: { id: string; sale_number: string } | null;
+  purchase_order?: { id: string; po_number: string } | null;
 };
 
 /** Movement rows with who recorded them; the unit cost only for view_costs holders. */
@@ -541,6 +548,10 @@ function toMovements(
       actorName: actorOf(names, r.created_by),
       reason: r.reason,
       job: r.job ? { id: r.job.id, jobNumber: r.job.job_number } : null,
+      sale: r.sale ? { id: r.sale.id, saleNumber: r.sale.sale_number } : null,
+      order: r.purchase_order
+        ? { id: r.purchase_order.id, poNumber: r.purchase_order.po_number }
+        : null,
       reversesId: r.reversal_of_id,
       reversedById: r.reversed_by_id,
       currency: r.currency,
@@ -551,9 +562,9 @@ function toMovements(
 }
 
 /**
- * Newest first (id desc), keyset by id; each row with its actor, job and
- * reversal links. Whether the reader may see costs can be told later: the
- * rows themselves do not wait for it.
+ * Newest first (id desc), keyset by id; each row with its actor, its job,
+ * sale or purchase order, and reversal links. Whether the reader may see
+ * costs can be told later: the rows themselves do not wait for it.
  */
 export async function listMovements(
   supabase: ServerSupabase,

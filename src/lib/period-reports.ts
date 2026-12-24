@@ -14,13 +14,14 @@
  * strings with UTC calendar maths only (Date.UTC / getUTC*), never the
  * machine's local zone.
  */
-import { Constants, type Database } from "@/lib/database.types";
+import type { Database } from "@/lib/database.types";
 import { EARLIEST_SHOP_DAY, parseShopDay, shiftShopDay } from "@/lib/dates";
-import { BUSINESS_ERRORS } from "@/lib/db-errors";
 import { hrefForRecord } from "@/lib/ids";
+import { REPORT_RANGE_ERRORS } from "@/lib/report-range";
 
 // ---------------------------------------------------------------------------
-// Vocabulary (from the generated enums, so a new value fails typecheck)
+// Vocabulary (typed by the generated enums, so a new value fails typecheck;
+// tests/unit/enum-lists.test.ts compares the two lists with them)
 // ---------------------------------------------------------------------------
 
 export type ReportBasis = Database["public"]["Enums"]["report_date_basis"];
@@ -28,8 +29,21 @@ export type ReportDimension = Database["public"]["Enums"]["report_dimension"];
 export type ReportGrain = Database["public"]["Enums"]["report_grain"];
 
 /** D100: the four date bases, in the order the control shows them. */
-export const BASIS_VALUES: readonly ReportBasis[] = Constants.public.Enums.report_date_basis;
-export const DIMENSION_VALUES: readonly ReportDimension[] = Constants.public.Enums.report_dimension;
+export const BASIS_VALUES: readonly ReportBasis[] = [
+  "sale",
+  "check_in",
+  "completion",
+  "collection",
+];
+export const DIMENSION_VALUES: readonly ReportDimension[] = [
+  "job",
+  "product",
+  "category",
+  "service",
+  "mechanic",
+  "ownership",
+  "channel",
+];
 
 /** D100 REPORT-BASES: what each basis counts, as the control and its description say it. */
 export const BASES: Readonly<Record<ReportBasis, { label: string; description: string }>> = {
@@ -347,8 +361,8 @@ export type ReportParams = {
  * Why a custom range cannot be reported, or null when it can: both days
  * must be real shop days from EARLIEST_SHOP_DAY, start on or before the end
  * (report_range_invalid), at most 731 days (report_range_too_long). The
- * messages are BUSINESS_ERRORS', so the screen and the database say the
- * same thing.
+ * messages are BUSINESS_ERRORS' (both take them from REPORT_RANGE_ERRORS),
+ * so the screen and the database say the same thing.
  */
 export function customRangeError(
   from: string | null | undefined,
@@ -357,10 +371,10 @@ export function customRangeError(
   const f = parseShopDay(from);
   const t = parseShopDay(to);
   if (f === null || t === null || f < EARLIEST_SHOP_DAY || t < EARLIEST_SHOP_DAY) {
-    return BUSINESS_ERRORS.report_range_invalid;
+    return REPORT_RANGE_ERRORS.report_range_invalid;
   }
-  if (f > t) return BUSINESS_ERRORS.report_range_invalid;
-  if (daysBetween(f, t) + 1 > MAX_RANGE_DAYS) return BUSINESS_ERRORS.report_range_too_long;
+  if (f > t) return REPORT_RANGE_ERRORS.report_range_invalid;
+  if (daysBetween(f, t) + 1 > MAX_RANGE_DAYS) return REPORT_RANGE_ERRORS.report_range_too_long;
   return null;
 }
 

@@ -1,22 +1,18 @@
-"use client";
-
 import Link from "next/link";
-import { useTransition } from "react";
 
-import { reviewCounterPaymentAction } from "@/app/(staff)/jobs/payment-actions";
-import { Button } from "@/components/ui/button";
-import { useToast } from "@/components/ui/toast";
-import { callAction } from "@/lib/call-action";
 import { formatDate } from "@/lib/dates";
 import type { CounterPaymentToReview } from "@/lib/domain/payments";
 import { formatMoney } from "@/lib/money";
 import { COUNTER_METHOD_LABELS } from "@/lib/payments";
 
+import { ReviewCounterPaymentButton } from "./review-counter-payment-button";
+
 /**
  * D270: counter payments recorded by someone who is not an admin, for an
  * admin to check against the till or the terminal and press Looks right.
  * Nothing waits for it: the payment already counts on the job. One that
- * was wrong is voided on the job's Customer payments card.
+ * was wrong is voided on the job's Customer payments card. The server
+ * renders the rows; only the button runs in the browser.
  */
 export function CounterReviewList({
   rows,
@@ -54,15 +50,8 @@ export function CounterReviewList({
 }
 
 function CounterReviewRow({ row }: { row: CounterPaymentToReview }) {
-  const { toast } = useToast();
-  const [pending, start] = useTransition();
   const amount = formatMoney(row.amount, row.currency);
   const what = row.kind === "deposit" ? "Deposit" : "Towards the bill";
-  const review = () =>
-    start(async () => {
-      const r = await callAction(() => reviewCounterPaymentAction({ counterPaymentId: row.id }));
-      if (!r.ok) toast({ title: "Not saved", description: r.error, tone: "error" });
-    });
   return (
     <li
       aria-label={`${amount} ${what.toLowerCase()} on ${row.jobNumber ?? "a job"}`}
@@ -81,9 +70,7 @@ function CounterReviewRow({ row }: { row: CounterPaymentToReview }) {
           {row.reference ? ` · Ref ${row.reference}` : ""} · recorded by {row.recordedBy}
         </span>
       </span>
-      <Button size="sm" variant="outline" onClick={review} pending={pending} pendingLabel="Saving…">
-        Looks right
-      </Button>
+      <ReviewCounterPaymentButton counterPaymentId={row.id} />
     </li>
   );
 }

@@ -1421,10 +1421,16 @@ focus.
 
 What a phone downloads (2026-12-24). `client-imports.test.ts` follows the
 imports of every `"use client"` file, and of what those files load later
-with `import()`, and fails, printing the chain, when a heavy module (zod)
-reaches a file that is not on its list; an entry nothing needs any more
-fails too. `supabase-browser.test.ts`: the browser's Supabase client reads
-the project's address and key by name, trimmed, without `env.ts`.
+with `import()`, and fails, printing the chain, when a heavy module (zod,
+`db-errors.ts`, the generated `Constants`, `decimal.js`) reaches a file
+that is not on its list; an entry nothing needs any more fails too.
+`enum-lists.test.ts`: each list of an enum's values that the browser uses
+equals the generated one, value by value and in order.
+`supabase-browser.test.ts`: the browser's Supabase client reads the
+project's address and key by name, trimmed, without `env.ts`.
+`today-components.test.tsx` adds Today's counter payments to review: the
+row's words, the count and "N more after these", Looks right sends that
+payment, a failure says so and leaves the button working.
 
 ### Database (SPEC §27.2 and §23)
 

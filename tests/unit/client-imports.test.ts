@@ -7,9 +7,11 @@
 //
 // When it fails, look at the chain it prints, then: move what the client
 // file needs into a module without the heavy import (as
-// src/lib/form-limits.ts is), or, when the browser really does that work,
-// add the file here with its reason. An import that is only a type must say
-// so (`import type`).
+// src/lib/form-limits.ts and src/lib/report-range.ts are), or let the server
+// render the words and keep only the button in the browser (as
+// src/components/domain/today/counter-review-list.tsx does), or, when the
+// browser really does that work, add the file here with its reason. An
+// import that is only a type must say so (`import type`).
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 
@@ -26,6 +28,22 @@ const ALLOWED: Record<string, Record<string, string>> = {
   zod: {
     "src/components/domain/label-settings.tsx":
       "checks a label layout while it is edited, so the preview only shows one that can be saved",
+  },
+  // 11 KB: the text of every refusal the database can answer with.
+  "src/lib/db-errors.ts": {},
+  // 3 KB: the generated Constants, every value of every enum. Types are free.
+  "src/lib/database.types.ts": {},
+  // 12 KB. To only show an amount, let the server format it.
+  "decimal.js": {
+    "src/components/ui/number-input.tsx": "typed amounts and quantities, and their steppers",
+    "src/components/domain/*": "a record's sheets and cards: typed amounts, totals before saving",
+    "src/components/domain/adventures/*": "the same, for adventures",
+    "src/components/domain/payouts/*": "the same, for payouts",
+    "src/components/domain/purchasing/*": "the same, for purchase orders",
+    "src/components/domain/shopify/*": "the same, for online orders",
+    "src/components/domain/reports/alert-days-control.tsx": "a number field, on Exceptions only",
+    "src/app/(customer)/quote/[token]/quote-form.tsx": "adds up the parts a customer accepts",
+    "src/app/dev/ui/demos.tsx": "the component gallery, off in production",
   },
 };
 

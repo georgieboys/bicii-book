@@ -7,6 +7,7 @@
  * Pure (no server imports) so it is unit-tested directly.
  */
 import { formatMoney } from "./money";
+import { REPORT_RANGE_ERRORS } from "./report-range";
 
 /** The shape PostgREST (supabase-js PostgrestError) and node-postgres share. */
 export type DbErrorLike = {
@@ -456,7 +457,7 @@ export const BUSINESS_ERRORS: Record<string, string> = {
   public_site_url_invalid:
     "Labels are off until an admin sets a valid public website address in Labels and printers settings.",
   // Reporting (Phase 5; Phase 9 reuses it)
-  report_range_invalid: "Pick a start day on or before the end day, within the allowed range.",
+  report_range_invalid: REPORT_RANGE_ERRORS.report_range_invalid,
   // Public site (Phase 11, D121–D123). The public site shows its own
   // wording; these are for staff reading a log or the same refusal here.
   customer_email_unconfirmed: "Confirm the email address with a code first.",
@@ -468,7 +469,7 @@ export const BUSINESS_ERRORS: Record<string, string> = {
   slot_range_invalid: "Pick a start day on or before the end day.",
   slot_range_too_long: "Ask for at most 31 days of times at once.",
   // Period reports (Phase 9, D100)
-  report_range_too_long: "Reports cover at most two years. Choose a shorter range.",
+  report_range_too_long: REPORT_RANGE_ERRORS.report_range_too_long,
   report_key_invalid: "That report row no longer exists. Go back and pick it again.",
   // Reconciliation and exceptions (Phase 9, D107)
   alert_days_out_of_range: "Choose between 1 and 365 days.",

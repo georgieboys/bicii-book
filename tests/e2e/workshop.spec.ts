@@ -177,6 +177,10 @@ test("journey 1: a walk-in bike is checked in with photos, priced, completed and
   // Start -> Complete -> Ready for collection -> Collected.
   await page.getByRole("button", { name: "Start work" }).click();
   await expect(toast(page, `${jobNumber}: In progress`)).toBeVisible();
+  // The intake photos step ends with it, also while the address still asks for it.
+  await page.goto(`${jobUrl}?intake=photos`);
+  await expect(section(page, "Photos")).toBeVisible();
+  await expect(section(page, "Intake photos")).toHaveCount(0);
   await page.getByRole("button", { name: "Complete" }).click();
   await expect(toast(page, `${jobNumber}: Completed`)).toBeVisible();
   // D269: a completed job still takes lines; the sheet says what happens.

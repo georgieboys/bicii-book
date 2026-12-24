@@ -708,8 +708,10 @@ consignor liability" (view_financial_reports and view_costs, D30) to
   to exist, so the wizard creates the job first and lands on
   `/jobs/{id}?intake=photos`: the "Intake photos" card comes first there,
   with the camera prominent, the upload tiles and "Done" (which drops
-  `?intake`). The upload queue lives above the pages, so leaving early
-  loses nothing.
+  `?intake`). Once the work starts (any status past Received or Diagnosing)
+  the photos are in the usual Photos card, whatever the address says. The
+  upload queue lives above the pages, so leaving early, or starting while a
+  photo still uploads, loses nothing.
 - **The board** (`/jobs`, SPEC §7.2): a list of rows by group rather than
   columns, so it works one-handed on a phone (Kanban is optional). Order:
   title with "New job" beside it, the view switch with Filters beside it
@@ -735,7 +737,7 @@ consignor liability" (view_financial_reports and view_costs, D30) to
 - **Job page order** (phone): header (J- number, status, Change, overdue
   badge, bike, customer with tap-to-call, check-in date and age), the next
   steps as large buttons,
-  intake photos (intake only), requested work and condition, lines with
+  intake photos (after intake, until the work starts), requested work and condition, lines with
   totals, the indent parts and quote card (not on a closed job where nothing
   was ever proposed), the Customer payments card (when `showsPaymentsCard`
   holds: a deposit, a Stripe or counter payment, Send payment link applies,

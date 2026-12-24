@@ -119,6 +119,8 @@ managers.
   6. Services: tap the services to include, and set how many (1.5 for an
      hour and a half). **Next**, check the review, then **Create job**.
   7. The job opens on **Intake photos**: **Choose photos**, then **Done**.
+     Or press **Start work** at once: the photos go on uploading and are
+     then in the **Photos** card.
 - Success looks like: the job page with its J- number, the photos, the
   people and the totals; its timeline starts "Checked in as J-…".
 - If it fails: an interrupted intake offers "Continue the intake you

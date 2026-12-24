@@ -101,9 +101,11 @@ function sharedRate(job: WorkOrderDetail): string | null {
  * and voiding a line a fitted indent item became puts it back among them
  * (D160),
  * photos, the people on it, notes and the timeline. A job checked in from an
- * appointment (D40) links back to it under the header. Straight after intake (`?intake=photos`) the intake photos come first: the job
- * has to exist before a photo can be recorded against it. The timeline
- * shows its newest events; `?events=all` shows up to TIMELINE_ALL_ROWS.
+ * appointment (D40) links back to it under the header. Straight after
+ * intake (`?intake=photos`), until the work starts, the intake photos come
+ * first: the job has to exist before a photo can be recorded against it.
+ * The timeline shows its newest events; `?events=all` shows up to
+ * TIMELINE_ALL_ROWS.
  */
 export default async function JobPage({ params, searchParams }: PageProps<"/jobs/[id]">) {
   const [{ id }, query, supabase] = await Promise.all([params, searchParams, createClient()]);
@@ -111,7 +113,6 @@ export default async function JobPage({ params, searchParams }: PageProps<"/jobs
     await requireStaff();
     notFound();
   }
-  const intake = query.intake === "photos";
   const allEvents = query.events === "all";
   // One read holds the whole page (ADR-031).
   const [staff, page] = await requireStaffWith(
@@ -154,6 +155,9 @@ export default async function JobPage({ params, searchParams }: PageProps<"/jobs
     defaultLocationId: locations.defaultLocationId,
   };
   const closed = isClosedStatus(job.status);
+  // Over once the work starts: the address keeps `?intake` until Done.
+  const intake =
+    query.intake === "photos" && (job.status === "received" || job.status === "diagnosing");
   const overdue = isOverdue({ status: job.status, checkedInAt: job.stamps.checkedInAt }, now);
   const tel = telHref(job.customer.phone);
   const stripeOn = stripeIsOn();

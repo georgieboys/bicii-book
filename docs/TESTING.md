@@ -2023,7 +2023,8 @@ lists both; Wheel True × 2 gives $270.00, cost $0.00, yield $270.00, Cult
 Commons $81.00, after Cult Commons $189.00; a manual "Valve core" 1 × $5.00
 costing $2.00 (after Phase 4's part line) gives $284.00 and $83.46; voiding
 it with the ready reason "Not needed" (two steps, 400 ms guard) brings $279.00 back and the voided line shows its
-reason; Start work → Complete (Add service now disabled with the lock
+reason; Start work (no Intake photos card after it, even with
+`?intake=photos` in the address) → Complete (Add service now disabled with the lock
 explanation) → Ready for collection → Collected, with Completed and
 Collected as separate dated rows; the timeline lists check-in, both
 assignments, the photo, the four lines, the part's stock use, the void and its reason, work

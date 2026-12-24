@@ -75,7 +75,7 @@ export function WeekStrip({
         ))}
       </ul>
       <div className="hidden overflow-x-auto rounded-2xl border border-hairline bg-card md:block">
-        <table className="w-full text-dense tabular-nums [&_tr>*]:px-1.5 [&_tr>:first-child]:pl-3 [&_tr>:last-child]:pr-3">
+        <table className="w-full text-dense whitespace-nowrap tabular-nums [&_tr>*]:px-1.5 [&_tr>:first-child]:pl-3 [&_tr>:last-child]:pr-3">
           <caption className="sr-only">Last 7 days</caption>
           <thead className="bg-sunken text-left">
             <tr>
@@ -117,7 +117,7 @@ export function WeekStrip({
                     href={href(day)}
                     prefetch={false}
                     aria-current={day === selected ? "date" : undefined}
-                    className="inline-flex min-h-tap items-center whitespace-nowrap underline-offset-4 hover:underline"
+                    className="inline-flex min-h-tap items-center underline-offset-4 hover:underline"
                   >
                     {formatShopDayShort(day)}
                     {day === selected ? <span className="sr-only"> (shown)</span> : null}

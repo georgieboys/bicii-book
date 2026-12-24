@@ -57,7 +57,9 @@ import {
   setSiteUrl,
   type PublishedFixtures,
 } from "./label-fixtures";
-import { makeSupplier, openPO } from "./purchasing-fixtures";
+import { answerAll, orderParts, quoted } from "./indent-fixtures";
+import { ANON } from "./payment-fixtures";
+import { makeSupplier, openPO, receive } from "./purchasing-fixtures";
 import { failsWith, ownerMode, voidLine } from "./workshop-fixtures";
 
 type Json = Record<string, unknown>;
@@ -371,15 +373,25 @@ describe.skipIf(!isolatedDatabase())("the product and unit pages in one read (AD
           const page = (await productPage(tx, id))!;
           const [row] = await rowsAsJson(
             tx,
-            `select p.id, p.short_id, p.sku, p.name, p.brand, p.tracking_type, p.ownership_type,
-                    p.publication_status, p.public_slug, p.default_sale_price, p.reorder_point,
-                    p.option_value, p.updated_at, s.selling_price
+            `select p.id, p.short_id, p.sku, p.name, p.description, p.brand, p.tracking_type,
+                    p.ownership_type, p.publication_status, p.public_slug, p.default_sale_price,
+                    p.frame_grade, p.currency, p.reorder_point, p.active, p.archived_at, p.created_at,
+                    p.updated_at, p.shopify_product_id, p.shopify_variant_id, p.option_value,
+                    s.selling_price,
+                    (select jsonb_build_object('id', c.id, 'name', c.name)
+                       from public.categories c where c.id = p.category_id) as category,
+                    (select jsonb_build_object('id', g.id, 'short_id', g.short_id, 'name', g.name,
+                                               'option_name', g.option_name)
+                       from public.product_groups g where g.id = p.product_group_id) as product_group
                from public.products p
                join public.selling_prices s on s.product_id = p.id and s.inventory_unit_id is null
               where p.id = $1`,
             [id],
           );
-          expect(page.product, who).toMatchObject(row);
+          expect(page.product, who).toEqual(row);
+          if (id === w.quantityProductId) {
+            expect([row.category, row.product_group, row.option_value], who).not.toContain(null);
+          }
           expect(page.levels, who).toEqual(
             expect.arrayContaining(
               await rowsAsJson(
@@ -509,11 +521,28 @@ describe.skipIf(!isolatedDatabase())("the product and unit pages in one read (AD
     it("shows who sells it, what is on order and the open orders (D62)", async () => {
       await asUser(conn, MECHANIC2, async (tx) => {
         const { purchasing } = (await productPage(tx, w.quantityProductId))!;
-        expect(purchasing!.suppliers.map((s) => [s.supplier_id, s.name, s.preferred])).toEqual(
-          expect.arrayContaining([
-            [w.supplierId, "Zenith Parts", true],
-            [w.otherSupplierId, "Alpha Parts", false],
-          ]),
+        const bySupplier = (a: Json, b: Json) => (a.supplier_id! < b.supplier_id! ? -1 : 1);
+        expect([...purchasing!.suppliers].sort(bySupplier)).toEqual(
+          [
+            {
+              supplier_id: w.supplierId,
+              name: "Zenith Parts",
+              supplier_sku: "Z-1",
+              lead_days: 7,
+              preferred: true,
+              archived_at: null,
+              costs: null,
+            },
+            {
+              supplier_id: w.otherSupplierId,
+              name: "Alpha Parts",
+              supplier_sku: null,
+              lead_days: null,
+              preferred: false,
+              archived_at: null,
+              costs: null,
+            },
+          ].sort(bySupplier),
         );
         const [onOrder] = await rowsAsJson(
           tx,
@@ -527,6 +556,18 @@ describe.skipIf(!isolatedDatabase())("the product and unit pages in one read (AD
           [w.poId]: "submitted",
           [w.draftPoId]: "draft",
         });
+        const openOrders = await rowsAsJson(
+          tx,
+          `select po.id, po.po_number, po.status, s.name as supplier_name, pp.quantity_outstanding,
+                  pp.expected_at, pp.is_overdue
+             from reporting.purchase_order_progress pp
+             join public.purchase_orders po on po.id = pp.purchase_order_id
+             join public.suppliers s on s.id = po.supplier_id
+            where pp.product_id = $1 order by po.id`,
+          [w.quantityProductId],
+        );
+        const byId = (a: Json, b: Json) => (a.id! < b.id! ? -1 : 1);
+        expect([...purchasing!.open_orders].sort(byId)).toEqual(openOrders);
         // Not for a product that is never bought on an order.
         expect((await productPage(tx, w.shopProductId))!.purchasing).toBeNull();
         expect((await productPage(tx, w.consignedCountedId))!.purchasing).toBeNull();
@@ -537,13 +578,43 @@ describe.skipIf(!isolatedDatabase())("the product and unit pages in one read (AD
       await asUser(conn, MECHANIC2, async (tx) => {
         const page = (await productPage(tx, w.consignedCountedId))!;
         expect(ids(page.consignments)).toEqual([...w.consignedCountedItems].reverse());
-        expect(page.consignments[0]).toMatchObject({
-          status: "active",
-          consignor_name: "Farah Consigns",
-        });
+        expect(page.consignments).toEqual(
+          await rowsAsJson(
+            tx,
+            `select i.id, i.short_id, i.status, i.received_at, c.display_name as consignor_name
+               from public.consignment_items i join public.consignors c on c.id = i.consignor_id
+              where i.product_id = $1 order by i.received_at desc`,
+            [w.consignedCountedId],
+          ),
+        );
         // D45: the consignment that sells next sets the price.
         expect(page.product.selling_price).toBe(31);
         expect((await productPage(tx, w.quantityProductId))!.consignments).toEqual([]);
+      });
+    });
+
+    it("names the jobs that arrived stock waits for (D146)", async () => {
+      await inTransaction(conn, async (tx) => {
+        const q = await quoted(tx);
+        await actAs(tx, ANON);
+        await answerAll(tx, q.token);
+        await actAs(tx, ADMIN);
+        const poId = await orderParts(tx, [q.partId], q.supplierId);
+        await tx.query("select public.submit_purchase_order($1)", [poId]);
+        const lineId = await scalar<string>(
+          tx,
+          "select id from public.purchase_order_lines where purchase_order_id = $1",
+          [poId],
+        );
+        expect((await productPage(tx, q.productId))!.reservations).toEqual([]);
+        await receive(tx, {
+          poId,
+          lines: [{ lineId, quantity: 2, locationId: LOCATION.shopFloor }],
+        });
+        await actAs(tx, MECHANIC2);
+        expect((await productPage(tx, q.productId))!.reservations).toEqual([
+          { work_order_id: q.job.id, job_number: q.job.job_number, quantity: 2 },
+        ]);
       });
     });
 
@@ -595,19 +666,26 @@ describe.skipIf(!isolatedDatabase())("the product and unit pages in one read (AD
       await inTransaction(conn, async (tx) => {
         await ownerMode(tx);
         await tx.query(
-          `insert into public.shopify_product_sync (product_id, publish_online, sync_status, last_error)
-           values ($1, true, 'error', 'Shopify said no')
+          `insert into public.shopify_product_sync
+             (product_id, publish_online, sync_status, last_error, last_pushed_at, last_pushed_quantity)
+           values ($1, true, 'error', 'Shopify said no', '2026-10-03T04:05:06Z', 7)
            on conflict (product_id) do update
-             set publish_online = true, sync_status = 'error', last_error = excluded.last_error`,
+             set publish_online = true, sync_status = 'error', last_error = excluded.last_error,
+                 last_pushed_at = excluded.last_pushed_at,
+                 last_pushed_quantity = excluded.last_pushed_quantity`,
           [w.quantityProductId],
         );
         await actAs(tx, MECHANIC2);
         const page = (await productPage(tx, w.quantityProductId))!;
-        expect(page.online).toMatchObject({
-          publish_online: true,
-          sync_status: "error",
-          last_error: "Shopify said no",
-        });
+        const [online] = await rowsAsJson(
+          tx,
+          `select publish_online, sync_status, shopify_origin, last_pushed_at, last_pushed_quantity,
+                  last_error
+             from public.shopify_product_sync where product_id = $1`,
+          [w.quantityProductId],
+        );
+        expect(online).toMatchObject({ sync_status: "error", last_pushed_quantity: 7 });
+        expect(page.online).toEqual(online);
         expect(page.online_location).toBe(
           await scalar(
             tx,
@@ -679,18 +757,25 @@ describe.skipIf(!isolatedDatabase())("the product and unit pages in one read (AD
         const page = (await unitPage(tx, w.shopUnitId))!;
         const [row] = await rowsAsJson(
           tx,
-          `select id, short_id, status, ownership_type, serial_number, condition, internal_notes,
-                  sale_price, sold_at, archived_at, updated_at
-             from public.inventory_units where id = $1`,
+          `select u.id, u.short_id, u.status, u.ownership_type, u.serial_number, u.condition,
+                  u.internal_notes, u.sale_price, u.sold_at, u.archived_at, u.created_at, u.updated_at,
+                  jsonb_build_object(
+                    'id', p.id, 'short_id', p.short_id, 'name', p.name, 'sku', p.sku,
+                    'currency', p.currency, 'archived_at', p.archived_at,
+                    'publication_status', p.publication_status) as product,
+                  jsonb_build_object('id', l.id, 'name', l.name, 'active', l.active) as location,
+                  jsonb_build_object(
+                    'id', b.id, 'short_id', b.short_id, 'brand', b.brand, 'model', b.model,
+                    'variant', b.variant) as bike
+             from public.inventory_units u
+             join public.products p on p.id = u.product_id
+             join public.locations l on l.id = u.location_id
+             join public.bikes b on b.id = u.bike_id
+            where u.id = $1`,
           [w.shopUnitId],
         );
-        expect(page.unit, who).toMatchObject({ ...row, selling_price: 850 });
-        expect(page.unit.product, who).toMatchObject({
-          id: w.shopProductId,
-          publication_status: "public",
-        });
-        expect(page.unit.bike, who).toMatchObject({ id: w.shopBikeId });
-        expect(page.unit.location, who).toMatchObject({ id: LOCATION.shopFloor });
+        expect(page.unit, who).toEqual({ ...row, selling_price: 850 });
+        expect(page.unit.product.id, who).toBe(w.shopProductId);
         expect([page.job, page.consignment, page.sale], who).toEqual([null, null, null]);
       });
     });
@@ -698,10 +783,22 @@ describe.skipIf(!isolatedDatabase())("the product and unit pages in one read (AD
     it("names the job a unit is on and the sale that sold it (D25)", async () => {
       await asUser(conn, MECHANIC2, async (tx) => {
         const held = (await unitPage(tx, w.heldUnitId))!;
-        expect(held.job).toMatchObject({ id: w.jobId, job_number: w.jobNumber });
+        expect(held.job).toEqual({
+          id: w.jobId,
+          job_number: w.jobNumber,
+          status: await scalar(tx, "select status from public.work_orders where id = $1", [
+            w.jobId,
+          ]),
+        });
         expect(held.sale).toBeNull();
         const sold = (await unitPage(tx, w.soldUnitId))!;
-        expect(sold.sale).toMatchObject({ sale_id: w.saleId });
+        const [sale] = await rowsAsJson(
+          tx,
+          `select s.id as sale_id, s.sale_number, l.id as line_id
+             from public.sales s join public.sale_lines l on l.sale_id = s.id where s.id = $1`,
+          [w.saleId],
+        );
+        expect(sold.sale).toEqual(sale);
         expect(sold.job).toBeNull();
       });
     });
@@ -778,6 +875,30 @@ describe.skipIf(!isolatedDatabase())("the product and unit pages in one read (AD
         expect((await unitPage(tx, w.shopUnitId))!.labels).toEqual(
           await labelsOf(tx, "unit", w.shopUnitId),
         );
+      });
+    });
+
+    it("keeps a unit's prints and a bike's apart from the product's, newest first", async () => {
+      await inTransaction(conn, async (tx) => {
+        await actAs(tx, MECHANIC2);
+        for (const [kind, id, column] of [
+          ["unit", w.shopUnitId, "inventory_unit_id"],
+          ["bike", w.shopBikeId, "bike_id"],
+        ] as const) {
+          const print = await createPrintJob(tx, { kind, entityId: id, quantity: 2 });
+          const { recent } = await labelsOf(tx, kind, id);
+          expect(ids(recent), kind).toEqual([print.id]);
+          expect(recent, kind).toEqual(
+            await rowsAsJson(
+              tx,
+              `select id, label_kind, product_id, inventory_unit_id, bike_id, short_id, content,
+                      quantity, profile_snapshot, adapter, status, error, requested_by, created_at
+                 from public.print_jobs where ${column} = $1`,
+              [id],
+            ),
+          );
+        }
+        expect((await unitPage(tx, w.shopUnitId))!.labels.recent).toHaveLength(1);
       });
     });
 

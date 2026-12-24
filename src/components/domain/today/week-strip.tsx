@@ -1,3 +1,4 @@
+import { CultCommonsHeading } from "@/components/domain/reports/report-sections";
 import { TapLink } from "@/components/ui/tap-link";
 import { cn } from "@/lib/cn";
 import { formatShopDayShort } from "@/lib/dates";
@@ -9,7 +10,7 @@ import type { WeekStripDay } from "@/lib/reports";
  * completed and collected and, when the database returned them (D30),
  * gross sales, yield and Cult Commons. Each day links to its Today view;
  * the day shown is marked (aria-current and a bold row, not colour alone).
- * A table from md (scrolling inside its card where the columns don't fit);
+ * A table from md, its six columns close enough for an iPad held upright;
  * stacked rows on a phone.
  */
 export function WeekStrip({
@@ -73,35 +74,32 @@ export function WeekStrip({
           </li>
         ))}
       </ul>
-      {/* Six columns for cost holders need ~600px; on an iPad's ~520px the
-          table scrolls inside its card, never the page (DESIGN: no sideways
-          page scroll). */}
       <div className="hidden overflow-x-auto rounded-2xl border border-hairline bg-card md:block">
-        <table className="w-full text-dense tabular-nums">
+        <table className="w-full text-dense tabular-nums [&_tr>*]:px-1.5 [&_tr>:first-child]:pl-3 [&_tr>:last-child]:pr-3">
           <caption className="sr-only">Last 7 days</caption>
           <thead className="bg-sunken text-left">
             <tr>
-              <th scope="col" className="rounded-tl-2xl px-4 py-2 font-semibold">
+              <th scope="col" className="rounded-tl-2xl py-2 font-semibold">
                 Day
               </th>
-              <th scope="col" className="px-4 py-2 text-right font-semibold">
+              <th scope="col" className="py-2 text-right font-semibold">
                 Completed
               </th>
-              <th scope="col" className="px-4 py-2 text-right font-semibold">
+              <th scope="col" className="py-2 text-right font-semibold">
                 Collected
               </th>
               {showMoney ? (
-                <th scope="col" className="px-4 py-2 text-right font-semibold">
-                  Gross sales
+                <th scope="col" className="py-2 text-right font-semibold">
+                  Gross <span className="sr-only">sales</span>
                 </th>
               ) : null}
               {showCosts ? (
                 <>
-                  <th scope="col" className="px-4 py-2 text-right font-semibold">
+                  <th scope="col" className="py-2 text-right font-semibold">
                     Yield
                   </th>
-                  <th scope="col" className="px-4 py-2 text-right font-semibold">
-                    Cult Commons
+                  <th scope="col" className="py-2 text-right font-semibold">
+                    <CultCommonsHeading />
                   </th>
                 </>
               ) : null}
@@ -114,7 +112,7 @@ export function WeekStrip({
                 data-day={day}
                 className={day === selected ? "bg-dust-100 font-bold" : undefined}
               >
-                <th scope="row" className="px-4 py-1 text-left font-[inherit]">
+                <th scope="row" className="py-1 text-left font-[inherit]">
                   <TapLink
                     href={href(day)}
                     prefetch={false}
@@ -125,15 +123,15 @@ export function WeekStrip({
                     {day === selected ? <span className="sr-only"> (shown)</span> : null}
                   </TapLink>
                 </th>
-                <td className="px-4 py-1 text-right">{s?.jobsCompleted ?? "—"}</td>
-                <td className="px-4 py-1 text-right">{s?.jobsCollected ?? "—"}</td>
+                <td className="py-1 text-right">{s?.jobsCompleted ?? "—"}</td>
+                <td className="py-1 text-right">{s?.jobsCollected ?? "—"}</td>
                 {showMoney ? (
-                  <td className="px-4 py-1 text-right">{money(s?.grossSales, s?.currency)}</td>
+                  <td className="py-1 text-right">{money(s?.grossSales, s?.currency)}</td>
                 ) : null}
                 {showCosts ? (
                   <>
-                    <td className="px-4 py-1 text-right">{money(s?.yield, s?.currency)}</td>
-                    <td className="px-4 py-1 text-right">{money(s?.cultCommons, s?.currency)}</td>
+                    <td className="py-1 text-right">{money(s?.yield, s?.currency)}</td>
+                    <td className="py-1 text-right">{money(s?.cultCommons, s?.currency)}</td>
                   </>
                 ) : null}
               </tr>

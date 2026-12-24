@@ -367,7 +367,8 @@ function YieldLine({
 /**
  * One page of the breakdown: rows on phones, a dense table from md. The
  * job dimension opens the job or sale; every other group opens its lines,
- * a page without a loading.tsx, so those are not fetched ahead.
+ * a page without a loading.tsx, so those are not fetched ahead. Where the
+ * money needs the room (an iPad held upright), the counts and After CC go.
  */
 export function BreakdownView({
   rows,
@@ -382,8 +383,10 @@ export function BreakdownView({
 }) {
   const qty = dimension === "product";
   const prefetch = dimension === "job" ? undefined : false;
+  const right = "px-2 py-2 text-right";
+  const wide = showCosts ? "hidden @2xl:table-cell" : undefined;
   return (
-    <>
+    <div className="@container">
       <RowList label={caption} className="md:hidden">
         {rows.map((r) => (
           <RowLink key={r.key} href={r.href} prefetch={prefetch}>
@@ -401,36 +404,36 @@ export function BreakdownView({
         ))}
       </RowList>
       <div className="hidden max-h-[70dvh] overflow-auto rounded-2xl border border-hairline bg-card md:block">
-        <table className="w-full text-sm tabular-nums [&_td]:whitespace-nowrap [&_thead_th]:whitespace-nowrap">
+        <table className="w-full text-sm tabular-nums [&_thead_th]:font-semibold [&_thead_th]:whitespace-nowrap">
           <caption className="sr-only">{caption}</caption>
           <thead className="sticky top-0 bg-card text-left">
             <tr className="border-b border-hairline">
-              <th scope="col" className="px-3 py-2 font-semibold">
+              <th scope="col" className="px-2 py-2">
                 Name
               </th>
-              <th scope="col" className="px-3 py-2 text-right font-semibold">
+              <th scope="col" className={cn(right, wide)}>
                 Lines
               </th>
               {qty ? (
-                <th scope="col" className="px-3 py-2 text-right font-semibold">
+                <th scope="col" className={cn(right, wide)}>
                   Qty
                 </th>
               ) : null}
-              <th scope="col" className="px-3 py-2 text-right font-semibold">
+              <th scope="col" className={right}>
                 Gross
               </th>
               {showCosts ? (
                 <>
-                  <th scope="col" className="px-3 py-2 text-right font-semibold">
+                  <th scope="col" className={right}>
                     Cost
                   </th>
-                  <th scope="col" className="px-3 py-2 text-right font-semibold">
+                  <th scope="col" className={right}>
                     Yield
                   </th>
-                  <th scope="col" className="px-3 py-2 text-right font-semibold">
-                    Cult Commons
+                  <th scope="col" className={right}>
+                    <CultCommonsHeading />
                   </th>
-                  <th scope="col" className="px-3 py-2 text-right font-semibold">
+                  <th scope="col" className={cn(right, wide)}>
                     After CC
                   </th>
                 </>
@@ -440,7 +443,7 @@ export function BreakdownView({
           <tbody className="divide-y divide-hairline">
             {rows.map((r) => (
               <tr key={r.key}>
-                <th scope="row" className="min-w-56 px-3 py-2 text-left font-normal">
+                <th scope="row" className="min-w-24 px-2 py-2 text-left font-normal wrap-anywhere">
                   <TapLink
                     href={r.href}
                     prefetch={prefetch}
@@ -450,21 +453,19 @@ export function BreakdownView({
                     {r.detail ? <span className="text-dust-500">{r.detail}</span> : null}
                   </TapLink>
                 </th>
-                <td className="px-3 py-2 text-right">{r.lineCount}</td>
+                <td className={cn(right, wide)}>{r.lineCount}</td>
                 {qty ? (
-                  <td className="px-3 py-2 text-right">
+                  <td className={cn(right, wide)}>
                     {r.quantity !== null ? formatQuantity(r.quantity) : "—"}
                   </td>
                 ) : null}
-                <td className="px-3 py-2 text-right">
-                  {formatSignedMoney(r.saleTotal, r.currency)}
-                </td>
+                <MoneyCell value={r.saleTotal} currency={r.currency} />
                 {showCosts ? (
                   <>
                     <MoneyCell value={r.costTotal} currency={r.currency} />
                     <MoneyCell value={r.yieldTotal} currency={r.currency} signed />
                     <MoneyCell value={r.cultCommons} currency={r.currency} />
-                    <MoneyCell value={r.afterCc} currency={r.currency} signed />
+                    <MoneyCell value={r.afterCc} currency={r.currency} signed className={wide} />
                   </>
                 ) : null}
               </tr>
@@ -472,22 +473,41 @@ export function BreakdownView({
           </tbody>
         </table>
       </div>
+    </div>
+  );
+}
+
+/** "CC" over a narrow column, read out in full. */
+export function CultCommonsHeading() {
+  return (
+    <>
+      <span aria-hidden="true">CC</span>
+      <span className="sr-only">Cult Commons</span>
     </>
   );
 }
 
-function MoneyCell({
+/** An amount in a dense table, on one line; "—" where there is none. */
+export function MoneyCell({
   value,
   currency,
   signed = false,
+  className,
 }: {
   value: string | null;
   currency: string;
   /** A negative value (a loss) in danger-deep. */
   signed?: boolean;
+  className?: string;
 }) {
   return (
-    <td className={cn("px-3 py-2 text-right", signed && isNegative(value) && "text-danger-deep")}>
+    <td
+      className={cn(
+        "px-2 py-2 text-right whitespace-nowrap",
+        signed && isNegative(value) && "text-danger-deep",
+        className,
+      )}
+    >
       {value === null ? "—" : formatSignedMoney(value, currency)}
     </td>
   );

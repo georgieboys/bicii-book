@@ -1875,6 +1875,12 @@ reversed range in place (values kept), then 2020-01-01 to 2020-01-07 on
 Completed shows both empty-state sentences. **The drill-down**: the
 J-000013 row opens `/jobs/<id>`; Product then the wheelset row opens
 `/reports/lines` with a J-000013 line and a back link keeping the basis.
+**An iPad shows every column** (`expectTablesFit` in
+`purchasing-helpers.ts`: no table wider than its box, which
+`expectNoSideScroll` leaves out): at 768 and 1024 px the breakdown by
+product, category and job, and J-000013's lines, rows at 768 and a table
+at 1024. `today.spec.ts` checks the Last 7 days the same way, and
+`report-sections.test.tsx` which columns of the breakdown stay.
 **The export**: the breakdown's Export CSV link has `target=_blank` and
 `rel=noopener`; `page.request.get` returns 200, `text/csv`,
 `attachment; filename="bicii-breakdown-completion-<day>_<day>.csv"` and

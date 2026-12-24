@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   formatDate,
   formatDateTime,
+  formatDateTimeShort,
   formatDayShort,
   formatShopDay,
   formatShopDayLong,
@@ -42,6 +43,13 @@ describe("dates (Asia/Singapore by default)", () => {
     expect(plain(formatTime(lateUtc))).toBe("12:30 am");
     expect(plain(formatDateTime(lateUtc))).toBe("5 Oct 2026, 12:30 am");
     expect(plain(formatTime("2026-10-04T06:05:00Z"))).toBe("2:05 pm");
+  });
+
+  it("shortens a date and time, with the year only when it is another one", () => {
+    expect(formatDateTimeShort(lateUtc, "2026-12-24T00:00:00Z")).toBe("5 Oct 00:30");
+    expect(formatDateTimeShort(lateUtc, "2027-01-02T00:00:00Z")).toBe("5 Oct 2026 00:30");
+    // The year turns at the shop's midnight, not at the UTC one.
+    expect(formatDateTimeShort("2026-12-31T16:30:00Z", "2026-12-31T17:00:00Z")).toBe("1 Jan 00:30");
   });
 
   it("can format in another zone when asked", () => {

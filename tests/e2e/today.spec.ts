@@ -37,7 +37,7 @@ import {
   tagFor,
   toast,
 } from "./helpers";
-import { expectNoSideScroll } from "./purchasing-helpers";
+import { expectNoSideScroll, expectTablesFit } from "./purchasing-helpers";
 
 /**
  * M1.5 Today, on a phone and an iPad (PLAN §3 exit criteria; SPEC §27.3
@@ -353,6 +353,7 @@ test("Several days of history reconcile on Today", async ({ page }) => {
       money(s.cult_commons_share),
     ]);
   }
+  await expectTablesFit(week);
   await expect(
     week
       .locator(`[data-day="${anchorDay(1)}"]`)

@@ -219,3 +219,19 @@ export async function expectNoSideScroll(page: Page): Promise<void> {
     )
     .toBe("fits");
 }
+
+/**
+ * The tables in `area` show every column. expectNoSideScroll leaves out what
+ * scrolls in a box of its own, and an iPad shows no scroll bar for it.
+ */
+export async function expectTablesFit(area: Locator): Promise<void> {
+  const cut = await area.locator("table:visible").evaluateAll((tables) =>
+    tables.flatMap((table) => {
+      const box = table.parentElement!.clientWidth;
+      return table.scrollWidth > box
+        ? [`${table.querySelector("caption")?.textContent}: ${table.scrollWidth}px in ${box}px`]
+        : [];
+    }),
+  );
+  expect(cut).toEqual([]);
+}

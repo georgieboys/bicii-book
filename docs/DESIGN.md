@@ -859,7 +859,7 @@ consignor liability" (view_financial_reports and view_costs, D30) to
 | `CounterReviewList` (`today/counter-review-list.tsx`; the server renders it, only `ReviewCounterPaymentButton` in `review-counter-payment-button.tsx` is client) | D270, admins and managers (D272), on Today (today only, under Needs attention): "Counter payments to review (N)" in an info-soft panel, the explanation "Recorded by a mechanic, and already counted on the job. …", then one card row per payment oldest first (the amount, "Deposit" or "Towards the bill", the method; the job number linking to `/jobs/<id>#customer-payments`, "paid <day>", the reference, "recorded by …") with an outline small **Looks right** (`reviewCounterPaymentAction`; "Not saved" toast on failure). At most 50 (`today_lists`), then "N more after these, oldest first." Renders nothing when the list is empty. |
 | `ExceptionList` | D34 exceptions, danger first: pill (tone and words; Overdue is danger, as on the Overdue tile and the board's badge, while Not collected and other warnings are waiting), short ID, subject (one truncated line, except `payment_attention`, `stripe_attention` and `integration_failed`, whose subject is the actionable sentence and wraps in full, `exceptionSubjectIsSentence`, on Today and `/reports/exceptions`), `exceptionCopy` sentence; rows link through `exceptionHref` (a line opens its job via `/q/J-…`; an `integration_failed` row, admins only (D86), shows "Shopify needs attention", the order or product, the human message as its subject line and "Fix it in the Shopify queue", and opens `/shopify/queue?job=<id>` with that job's sheet open); unknown kinds render a generic sentence; keyed by `exceptionKeys` (a product below zero at two locations is two rows); Today lists the 20 most urgent, those after the fifth behind a `<details>` "Show N more" (`first`; no JavaScript), and, when there are more, says "Showing the 20 most urgent of 45" under them (with `moreHref`, a link to `/reports/exceptions`); no rows at all are one line, "Nothing needs attention." Phase 9 adds optional props only (`detailed`, `action`, `label`, `moreHref`): without them a row renders exactly as before (a unit test compares the markup). |
 | `FinancialEntries` | `<details id="financial-entries">` "What makes up these figures" (open with `?entries=open`): the day's `financial_lines` grouped by job (J- link), description, quantity, sale, and yield and Cult Commons when visible; "Sold at a loss" and "Cost pending" badges. It adds nothing up. |
-| `WeekStrip` | "Last 7 days" ending at the day shown: completed, collected, and gross sales, yield and Cult Commons when visible; each day links to `/?day=`; the day shown has `aria-current="date"` and a bold row. A table from md, stacked cards on a phone; on an iPad an admin's six columns (~600px) are wider than the column (~520px), so the table scrolls inside its card, never the page. |
+| `WeekStrip` | "Last 7 days" ending at the day shown: completed, collected, and gross sales, yield and Cult Commons when visible; each day links to `/?day=`; the day shown has `aria-current="date"` and a bold row. A table from md, its headings "Gross" and "CC" (read out in full) and its cells close enough together that an admin's six columns fit an iPad held upright; stacked cards on a phone. |
 | `SectionPart`, `SectionLoader`, `SectionSkeleton`, `SectionError` (`section-loader.tsx`) | The streaming pattern above; `SectionLoader` is for a section with a read of its own (Reports). |
 
 ### Appointments
@@ -1339,17 +1339,32 @@ table in `src/lib/report-exports.ts`.
   buckets marked, with a thin `aria-hidden` bar whose width is the
   bucket's gross over the largest gross (two database strings divided
   with `toDecimal` for presentation only; the value is in text).
+- **A table shows all its columns.** An iPad shows no scroll bar, so a
+  column that needs a sideways scroll is a column nobody sees. The report
+  tables count the room of their own box (`@container`), not the window's:
+  two facts share a cell (the date under the number, the detail under the
+  name), "CC" stands for Cult Commons (`CultCommonsHeading`, read out in
+  full), and what does not fit goes or becomes rows. The box still scrolls
+  should amounts ever outgrow it. `expectTablesFit` checks it.
 - **Breakdown rows versus the table.** A link strip of the dimensions
   (`aria-current` on the chosen one; it changes only `by`). Phones get
   `RowList` rows (label, detail, gross on the right; with View costs
   "Yield $x · CC $y", a loss in danger-deep); from `md` a dense table
-  (caption, `th scope`, sticky header, tabular numbers; Qty for products;
-  Cost, Yield, Cult Commons and After CC with View costs) scrolling inside
-  its own box. 25 groups a page, "Showing the top 25" and "Show more"
+  (caption, `th scope`, sticky header, tabular numbers): Name, Lines, Qty
+  for products, Gross and, with View costs, Cost, Yield, CC and After CC.
+  With View costs, Lines, Qty and After CC show only in a box of 42rem or
+  more (`@2xl`: an iPad held sideways, or a 13-inch one).
+  25 groups a page, "Showing the top 25" and "Show more"
   with the keyset cursor. A job or sale group opens its page; every other
   group opens `/reports/lines`. An empty period says "Nothing recorded for
   this period on the <basis> basis." and, on Sale date and Completed,
   "Jobs not completed yet only show on the Check-in basis."
+- **`/reports/lines`.** In a box of 42rem or more a table: Sale or job
+  (the date under it, `formatDateTimeShort`: the year only when it is
+  another one), Description ("2 × $95.00" under it), Gross and, with View
+  costs, Cost, Yield and CC. Below that, phones and an iPad held upright,
+  a row per line: description and gross; the document and its date;
+  "2 × $95.00 · Cost $x · Yield $y · CC $z".
 - **Now versus the period.** "Stock at cost now" (D105) is a figure for
   this moment whatever period is chosen, and says so: quantity on hand and
   units per ownership, shop-owned items without a cost ("n items have no

@@ -6,7 +6,7 @@ import { shopToday } from "../../src/lib/dates";
 import { REPORT_JOB, REPORT_JOB_NUMBER, SERVICE, STAFF_EMAIL } from "../fixtures/ids";
 import { insert, rpc, signInApi } from "./api";
 import { anchorDay, isPhone, readMoney, section, signIn, tagFor, todayTile } from "./helpers";
-import { expectNoSideScroll } from "./purchasing-helpers";
+import { expectNoSideScroll, expectTablesFit } from "./purchasing-helpers";
 
 /**
  * Period reports (Phase 9 step 2; SPEC §19.2, §21, §22; PLAN D30,
@@ -171,6 +171,27 @@ test("a breakdown row opens its job, and a product opens its lines", async ({ pa
     "href",
     /\/reports\?.*basis=completion/,
   );
+});
+
+test("an iPad shows every column of the breakdown and its lines", async ({ page }) => {
+  test.skip(isPhone(page), "A phone shows rows.");
+  await signIn(page, "admin");
+  const week = `period=week&date=${anchorDay(3)}&basis=completion`;
+  // The smallest iPad held upright, and the narrowest one whose lines are a table.
+  for (const width of [768, 1024]) {
+    await page.setViewportSize({ width, height: 1080 });
+    for (const by of ["product", "category", "job"]) {
+      await page.goto(`/reports?${week}&by=${by}`);
+      await expect(breakdown(page).getByRole("table")).toBeVisible();
+      await expectTablesFit(breakdown(page));
+    }
+    await page.goto(`/reports/lines?${week}&by=job&key=${JOB_ID}`);
+    const lines = section(page, "Lines");
+    await expect(
+      width === 768 ? lines.getByRole("list", { name: "Lines" }) : lines.getByRole("table"),
+    ).toContainText("Cost");
+    await expectTablesFit(lines);
+  }
 });
 
 test("the breakdown exports as CSV with its costs and a TOTAL row", async ({ page }) => {

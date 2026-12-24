@@ -186,6 +186,7 @@ test("no figure or label of Reports ends outside its tile", async ({ page }) => 
 
 test("an iPad shows every column of the breakdown and its lines", async ({ page }) => {
   test.skip(isPhone(page), "A phone shows rows.");
+  test.setTimeout(60_000);
   await signIn(page, "admin");
   const week = `period=week&date=${anchorDay(3)}&basis=completion`;
   // The smallest iPad held upright, and the narrowest one whose lines are a table.

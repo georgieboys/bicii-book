@@ -1027,6 +1027,10 @@ while an approved or ordered item is neither fitted nor cancelled:
   Newest added.
   **Low stock** and **Archived** page the same way (Low stock is always
   largest shortfall first).
+- Each row shows the selling price, how many there are and where: "9 at Shop
+  floor", or "12 at Shop floor · 20 total" when another location has some
+  too. The search at the top of the screen shows the same for what it finds
+  in stock. Costs are never in these lists, so a customer may look along.
 - To find one, type its P- number, SKU, or a word of its name or brand. A
   search shows the best matches on one page; add more of the name to
   narrow it.

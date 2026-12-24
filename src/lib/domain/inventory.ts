@@ -259,10 +259,10 @@ export type ProductListItem = {
   ownershipType: OwnershipType;
   /** Ledger on-hand across every location (D23: may be below zero). */
   onHand: number;
+  /** The same by location id; a location that never had any is missing. */
+  onHandAt: ReadonlyMap<string, number>;
   /** Unique products: units available to sell. */
   availableUnits: number;
-  /** Locations whose ledger is below zero ("recount needed"). */
-  negativeLocations: number;
   reorderPoint: number | null;
   /** At or below the reorder point, or below zero anywhere (reporting.low_stock's rule). */
   low: boolean;
@@ -301,7 +301,7 @@ async function productItems(
   preloaded?: readonly ListRow[],
 ): Promise<ProductListItem[]> {
   if (ids.length === 0) return [];
-  const [rowsResult, stockResult, priceResult] = await Promise.all([
+  const [rowsResult, stockResult, levelResult, priceResult] = await Promise.all([
     preloaded
       ? Promise.resolve({ data: [...preloaded], error: null })
       : supabase.from("products").select(LIST_COLUMNS).in("id", ids),
@@ -311,6 +311,11 @@ async function productItems(
       .select("product_id, on_hand, available_units, negative_locations, below_reorder")
       .in("product_id", ids),
     supabase
+      .schema("reporting")
+      .from("stock_levels")
+      .select("product_id, location_id, on_hand")
+      .in("product_id", ids),
+    supabase
       .from("selling_prices")
       .select("product_id, selling_price")
       .is("inventory_unit_id", null)
@@ -318,6 +323,7 @@ async function productItems(
   ]);
   const rows = new Map((unwrap(rowsResult) ?? []).map((r) => [r.id, r as ListRow]));
   const stock = new Map((unwrap(stockResult) ?? []).map((s) => [s.product_id, s]));
+  const levels = unwrap(levelResult) ?? [];
   const prices = new Map((unwrap(priceResult) ?? []).map((p) => [p.product_id, p.selling_price]));
   return ids.flatMap((id) => {
     const r = rows.get(id);
@@ -335,8 +341,12 @@ async function productItems(
         trackingType: r.tracking_type,
         ownershipType: r.ownership_type,
         onHand,
+        onHandAt: new Map(
+          levels
+            .filter((l) => l.product_id === id)
+            .map((l) => [l.location_id!, l.on_hand ?? 0] as const),
+        ),
         availableUnits: s?.available_units ?? 0,
-        negativeLocations,
         reorderPoint: r.reorder_point,
         low:
           r.tracking_type === "quantity" &&
@@ -1542,6 +1552,9 @@ export type PartOption = {
    */
   consignedEmpty?: true;
 };
+
+/** part_options offers from the first 20 products and units staff_search finds, in its order. */
+export const PART_HITS = 20;
 
 /**
  * Parts for the job's Add part picker (part_options, ADR-031): products and

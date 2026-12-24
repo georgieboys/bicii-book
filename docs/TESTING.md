@@ -680,6 +680,16 @@ review, on `feat/staff-roles` in the second worktree, database
   list left out (a past day, or no permission) is null without a word, and
   the reason a future day has no lists is kept.
 
+- Finding stock and taking in a delivery (2026-12-24).
+  `product-row.test.tsx`: a row says the price or "No price", how many and
+  where ("9 at Shop floor", "12 at Shop floor · 20 total"), and keeps
+  "Out of stock", "−2 (recount needed)" and "1 available".
+  `product-list.test.ts` (a fake client): the Inventory list reads counts,
+  places and prices at once and asks for no cost. `search-page.test.tsx`:
+  Search asks for prices and places beside the search and without costs, and
+  keeps the search's own words for what is inactive, sold or further down
+  the list, or when that read fails.
+
 - Phase 5 (M1.5) app: shop days for people (`dates.test.ts`: today
   flips at 16:00:00Z, `shopDayToDate` is noon Singapore time and reads back
   as the same day in any zone, `formatShopDay` "Sat, 3 Oct 2026",

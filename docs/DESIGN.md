@@ -360,6 +360,7 @@ upload itself, below).
 | `CategoriesEditor` (`categories-card.tsx`) | manage_inventory: service categories with Rename (in place) and Archive, "New category", and archived ones with Unarchive. Written through the RLS client; never deleted. |
 | `ScheduleRateButton` / `CancelRateButton` | Admin, D21. Schedule: a percentage (up to 2 decimals, converted exactly to the 4 dp fraction, `percentToRate`) starting Now or Later (a Singapore `datetime-local`, never past), then a second step in place saying it applies to lines added from then on and never changes existing lines; its confirm button is disabled for 400 ms and focus starts on Back; the sheet's `newId()` rate key makes a retried "now" one rate. Cancel (a future rate only): "Cancel…" opens a confirmation with focus on "Keep it" and "Cancel rate" disabled for 400 ms. |
 | `StockBadge` (server or client, `stock-badge.tsx`) | A product's stock as a `Badge`: tone and words from `stockTone` / `stockLabel` (`src/lib/inventory.ts`): danger "Out of stock" or "−2 (recount needed)" (D23), waiting at or below the reorder point, done "34 in stock"; a unique product "2 available". `label` keeps the tone with other words: the part picker's "12 at Shop floor · 20 total", a part line's "37 left at Shop floor". |
+| `ProductRow`, `PlacedStock` (server, `product-row.tsx`) | A product or a unit as a row of `/inventory` and `/search`: the name in full (a size stands at its end) and, at its right, the selling price or "No price", never a cost; under it the P- or U- number, the stock, the SKU. `PlacedStock` is a `StockBadge` that says where: "9 at Shop floor", or "12 at Shop floor · 20 total" when that is not all of it (the first location in the shop's order that holds any). None, fewer than none and a unique product keep the badge's own words. A long location name wraps inside its badge. |
 | `RoleBadge` (server or client, `role-badge.tsx`) | A staff member's role as a `Badge` with its word (D90): Admin (info), Manager (progress), Mechanic (neutral). Used on Settings → Your profile and Settings → Staff. Your profile's card "Your role and access" puts it beside the title, then the role's one line (`ROLE_DESCRIPTIONS`), then one checked row per effective permission (label and description; an exception on top of the role carries an `ExtraAccessBadge` "Extra access" in the waiting tone, the same component as the staff list, D92), "Record refunds" for admins and managers (D94) and, for admins, "Admin settings"; a mechanic with nothing extra reads "Workshop access only: …". History reads the pre-D90 value "staff" as Mechanic (`roleLabel`). |
 | `AdjustStockButton` / `AdjustStockSheet` | adjust_stock, counted products: location (`SegmentedControl`, each segment with its count, the default location first), Add / Remove, quantity with steppers, Adjustment / Damaged (Damaged disabled when adding), a required reason with quick-fill chips ("Stock count correction", "Found stock", "Damaged in workshop", "Opening stock count"), a unit cost when adding (view_costs only, optional), a live "Shop floor: 34 → 31" right under the quantity; a result below zero is shown there as an alert (the quantity marked invalid and described by it) and the submit disabled (insufficient_stock), so the reason is in view next to its cause on a phone. `newId()` request id made when the sheet opens. |
 | `StockTransferButton` / `StockTransferSheet` (`stock-transfer-sheet.tsx`) | manage_inventory: From (locations holding stock, with counts), To (the other active locations), quantity (or the unit, fixed) and an optional reason; "Move stock". Not `transfer-sheet.tsx`, the bike ownership transfer. Counted products from the product page; a unit from its own page while available or reserved. |
@@ -462,8 +463,9 @@ upload itself, below).
 
 - **Screens.** `/inventory` (search by P- number, SKU, name or brand;
   All · Low stock · Archived as links keeping `?q=`; the order as a
-  `SortSelect`; rows with `StockBadge` and a publication pill when public
-  or sold; New product for manage_inventory; Groups, Movements and
+  `SortSelect`; rows as `ProductRow`, with the selling price, how many
+  there are and where, and a publication pill when public or sold; New
+  product for manage_inventory; Groups, Movements and
   Reconcile stock as links under the title), `/products/[id]` (large P- number,
   publication pill, stock by location with the total, low-stock and
   "recount needed" notes, units for unique products, prices, photos,
@@ -1188,6 +1190,13 @@ unit numbers, serials, Stripe ids or other jobs, ever (D156f).
   (`src/lib/recent-searches.ts`: every access in try/catch, at most eight,
   newest first) when a query is submitted or a result opened, and shown
   before anything is typed. They never reach the server.
+- Products and units are `ProductRow`s. What the shop can sell or use has
+  its price, and a product a badge saying how many and where in place of the
+  subtitle's count: `part_options` is asked beside the search, without
+  costs, and knows the first 20 products and units found. The rest (inactive,
+  sold, on a job) keeps the subtitle and no price, and so does every row when
+  that read fails. A unique product whose units have different prices names
+  none; their own rows do.
 
 ### Purchasing
 

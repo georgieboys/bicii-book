@@ -1952,7 +1952,7 @@ trackers and handovers needs **Manage adventures**.
 ### Pay out at month end (admins)
 
 - Before you start: you need the admin role. Managers and mechanics don't
-  see **Payouts**; they see their own service pay on **My pay** (below). Set each mechanic's pay once, under **Service pay** at
+  see **Payouts**; they see their own service pay on **My pay** (below). Set each mechanic's pay once, under **Monthly caps** at
   the bottom of the page: the mechanic, the **Monthly cap** (S$3,000 for
   Bobby) and the month it starts. A new cap applies from its month on;
   earlier months keep theirs. Payouts counts what is owed from the first
@@ -1996,7 +1996,9 @@ trackers and handovers needs **Manage adventures**.
     which), whatever day you paid.
 - Success looks like: "Payment of $3,000.00 recorded for Bobby". The
   payment appears under **Payments recorded**, and Outstanding shows
-  "Paid". A month you didn't finish paying shows on the next month as
+  "Paid" ("Nothing owed" when the month had nothing to pay). The card's
+  black button is an outline once nothing is left to pay; it still records
+  a payment. A month you didn't finish paying shows on the next month as
   "Still owed from earlier months", with a **Pay** link to the earliest
   month still owed. **Record payment** fills in only the month on screen,
   so pay an earlier month from its own page; **Total to transfer** counts

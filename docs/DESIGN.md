@@ -1301,6 +1301,26 @@ view survives reload and sharing, as on `/sales`):
   stored, D88; a purged one says "Payload removed after the retention
   period").
 
+### Payouts
+
+`/payouts` (admins; PLAN D276;
+[ADR-030](decisions/ADR-030-payouts.md)), one month at a time: Total to
+transfer, the mechanics' service pay, Cult Commons, the consignors (rows
+that open the consignor, where the payment is recorded), the services
+reserve, Payments recorded, and Monthly caps (the service pay rules; the
+first card links there while nobody has one). `RecordPayoutButton` and the
+other controls are in `src/components/domain/payouts/`.
+
+- **Record payment and Record transfer are solid while that card has
+  something outstanding for the month, else an outline.** The button never
+  goes away: paying early, or more than is owed, is allowed. Pay ad hoc
+  labour has no amount due, so it is always an outline.
+- **Outstanding** (`outstandingWords`) says "$x to pay", "Paid", "Nothing
+  owed" when nothing was owed and nothing paid, or "Over by $x". My pay
+  uses the same words.
+- A recorded payment names its kind after the payee, unless the two are
+  the same words ("Cult Commons").
+
 ### Reports
 
 Phase 9 (SPEC §19.2, §21, §22; PLAN D30, D100–D105;

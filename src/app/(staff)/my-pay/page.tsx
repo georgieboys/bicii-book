@@ -103,7 +103,9 @@ export default async function MyPayPage({ searchParams }: PageProps<"/my-pay">) 
             <dt className="text-dust-700">Paid</dt>
             <dd className="text-right">{formatMoney(f.paid, c)}</dd>
             <dt className="font-semibold">Still to be paid</dt>
-            <dd className="text-right font-semibold">{outstandingWords(f.outstanding, c)}</dd>
+            <dd className="text-right font-semibold">
+              {outstandingWords(f.outstanding, c, { owed: f.pay, paid: f.paid })}
+            </dd>
           </dl>
           {carryWords ? (
             <p className="mt-3 text-sm font-medium">

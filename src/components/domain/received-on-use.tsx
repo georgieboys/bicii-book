@@ -12,7 +12,7 @@ import type { ReceivedOnUse } from "@/lib/domain/consignment";
 import { formatMoney } from "@/lib/money";
 
 /**
- * D267: consigned stock received on a job when it was used. A manager
+ * D267: consigned stock received when it was used on a job or sold. A manager
  * checks the consignor and amount owed (on the item's page) and presses
  * Looks right; nothing waits for it.
  */
@@ -27,8 +27,8 @@ export function ReceivedOnUseList({ items }: { items: ReceivedOnUse[] }) {
         Received on use · to check ({items.length})
       </h2>
       <p className="text-sm text-info-deep">
-        Used on a job when BICII held too little, so it was received from the consignor then. Check
-        the consignor and what they&apos;re owed on the item, then press Looks right.
+        Used on a job or sold when BICII held too little, so it was received from the consignor
+        then. Check the consignor and what they&apos;re owed on the item, then press Looks right.
       </p>
       <ul className="flex flex-col gap-2">
         {items.map((item) => (

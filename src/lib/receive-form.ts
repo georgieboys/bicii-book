@@ -572,7 +572,13 @@ export function receiveReducer(state: ReceiveState, event: ReceiveEvent): Receiv
       };
     case "edit":
       if (!isEditable(state.phase)) return state;
-      return { ...state, values: event.values };
+      return {
+        ...state,
+        values: event.values,
+        // The refusal was about the date that stood there.
+        receivedAtError:
+          event.values.receivedAt === state.values.receivedAt ? state.receivedAtError : null,
+      };
     case "submit":
       if (!isEditable(state.phase) || state.key === null) return state;
       return {

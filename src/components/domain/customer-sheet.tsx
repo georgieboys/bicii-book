@@ -1,7 +1,15 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useActionState, useEffect, useId, useRef, useState, useTransition } from "react";
+import {
+  useActionState,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  useTransition,
+  type RefObject,
+} from "react";
 
 import { createCustomer, searchCustomers, updateCustomer } from "@/app/(staff)/customers/actions";
 import { Button } from "@/components/ui/button";
@@ -96,17 +104,20 @@ const intoView = (el: HTMLElement | null) => el?.scrollIntoView?.({ block: "near
  * with one tap. Words only: families share a number, so Create customer stays
  * as it is. Nor may the search get in its way (a tab's Server Actions run one
  * after another): it starts after a pause in typing, not on leaving the field,
- * which is often for that very button, and never once the form is sent. An
- * answer that comes later than that is dropped.
+ * which is often for that very button, one at a time, and never once the form
+ * is sent. An answer that comes later than that is dropped.
  */
 function OnFile({
   typed,
   sent,
+  lastSearchRef,
   onUse,
 }: {
   typed: string;
   /** The form is being saved, or was, or somebody's page is opening. */
   sent: boolean;
+  /** The latest search, of either field: the next one waits for it. */
+  lastSearchRef: RefObject<Promise<unknown>>;
   onUse: (customer: Chosen) => void;
 }) {
   const key = contactKey(typed);
@@ -120,8 +131,12 @@ function OnFile({
     if (key === null || searched || sent) return;
     let live = true;
     const timer = setTimeout(async () => {
-      const result = await callAction(() => searchCustomers({ q: key }));
-      if (!live || !result.ok) return;
+      const search = lastSearchRef.current.then(() =>
+        live ? callAction(() => searchCustomers({ q: key })) : null,
+      );
+      lastSearchRef.current = search;
+      const result = await search;
+      if (!live || !result?.ok) return;
       const same = result.data.filter((c) =>
         c.description?.split(" · ").some((detail) => contactKey(detail) === key),
       );
@@ -132,7 +147,7 @@ function OnFile({
       live = false;
       clearTimeout(timer);
     };
-  }, [key, searched, sent]);
+  }, [key, searched, sent, lastSearchRef]);
 
   return known.map(({ id, label }) => (
     <div
@@ -214,8 +229,11 @@ function CustomerSheetBody({
   const value = (key: keyof Omit<CustomerFields, "id" | "updatedAt">) =>
     values?.[key] ?? start[key] ?? "";
   const sent = pending || opening || state?.ok === true;
+  const lastSearchRef = useRef<Promise<unknown>>(Promise.resolve());
   const onFile = (detail: string) =>
-    customer ? null : <OnFile typed={detail} sent={sent} onUse={handOn} />;
+    customer ? null : (
+      <OnFile typed={detail} sent={sent} lastSearchRef={lastSearchRef} onUse={handOn} />
+    );
 
   return (
     <Sheet

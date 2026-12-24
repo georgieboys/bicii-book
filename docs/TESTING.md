@@ -662,7 +662,8 @@ review, on `feat/staff-roles` in the second worktree, database
   `customer-from-search.test.tsx`: the search that found nobody starts the
   new customer; somebody on file with the same number (with or without the
   country code) or address is named and can be taken, and that search is left
-  out when the form is sent first, its late answer dropped.
+  out when the form is sent first, its late answer dropped, and never more
+  than one is on its way.
   `intake-wizard.test.tsx`: New job starts in its search; a bike that was
   found, tapped or just added, and the only bike a customer has, lead
   straight to the work, and Back to the bike; a bike with an open job says so

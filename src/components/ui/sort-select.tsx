@@ -36,7 +36,7 @@ export function SortSelect({
         });
       }}
       className={cn(
-        "min-h-tap max-w-full cursor-pointer rounded-full border border-hairline bg-card px-3 text-base text-ink hover:border-ink",
+        "min-h-tap max-w-full cursor-pointer select-arrow rounded-full border border-hairline bg-card pr-9 pl-4 text-base text-ink hover:border-ink",
         pending && "pending-look",
       )}
     >

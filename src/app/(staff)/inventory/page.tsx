@@ -222,15 +222,15 @@ export default async function InventoryPage({ searchParams }: PageProps<"/invent
                     <span className="line-clamp-2 font-medium break-words">{p.name}</span>
                     {p.archived ? <Badge>Archived</Badge> : null}
                     {!p.active && !p.archived ? <Badge>Inactive</Badge> : null}
+                  </span>
+                  <span className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-sm text-dust-500">
+                    <ShortId value={p.shortId} />
+                    {p.sku ? <span className="font-mono">{p.sku}</span> : null}
                     {p.publicationStatus === "public" || p.publicationStatus === "sold" ? (
                       <StatusPill status={publicationTone(p.publicationStatus)}>
                         {publicationLabel(p.publicationStatus)}
                       </StatusPill>
                     ) : null}
-                  </span>
-                  <span className="flex flex-wrap items-center gap-2 text-sm text-dust-500">
-                    <ShortId value={p.shortId} />
-                    {p.sku ? <span className="font-mono">{p.sku}</span> : null}
                     <StockBadge
                       onHand={p.onHand}
                       reorderPoint={p.reorderPoint}

@@ -15,7 +15,11 @@ export type SelectProps = ComponentPropsWithRef<"select">;
 export function Select({ className, children, ...props }: SelectProps) {
   const wiring = useFieldControlProps(props);
   return (
-    <select {...props} {...wiring} className={cn(controlClasses, "min-h-12 pr-10", className)}>
+    <select
+      {...props}
+      {...wiring}
+      className={cn(controlClasses, "min-h-12 select-arrow pr-10", className)}
+    >
       {children}
     </select>
   );

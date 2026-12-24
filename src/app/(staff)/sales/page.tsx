@@ -13,7 +13,7 @@ import { RowLink, RowList } from "@/components/ui/row-list";
 import { StatusPill } from "@/components/ui/status-pill";
 import { canViewSaleCosts } from "@/lib/auth/permissions";
 import { requireStaffWith } from "@/lib/auth/session";
-import { formatDayShort, formatShopDay, formatTime } from "@/lib/dates";
+import { formatDate, formatDayMonth, formatShopDay, formatTime } from "@/lib/dates";
 import { listSales } from "@/lib/domain/sales";
 import { formatMoney } from "@/lib/money";
 import {
@@ -100,7 +100,13 @@ export default async function SalesPage({ searchParams }: PageProps<"/sales">) {
                       <ShortId value={s.saleNumber} />
                       <span className="text-sm text-dust-500">
                         <time dateTime={s.recognizedAt}>
-                          {formatDayShort(s.recognizedAt)}, {formatTime(s.recognizedAt)}
+                          {/* A search reaches every year; one day's list needs none. */}
+                          {q
+                            ? `${formatDate(s.recognizedAt)}, `
+                            : day || range === "today"
+                              ? null
+                              : `${formatDayMonth(s.recognizedAt)}, `}
+                          {formatTime(s.recognizedAt)}
                         </time>
                       </span>
                       {refunded ? (

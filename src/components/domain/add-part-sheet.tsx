@@ -112,6 +112,7 @@ export function AddPartButton({
       <Button
         variant="outline"
         size="sm"
+        className="max-sm:px-3"
         icon={<PlusIcon className="size-4" />}
         disabled={disabled}
         onClick={() => setSheet("part")}

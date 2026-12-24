@@ -92,7 +92,7 @@ export default async function MovementsPage({ searchParams }: PageProps<"/invent
           options={[
             {
               key: "all",
-              text: "All locations",
+              text: "All",
               href: href({ location: null }),
               current: !locationId,
             },

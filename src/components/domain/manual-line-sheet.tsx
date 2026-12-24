@@ -51,12 +51,14 @@ export function ManualLineButton({
       <Button
         variant="outline"
         size="sm"
+        className="max-sm:px-3"
         icon={<PlusIcon className="size-4" />}
         disabled={disabled}
         onClick={() => setOpen(true)}
       >
         <span>
-          <span className="max-sm:sr-only">Add</span> manual line
+          <span className="max-sm:sr-only">Add</span> manual{" "}
+          <span className="max-sm:sr-only">line</span>
         </span>
       </Button>
       {open ? (

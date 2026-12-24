@@ -76,7 +76,7 @@ export function GroupChips({
 }) {
   return (
     <nav aria-label={label}>
-      <ul className="flex flex-wrap gap-2 py-1">
+      <ul className="flex flex-wrap gap-x-1.5 gap-y-2 py-1">
         {options.map((o) => (
           <li key={o.key} className="flex shrink-0">
             <TapLink
@@ -84,7 +84,7 @@ export function GroupChips({
               {...(pages ? { prefetch: o.prefetch } : FILTER_LINK)}
               aria-current={o.current ? "page" : undefined}
               className={cn(
-                "tap-area inline-flex min-h-9 items-center gap-1.5 rounded-full border-2 px-3 text-sm font-semibold whitespace-nowrap transition-colors",
+                "tap-area inline-flex min-h-9 items-center gap-1.5 rounded-full border-2 px-2.5 text-sm font-semibold whitespace-nowrap transition-colors",
                 o.current
                   ? "border-ink bg-ink text-paper"
                   : "border-hairline bg-card text-ink hover:border-ink",

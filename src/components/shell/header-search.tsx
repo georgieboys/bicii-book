@@ -6,6 +6,7 @@ import { useEffect, useRef, useTransition } from "react";
 
 import { SearchIcon } from "@/components/ui/icons";
 import { Spinner } from "@/components/ui/spinner";
+import { typedShortId } from "@/lib/ids";
 import { rememberSearch } from "@/lib/recent-searches";
 import { shortIdJump } from "@/lib/search";
 
@@ -17,10 +18,10 @@ const iconClasses = "pointer-events-none absolute top-1/2 left-4 size-5 -transla
  * number, any job by J- number, and stock by P-/U- number, SKU, name, brand
  * or serial. Enter opens /search with the results (a GET form, so it works
  * before hydration too); a query that is a short ID ("p-000123", "J28")
- * opens the record straight away through /q (shortIdJump), still remembered
- * in recent searches; the icon is a spinner until the record is there. "/"
- * focuses the field from anywhere on a keyboard (iPad, desktop). On /search
- * itself the page has its own, larger field, so this one steps aside.
+ * opens the record straight away through /q (shortIdJump), remembered in
+ * full; the icon is a spinner until the record is there. "/" focuses the
+ * field from anywhere on a keyboard (iPad, desktop). On /search itself the
+ * page has its own, larger field, so this one steps aside.
  */
 export function HeaderSearch() {
   const pathname = usePathname();
@@ -56,8 +57,9 @@ export function HeaderSearch() {
       className="relative min-w-0 flex-1 md:max-w-md"
       onSubmit={(e) => {
         const q = inputRef.current?.value ?? "";
-        rememberSearch(q);
         const jump = shortIdJump(q);
+        // A recent search opens the results page, which finds no "B-7".
+        rememberSearch((jump && typedShortId(q)) ?? q);
         if (jump) {
           e.preventDefault();
           if (inputRef.current) inputRef.current.value = "";

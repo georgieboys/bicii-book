@@ -728,7 +728,8 @@ review, on `feat/staff-roles` in the second worktree, database
   stays under the items, and no cost, yield or Cult Commons shows until it is
   opened; an item with nothing recorded is named, and counted in by one tap
   of those who may adjust stock, never by Enter; above the count the same
-  button is on the line; a lost answer is asked for again under the same id.
+  button is on the line and says how many it adds; a lost answer is asked for
+  again under the same id.
   `today-lists.test.ts` (unit): Today's lists come from one
   request; a list that failed is null and logged while the others show, a
   list left out (a past day, or no permission) is null without a word, and
@@ -884,7 +885,8 @@ review, on `feat/staff-roles` in the second worktree, database
   `sale-page.test.tsx`: costs and what a consignor is owed stand in one
   closed fold under the total, for those who may see them, and nowhere else
   on the page; each line can go back into stock only for those who may,
-  once, and says who put it back; who cannot refund reads who can.
+  once, and says who put it back; a consigned line that went back says that
+  nothing is owed for it; who cannot refund reads who can.
   `sale-reads.test.ts`: the sale sheet's search asks for items at zero only
   when nothing is in stock, and names the shop's own counted ones;
   `countIn` adds what is missing by then, or nothing; the sale is read in
@@ -895,8 +897,9 @@ review, on `feat/staff-roles` in the second worktree, database
   nothing is ticked beforehand; the refund is recorded first, then what was
   ticked, with the same reason; when something did not go back the sheet
   says that the refund is recorded and tries only that again; a wrong count
-  is refused before any money; the sheet stays open while it saves; and a
-  line on its own goes back with how many, where and why. `ids.test.ts`,
+  is refused before any money; the sheet stays open while it saves; that a
+  refund alone puts nothing back is said once; and a line on its own goes
+  back with how many, where and why. `ids.test.ts`,
   `search.test.ts` and
   `reports.test.ts` cover `S-` → `/sales/[id]` and the sale search group;
   `reports.test.ts` reads Today's consignment figures as numbers (a
@@ -1697,7 +1700,8 @@ any. `money.test.ts`: `priceRange`, one price once and different ones from
 the lowest to the highest. `product-page.test.tsx` renders both pages from
 made-up data: the header's price and place in every state (a unique
 product's from the units that can be sold, none for a unit that has left the
-shop), what Sell starts with and when it is absent, the order of the cards
+shop), what Sell starts with and when it is absent (nothing recorded: there
+for consigned stock and for those who may count it in), the order of the cards
 (a unique product's units first), and costs closed or, without view_costs,
 absent. `photo-grid.test.tsx`: internal photos of a product or a unit say so
 and "Show all 3 to customers" sends those still internal in one request,

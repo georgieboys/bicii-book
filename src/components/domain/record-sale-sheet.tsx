@@ -243,8 +243,9 @@ export function SaleablePicker({
  * money"; it never blocks), a quantity capped at what the row holds, and
  * remove. Consigned stock may go past that: the rest is received from the
  * consignor when the sale is recorded (D267), and the line says so. Shop
- * stock may for adjust_stock holders: "Count it in" on the line brings the
- * count up to the quantity, and only then can the sale be recorded. The
+ * stock may for adjust_stock holders: "Count it in" ("Count in 3 more") on
+ * the line brings the count up to the quantity, and only then can the sale
+ * be recorded. The
  * search for the next item stays under them. Optional customer; "Sold
  * earlier?" sets when it was sold (NULL, so now, while closed). The footer
  * shows the running total. View_costs holders can open a preview of cost,
@@ -594,6 +595,10 @@ function RecordSaleSheet({
               const over = tooMany(row, qty);
               const counting = line.counting !== undefined && !line.counting.error;
               const here = Math.max(row.onHand, 0);
+              // How many, so that a mistyped quantity is noticed here.
+              const missing = (qty ?? 0) - here;
+              const countLabel =
+                missing > 1 ? `Count in ${missing}${row.onHand > 0 ? " more" : ""}` : "Count it in";
               const receiveNote =
                 receivesOnSale(row) && qty !== null && qty > here
                   ? `${qty - here} not recorded at ${row.locationName}: it is received from the consignor when you record the sale, and a manager checks it later.`
@@ -689,14 +694,14 @@ function RecordSaleSheet({
                       <Button
                         variant="outline"
                         size="sm"
-                        aria-label={`Count it in ${row.title}`}
+                        aria-label={`${countLabel} ${row.title}`}
                         // Behind a sale being recorded it would count in what was just sold.
                         disabled={pending}
                         pending={counting}
                         pendingLabel="Counting in…"
                         onClick={() => void countIn(row, qty)}
                       >
-                        Count it in
+                        {countLabel}
                       </Button>
                     </div>
                   ) : null}
@@ -802,7 +807,12 @@ function RecordSaleSheet({
           </Field>
         ) : (
           <div>
-            <Button variant="ghost" size="sm" className="-ml-4" onClick={() => setEarlier(true)}>
+            <Button
+              variant="ghost"
+              size="sm"
+              className="-ml-4 underline underline-offset-4"
+              onClick={() => setEarlier(true)}
+            >
               Sold earlier?
             </Button>
           </div>

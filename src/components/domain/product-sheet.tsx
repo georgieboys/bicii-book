@@ -66,8 +66,7 @@ export type ProductFields = {
  * A unit's fields, shared by New product (Unique) and Add unit: location
  * (the default one first), serial, the condition (public once published),
  * the unit's own price and cost (view_costs only; neither with a new
- * product, whose own are on the same sheet) and, optionally, the shop bike
- * it is.
+ * product, whose own are on the same sheet) and the shop bike it is, if any.
  */
 export function UnitFields({
   locations,
@@ -76,7 +75,6 @@ export function UnitFields({
   errors,
   values,
   ownPrice = true,
-  withBike = true,
 }: {
   locations: SheetLocationOption[];
   defaultLocationId: string | null;
@@ -84,7 +82,6 @@ export function UnitFields({
   errors: Errors;
   values: Values;
   ownPrice?: boolean;
-  withBike?: boolean;
 }) {
   const active = locations.filter((l) => l.active);
   const [locationId, setLocationId] = useState(
@@ -159,23 +156,21 @@ export function UnitFields({
           <NumberInput kind="money" name="unitCost" defaultValue={values?.unitCost ?? ""} />
         </Field>
       ) : null}
-      {withBike ? (
-        <Field
-          label="This is a complete bike"
-          hint="Optional: the shop bike this item is, so its B- number and photos follow it. Customer bikes must be transferred to the shop first."
-          error={errors?.bikeId?.[0]}
-        >
-          <SearchPicker
-            name="bikeId"
-            search={searchBikes}
-            value={bike}
-            onSelect={setBike}
-            clearable
-            placeholder="Search shop bikes"
-            emptyMessage="No shop bike matches. Only bikes without an owner that are not in stock yet are listed."
-          />
-        </Field>
-      ) : null}
+      <Field
+        label="This is a complete bike"
+        hint="Optional: the shop bike this item is, so its B- number and photos follow it. Customer bikes must be transferred to the shop first."
+        error={errors?.bikeId?.[0]}
+      >
+        <SearchPicker
+          name="bikeId"
+          search={searchBikes}
+          value={bike}
+          onSelect={setBike}
+          clearable
+          placeholder="Search shop bikes"
+          emptyMessage="No shop bike matches. Only bikes without an owner that are not in stock yet are listed."
+        />
+      </Field>
     </>
   );
 }

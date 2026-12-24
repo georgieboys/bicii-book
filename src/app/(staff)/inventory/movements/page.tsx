@@ -131,7 +131,7 @@ export default async function MovementsPage({ searchParams }: PageProps<"/invent
             description={
               productId || locationId || type !== "all"
                 ? "Nothing matches these filters. Remove one to see more."
-                : "Opening stock, parts used on jobs, adjustments and transfers appear here."
+                : "Deliveries, sales, parts used on jobs, adjustments and transfers appear here."
             }
           />
         ) : (

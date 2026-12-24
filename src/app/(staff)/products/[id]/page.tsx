@@ -138,12 +138,14 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
     hasPermission(staff, "manage_consignments"),
   );
   const intake = receive ? toIntakeContext({ locations, categories, ccRate }, staff) : null;
+  // What the count misses can be sold too: consigned stock is received with
+  // the sale (D267), the shop's own is counted in on it by who may adjust it.
   const sellable =
     counted &&
     !archived &&
     product.active &&
     product.ownershipType !== "customer_owned" &&
-    product.stock.some((s) => s.onHand > 0);
+    (consigned || canAdjust || product.stock.some((s) => s.onHand > 0));
   const available = product.units.filter((u) => u.status === "available" && !u.archived);
   // The one unit there is to sell. Of several, each is sold from its own page.
   const only =

@@ -252,7 +252,7 @@ export default async function PayoutsPage({ searchParams }: PageProps<"/payouts"
               <RowLink
                 key={o.id}
                 href={`/consignment/consignors/${o.id}`}
-                className="min-h-14 py-2"
+                compact
               >
                 <div className="flex min-w-0 flex-1 flex-col gap-1">
                   <p className="truncate font-medium">{o.name}</p>

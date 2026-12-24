@@ -26,10 +26,9 @@ const isStock = (hit: SearchHit) => hit.kind === "product" || hit.kind === "inve
  * email; bikes by B- number, serial number (ignoring case, spaces and
  * dashes), brand, model, colour or owner; jobs by J- number and, until they
  * are collected or cancelled, by their customer or bike (either puts Jobs
- * first); products by P- number, SKU, name or brand with their stock ("N in
- * stock", from the RPC's subtitle) and units by U- number, serial or product
- * name with their status. Otherwise exact short IDs, SKUs and serial numbers
- * come first. Later kinds join as their phases land.
+ * first); products by P- number, SKU, name or brand and units by U- number,
+ * serial or product name, each with its price and place (StockRow). Otherwise
+ * exact short IDs, SKUs and serial numbers come first.
  */
 export default async function SearchPage({ searchParams }: PageProps<"/search">) {
   const [params, supabase] = await Promise.all([searchParams, createClient()]);

@@ -142,7 +142,10 @@ export default async function SalePage({ params }: PageProps<"/sales/[id]">) {
             ) : null}
             {line.consignment && owedOn(line) ? (
               <span className="block text-dust-700">
-                Consigned by {line.consignment.consignorName} · owed {owedOn(line)}, paid separately
+                Consigned by {line.consignment.consignorName} ·{" "}
+                {line.restocked
+                  ? "restocked, nothing owed"
+                  : `owed ${owedOn(line)}, paid separately`}
               </span>
             ) : null}
           </li>

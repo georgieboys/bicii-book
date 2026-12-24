@@ -283,16 +283,18 @@ function RefundSheet({
         >
           <NumberInput kind="money" value={amount} onValueChange={setAmount} />
         </Field>
-        <p role="note" className="rounded-xl bg-info-soft p-3 text-sm text-info-deep">
-          {stockNote}
-        </p>
+        {returns.length === 0 || stockNote !== REFUND_NOT_RESTOCK ? (
+          <p role="note" className="rounded-xl bg-info-soft p-3 text-sm text-info-deep">
+            {stockNote}
+          </p>
+        ) : null}
         {returns.length > 0 ? (
           <fieldset disabled={saving} className="flex flex-col">
             <legend className="mb-1 font-display text-xs font-bold tracking-wide uppercase">
               What came back?
             </legend>
             <p className="text-sm text-dust-500">
-              What you tick goes back in stock too, with the same reason.
+              Only what you tick goes back in stock, with the same reason.
             </p>
             {returns.map((line) => {
               const typed = counts[line.saleLineId];

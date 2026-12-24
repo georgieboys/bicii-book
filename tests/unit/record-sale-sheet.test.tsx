@@ -296,9 +296,12 @@ describe("RecordSaleSheet, stock that is there but not counted", () => {
     expect(screen.queryByText("Only 10 at Shop floor.")).toBeNull();
     expect(screen.queryByRole("button", { name: /^Count it in/ })).toBeNull();
     expect(recordButton()).toBeEnabled();
+    // Several: the button says how many, so that a slip of the finger is seen.
+    fireEvent.change(qty, { target: { value: "111" } });
+    expect(screen.getByRole("button", { name: "Count in 100 more Inner tube 700c" })).toBeEnabled();
     // No line holds more than 999, counted in or not.
     fireEvent.change(qty, { target: { value: "1000" } });
-    expect(screen.queryByRole("button", { name: /^Count it in/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Count i/ })).toBeNull();
   });
 
   it("without that right the quantity stops at the count, as before", async () => {
@@ -330,7 +333,7 @@ describe("RecordSaleSheet, stock that is there but not counted", () => {
     await press("Count it in Lock-on grips");
     fireEvent.change(within(line()).getByLabelText(/^Quantity/), { target: { value: "2" } });
     countInAction.mockResolvedValue(counted(2));
-    await press("Count it in Lock-on grips");
+    await press("Count in 2 Lock-on grips");
     const ids = asked().map((input) => input.requestId);
     expect(ids[1]).toBe(ids[0]);
     expect(ids[2]).toBe(ids[0]);

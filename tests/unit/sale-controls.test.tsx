@@ -175,6 +175,9 @@ describe("the refund sheet", () => {
     open([LUBE, TUBE, FRAME]);
     const list = within(screen.getByRole("group", { name: "What came back?" }));
     for (const box of list.getAllByRole("checkbox")) expect(box).not.toBeChecked();
+    // Said once: beside the ticks, not in a note above them too.
+    expect(list.getByText(/^Only what you tick goes back in stock/)).toBeVisible();
+    expect(screen.queryByRole("note")).toBeNull();
     await confirm("Record refund of $61.00…", "Faulty", "Refund $61.00");
     expect(recordRefundAction).toHaveBeenCalledExactlyOnceWith({ ...refunded, reason: "Faulty" });
     expect(putBackAction).not.toHaveBeenCalled();

@@ -38,14 +38,15 @@ export function RowList({
 }
 
 /**
- * One row of a RowList: the whole row is the link (≥ 64px tall). `after`
- * renders below the link inside the same row, for a secondary link that
- * cannot sit inside the first one (links never nest).
+ * One row of a RowList: the whole row is the link (≥ 64px tall, `compact`
+ * ≥ 56px). `after` renders below the link inside the same row, for a
+ * secondary link that cannot sit inside the first one (links never nest).
  */
 export function RowLink({
   href,
   prefetch,
   label,
+  compact = false,
   className,
   after,
   children,
@@ -55,6 +56,8 @@ export function RowLink({
   prefetch?: false;
   /** The link's accessible name when its text alone would run together. */
   label?: string;
+  /** Closer together: a card's short list, a panel on Today. */
+  compact?: boolean;
   className?: string;
   after?: ReactNode;
   children: ReactNode;
@@ -66,7 +69,8 @@ export function RowLink({
         prefetch={prefetch}
         aria-label={label}
         className={cn(
-          "flex min-h-16 items-center gap-4 px-4 py-3 focus-inset transition-colors hover:bg-dust-100",
+          "flex items-center gap-4 px-4 focus-inset transition-colors hover:bg-dust-100",
+          compact ? "min-h-14 py-2" : "min-h-16 py-3",
           // Inner radius of the panel's 16px corner minus its 1px border.
           "group-first/row:rounded-t-[15px] group-last/row:rounded-b-[15px]",
           className,

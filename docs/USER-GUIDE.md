@@ -1087,7 +1087,8 @@ while an approved or ordered item is neither fitted nor cancelled:
   the count, with the reason "Counted in for a sale", and put on the
   sale. If several such items are listed, choose yours and press **Count
   it in** on it. For more than are recorded, set the **Quantity** and
-  press **Count it in** under it; **Record sale** stays off until then.
+  press the button under it, which says how many it adds (**Count it in**,
+  **Count in 3 more**); **Record sale** stays off until then.
   Without Adjust stock, ask someone who has it. An item from a delivery
   that is not received yet would be counted twice: receive the delivery
   instead.
@@ -1197,9 +1198,11 @@ while an approved or ordered item is neither fitted nor cancelled:
   at Shop floor") and shows the lowest and the highest price where they
   differ. A unit's page says its price and "At Shop floor".
 - **Sell** starts a sale with the item in it, on a product counted by
-  quantity and on a unique product with one unit to sell. With several units,
-  open the one the customer wants under **Units** (those you can sell come
-  first) and press **Sell** there.
+  quantity and on a unique product with one unit to sell. With none recorded
+  it is there for consigned stock and, with **Adjust stock**, for the shop's
+  own: you count in on the sale what you have in your hand. With several
+  units, open the one the customer wants under **Units** (those you can sell
+  come first) and press **Sell** there.
 - With View costs, **Cost and yield** on the Prices card opens what the shop
   paid, the yield and the Cult Commons share. It starts closed, because the
   customer may see the screen; this device remembers how you left it. On a

@@ -203,6 +203,19 @@ describe("the page of a product", () => {
     expect(sellPreset()).toBeNull();
   });
 
+  it("sells what the count misses to who may count it in, and consigned stock to anybody (D267)", async () => {
+    const none = { stock: at(0), onHand: 0 };
+    const preset = { q: "P-000006", productId: ID };
+    await productPage(none);
+    expect(sellPreset()).toBeNull();
+    await productPage(none, ["adjust_stock"]);
+    expect(sellPreset()).toEqual(preset);
+    await productPage({ ...none, ownershipType: "consignment" });
+    expect(sellPreset()).toEqual(preset);
+    await productPage({ ...none, active: false }, ["adjust_stock"]);
+    expect(sellPreset()).toBeNull();
+  });
+
   it("draws its cards in their order, a unique product's units first and those to sell on top", async () => {
     await productPage(unique(unit(1, "sold", "700.00"), unit(2, "available", "900.00")));
     const cards = screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);

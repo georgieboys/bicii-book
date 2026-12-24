@@ -174,6 +174,15 @@ describe("costs on a sale the customer may still be looking at", () => {
     expect(document.body).not.toHaveTextContent(/yield|cult commons|cost/i);
   });
 
+  it("a consigned item that came back is owed nothing (D46)", async () => {
+    const back = { ...FRAME, restocked: { at: "2026-12-24T14:31:00Z", byName: "Kavya" } };
+    await open({ ...SALE, lines: [back as SaleLine] }, "manager");
+    expect(fold("Cost and yield")).toHaveTextContent(
+      "Consigned by Kelvin Ng · restocked, nothing owed",
+    );
+    expect(document.body).not.toHaveTextContent("paid separately");
+  });
+
   it("a mechanic without either has no fold", async () => {
     const seen = withoutCosts({ ...FRAME, payout: null });
     await open({ ...SALE, lines: [withoutCosts(LUBE), seen] }, "mechanic");
@@ -205,6 +214,7 @@ describe("what came back", () => {
     expect(screen.getByText(REFUND_NOT_RESTOCK_CONSIGNED)).toBeVisible();
     fireEvent.click(screen.getByRole("button", { name: "Record refund" }));
     expect(screen.queryByRole("group", { name: "What came back?" })).toBeNull();
+    expect(screen.getByRole("note")).toHaveTextContent(REFUND_NOT_RESTOCK_CONSIGNED);
   });
 
   it("the refund sheet asks about the same lines", async () => {

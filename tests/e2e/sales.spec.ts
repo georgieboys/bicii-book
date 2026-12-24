@@ -84,7 +84,7 @@ test("a quantity sale lowers the stock by one; a partial refund leaves the stock
   await page.getByRole("button", { name: "Record refund" }).click();
   const refund = page.getByRole("dialog", { name: "Record refund" });
   await expect(refund.getByLabel("Amount")).toHaveValue("16.00");
-  await expect(refund).toContainText("A refund does not put anything back in stock.");
+  await expect(refund).toContainText("Only what you tick goes back in stock");
   await expect(refund.getByRole("checkbox", { name: /^Dry chain lube 120ml/ })).not.toBeChecked();
   await refund.getByLabel("Amount").fill("5");
   await refund.getByRole("button", { name: "Record refund of $5.00…" }).click();

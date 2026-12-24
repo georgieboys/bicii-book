@@ -102,7 +102,7 @@ export function TodayArrivals({ summary }: { summary: Arrivals }) {
                   key={a.id}
                   href={`/appointments/${a.id}`}
                   label={`${formatClock(a.startsAt)}, ${a.customerLabel}, ${a.typeName}${a.late ? ", late" : ""}`}
-                  className="min-h-14 py-2"
+                  compact
                 >
                   <span className="w-14 shrink-0 font-display text-lg font-bold tabular-nums">
                     {formatClock(a.startsAt)}

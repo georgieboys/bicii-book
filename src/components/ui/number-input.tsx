@@ -125,7 +125,8 @@ export function NumberInput({
       {kind === "money" ? (
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute inset-y-0 left-4 flex items-center text-dust-500"
+          // The box's own height: beside a field with an error this one is stretched.
+          className="pointer-events-none absolute top-0 left-4 flex h-12 items-center text-dust-500"
         >
           {currencySymbol}
         </span>
@@ -157,17 +158,19 @@ export function NumberInput({
         }}
         className={cn(
           controlClasses,
-          "min-h-12 text-right tabular-nums",
+          "min-h-12 tabular-nums",
           kind === "money" && "pl-9",
           suffix && "pr-14",
-          showStepper && "text-center",
+          // Between its buttons a number stands in the middle, with room for three digits.
+          showStepper ? "text-center" : "text-right",
+          showStepper && !suffix && "pr-2 pl-2",
           className,
         )}
       />
       {suffix ? (
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute inset-y-0 right-4 flex items-center text-sm text-dust-500"
+          className="pointer-events-none absolute top-0 right-4 flex h-12 items-center text-sm text-dust-500"
         >
           {suffix}
         </span>

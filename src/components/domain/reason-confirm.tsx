@@ -166,7 +166,13 @@ export function ReasonConfirm({
           {failureTitle}. {refusal}
         </p>
       ) : null}
-      <Field label={question} hint={hint} error={error} required>
+      <Field
+        label={question}
+        // The usual grey is too faint on this box.
+        hint={hint ? <span className="text-danger-deep">{hint}</span> : undefined}
+        error={error}
+        required
+      >
         {quickReasons.length > 0 ? (
           <div role="group" aria-label="Quick reasons" className="flex flex-wrap gap-2 py-1">
             {quickReasons.map((r, i) => (

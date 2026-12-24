@@ -278,11 +278,13 @@ test("journey 3, receiving: a double-tapped delivery is received once, sets the 
   await expect(section(page, "Stock").getByText("18 in stock")).toBeVisible();
   const purchasing = section(page, "Suppliers & orders");
   await expect(purchasing).toContainText("On order: 2");
-  await expect(
-    purchasing
-      .getByRole("list", { name: "Suppliers" })
-      .getByRole("link", { name: new RegExp(supplierName) }),
-  ).toContainText("Last cost $12.50");
+  const supplied = purchasing
+    .getByRole("list", { name: "Suppliers" })
+    .getByRole("link", { name: new RegExp(supplierName) });
+  await expect(supplied).toBeVisible();
+  await expect(supplied).not.toContainText("$12.50");
+  await page.getByText("Cost and yield", { exact: true }).click();
+  await expect(supplied).toContainText("Last cost $12.50");
   await page.goto(`/inventory/movements?product=${productId(product.url)}`);
   const movements = page.getByRole("list", { name: "Stock movements" });
   await expect(movements.getByRole("listitem", { name: "Received +18" })).toHaveCount(1);

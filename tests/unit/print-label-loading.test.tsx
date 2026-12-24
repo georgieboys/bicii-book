@@ -51,6 +51,8 @@ async function show(withPreset: PrintLabelPreset | null = null) {
 
 const button = () => screen.getByRole("button", { name: "Print label" });
 const started = (n: number) => waitFor(() => expect(downloads).toHaveLength(n));
+/** The toast of a failed download. (Its live region is always there, empty.) */
+const saidSo = async () => expect(await screen.findByText(/press Print label again/)).toBeVisible();
 
 /** A browser takes the focus from a button that gets disabled; jsdom leaves it there. */
 function dropFocus() {
@@ -99,7 +101,7 @@ describe("PrintLabelButton, while its sheet downloads", { timeout: 30_000 }, () 
     fireEvent.click(button());
     await started(1);
     await act(async () => downloads[0].fail());
-    expect(await screen.findByRole("alert")).toHaveTextContent("Couldn't load the print sheet");
+    await saidSo();
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(button()).toBeEnabled();
 
@@ -109,6 +111,30 @@ describe("PrintLabelButton, while its sheet downloads", { timeout: 30_000 }, () 
     await started(2);
     await act(async () => downloads[1].ok());
     expect(await screen.findByRole("dialog")).toBeVisible();
+  });
+
+  it("after a failure the keyboard is still on the button, for the press that tries again", async () => {
+    await show();
+    act(() => button().focus());
+    fireEvent.click(button());
+    dropFocus();
+    await started(1);
+    await act(async () => downloads[0].fail());
+    await saidSo();
+    expect(button()).toHaveFocus();
+  });
+
+  it("leaves the focus alone when it went elsewhere meanwhile", async () => {
+    await show();
+    const elsewhere = document.body.appendChild(document.createElement("input"));
+    act(() => button().focus());
+    fireEvent.click(button());
+    elsewhere.focus();
+    await started(1);
+    await act(async () => downloads[0].fail());
+    await saidSo();
+    expect(elsewhere).toHaveFocus();
+    elsewhere.remove();
   });
 
   it("starts the download while the finger is down, and the tap uses that one", async () => {
@@ -131,7 +157,7 @@ describe("PrintLabelButton, while its sheet downloads", { timeout: 30_000 }, () 
     expect(button()).toBeDisabled();
     await started(1);
     await act(async () => downloads[0].fail());
-    expect(await screen.findByRole("alert")).toHaveTextContent("press Print label again");
+    await saidSo();
     expect(button()).toBeEnabled();
 
     fireEvent.click(button());

@@ -140,15 +140,16 @@ export function PrintLabelButton({
     };
   }, [loading, toast]);
 
-  // The sheet gives focus back to what had it when it opened. The busy
-  // button is disabled and so loses focus: give it back first.
+  // The busy button is disabled and so loses focus. It has it again when the
+  // download ends: before the sheet opens, which gives focus back to what
+  // had it then, and after a failure, for the press that tries again.
   const buttonRef = useRef<HTMLButtonElement>(null);
   const hadFocus = useRef(false);
   useLayoutEffect(() => {
-    if (open && hadFocus.current && document.activeElement === document.body) {
+    if (!loading && hadFocus.current && document.activeElement === document.body) {
       buttonRef.current?.focus({ preventScroll: true });
     }
-  }, [open]);
+  }, [loading]);
 
   const openSheet = (e: MouseEvent<HTMLButtonElement>) => {
     hadFocus.current = document.activeElement === e.currentTarget;

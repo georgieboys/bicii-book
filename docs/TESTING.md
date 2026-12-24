@@ -616,6 +616,8 @@ review, on `feat/staff-roles` in the second worktree, database
   unchanged.
 - Phase 4 Step 4: `hrefForRecord` (`ids.test.ts`: B/J/P/U to their pages,
   C, PO and S null until Phases 6 and 7, every kind covered);
+  `typedShortId` (a typed number without its dash and zeros; a bare one only
+  where a kind is given), while `parseShortId` stays strict;
   `interpretScan` (`scan.test.ts`: bare IDs in any case, the public QR URL
   of each accepted base, the Admin's own /q URL, other hosts and paths,
   `http` against an `https` base, javascript:, data:, file: and Wi-Fi
@@ -625,8 +627,9 @@ review, on `feat/staff-roles` in the second worktree, database
   Sold, a unique product without an available unit has no Publish;
   `publicationChecklist`, `missingRequirements`,
   `publicAvailabilityLabel`); the header jump (`search.test.ts`:
-  `shortIdJump` opens an exact short ID in any case through /q, anything
-  else goes to the results); the camera states (`camera.test.ts`:
+  `shortIdJump` opens a short ID through /q in any case and without its
+  zeros, a job's without the dash too; S5, C60, a bare number and anything
+  else go to the results); the camera states (`camera.test.ts`:
   getUserMedia errors to denied / insecure / unsupported / failed, Phase
   0's messages kept; since D275, inside a frame a denied camera says the
   camera doesn't work inside Shopify, and `isFramed` tells a framed window
@@ -1549,7 +1552,8 @@ for): that reader downloads while "Allow camera" waits, once, and never for
 a blocked camera or a browser with its own; a label read opens `/q/…`; the
 page has 166 ms to itself after each look, however long the look took; a
 failed download, or no picture for 5 seconds, says the camera would not
-start, and Try again works.
+start, and Try again works; typed, "b28" opens B-000028 and "28" alone asks
+for a code.
 `capture-button.test.tsx`: the photo upload client downloads when Take photo
 or Choose photos is pressed, or with a photo picked before that, once, never
 with the page; a download that failed starts again with the photo.
@@ -1645,7 +1649,7 @@ Each invariant from SPEC §23 has at least one test, named after it:
 | Lines (D14, D15) | `work-order-lines.test.ts`: sale-price overrides by anyone, cost overrides only with view_costs (42501); a manual line with no cost (mechanic2's always, an admin's left empty) is `cost_pending` with cost 0 while one with cost 0 entered is not, `work_order_totals_staff.cost_pending_count` counts the live ones and drops a voided one once it is re-added with its cost, the flag is immutable for the owner and the CHECK keeps it to costless manual lines; mechanic2's bad quantity or price on `add_service_line` / `add_manual_line` / `create_work_order` services gets 23514 with the constraint and no DETAIL (the service's cost never appears); inactive/archived service `service_unavailable`; quantity 0/10000/negative price 23514, NaN quantity refused, overflowing totals 22003; lines locked once completed (`work_order_locked` for a new add and for void) and unlocked after reopen; replays of add_* after completion return the original id with no new event; void needs a reason, keeps the row, replays without a second event and leaves the totals; owner edits, un-voids and deletes → `line_immutable`; Phase 4: voiding an inventory line writes its linked reversal and restores stock (`line_type_unsupported` is gone); same line id on another job or type → `line_conflict`; line and service RPCs return ids only. |
 | Workshop concurrency (SPEC §25, D18, D22) | `workshop-concurrency.test.ts` (committed, real connections): same-id check-ins → one job, one `checked_in`; a check-in waiting on a bike being transferred fails with `bike_owner_mismatch`; a transfer is still pending (and waiting on a lock in `pg_stat_activity`) while a check-in holds the bike, and succeeds once it commits; two leads at once → one active lead mirrored on the job; a line racing completion is either before `completed_at` or refused with `work_order_locked` (both orders and a free race); same line id twice → one line, one event; two collections → one `collected`; two voids → one `line_voided`. |
 | Customer job projection (SPEC §4.2, §23; D8, D17, D19) | `workshop-customer-access.test.ts`, on the seeded jobs: a signed-in customer reads 0 rows from `work_orders`, `work_order_assignments`, `work_order_events`, `work_order_line_items`, `services`, `categories`, `cult_commons_rates`, `work_order_totals` and the three `_staff` views; `my_work_orders` returns exactly their non-cancelled jobs newest first (Tan: J-000001, not the cancelled J-000008) with exactly the documented keys and the coarse status (Priya's diagnosing J-000009 reads `received`, its voided line out of the total); `private.customer_job_status` maps all 11 statuses; `my_work_order_lines` has exactly description, quantity, unit price, total, currency and id, live lines only; `my_work_order_timeline` is check-in plus customer-status changes only (received → diagnosing, notes, approvals, assignments, lines and in_progress ↔ paused add nothing; completing and reopening do) plus customer photos still on the job (internal, re-hidden and deleted ones absent); `my_work_order_attachments` never internal; cancelled jobs and another customer's job return nothing; D17: after a transfer the previous owner keeps the job and the new owner does not see it (also on the seeded Bianchi sale), a job on a bike archived afterwards is still listed; staff without a customers row and archived customers get nothing; anon is refused (42501). |
-| Jobs in staff search (SPEC §7.2, §20) | `staff-search.test.ts`: "J-000004", "j000004", "J000004" rank 1.0 with Chloe's Giant as title, "customer · requested work" as subtitle and the job number as short_id; "000004" contains-match at 0.6; at least three characters; cancelled and collected jobs found; the kinds filter keeps jobs in or out; `archived = true` returns no jobs; an unknown kind is 22023 (`supplier` since Phase 4 made `product` known). By customer and bike (`20261224001700`): Priya's name, phone (whole or in part) and email find her four jobs, newest check-in first, from 0.92 down, above every match by words and below an exact phone number or email; 60 more customers of the same name do not push them off a page of 30; a bike's name, serial number (whole or in part) and B- number find its jobs; Completed and Ready for collection are found, collected and cancelled only by number; a job found by number and by name is one row; part of a B- number brings no jobs; a name in Chinese does; when more than 100 match, the newest are listed. |
+| Jobs in staff search (SPEC §7.2, §20) | `staff-search.test.ts`: "J-000004", "j000004", "J000004" and, without the zeros, "J-4", "j4" rank 1.0 with Chloe's Giant as title, "customer · requested work" as subtitle and the job number as short_id; "000004" contains-match at 0.6; at least three characters; cancelled and collected jobs found; the kinds filter keeps jobs in or out; `archived = true` returns no jobs; an unknown kind is 22023 (`supplier` since Phase 4 made `product` known). By customer and bike (`20261224001700`): Priya's name, phone (whole or in part) and email find her four jobs, newest check-in first, from 0.92 down, above every match by words and below an exact phone number or email; 60 more customers of the same name do not push them off a page of 30; a bike's name, serial number (whole or in part) and B- number find its jobs; Completed and Ready for collection are found, collected and cancelled only by number; a job found by number and by name is one row; part of a B- number brings no jobs; a name in Chinese does; when more than 100 match, the newest are listed. |
 | The seed's timelines read true (TESTING "Seed data") | `workshop-seed.test.ts`: J-000001…J-000009 with their customer, bike, status, lead (= the active lead assignment) and stamps at their exact offsets from check-in; J-000001/J-000002 totals exactly as documented through `work_order_totals_staff`; J-000009's voided line out of its total; exactly one D20-overdue job at seed time (J-000006, through `isOverdue` with `now` pinned to J-000007's check-in, so an existing seeded database that has aged still passes); for every job: events in id order strictly increasing in time, exactly the expected events by type, nothing but J-000007 stamped within 30 minutes of the seed, every trigger-written actor equal to the row's `created_by` / `assigned_by` / `voided_by` and every status change by the job's lead, costed lines added by a view_costs holder, no line event after completion; J-000007 checked in after the Bianchi's `transferred` event. |
 | Stock-consuming line consumes once (Phase 4) | `inventory-ledger.test.ts` "a stock-consuming work-order line cannot consume inventory twice": a replay of `add_inventory_line` → one line, one `job_consumption`, stock decremented once, `replayed = true`, also after completion; the same line id with other arguments or on another job → `line_conflict`; concurrent (committed) for a quantity part and a unique unit → one line and one movement, the second call `replayed = true`. |
 | Void creates reversal, never deletes (Phase 4) | `inventory-ledger.test.ts`: original intact, one `reversal` with `reversal_of_id`, stock restored, `stock_reversed` and `line_voided` once each, second void a no-op, two concurrent voids one reversal; "voiding is never blocked by publication rules" (photo removed and price cleared after the sale, then reopen and void → unit available, product public). `work-order-lines.test.ts` proves the same through Phase 3's void path. |
@@ -2079,8 +2083,8 @@ no longer offered. Split: one of a tagged product's 5 is split off with a
 reason; the new unit page shows its U- number and Available, and the
 source reads 4. Bike link: B-000011's page reads "In stock as U-000001 ·
 Available", archiving it toasts the `bike_in_stock` message, and the link
-opens the unit. Scanning: typing P-000001 opens the product, `b-000001`
-the bike, "hello" gives "Enter a code like P-000123", P-999999 shows "No
+opens the unit. Scanning: typing P-000001 opens the product, `b1` the
+bike, "hello" gives "Enter a code like P-000123", P-999999 shows "No
 record with P-999999" whose "Scan again" returns to /scan, and
 `/q/U-000001` (also lower case) redirects to the unit. The camera is
 stubbed in an init script with the permission granted:
@@ -2108,16 +2112,17 @@ J-000009 and not Marcus's J-000004, with group counts and no money on the
 board; Unassigned lists J-000007; the Overdue age filter lists J-000006
 with its Overdue badge (D20) and not J-000002 (ready for collection, so
 never overdue however old the seed is, as with `E2E_RESET=0`); the status filter "Waiting on parts" lists
-J-000005 and not J-000006 and its chip removes it; "j000004" in the job
-number box finds J-000004. With the server's answer held back, a tap on My
+J-000005 and not J-000006 and its chip removes it; "j4" in the job number
+box finds J-000004, a name there is refused in place and 999999 is "No job
+J-999999". With the server's answer held back, a tap on My
 jobs marks and dims the link at once over the old board, and the mark is
 gone when the answer is in. On J-000002 she sees Total $300.00 and no
 "Cost", "Yield" or "Cult Commons" anywhere; on /settings/services prices
 but no cost, no New service, no Edit and no Cult Commons card. mechanic1
 sees Cult Commons $52.80 and BICII yield after Cult Commons $123.20 on
 J-000002 and the 30% rate (without Schedule). The admin's header search
-for "j-000004" opens J-000004 directly (Phase 4's short-ID jump), /search
-for it lists Jobs first and opens J-000004, which Chloe's Giant's
+for "j4" opens J-000004 directly (Phase 4's short-ID jump), /search
+for "j-4" lists Jobs first and opens J-000004, which Chloe's Giant's
 Service history also lists. On a tagged service and job: the service
 created in settings is offered in the job's Add service; the lead is
 reassigned from Marcus Tan to Nur Aisyah in the Assign sheet (which says
@@ -2335,7 +2340,7 @@ helpers in `tests/e2e/purchasing-helpers.ts`: `createSupplier`,
 POSTs (`next-action` header) on purpose). Suppliers and orders: a buyer
 adds a supplier (tel: and https links), orders from it with the supplier
 preset, changes a line, submits and finds the PO from the header search
-however typed; mechanic2 follows PO-000002 (18 of 20, Overdue, DN-5531)
+without its dash; mechanic2 follows PO-000002 (18 of 20, Overdue, DN-5531)
 without any cost or control; a cancel needs a reason and keeps it in the
 history; a received PO is closed. Journey 3's receiving step: a counted
 product (reorder point 20, cost 12.00) and a tagged supplier; an order of

@@ -82,17 +82,23 @@ test("the board: My jobs, Unassigned, the Overdue age and a single status", asyn
   await page.getByRole("link", { name: "Remove filter: Waiting on parts" }).click();
   await expect(job(page, "J-000006")).toBeVisible();
 
-  // A job number, typed loosely; half of one is refused in place.
+  // A job number without its zeros; a name is refused in place.
   sheet = await openFilters(page);
-  await sheet.getByLabel("Job number").fill("j0004");
+  await sheet.getByLabel("Job number").fill("chloe");
   await sheet.getByRole("button", { name: "Show jobs" }).click();
-  await expect(sheet.getByText("Type all six digits, like J-000123.")).toBeVisible();
-  await sheet.getByLabel("Job number").fill("j000004");
+  await expect(sheet.getByText("Type a job number, like J-28.")).toBeVisible();
+  await sheet.getByLabel("Job number").fill("j4");
   await sheet.getByRole("button", { name: "Show jobs" }).click();
   await expect(page).toHaveURL(/q=J-000004/);
   await expect(page.getByRole("list", { name: "Active filters" })).toContainText("Job: J-000004");
   await expect(job(page, "J-000004")).toBeVisible();
   await expect(job(page, "J-000006")).toHaveCount(0);
+
+  // A number that no job has.
+  sheet = await openFilters(page);
+  await sheet.getByLabel("Job number").fill("999999");
+  await sheet.getByRole("button", { name: "Show jobs" }).click();
+  await expect(page.getByText("No job J-999999")).toBeVisible();
 });
 
 test("a tap on a filter shows at once, before the server answers", async ({ page }) => {
@@ -156,15 +162,15 @@ test("a mechanic with cost access sees the job's Cult Commons", async ({ page })
 test("search finds a job by number and by its bike; a bike lists its jobs", async ({ page }) => {
   await signIn(page, "admin");
   await page.goto("/");
-  // An exact J- number in the header opens the job straight away (via /q).
+  // A J- number in the header opens the job straight away (via /q).
   const header = page.getByRole("searchbox", { name: "Search customers, bikes, jobs and stock" });
-  await header.fill("j-000004");
+  await header.fill("j4");
   await header.press("Enter");
   await expect(page).toHaveURL(new RegExp(`/jobs/${WORK_ORDER.chloeGiantInProgress}$`));
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("J-000004");
 
   // The results page puts Jobs first for the same number.
-  await page.goto("/search?q=j-000004");
+  await page.goto("/search?q=j-4");
   const jobs = page.getByRole("list", { name: "Jobs", exact: true });
   await expect(page.getByRole("main").getByRole("heading", { level: 2 }).first()).toHaveText(
     /^Jobs/,

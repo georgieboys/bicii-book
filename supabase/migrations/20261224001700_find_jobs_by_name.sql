@@ -6,8 +6,9 @@ set local statement_timeout = '120s';
 -- "is my bike ready?" from a customer without the number led to their page
 -- first, and the job was looked for there.
 --
--- Matching by number does not change, in any status:
---   1.0   exact job number ("J-000004", "j000004", "J 000004")
+-- Matching by number stays as it was, in any status:
+--   1.0   exact job number ("J-000004", "j000004", "J 000004"); new: without
+--         its zeros too ("J-4", "j4"), as people type it
 --   0.6   the job number contains q (at least 3 letters or digits)
 -- New, for jobs that are not collected or cancelled (Completed and Ready for
 -- collection are the ones customers call about):
@@ -33,8 +34,8 @@ as $$
   numbered as (
     select w.id, 1.0 as rank
     from public.work_orders w, input i
-    where i.key is not null
-      and w.job_number = pg_catalog.substr(i.key, 1, 1) || '-' || pg_catalog.substr(i.key, 2)
+    where w.job_number
+      = 'J-' || pg_catalog.lpad(pg_catalog.substring(i.key, '^J0*([0-9]{1,6})$'), 6, '0')
     union all
     select w.id, 0.6
     from public.work_orders w, input i

@@ -2,7 +2,7 @@
  * Global staff search results (SPEC §20; RPC staff_search, DATA-MODEL §16).
  * Pure: the grouping and links are shared by the /search page and tests.
  */
-import { hrefForRecord, parseShortId } from "@/lib/ids";
+import { hrefForRecord, typedShortId } from "@/lib/ids";
 
 /**
  * Kinds staff_search knows: customers and bikes (Phase 1), jobs (Phase 3),
@@ -73,13 +73,15 @@ export function hrefForHit(hit: Pick<SearchHit, "kind" | "id">): string {
 }
 
 /**
- * The header search's shortcut: a query that is exactly a short ID (any
- * case, PLAN D9) opens the record through the /q resolver instead of the
- * results page. Null for anything else.
+ * The header search's shortcut: a query that is a short ID, however it is
+ * typed ("p-000123", "J28", "b 7"), opens the record through the /q resolver
+ * instead of the results page. Null for anything else: only a job's number
+ * may leave out the dash or space (S5, P5 and C60 are bikes), and a bare
+ * number stays a search (28 is a tyre size).
  */
 export function shortIdJump(q: string): string | null {
-  const parsed = parseShortId(q);
-  return parsed ? `/q/${parsed.shortId}` : null;
+  const shortId = /^\s*(j|[a-z]+[\s-])/i.test(q) ? typedShortId(q) : null;
+  return shortId ? `/q/${shortId}` : null;
 }
 
 export type SearchGroup = { kind: SearchKind; label: string; hits: SearchHit[] };

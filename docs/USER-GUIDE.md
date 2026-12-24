@@ -134,14 +134,17 @@ managers.
 - Before you start: nothing.
 - Steps: type in the search at the top of the screen and press Return: part
   of a name, a phone number or its last digits, an email address, a brand or
-  model, or a serial number.
+  model, or a serial number. A number from a label or a job opens that record
+  at once; its zeros can be left out: `J-28` (or `J28`), `B-7`, `P-123`. In
+  **Jobs** → **Filters** → **Job number**, `28` alone will do.
 - Success looks like: the matches by kind. **Jobs** comes first when the
   customer or the bike has one that is still in the shop, Completed and
   Ready for collection included. A collected or cancelled job is found by its
   J- number, or on the customer's or the bike's page.
 - If it fails: "Nothing matches “…”" means check the spelling, or type fewer
   words. "Showing the 30 best matches; there are more." means add more of the
-  name or the phone number.
+  name or the phone number. "No record with J-000022" (in Jobs, "No job
+  J-000022") means nothing has that number.
 
 ### Move a job through its statuses
 
@@ -1276,12 +1279,14 @@ while an approved or ordered item is neither fitted nor cancelled:
 
 - Before you start: the camera works only over HTTPS or on `localhost`.
 - Steps: **Scan**. Allow camera access and hold the label inside the
-  square, or type the code into **Or type the code on the label** (any
-  case) and press **Open**.
+  square, or type the code into **Or type the code on the label** and press
+  **Open**. Any case will do, and the dash and zeros can be left out: `b7` is
+  B-000007.
 - Success looks like: the bike, job, product or unit opens.
-- If it fails: "Enter a code like P-000123" (not a code). "No record with
-  P-999999" with **Scan again**. A QR code from elsewhere shows "Not a BICII
-  label" and is never opened; scanning continues. "The camera only works
+- If it fails: "Enter a code like P-000123" (not a code, or a number without
+  its letter). "No record with P-999999" with **Scan again**. A QR code from
+  elsewhere shows "Not a BICII label" and is never opened; scanning
+  continues. "The camera only works
   over a secure connection. Open the app over HTTPS (or on localhost)."
   (type the code instead; [RUNBOOK](RUNBOOK.md#the-camera-scanner-on-phones-and-ipads)).
   "Camera access is blocked. On iPhone: Settings → Safari → Camera → Allow,

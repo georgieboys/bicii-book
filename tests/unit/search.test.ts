@@ -163,9 +163,17 @@ describe("shortIdJump", () => {
     expect(shortIdJump("j-000004")).toBe("/q/J-000004");
   });
 
-  it("leaves everything else to the results page", () => {
-    for (const q of ["", "brompton", "P-0001", "J000004", "TT-123", "P-000001 tube"]) {
-      expect(shortIdJump(q), q).toBeNull();
+  it("reads a short number: a job's in any way, another kind's with a dash or space", () => {
+    for (const q of ["J-28", "J28", "j 28", " j28 "]) {
+      expect(shortIdJump(q), q).toBe("/q/J-000028");
     }
+    expect(shortIdJump("B-7")).toBe("/q/B-000007");
+    expect(shortIdJump("po 12")).toBe("/q/PO-000012");
+  });
+
+  it("leaves everything else to the results page", () => {
+    const bikesAndSizes = ["S5", "P5", "C60", "B7", "28", "000028"];
+    const others = ["", "brompton", "TT-123", "S-Works", "P-000001 tube", "J-0", "J-1234567"];
+    for (const q of [...bikesAndSizes, ...others]) expect(shortIdJump(q), q).toBeNull();
   });
 });

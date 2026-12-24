@@ -243,8 +243,8 @@ describe("bikes by brand, model and owner", () => {
 });
 
 describe("jobs by job number (Phase 3)", () => {
-  it("an exact job number finds the job first, with or without the dash, in any case", async () => {
-    for (const q of [JOB_NUMBER.chloeGiantInProgress, "j000004", "J000004", " j-000004 "]) {
+  it("a job number finds the job first, with or without its dash and zeros, in any case", async () => {
+    for (const q of ["J-000004", "j000004", "J000004", " j-000004 ", "J-4", "j4", "j 04"]) {
       const hits = await find(q);
       expect(hits[0]).toMatchObject({
         kind: "work_order",

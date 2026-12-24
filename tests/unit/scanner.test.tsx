@@ -187,6 +187,25 @@ describe("Scanner without the browser's own QR reader", () => {
   });
 });
 
+describe("typing the code instead", () => {
+  const type = (code: string) => {
+    const field = screen.getByLabelText("Or type the code on the label");
+    fireEvent.change(field, { target: { value: code } });
+    fireEvent.click(screen.getByRole("button", { name: "Open" }));
+  };
+
+  it("opens a code without its dash and zeros; a bare number still needs its letter", async () => {
+    permission = "denied";
+    await open();
+    type("28");
+    expect(screen.getByText("Enter a code like P-000123")).toBeVisible();
+    expect(push).not.toHaveBeenCalled();
+
+    type("b28");
+    expect(push).toHaveBeenCalledExactlyOnceWith("/q/B-000028");
+  });
+});
+
 describe("Scanner with the browser's own QR reader", () => {
   it("uses that one and downloads nothing", async () => {
     const detect = vi.fn(async () => [{ rawValue: LABEL }]);

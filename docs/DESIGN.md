@@ -299,7 +299,7 @@ The pattern every Server Action form follows (`staffAction` +
 | `TabBar` (client) | Phones (< md): fixed bottom bar, Today · Jobs · **Scan** · Inventory · More. Scan is a raised 64px yellow disc. Pads for `env(safe-area-inset-bottom)`; pages pad their bottom to clear it. |
 | `SideRail` (client) | md and up: sticky labelled rail with the mark, the four primary sections (Scan in yellow) and every More destination this staff member can open (`moreItemsFor`: admin-only ones, Shopify, for admins only; the staff layout renders it through the server `StaffSideRail` under `Suspense`, whose fallback is the rail without them). |
 | `AppHeader` | Sticky; mark (phones only), `HeaderSearch`, and `ProfileChip` (initials → `/settings/profile`) streamed in `<Suspense>`. Clears `env(safe-area-inset-top)`. |
-| `HeaderSearch` (client) | The global search field ("Search customers, bikes, jobs and stock"): a `next/form` GET form to `/search?q=` (works before hydration), remembered in recent searches on submit; a query that is exactly a short ID in any case ("p-000123") opens the record straight away through `/q/{id}` instead (`shortIdJump`, `src/lib/search.ts`; still remembered), its icon a spinner until the record is there; `/` focuses it from anywhere on a keyboard. On `/search` it steps aside for the page's own field. |
+| `HeaderSearch` (client) | The global search field ("Search customers, bikes, jobs and stock"): a `next/form` GET form to `/search?q=` (works before hydration), remembered in recent searches on submit; a query that is a short ID, in any case and with or without its zeros ("p-000123", "B-7", "j 28"), opens the record straight away through `/q/{id}` instead (`shortIdJump`, `src/lib/search.ts`; still remembered). Only a job's number may leave out the dash or space too ("J28"): S5, P5 and C60 are names of bikes, and 28 alone is a tyre size, so those stay searches. Its icon is a spinner until the record is there; `/` focuses it from anywhere on a keyboard. On `/search` it steps aside for the page's own field. |
 | `nav.ts` | Single source for tabs, More items, active-state matching and which entries are not fetched ahead ([Loading](#loading)). |
 | `ComingSoon` | `PageHeader` + `EmptyState` naming the phase that builds a section. |
 | `StatusScreen` | 401/403/404/500 pages. Every page of the app loads their scripts, shown or not, so they use a plain `<img>` and plain `<a>` links styled with `buttonClasses`, never `next/image` or `next/link` (`tests/unit/status-screens.test.tsx` follows their imports). |
@@ -339,7 +339,7 @@ upload itself, below).
 | `Timeline` (server, `job-timeline.tsx`) | A job's events newest first: `describeEvent` titles (`src/lib/workshop-timeline.ts`), notes and reasons quoted, the actor ("Recorded outside the app" when none) and the time. Payloads carry no costs. The page shows the newest 200 (`?events=all`: 1,000); when older ones exist it says so ("Earlier ones, including the check-in, are not shown") with "Show earlier events". |
 | `PhotoViewer` | Sheet: the photo enlarged (tap for full size), who can see it (`SegmentedControl` Internal / Customer / Public, applied immediately with `useOptimistic` and a toast; each level explained; Public disabled on a customer record, PLAN D13, and on a job, D19; Customer and Public disabled on a consignment item, D52, with "Agreement photos show the consignor's terms, so they stay internal." shown once), caption, and delete with a reason (two steps; Cancel returns focus to "Delete photo…"). A change that went through but could not remove the old copy from Storage is reported as done, with "Finish" (toast and inline), not as a failure; the next showing of the record finishes it anyway. |
 | `ActiveFilterChips`, `JobRow` (server, `workshop-board.tsx`) | The board's pieces as links, so every view is a URL and works before hydration: the active filters as removable chips (`Remove filter: …`) and "Clear"; and the job row (whole row tappable, ≥ 64px): J- number, `StatusPill` (text + tone), bike, customer, lead or "Unassigned" (waiting tone), age ("3 d") and, for D20, a solid danger "Overdue" badge with its word. No money on the board. |
-| `BoardFiltersButton` / `BoardFilterSheet` | "Filters (n)": a Sheet with statuses as checkboxes under their board group (several at once, e.g. only "Waiting on parts", which the Waiting group otherwise merges with the customer and paused), mechanic chips ("Anyone" first; jobs they are on as lead or additional), customer and bike `SearchPicker`s (the intake search action), checked in (Any, Today, Last 7 days, Last 30 days; Singapore time), age (Any, Over 3 days, Overdue) and one job by its number however typed ("Type all six digits, like J-000123." for half of one; the search at the top opens a job directly). "Show jobs" writes them to the URL (`boardQuery`); Reset clears the sheet. |
+| `BoardFiltersButton` / `BoardFilterSheet` | "Filters (n)": a Sheet with statuses as checkboxes under their board group (several at once, e.g. only "Waiting on parts", which the Waiting group otherwise merges with the customer and paused), mechanic chips ("Anyone" first; jobs they are on as lead or additional), customer and bike `SearchPicker`s (the intake search action), checked in (Any, Today, Last 7 days, Last 30 days; Singapore time), age (Any, Over 3 days, Overdue) and one job by its number however typed ("J-28", "j28" or just "28"; "Type a job number, like J-28." for anything else; the search at the top opens a job directly). "Show jobs" writes them to the URL (`boardQuery`); Reset clears the sheet. |
 | `AssignmentsCard` | The job's "People": the lead and "Also on the job", each with Remove (toast "… removed from the job"), and "Assign": a Sheet with active staff as radio chips (their current role noted) and Lead / Additional; choosing Lead says "Replaces <lead> as lead; they leave the job." (D22), moving the lead to Additional says the job will have no lead. Read-only on collected and cancelled jobs. |
 | `ApprovalSwitch` | "Customer approved extra work": a `Switch` applied at once (`useOptimistic`, toast; it snaps back if refused) that keeps the stored note, with an optional approval note saved by its own button (shown only when changed); the note follows the stored one when the page brings a newer one. Hidden on collected and cancelled jobs, where the flag shows as a badge. |
 | `NoteButtons` / `NoteSheet` | "Add note" and "Add diagnosis" (any status): a Sheet with one textarea (1–5,000 characters) that keeps what was typed when refused; the note is append-only, in the timeline, and the sheet's `newId()` note key makes a retry add one note. |
@@ -648,10 +648,11 @@ consignor liability" (view_financial_reports and view_costs, D30) to
   `track.getCapabilities().torch`; under it, always, "Or type the code on
   the label" (`autoCapitalize="characters"`, autocomplete off,
   `enterKeyHint="go"`) with Open, which goes to `/q/{code}` when it parses
-  (a short ID in any case, or a pasted BICII label URL) and otherwise says
-  "Enter a code like P-000123". It works with no camera at all. The page
-  pads its bottom like every page, so the raised Scan tab and toasts never
-  cover the field.
+  (a short ID in any case, with or without its dash and zeros, or a pasted
+  BICII label URL) and otherwise says "Enter a code like P-000123", also for
+  a number alone, which could be of any kind. It works with no camera at
+  all. The page pads its bottom like every page, so the raised Scan tab and
+  toasts never cover the field.
 - **Decoder choice**: `BarcodeDetector` when it exists and
   `getSupportedFormats()` includes `qr_code`, run at most ~6 times a second
   on `requestVideoFrameCallback` (else a throttled `requestAnimationFrame`);
@@ -675,7 +676,8 @@ consignor liability" (view_financial_reports and view_costs, D30) to
   is `{base}/q/{shortId}` for an accepted public base (`scanBases()` in
   `src/lib/qr.ts`: today `NEXT_PUBLIC_PUBLIC_SITE_URL`; Phase 8 adds the
   database QR base there and nowhere else), a `/q/{shortId}` URL on the
-  Admin's own origin, or a bare short ID. A hit vibrates (30 ms), stops the
+  Admin's own origin, or a bare short ID in full: only what a person types
+  may be shorter (`typedShortId`). A hit vibrates (30 ms), stops the
   camera and pushes `/q/{shortId}`. Anything else shows "Not a BICII
   label" with the text cut to 60 characters, keeps scanning and ignores the
   same text for 2 s. A foreign code is **never** opened, followed, fetched
@@ -721,7 +723,8 @@ consignor liability" (view_financial_reports and view_costs, D30) to
   but the group. The board reads at most the newest 300 open jobs; past
   that it shows the usual truncation notice and says "Counts cover the
   newest 300 open jobs." Empty states differ per view ("No jobs assigned
-  to you — pick one from Unassigned", with a link there).
+  to you — pick one from Unassigned", with a link there), and a number that
+  no job has is named ("No job J-000022").
 - **Services settings** (`/settings/services`, every staff member): the
   services by category with price and Inactive / Not public badges, the
   cost only with view_costs, Active / Archived (`ArchivedFilter`), and the
@@ -1164,15 +1167,15 @@ unit numbers, serials, Stripe ids or other jobs, ever (D156f).
 - `/search` groups hits by kind (Customers, Bikes, Jobs, Products,
   Units). A name, a phone number or a bike also finds the jobs that are not
   collected or cancelled, newest check-in first, and Jobs then comes first,
-  as for an exact J- number ("j-000004", "J000004"): the job is what
+  as for an exact J- number ("j-000004", "J-4", "j4"): the job is what
   somebody is asking about. Otherwise the group with the best hit comes
   first: an exact P- number or SKU puts Products first. At most 30 hits show
   ("there are more"), those jobs never cut off by the customers and bikes of
   a common name. The search fields are labelled "Search customers, bikes,
   jobs and stock". Product hits show the RPC's subtitle ("SKU · brand · 34
   in stock"), unit hits their status first ("Available · Shop floor ·
-  S/N …"). An exact short ID typed in the header skips the results and
-  opens the record (`/q`). Archived search returns no jobs.
+  S/N …"). A short ID typed in the header, zeros or not, skips the results
+  and opens the record (`/q`). Archived search returns no jobs.
   Recent searches are kept per device in `localStorage`
   (`src/lib/recent-searches.ts`: every access in try/catch, at most eight,
   newest first) when a query is submitted or a result opened, and shown

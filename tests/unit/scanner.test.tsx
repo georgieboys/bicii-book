@@ -138,6 +138,38 @@ describe("Scanner without the browser's own QR reader", () => {
     expect(downloads).toBe(3);
   });
 
+  it("rests after each look, however long that one kept the page waiting", async () => {
+    let clock = 0;
+    let frame: (() => void) | undefined;
+    const looks: number[] = [];
+    vi.spyOn(performance, "now").mockImplementation(() => clock);
+    vi.spyOn(window, "requestAnimationFrame").mockImplementation((tick) => {
+      frame = () => tick(clock);
+      return 1;
+    });
+    // An old phone, half a second for each look, and no code in sight.
+    const nothing = new Uint8ClampedArray(seen.data.length).fill(255);
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({
+      drawImage: vi.fn(),
+      getImageData: () => {
+        looks.push(clock);
+        clock += 500;
+        return { data: nothing };
+      },
+    } as unknown as null);
+
+    await open();
+    await waitFor(() => expect(frame).toBeDefined());
+    while (looks.length < 4) {
+      await act(async () => {
+        clock += 16;
+        frame!();
+      });
+    }
+    // 166 ms, at the next frame.
+    expect(looks.slice(1).map((at, i) => at - (looks[i] + 500))).toEqual([176, 176, 176]);
+  });
+
   it("says so when the camera shows no picture for 5 seconds; a tap can start it", async () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     plays = false;

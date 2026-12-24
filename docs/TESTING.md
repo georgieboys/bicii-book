@@ -1447,7 +1447,8 @@ as `@zxing/browser`'s `BrowserQRCodeReader`, a text or nothing, for about
 of focus, grainy, faded, in shade, several of these at once, and for other
 shops' codes. `scanner.test.tsx` (the camera, video and canvas stood in
 for): that reader downloads while "Allow camera" waits, once, and never for
-a blocked camera or a browser with its own; a label read opens `/q/…`; a
+a blocked camera or a browser with its own; a label read opens `/q/…`; the
+page has 166 ms to itself after each look, however long the look took; a
 failed download, or no picture for 5 seconds, says the camera would not
 start, and Try again works.
 `capture-button.test.tsx`: the photo upload client downloads when Take photo

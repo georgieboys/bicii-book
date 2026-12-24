@@ -10,6 +10,7 @@ import {
 import { PhotoGrid } from "@/components/domain/photo-grid";
 import { RecordSaleButton } from "@/components/domain/record-sale-sheet";
 import { ShortId, ShortIdLink } from "@/components/domain/short-id";
+import { TabTitle } from "@/components/shell/tab-title";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { RecordHeader } from "@/components/ui/record-header";
@@ -100,6 +101,7 @@ export default async function ConsignmentItemPage({
 
   return (
     <>
+      <TabTitle>{`${item.shortId} ${item.product.name}`}</TabTitle>
       <RecordHeader
         badges={
           <>

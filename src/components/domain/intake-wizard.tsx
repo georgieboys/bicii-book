@@ -46,7 +46,7 @@ import { formatMoney, lineTotal, sumMoney } from "@/lib/money";
 import { matchServices } from "@/lib/services";
 import { newId } from "@/lib/uuid";
 import { archivedOwnerMessage } from "@/lib/workshop";
-import { callAction } from "@/lib/call-action";
+import { callAction, searchWith } from "@/lib/call-action";
 
 import { BikeSheet } from "./bike-sheet";
 import { CustomerSheet } from "./customer-sheet";
@@ -442,9 +442,8 @@ function Wizard({ me, staff, services, viewCosts, ccRate, preset, currency }: In
             <Field label="Find the customer or bike" hint="Name, phone, email, B- number or serial">
               <SearchPicker<PickerOption & { option: IntakeOption }>
                 search={async (q) => {
-                  const r = await callAction(() => searchIntakeOptions({ q }));
-                  if (!r.ok) throw new Error(r.error);
-                  return r.data.map((o) => ({
+                  const found = await searchWith(() => searchIntakeOptions({ q }));
+                  return found.map((o) => ({
                     id: o.id,
                     label: o.label,
                     description: o.description,

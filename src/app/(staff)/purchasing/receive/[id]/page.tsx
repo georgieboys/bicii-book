@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 
 import { PurchaseOrderStatusPill } from "@/components/domain/purchasing/purchase-order-status-pill";
 import { ReceiveForm } from "@/components/domain/purchasing/receive-form";
+import { TabTitle } from "@/components/shell/tab-title";
 import { PageHeader } from "@/components/ui/page-header";
 import { requireStaff, requireStaffWith } from "@/lib/auth/session";
 import { getReceiveForm } from "@/lib/domain/purchasing";
@@ -33,6 +34,7 @@ export default async function ReceivePage({ params }: PageProps<"/purchasing/rec
 
   return (
     <>
+      <TabTitle>{`Receive ${form.poNumber}`}</TabTitle>
       <PageHeader
         back={{ href: `/purchasing/orders/${form.id}`, text: `Back to ${form.poNumber}` }}
         title={`Receive ${form.poNumber}`}

@@ -198,6 +198,7 @@ export function BalanceLinkSentSheet({
     <Sheet
       open
       onOpenChange={(next) => (next ? null : onClose())}
+      guarded
       title="Payment link ready to send"
       description="This link is shown only now. If it is lost, send a new one."
       footer={

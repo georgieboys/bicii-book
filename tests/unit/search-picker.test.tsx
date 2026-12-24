@@ -491,6 +491,51 @@ describe("SearchPicker", () => {
     expect(screen.getAllByText("Search is unavailable")).toHaveLength(2); // shown, and heard
   });
 
+  describe("after a search that failed", () => {
+    /** Fails the first time, then finds what was searched. */
+    async function failOnce(props: Parameters<typeof setup>[0] = {}) {
+      const search = vi.fn(async (q: string) => parts.filter((p) => p.label.includes(q)));
+      search.mockRejectedValueOnce(new Error("No connection"));
+      const { input, onSelect } = setup({ search, ...props });
+      await type(input, "Chain l");
+      expect(screen.getAllByText("No connection")).toHaveLength(2);
+      return { search, input, onSelect };
+    }
+
+    it.each([
+      ["Try again", () => fireEvent.click(screen.getByRole("button", { name: "Try again" }))],
+      ["Enter", () => key(screen.getByRole("combobox"), "Enter")],
+      ["the connection coming back", () => fireEvent(window, new Event("online"))],
+    ])("%s runs it again, with what was typed", async (_, again) => {
+      const { search } = await failOnce();
+      again();
+      await pass(0);
+      expect(search.mock.calls).toEqual([["Chain l"], ["Chain l"]]);
+      expect(screen.getByRole("option")).toHaveTextContent("Chain lube");
+      expect(screen.queryByText("No connection")).toBeNull();
+      expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+    });
+
+    it("Enter does not send the form, in a list that opens without typing either", async () => {
+      const search = vi.fn(async () => parts);
+      search.mockRejectedValueOnce(new Error("No connection"));
+      const { input } = setup({ search, minChars: 0 });
+      fireEvent.focus(input);
+      await pass(250);
+      expect(key(input, "Enter")).toBe(false); // default prevented
+      await pass(0);
+      expect(screen.getAllByRole("option")).toHaveLength(parts.length);
+    });
+
+    it("leaves a closed list alone when the connection comes back", async () => {
+      const { search, input } = await failOnce();
+      key(input, "Escape");
+      fireEvent(window, new Event("online"));
+      await pass(250);
+      expect(search).toHaveBeenCalledTimes(1);
+    });
+  });
+
   describe("in a sheet, whose body scrolls the results", () => {
     const onClose = vi.fn();
     const onSelect = vi.fn();

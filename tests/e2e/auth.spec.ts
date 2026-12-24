@@ -40,7 +40,7 @@ test("an unknown email gets exactly the screen a staff email gets, and no accoun
     "If {email} belongs to BICII staff, we've emailed a 6-digit code. It expires in 10 minutes.",
   );
 
-  await page.goto("/login");
+  await page.getByRole("button", { name: "Use a different email" }).click();
   const cursor = await mailCursor(unknown);
   await page.getByLabel("Email").fill(unknown);
   await page.getByRole("button", { name: "Email me a code" }).click();
@@ -96,6 +96,8 @@ test("asking twice in a row looks the same for an address with a login and for a
 
   /** Asks, goes back with "Use a different email", asks again; both screens. */
   async function askTwice(email: string, beforeSecond: () => Promise<void>) {
+    // The page would open on the last address's code step (code-step.ts).
+    await page.context().clearCookies({ name: "bicii-code-step" });
     await page.goto("/login");
     await page.getByLabel("Email").fill(email);
     await page.getByRole("button", { name: "Email me a code" }).click();
@@ -165,6 +167,24 @@ test("a wrong code is refused with one message and keeps the email; the real cod
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page).not.toHaveURL(/\/login/);
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Marcus");
+});
+
+test("the code step is still there when the page was dropped, and gone after signing in", async ({
+  page,
+}) => {
+  const email = STAFF_EMAIL.manager;
+  await page.goto("/login?next=/settings/profile");
+  const code = await requestCodeOnForm(page, email);
+  // As when a phone ends the app while its owner reads the mail.
+  await page.goto("/login?next=/settings/profile");
+  await expect(page.getByRole("heading", { name: "Check your email" })).toBeVisible();
+  expect(await explanation(page, email)).toContain("If {email} belongs");
+  await page.getByLabel("Code").fill(code);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page).toHaveURL(/\/settings\/profile$/);
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await expect(page).toHaveURL(/\/login$/);
+  await expect(page.getByLabel("Email")).toHaveValue("");
 });
 
 test("an expired code is refused", async ({ page }) => {

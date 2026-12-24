@@ -18,7 +18,10 @@ import { SignOutButton } from "@/components/shell/sign-out-button";
 import { COSTS_OPEN_KEY } from "@/lib/costs-open";
 import { clearSignedInDeviceData } from "@/lib/device-data";
 import { INTAKE_DRAFT_KEY } from "@/lib/intake-draft";
+import { keepNoteDraft, readNoteDraft } from "@/lib/note-draft";
 import { RECENT_SEARCHES_KEY } from "@/lib/recent-searches";
+
+const JOB = "e1000000-0000-4000-8000-000000000001";
 
 function seedDevice() {
   window.localStorage.setItem(INTAKE_DRAFT_KEY, JSON.stringify({ v: 2 }));
@@ -26,6 +29,7 @@ function seedDevice() {
   window.localStorage.setItem(RECENT_SEARCHES_KEY, JSON.stringify(["tan"]));
   window.localStorage.setItem(COSTS_OPEN_KEY, "1");
   window.localStorage.setItem("unrelated", "kept");
+  keepNoteDraft(JOB, "note", "Rear hub has play");
 }
 
 function signedInKeys(): string[] {
@@ -42,12 +46,14 @@ beforeEach(() => {
 
 afterEach(() => {
   window.localStorage.clear();
+  window.sessionStorage.clear();
 });
 
 describe("clearing the signed-in person's device data", () => {
-  it("removes the intake draft and recent searches, and nothing else", () => {
+  it("removes the intake draft, recent searches and kept notes, and nothing else", () => {
     clearSignedInDeviceData();
     expect(signedInKeys()).toEqual([]);
+    expect(readNoteDraft(JOB, "note")).toBe("");
     expect(window.localStorage.getItem("unrelated")).toBe("kept");
   });
 

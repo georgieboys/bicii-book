@@ -2,7 +2,7 @@
 
 import { searchConsignorsAction } from "@/app/(staff)/consignment/actions";
 import { SearchPicker, type PickerOption } from "@/components/ui/search-picker";
-import { callAction } from "@/lib/call-action";
+import { searchWith } from "@/lib/call-action";
 
 /**
  * Find an active consignor by name, phone or email (staff_search kind
@@ -22,11 +22,8 @@ export function ConsignorPicker({
   onNew?: (query: string) => void;
   required?: boolean;
 }) {
-  const search = async (q: string): Promise<PickerOption[]> => {
-    const result = await callAction(() => searchConsignorsAction({ q }));
-    if (!result.ok) throw new Error(result.error);
-    return result.data;
-  };
+  const search = (q: string): Promise<PickerOption[]> =>
+    searchWith(() => searchConsignorsAction({ q }));
   return (
     <SearchPicker
       search={search}

@@ -82,8 +82,8 @@ that a unit test compares it with. No printer SDK
 2. The form posts to the Server Action `addPartToJob` in
    `src/app/(staff)/jobs/actions.ts`, built with `staffAction`
    ([src/lib/actions.ts](../src/lib/actions.ts)): it creates the
-   RLS-scoped server client, calls `authorizeStaff` (signed-out → `/login`,
-   inactive or missing permission → forbidden), takes the correlation id,
+   RLS-scoped server client, calls `authorizeStaff` (signed out → a refusal
+   that says so, inactive or missing permission → forbidden), takes the correlation id,
    validates the form with zod (`addPartSchema`), and runs the handler.
 3. The handler calls `addPartToJob` in
    [src/lib/domain/inventory.ts](../src/lib/domain/inventory.ts), which calls
@@ -516,7 +516,7 @@ part when called by hand and are no longer scheduled.
 | Customer payments screens (Phase 14 steps 2 and 3; D151, D152, D154, D156, D157, D159, D161) | Customer: `src/app/(customer)/quote/[token]/` (`deposit-card.tsx`, `pay-deposit-button.tsx`, `confirming-payment.tsx`, the deposit actions in `actions.ts`) and `answeredNext` in [src/lib/quote-page.ts](../src/lib/quote-page.ts); the payment page `src/app/(customer)/pay/[token]/` (`page.tsx`, `actions.ts` with `startBalanceCheckoutAction` and `checkBalanceAction`, `pay-balance-button.tsx`, `balance-return.tsx`) over [src/lib/balance-page.ts](../src/lib/balance-page.ts) (token shape, the zod schema, the words), its limits in [src/lib/balance-limits.ts](../src/lib/balance-limits.ts) and [src/lib/admin/balance-throttle.ts](../src/lib/admin/balance-throttle.ts), both pages' counting in [src/lib/admin/link-throttle.ts](../src/lib/admin/link-throttle.ts), and the shared privacy line `src/app/(customer)/stripe-privacy-line.tsx`. Staff: [src/lib/domain/payments.ts](../src/lib/domain/payments.ts) (`toJobPayments` over `job_page`, with counter payments, voids and the live link; the deposit setting; recent deliveries; the `sendBalanceLink`, `recordCounterPayment`, `voidCounterPayment` wrappers), [payments-card.tsx](../src/components/domain/payments-card.tsx) (with `CounterRow`), [balance-link-sheets.tsx](../src/components/domain/balance-link-sheets.tsx), [counter-payment-sheet.tsx](../src/components/domain/counter-payment-sheet.tsx), `src/app/(staff)/jobs/payment-actions.ts` (*Check with Stripe*, `sendBalanceLinkAction`, `recordCounterPaymentAction`, `voidCounterPaymentAction`), the payment link email [src/lib/integrations/email/balance.ts](../src/lib/integrations/email/balance.ts), the order sheet's override in [indent-card.tsx](../src/components/domain/indent-card.tsx), the paid line and Collected confirmation (`paidSummary`, `collectedNotes`, [job-status-actions.tsx](../src/components/domain/job-status-actions.tsx)), `canRecordCounterPayment` in [src/lib/auth/permissions.ts](../src/lib/auth/permissions.ts), and `src/app/(staff)/settings/payments/` (admins); pure words, states and rules in [src/lib/payments.ts](../src/lib/payments.ts); runbook links from [src/lib/docs-links.ts](../src/lib/docs-links.ts) | the RLS-scoped client over `quote_deposits`, `payments`, `payment_refunds`, `payment_issues`, `work_order_payment_totals`, `counter_payments`, `counter_payment_voids`, `balance_links`; anon `balance_by_token`; the staff RPCs `send_balance_link`, `record_counter_payment`, `void_counter_payment`; the Stripe layer for Pay, *Check with Stripe* and `expireOpenCheckouts` | a failed read hides the card (logged) and the job page still renders; the D152 gate holds in SQL whatever the screen shows; without the service-role key the payment page is not rate-limited (it fails open, logged) |
 | Error mapping | [src/lib/db-errors.ts](../src/lib/db-errors.ts) (server only in practice: a text the browser also shows has its own module, as [report-range.ts](../src/lib/report-range.ts)) | P0001 codes, constraint names | users see the generic error |
 | Logging and server errors | [src/instrumentation.ts](../src/instrumentation.ts), [src/lib/logger.ts](../src/lib/logger.ts) | pino to stdout | no trace of failures (no retention or alerting, [R-002](RISKS.md#r-002--no-backups-monitoring-alerting-or-exercised-recovery)) |
-| PWA shell | [public/sw.js](../public/sw.js), [src/app/manifest.ts](../src/app/manifest.ts) | browser | no install or offline page |
+| PWA shell | [public/sw.js](../public/sw.js) (static assets; asks again for a page while there is no connection), [src/lib/connection.ts](../src/lib/connection.ts), [src/app/manifest.ts](../src/app/manifest.ts) | browser | no install; a tap without a connection ends on the browser's own error page |
 | Schema, rules, RLS, RPCs | [supabase/migrations/](../supabase/migrations/) | Postgres | the authority for every invariant ([DATA-MODEL](DATA-MODEL.md#authority-applied-state-and-implementation-status)) |
 | Synthetic demo data | [supabase/seed.sql](../supabase/seed.sql) | migrations | tests and demos lose their fixtures |
 | Docker-free Supabase | [scripts/devstack/](../scripts/devstack/), [supabase/devstack/roles.sql](../supabase/devstack/roles.sql), [supabase/templates/](../supabase/templates/) | pinned Auth, PostgREST, Storage binaries; a generic mail catcher (`mailcatcher.mjs`) | no local or CI backend ([R-003](RISKS.md#r-003--the-devstack-differs-from-hosted-supabase)) |
@@ -741,9 +741,9 @@ All records: [decisions/README.md](decisions/README.md).
   "Print again" instead. The print view lives in the `(print)` route group,
   outside the staff shell, so `window.print()` prints labels only (the
   toast region is `print:hidden`); its layout calls `requireStaff()` and so
-  does the page. The PDF Route Handler calls `authorizeStaff`, whose
-  `redirect()` / `forbidden()` become a 307 to /login and an empty 403 in a
-  Route Handler (verified in `next/dist/server/route-modules/app-route`
+  does the page. The PDF Route Handler calls `authorizeStaff` and sends
+  somebody signed out to /login: `redirect()` and `forbidden()` become a 307
+  and an empty 403 in a Route Handler (verified in `next/dist/server/route-modules/app-route`
   and the `forbidden` API reference).
   The record pages (product, unit, bike) get their labels from
   `record_labels`, which never fails for "printing unavailable" (archived,

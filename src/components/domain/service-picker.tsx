@@ -8,7 +8,7 @@ import {
   type PickerOption,
   type SearchPickerProps,
 } from "@/components/ui/search-picker";
-import { callAction } from "@/lib/call-action";
+import { searchWith } from "@/lib/call-action";
 import type { ServiceOption } from "@/lib/domain/services";
 import { formatMoney } from "@/lib/money";
 import { matchServices } from "@/lib/services";
@@ -40,10 +40,9 @@ export function ServicePicker(
   const search = (q: string) =>
     services.current
       ? picks(services.current, q)
-      : callAction(() => searchServiceOptions({})).then((result) => {
-          if (!result.ok) throw new Error(result.error);
-          services.current = result.data;
-          return picks(result.data, q);
+      : searchWith(() => searchServiceOptions({})).then((found) => {
+          services.current = found;
+          return picks(found, q);
         });
   return (
     <SearchPicker<ServicePick>

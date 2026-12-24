@@ -6,6 +6,7 @@ import {
   EditProductGroupButton,
 } from "@/components/domain/product-group-controls";
 import { ShortId } from "@/components/domain/short-id";
+import { TabTitle } from "@/components/shell/tab-title";
 import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/empty-state";
 import { BoxIcon } from "@/components/ui/icons";
@@ -34,6 +35,7 @@ export default async function ProductGroupPage({ params }: { params: Promise<{ i
 
   return (
     <>
+      <TabTitle>{`${group.shortId} ${group.name}`}</TabTitle>
       <PageHeader
         eyebrow={<ShortId value={group.shortId} />}
         title={group.name}

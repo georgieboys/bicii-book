@@ -10,6 +10,7 @@ import {
   UnarchiveAdventureButton,
 } from "@/components/domain/adventures/catalogue-sheets";
 import { CheckpointsEditor, DraftForm } from "@/components/domain/adventures/draft-editor";
+import { TabTitle } from "@/components/shell/tab-title";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
@@ -147,6 +148,7 @@ export default async function AdventurePage({ params }: PageProps<"/adventures/[
 
   return (
     <>
+      <TabTitle>{name}</TabTitle>
       <PageHeader
         eyebrow="Adventure"
         title={name}

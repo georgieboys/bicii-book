@@ -4195,3 +4195,27 @@ URLs, or customer data in this file.
   come back as `{"error": …}` with what was read before them.
 - Next action: if a page's own read is ever seen above two seconds in the
   API's logs, give its slowest part a call of its own.
+
+## R-142 — A lost connection has only been tried in Chrome
+
+- Category: unverified behaviour.
+- Status and owner: open; the build agent, then whoever is at the shop with
+  an iPhone and the counter's iPad.
+- Trigger: Wi-Fi drops, or a phone or iPad wakes before its Wi-Fi does.
+- Impact: in Chrome the page stays, says "No connection", and what was tapped
+  opens when it is back ([DESIGN](DESIGN.md#app-shell-srccomponentsshell),
+  `ServiceWorkerRegistration`). Safari ends a service worker sooner than
+  Chrome does, after a time Apple does not state. If it ends one that is
+  still asking for a page, Next loads the page afresh: staff see the small
+  "No connection" page instead, and photos not sent yet are gone. The phone's
+  back-swipe with a sheet open leaves the record too, since Safari does not
+  tell a page about it; a note being typed is kept, other forms are not.
+- Evidence: `tests/e2e/connection.spec.ts` (Chromium, phone and iPad sizes);
+  nothing on a real device.
+- Workaround or containment: a photo that could not be sent stands in the
+  header as "1 photo not saved" on every screen until it is.
+- Next action: on the shop's iPhone and iPad, installed on the Home Screen,
+  turn Wi-Fi and mobile data off, tap another tab, wait a minute, and turn
+  them on again; then leave the iPad asleep for ten minutes and wake it on
+  Today.
+- Last checked: 2026-12-24.

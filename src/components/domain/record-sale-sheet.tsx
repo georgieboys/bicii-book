@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useId, useRef, useState, useTransition } from "react";
+import { useCallback, useEffect, useId, useRef, useState, useTransition } from "react";
 
 import { recordSaleAction, searchSaleableAction } from "@/app/(staff)/sales/actions";
 import { Badge } from "@/components/ui/badge";
@@ -18,12 +18,13 @@ import { useToast } from "@/components/ui/toast";
 import { useFocusFirstInvalid } from "@/components/ui/use-focus-invalid";
 import type { ActionResult } from "@/lib/actions";
 import { cn } from "@/lib/cn";
+import { onConnectionBack } from "@/lib/connection";
 import { fromShopLocal, toShopLocal } from "@/lib/dates";
 import type { SaleableRow, SaleLineInput } from "@/lib/domain/sales";
 import { formatMoney, lineTotal, parseMoney, sumMoney } from "@/lib/money";
 import { SALE_QUANTITY_MESSAGE, priceWarnings, previewSale, saleQuantity } from "@/lib/sales";
 import { newId } from "@/lib/uuid";
-import { callAction } from "@/lib/call-action";
+import { callAction, searchWith } from "@/lib/call-action";
 
 import { CustomerPicker } from "./customer-picker";
 import { ShortId } from "./short-id";
@@ -143,10 +144,9 @@ export function SaleablePicker({
   taken: ReadonlySet<string>;
 }) {
   const search = async (q: string): Promise<SalePick[]> => {
-    const result = await callAction(() => searchSaleableAction({ q }));
-    if (!result.ok) throw new Error(result.error);
-    onRate?.(result.data.rate);
-    return result.data.rows.map((row) => ({
+    const found = await searchWith(() => searchSaleableAction({ q }));
+    onRate?.(found.rate);
+    return found.rows.map((row) => ({
       id: row.key,
       label: row.title,
       description: [shortIdOf(row), stockText(row), consignedText(row)].filter(Boolean).join(" · "),
@@ -225,9 +225,11 @@ function RecordSaleSheet({
   const [earlier, setEarlier] = useState(false);
   const [soldAt, setSoldAt] = useState("");
   const [notes, setNotes] = useState("");
-  const [presetState, setPresetState] = useState<"idle" | "loading" | "missing">(
-    preset ? "loading" : "idle",
-  );
+  /** Looking for the item "Sell" was pressed on; `failed`: why that did not work. */
+  const [presetState, setPresetState] = useState<
+    "idle" | "loading" | "missing" | { failed: string }
+  >(preset ? "loading" : "idle");
+  const [presetTry, setPresetTry] = useState(0);
   const [state, setState] = useState<ActionResult<{ saleId: string; saleNumber: string }> | null>(
     null,
   );
@@ -245,33 +247,45 @@ function RecordSaleSheet({
     alertRef.current?.focus();
   }, [state, formRef]);
 
-  // A "Sell" entry point: find its item once, when the sheet opens.
+  // A "Sell" entry point: find its item when the sheet opens, and again
+  // after that failed. Only an answer without the item means it is gone.
   useEffect(() => {
     if (!preset) return;
     let live = true;
-    searchSaleableAction({ q: preset.q })
-      .then((result) => {
-        if (!live) return;
-        const row = result.ok ? result.data.rows.find((r) => matches(r, preset)) : undefined;
-        if (result.ok) setRate(result.data.rate);
-        if (row) {
-          setLines([{ row, price: prefill(row), quantity: "1" }]);
-          setPresetState("idle");
-        } else {
-          setPresetState("missing");
-        }
-      })
-      // A dropped connection or a server failure: fall back to the picker
-      // instead of "Finding the item…" for good.
-      .catch(() => {
-        if (live) setPresetState("missing");
-      });
+    const lookUp = async () => {
+      const result = await callAction(
+        () => searchSaleableAction({ q: preset.q }),
+        undefined,
+        "No connection, so the item wasn't looked up.",
+      );
+      if (!live) return;
+      if (!result.ok) return setPresetState({ failed: result.error });
+      setRate(result.data.rate);
+      const row = result.data.rows.find((r) => matches(r, preset));
+      setPresetState(row ? "idle" : "missing");
+      if (!row) return;
+      // Something else may have been added meanwhile.
+      setLines((all) =>
+        all.some((l) => l.row.key === row.key)
+          ? all
+          : [{ row, price: prefill(row), quantity: "1" }, ...all],
+      );
+    };
+    void lookUp();
     return () => {
       live = false;
     };
     // The preset is fixed for the sheet's life.
     // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [presetTry]);
+  const presetFailed = typeof presetState === "object" ? presetState.failed : null;
+  const findAgain = useCallback(() => {
+    setPresetState("loading");
+    setPresetTry((n) => n + 1);
   }, []);
+  useEffect(() => {
+    if (presetFailed !== null) return onConnectionBack(findAgain);
+  }, [presetFailed, findAgain]);
 
   const taken = new Set(lines.map((l) => l.row.key));
   const add = (row: SaleableRow) => {
@@ -469,6 +483,15 @@ function RecordSaleSheet({
           <p role="status" className="rounded-xl bg-waiting-soft p-3 text-sm text-waiting-deep">
             That item is no longer available to sell. Search for another below.
           </p>
+        ) : presetFailed !== null ? (
+          <div className="flex flex-wrap items-center justify-between gap-x-3 rounded-xl bg-waiting-soft px-3 py-2">
+            <p role="status" className="py-1 text-sm text-waiting-deep">
+              {presetFailed}
+            </p>
+            <Button variant="outline" size="sm" onClick={findAgain}>
+              Try again
+            </Button>
+          </div>
         ) : null}
 
         {lines.length > 0 ? (

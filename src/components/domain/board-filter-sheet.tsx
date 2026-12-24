@@ -25,7 +25,7 @@ import {
   type CheckedInPreset,
   type WorkOrderStatus,
 } from "@/lib/workshop";
-import { callAction } from "@/lib/call-action";
+import { searchWith } from "@/lib/call-action";
 
 type Picked = { id: string; label: string } | null;
 
@@ -106,9 +106,8 @@ function BoardFilterSheet({
     setStatuses((prev) => (on ? [...prev, s] : prev.filter((x) => x !== s)));
 
   const search = (kind: "customer" | "bike") => async (q: string) => {
-    const result = await callAction(() => searchIntakeOptions({ q }));
-    if (!result.ok) throw new Error(result.error);
-    return result.data
+    const found = await searchWith(() => searchIntakeOptions({ q }));
+    return found
       .filter((o) => o.kind === kind)
       .map((o): PickerOption => ({
         id: o.id,

@@ -30,9 +30,10 @@ import { signInStep, type LoginState } from "./actions";
  * 6-digit code, on one page with no navigation in between, so it works the
  * same inside the installed app (codes, never links). One action state for
  * both steps; every form posts `intent` and, when there is one, `next`.
+ * `initial` is the code step this device left open (code-step.ts).
  */
-export function LoginForm({ next }: { next?: string }) {
-  const [state, formAction] = useActionState<LoginState, FormData>(signInStep, null);
+export function LoginForm({ next, initial = null }: { next?: string; initial?: LoginState }) {
+  const [state, formAction] = useActionState<LoginState, FormData>(signInStep, initial);
   const emailRef = useRef<HTMLInputElement>(null);
   const codeRef = useRef<HTMLInputElement>(null);
 

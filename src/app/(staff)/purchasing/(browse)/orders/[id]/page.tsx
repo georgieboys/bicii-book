@@ -15,6 +15,7 @@ import {
 import { PurchaseOrderStatusPill } from "@/components/domain/purchasing/purchase-order-status-pill";
 import { QuantityProgress } from "@/components/domain/purchasing/quantity-progress";
 import { ShortId, ShortIdLink } from "@/components/domain/short-id";
+import { TabTitle } from "@/components/shell/tab-title";
 import { Badge } from "@/components/ui/badge";
 import { ButtonLink } from "@/components/ui/button-link";
 import { Card } from "@/components/ui/card";
@@ -70,6 +71,7 @@ export default async function PurchaseOrderPage({ params }: PageProps<"/purchasi
 
   return (
     <>
+      <TabTitle>{`${po.poNumber} ${po.supplier.name}`}</TabTitle>
       <RecordHeader
         badges={
           <>

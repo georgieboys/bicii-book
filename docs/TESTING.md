@@ -499,13 +499,22 @@ review, on `feat/staff-roles` in the second worktree, database
   1-100000.
 - Device data on sign-out (`sign-out-device-data.test.tsx`, the actions
   mocked): Sign out and the login page remove the intake draft (v1 and
-  v2) and recent searches, and nothing else.
+  v2), recent searches and kept notes, and nothing else.
+  `note-draft.test.tsx`: a note not added yet is there again on its own job
+  and kind, a tap beside the sheet does not close it, Cancel drops it, and it
+  goes once the note is added, not when it was refused.
+- The sign-in page's code step (`code-step.test.ts`, the cookie store
+  mocked): kept after a code was asked for, for as long as the code is good,
+  dropped by a sign-in and by "Use a different email"; a cookie that cannot
+  be read opens the page as new.
 - The staff guard (PLAN D71, `session-guard.test.ts`, with Next's
   `forbidden`/`redirect` and the Supabase client mocked): `authorizeStaff`,
   `requireStaff` and `requireAdmin` answer 403 for an inactive person
   whose session still verifies, even with no permission required and even
   for an inactive admin; a login with no staff row is 403, a signed-out
-  caller goes to `/login`, active staff pass. The staff record is asked for
+  caller of a page goes to `/login`, active staff pass.
+  `signed-out-action.test.ts`: a save by somebody signed out is refused in
+  place, with what was typed. The staff record is asked for
   beside the check of the session, and a signed-out caller goes to `/login`
   whatever became of it. A page whose read started first
   (`requireStaffWith`, ADR-031): the page's own guard still answers before
@@ -643,7 +652,8 @@ review, on `feat/staff-roles` in the second worktree, database
   another customer, an archived owner leaves the bike out and says why; a
   status change is one call, a missing reason lands on the note in the words
   for the move, and a job that is gone says so. `search-picker.test.tsx`:
-  one search at a time (an answer to older text is dropped, text typed over
+  a search that failed runs again with Try again, with Enter and when the
+  connection is back; one search at a time (an answer to older text is dropped, text typed over
   is never searched), the last results stay in place but cannot be chosen
   while the next search runs, Enter before the answer takes the match only
   when it is the only one, and a short list offered whole (`minChars` 0).
@@ -651,7 +661,9 @@ review, on `feat/staff-roles` in the second worktree, database
   browser. `sheet.test.tsx`: once something was typed or chosen, a tap
   beside the sheet, a pull on its top edge and Android's Back (a stand-in
   `CloseWatcher`) leave it open, while its cross and Escape close it; a
-  picker's search text and a control that saves at once do not count; Return
+  picker's search text and a control that saves at once do not count; a sheet
+  with something shown only then is guarded from the start; a field is
+  scrolled back into view when a stand-in keyboard covers the sheet; Return
   goes from field to field and then to the button that saves, and never
   saves; the focus is back after a refused save; a save of 8 seconds says
   so; on a touch screen a filled-in first field is not entered.
@@ -1486,7 +1498,10 @@ path). The audit's customer-page and staff items add
 "and N more"), `call-action.test.ts` (a failed request becomes a refusal
 with the form's non-secret values; Next's redirect still propagates) and
 `service-worker.test.ts` (the cache keeps `MAX_ENTRIES`, oldest first,
-never an icon), and extend `deposit-components.test.tsx` and
+never an icon; page data is asked for until it answers, unless the request
+was given up or four minutes are over; a page the browser opens gets "No
+connection"; anything fetched ahead, a save, a file and another site go past
+the worker), and extend `deposit-components.test.tsx` and
 `balance-components.test.tsx` (Stripe's answer is written into the same
 status element, and a page already settled asks Stripe nothing). The
 e2e `indent.spec.ts` checks the quote refusal names both items, marks
@@ -1556,7 +1571,12 @@ with the page; a download that failed starts again with the photo.
 upload links, a link each and at most 20; a photo that is not a JPEG asks
 for its own; a failed request fails only the photos waiting for it, and
 Retry all asks once more; a link over 90 minutes old, or from a request with
-a refused link, is not used. `photo-urls.test.ts` adds that recording a
+a refused link, is not used; what found no connection is sent again, what
+was refused is not. `photo-uploads.test.tsx`: that happens when the device
+is connected again and when another page has opened. `connection.test.ts` and
+`connection-note.test.tsx`: when the connection counts as lost and as back.
+`refresh-button.test.tsx`: Today waits for a connection before it refreshes.
+`tab-title.test.tsx`: a record's title replaces the general one and stays. `photo-urls.test.ts` adds that recording a
 photo answers with its id and signs no links.
 
 ### Database (SPEC §27.2 and §23)
@@ -1835,7 +1855,9 @@ the same "Check your email" screen both times (the main region's markup
 compared with the address, React ids and countdown digits normalised,
 plus the focused field), while Auth's per-address interval is held open
 for the login (`recovery_sent_at` set ahead; a direct `/otp` call then
-gets 429 `over_email_send_rate_limit`, D70); a permission the admin grants shows on mechanic2's
+gets 429 `over_email_send_rate_limit`, D70); the page opened again while a
+code is good is still on its code step, the code then signs in, and after
+signing out the page starts with the email; a permission the admin grants shows on mechanic2's
 profile and in the staff history (then is revoked), and on a phone the
 confirmation toast leaves the Scan tab tappable; a rejected invite keeps
 the typed name and email; the invite's success view says how to sign in
@@ -1856,6 +1878,13 @@ disabled inside that one transaction (`sqlTransaction` in
 access", "You can't open this") and none of their data. The HTTP status
 is not asserted there: a page whose shell has started streaming keeps
 200 (Next's `forbidden()` docs).
+
+Lost connection (`connection.spec.ts`, phone and iPad, READ-ONLY; the
+browser's network switched off, with the service worker in control of the
+page): on a bike's page, whose tab is named after the bike, a tap on
+Inventory keeps the app open with "No connection." under the header, and
+Inventory opens by itself in the same app when the network is back; a page
+opened by its address shows "No connection" and then itself.
 
 Period reports spec (`reports.spec.ts`, Phase 9 step 2, D30,
 D100–D105; read-only, on the seeded Phase 5 history counted from the seed's

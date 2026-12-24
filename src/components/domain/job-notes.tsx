@@ -16,8 +16,9 @@ import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/components/ui/toast";
 import { useFocusFirstInvalid } from "@/components/ui/use-focus-invalid";
 import type { ActionResult } from "@/lib/actions";
-import { newId } from "@/lib/uuid";
 import { callAction } from "@/lib/call-action";
+import { keepNoteDraft, readNoteDraft } from "@/lib/note-draft";
+import { newId } from "@/lib/uuid";
 
 /**
  * "Customer approved extra work" (SPEC §7.1: approval happens offline; this
@@ -161,13 +162,19 @@ function NoteSheet({
   const formId = useId();
   // The idempotency key: a retry after a lost response finds the note.
   const [noteId] = useState(newId);
+  const [draft] = useState(() => readNoteDraft(workOrderId, kind));
   const copy = NOTE_COPY[kind];
+  // Added, or closed on purpose: the kept text has done its work.
+  const close = () => {
+    keepNoteDraft(workOrderId, kind, "");
+    onClose();
+  };
   const [state, formAction, pending] = useActionState<NoteState, FormData>(
     async (prev, formData) => {
       const result = await callAction(() => addWorkOrderNote(prev, formData), formData);
       if (result.ok) {
         toast({ title: copy.done, tone: "success" });
-        onClose();
+        close();
       }
       return result;
     },
@@ -179,13 +186,14 @@ function NoteSheet({
   return (
     <Sheet
       open
-      onOpenChange={(next) => (next ? null : onClose())}
+      onOpenChange={(next) => (next ? null : close())}
       dismissible={!pending}
+      guarded={draft !== ""}
       title={copy.title}
       description="Staff only. It goes into the job's timeline and can't be edited later."
       footer={
         <>
-          <Button variant="outline" onClick={onClose} disabled={pending}>
+          <Button variant="outline" onClick={close} disabled={pending}>
             Cancel
           </Button>
           <Button type="submit" form={formId} pending={pending} pendingLabel="Adding…">
@@ -209,12 +217,18 @@ function NoteSheet({
             {failed.error}
           </p>
         ) : null}
-        <Field label={copy.label} error={failed?.fieldErrors?.body?.[0]} required>
+        <Field
+          label={copy.label}
+          hint={draft ? "Typed before, not added yet." : undefined}
+          error={failed?.fieldErrors?.body?.[0]}
+          required
+        >
           <Textarea
             name="body"
             rows={6}
             maxLength={5000}
-            defaultValue={failed?.values?.body ?? ""}
+            defaultValue={failed?.values?.body ?? draft}
+            onChange={(e) => keepNoteDraft(workOrderId, kind, e.target.value)}
           />
         </Field>
       </form>

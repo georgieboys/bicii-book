@@ -196,6 +196,18 @@ describe("Sheet keeps what was entered", () => {
     expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(false);
   });
 
+  it("a tap beside it never closes what is shown only now", () => {
+    render(
+      <Sheet open onOpenChange={onOpenChange} title="Quote ready to send" guarded>
+        <input aria-label="Quote link" readOnly />
+      </Sheet>,
+    );
+    fireEvent.click(beside());
+    expect(onOpenChange).not.toHaveBeenCalled();
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(false);
+  });
+
   it("starts afresh each time it opens", () => {
     render(<Harness />);
     const opener = screen.getByRole("button", { name: "Adjust stock" });
@@ -417,5 +429,41 @@ describe("Sheet on a touch screen", () => {
     pull(300);
     expect(onOpenChange).toHaveBeenCalledTimes(1);
     expect(panel.style.translate).toBe("");
+  });
+});
+
+describe("Sheet and the on-screen keyboard", () => {
+  class Viewport extends EventTarget {
+    height = window.innerHeight;
+    offsetTop = 0;
+    scale = 1;
+  }
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("brings the field being typed in back into view when the keyboard comes up", async () => {
+    const viewport = new Viewport();
+    vi.stubGlobal("visualViewport", viewport);
+    render(
+      <Sheet open onOpenChange={onOpenChange} title="Adjust stock">
+        <input aria-label="Quantity" />
+        <input aria-label="Reason" />
+      </Sheet>,
+    );
+    const reason = screen.getByLabelText("Reason");
+    reason.scrollIntoView = vi.fn();
+    reason.focus();
+    // A bar of shortcuts over a real keyboard covers next to nothing.
+    viewport.height = window.innerHeight - 60;
+    viewport.dispatchEvent(new Event("resize"));
+    await new Promise(requestAnimationFrame);
+    expect(reason.scrollIntoView).not.toHaveBeenCalled();
+    viewport.height = window.innerHeight - 336;
+    viewport.dispatchEvent(new Event("resize"));
+    await new Promise(requestAnimationFrame);
+    expect(reason.scrollIntoView).toHaveBeenCalledExactlyOnceWith({ block: "nearest" });
+    // Scrolling the page under the keyboard is the finger's business.
+    viewport.dispatchEvent(new Event("scroll"));
+    await new Promise(requestAnimationFrame);
+    expect(reason.scrollIntoView).toHaveBeenCalledTimes(1);
   });
 });

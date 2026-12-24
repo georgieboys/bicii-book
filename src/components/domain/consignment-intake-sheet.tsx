@@ -27,7 +27,7 @@ import { shopToday } from "@/lib/dates";
 import type { TrackingType } from "@/lib/inventory";
 import { formatMoney, parseMoney } from "@/lib/money";
 import { newId } from "@/lib/uuid";
-import { callAction } from "@/lib/call-action";
+import { callAction, searchWith } from "@/lib/call-action";
 
 import { ConsignorPicker } from "./consignor-picker";
 import { CustomerPicker } from "./customer-picker";
@@ -194,9 +194,8 @@ function ConsignmentIntakeSheet({
   };
 
   const searchBikes = async (q: string): Promise<BikePick[]> => {
-    const result = await callAction(() => searchShopBikesAction({ q }));
-    if (!result.ok) throw new Error(result.error);
-    return result.data.map((b) => ({
+    const found = await searchWith(() => searchShopBikesAction({ q }));
+    return found.map((b) => ({
       id: b.id,
       label: b.title,
       title: b.title,

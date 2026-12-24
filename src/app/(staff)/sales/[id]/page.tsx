@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import { RecordRefundButton, RestockControl } from "@/components/domain/sale-controls";
 import { SaleShopifyFeeRows, saleShopifyFeeNotes } from "@/components/domain/sale-shopify-fees";
 import { ShortId } from "@/components/domain/short-id";
+import { TabTitle } from "@/components/shell/tab-title";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { RecordHeader } from "@/components/ui/record-header";
@@ -89,6 +90,7 @@ export default async function SalePage({ params }: PageProps<"/sales/[id]">) {
 
   return (
     <>
+      <TabTitle>{`Sale ${sale.saleNumber}`}</TabTitle>
       <RecordHeader
         badges={
           <>

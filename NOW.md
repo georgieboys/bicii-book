@@ -1,7 +1,28 @@
 # Current state
 
-Updated: 2026-12-24 SGT (sheets and fields; branch `perf/sheets-and-fields`
-off `main` at `dbd22b2`, no migrations, PR open). From the audit of every
+Updated: 2026-12-24 SGT (a lost connection; branch `perf/lost-connection` off
+`main` at `67d5bd4`, no migrations, PR open). **The app stays open when the
+Wi-Fi drops:** it says "No connection" under the header, and the page that
+was tapped opens by itself when the connection is back, instead of the
+browser's error page ([DESIGN, App
+shell](docs/DESIGN.md#app-shell-srccomponentsshell),
+`ServiceWorkerRegistration`). A search and a photo go on by themselves too. A
+save does not (ADR-001 A7): it keeps what was typed and says that trying
+again is safe. **Not lost any more:** a job's note when the page is left, the
+sign-in's code step when the phone drops the page, what was typed when the
+session had ended, and a quote or payment link closed by a stray tap. Tabs of
+jobs, bikes, products and other records are named after the record (never
+after a person). No rule, figure or access changes. Verified: unit tests for
+each; the connection really cut on a local production build, phone and iPad
+sizes (a tab, a reload, a search, a save, a photo, a note);
+`connection.spec.ts`; CI and E2E on the branch (see the pull request). Not
+verified: Safari on a real iPhone or iPad
+([R-142](docs/RISKS.md#r-142--a-lost-connection-has-only-been-tried-in-chrome)).
+First next action: merge when green, then the workshop and office batches of
+the same audit.
+Before that,
+Updated: 2026-12-24 SGT (sheets and fields; PR #148, merged as `67d5bd4`, no
+migrations). From the audit of every
 screen on a phone and an iPad. **1.5 hours of labour typed at check-in
 became 15:** the quantity field dropped the point; it now keeps what is
 typed. **Nothing typed is lost by accident:** once something was entered, a
@@ -12,8 +33,7 @@ customer, also while booking. The sale sheet keeps its search under the
 items, and shows cost, yield and Cult Commons only once staff open them: the
 screen faces the customer. No rule, figure or access changes. Verified: unit
 tests for each; CI and E2E on the branch (see the pull request). Not
-verified: a real iPhone or Android phone. First next action: merge when
-green, then what a lost connection does (the next batch).
+verified: a real iPhone or Android phone.
 Before that,
 Updated: 2026-12-24 SGT (the phone and iPad layout; PR #147, merged as
 `dbd22b2`, no migrations).

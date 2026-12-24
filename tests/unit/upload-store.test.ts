@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 import {
+  NO_CONNECTION,
   UPLOAD_URL_MAX_AGE_MS,
   UploadStore,
   type UploadDeps,
@@ -167,7 +168,7 @@ describe("photo upload queue", () => {
     ]);
     expect(failures.at(-1)).toMatchObject({
       tone: "error",
-      description: "The upload did not go through. Check the connection.",
+      description: NO_CONNECTION,
       action: { label: "Retry all" },
     });
     expect(store.unsaved()).toHaveLength(3);
@@ -177,6 +178,29 @@ describe("photo upload queue", () => {
     await settle();
     expect(store.unsaved()).toHaveLength(0);
     expect(dismissed).toContain(`photo-uploads:bike:${BIKE.entityId}`);
+  });
+
+  it("sends again what failed for want of a connection, not what was refused", async () => {
+    let online = false;
+    const upload = vi.fn<UploadDeps["upload"]>(async (link) => {
+      if (link.path.includes("att-1")) {
+        return { error: { message: "jwt expired", statusCode: "400" } };
+      }
+      return online ? { error: null } : { error: { message: "Failed to fetch" } };
+    });
+    const { store, dismissed } = setup({ prepareUploads: linkEach(), upload });
+    store.add(OTHER, [file()]);
+    await settle();
+    store.add(BIKE, [file(), file()]);
+    await settle();
+    expect(store.getItems().map((i) => i.status)).toEqual(["failed", "failed", "failed"]);
+
+    online = true;
+    store.retryUnsent();
+    await settle();
+    expect(store.getItems().map((i) => i.status)).toEqual(["failed", "done", "done"]);
+    expect(dismissed).toContain(`photo-uploads:bike:${BIKE.entityId}`);
+    expect(store.getItems()[0].error).toBe("The upload link was refused. Retry to get a new one.");
   });
 
   it("a file Storage refuses is not retried, and says what to do", async () => {

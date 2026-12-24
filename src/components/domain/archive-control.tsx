@@ -10,6 +10,7 @@ import { setServiceArchived } from "@/app/(staff)/settings/services/actions";
 import { setSupplierArchived } from "@/app/(staff)/purchasing/supplier-actions";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
+import { callAction } from "@/lib/call-action";
 
 /** How long the confirm button stays disabled after the confirmation opens (a double tap). */
 const CONFIRM_GUARD_MS = 400;
@@ -102,18 +103,19 @@ export function ArchiveControl({
 
   const apply = (next: boolean) => {
     start(async () => {
-      const result =
+      const result = await callAction<unknown>(() =>
         kind === "customer"
-          ? await setCustomerArchived({ customerId: id, archived: next })
+          ? setCustomerArchived({ customerId: id, archived: next })
           : kind === "bike"
-            ? await setBikeArchived({ bikeId: id, archived: next })
+            ? setBikeArchived({ bikeId: id, archived: next })
             : kind === "product"
-              ? await archiveProduct({ productId: id, archived: next })
+              ? archiveProduct({ productId: id, archived: next })
               : kind === "consignor"
-                ? await setConsignorArchivedAction({ consignorId: id, archived: next })
+                ? setConsignorArchivedAction({ consignorId: id, archived: next })
                 : kind === "supplier"
-                  ? await setSupplierArchived({ supplierId: id, archived: next })
-                  : await setServiceArchived({ id, archived: next });
+                  ? setSupplierArchived({ supplierId: id, archived: next })
+                  : setServiceArchived({ id, archived: next }),
+      );
       if (!result.ok) {
         toast({
           title: next ? `${name} not archived` : `${name} not unarchived`,

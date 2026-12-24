@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const router = { refresh: vi.fn() };
-vi.mock("next/navigation", () => ({ useRouter: () => router }));
+vi.mock("next/navigation", () => ({ useRouter: () => router, usePathname: () => "/jobs/1" }));
 const prepareUploads = vi.fn();
 const recordPhoto = vi.fn();
 vi.mock("@/app/(staff)/attachments/actions", () => ({

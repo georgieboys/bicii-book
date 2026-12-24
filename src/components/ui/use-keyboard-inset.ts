@@ -2,6 +2,8 @@
 
 import { useEffect, type RefObject } from "react";
 
+import { isTyped } from "./return-moves-on";
+
 /** How much of the layout viewport's bottom is covered, in px; zooming in with two fingers is no keyboard. */
 const covered = (vv: VisualViewport) =>
   vv.scale > 1.01 ? 0 : Math.max(0, window.innerHeight - vv.height - vv.offsetTop);
@@ -16,7 +18,8 @@ const KEYBOARD_FROM = 100;
  * over the page, so whatever sits at the bottom (a sheet's Save, the
  * intake's Next) is under it unless it is lifted by that much (U1-5).
  * Zooming in with two fingers shrinks the same viewport and is no keyboard.
- * Does nothing in a browser without `visualViewport`.
+ * When the keyboard comes up, the field being typed in is brought back into
+ * the shorter element. Does nothing in a browser without `visualViewport`.
  */
 export function useKeyboardInset(ref: RefObject<HTMLElement | null>, active = true): void {
   useEffect(() => {
@@ -30,11 +33,18 @@ export function useKeyboardInset(ref: RefObject<HTMLElement | null>, active = tr
         `${Math.round(vv.scale > 1.01 ? window.innerHeight : vv.height)}px`,
       );
     };
+    const onResize = () => {
+      update();
+      const field = document.activeElement;
+      if (covered(vv) < KEYBOARD_FROM || !field || !isTyped(field) || !el.contains(field)) return;
+      // Once the element has its new height.
+      requestAnimationFrame(() => field.scrollIntoView({ block: "nearest" }));
+    };
     update();
-    vv.addEventListener("resize", update);
+    vv.addEventListener("resize", onResize);
     vv.addEventListener("scroll", update);
     return () => {
-      vv.removeEventListener("resize", update);
+      vv.removeEventListener("resize", onResize);
       vv.removeEventListener("scroll", update);
     };
   }, [ref, active]);

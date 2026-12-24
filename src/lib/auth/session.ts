@@ -201,16 +201,19 @@ export async function requireRole(roles: readonly StaffRole[]): Promise<StaffDTO
  * one session check (getClaims) and one my_staff_profile call per action,
  * where requireStaff() would repeat both because cache() does not memoise
  * outside a render. The page rendered after the action reuses the record.
+ * Null when nobody is signed in: the caller answers that, since leaving for
+ * the sign-in page would throw away what is typed in an open sheet.
  */
 export async function authorizeStaff(
   supabase: ServerSupabase,
   requirement: StaffRequirement = {},
-): Promise<{ session: Session; staff: StaffDTO }> {
+): Promise<{ session: Session; staff: StaffDTO } | null> {
   const reading = early(readStaff(supabase));
   const session = await readSession(supabase);
-  const staff = guard(session, session ? await reading : null, requirement);
+  if (!session) return null;
+  const staff = guard(session, await reading, requirement);
   authorised.set(await headers(), staff);
-  return { session: session as Session, staff };
+  return { session, staff };
 }
 
 /**

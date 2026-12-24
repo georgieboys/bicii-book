@@ -1,3 +1,4 @@
+import { redirect } from "next/navigation";
 import { after } from "next/server";
 
 import { authorizeStaff, getCorrelationId } from "@/lib/auth/session";
@@ -16,9 +17,9 @@ import { isUuid } from "@/lib/uuid";
  * print view marks the job rendered when staff open it.
  *
  * Auth: proxy.ts sends signed-out page loads of non-public paths to /login
- * (an optimisation); this handler checks again with authorizeStaff, whose
- * redirect() and forbidden() become a 307 to /login and an empty 403 in a
- * Route Handler (next/dist/server/route-modules/app-route; the forbidden
+ * (an optimisation); this handler checks again with authorizeStaff, and
+ * redirect() and its forbidden() become a 307 to /login and an empty 403 in
+ * a Route Handler (next/dist/server/route-modules/app-route; the forbidden
  * and redirect API references list Route Handlers). RLS checks once more.
  *
  *   404  malformed or unknown job
@@ -27,7 +28,9 @@ import { isUuid } from "@/lib/uuid";
  */
 export async function GET(_request: Request, ctx: RouteContext<"/api/labels/[jobId]/pdf">) {
   const supabase = await createClient();
-  const { staff } = await authorizeStaff(supabase);
+  const caller = await authorizeStaff(supabase);
+  if (!caller) redirect("/login");
+  const { staff } = caller;
   const { jobId } = await ctx.params;
   const notFound = () =>
     new Response("No such print job.", {

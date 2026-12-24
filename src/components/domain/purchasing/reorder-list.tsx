@@ -69,26 +69,22 @@ export function ReorderList({
     inFlight.current = true;
     setPending(true);
     setError(null);
-    try {
-      const result = await callAction(() =>
-        createPurchaseOrderFromLowStock({
-          id,
-          supplierId: supplier.id,
-          productIds: selected.map((i) => i.productId),
-        }),
-      );
-      if (result.ok) {
-        toast({
-          title: "Draft order created. Check quantities and costs, then submit it.",
-          tone: "success",
-        });
-        router.push(`/purchasing/orders/${result.data.id}`);
-        return;
-      }
-      setError(result.error);
-    } catch {
-      setError("We could not reach the server. Try again: it will not make a second order.");
+    const result = await callAction(() =>
+      createPurchaseOrderFromLowStock({
+        id,
+        supplierId: supplier.id,
+        productIds: selected.map((i) => i.productId),
+      }),
+    );
+    if (result.ok) {
+      toast({
+        title: "Draft order created. Check quantities and costs, then submit it.",
+        tone: "success",
+      });
+      router.push(`/purchasing/orders/${result.data.id}`);
+      return;
     }
+    setError(result.error);
     inFlight.current = false;
     setPending(false);
   }

@@ -16,7 +16,7 @@ import {
 } from "@/app/(staff)/adventures/actions";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useToast } from "@/components/ui/toast";
-import { callAction } from "@/lib/call-action";
+import { callAction, MAYBE_SAVED } from "@/lib/call-action";
 import { FormSheet, useOpen, type FormAction } from "@/components/domain/adventures/booking-sheets";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
@@ -109,6 +109,7 @@ export function CreateDepartureButton({ routes }: { routes: Array<{ id: string; 
           pendingLabel="Adding…"
           success="Date added"
           action={act(createDepartureAction)}
+          unreachable={MAYBE_SAVED}
           hidden={{}}
           onClose={close}
         >
@@ -337,6 +338,7 @@ export function ObservationButton({
           pendingLabel="Saving…"
           success="Saved"
           action={act(recordObservationAction)}
+          unreachable={MAYBE_SAVED}
           hidden={{ departureId }}
           onClose={close}
         >

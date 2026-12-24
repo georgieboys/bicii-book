@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 
 import { PrintJobConfirm } from "@/components/domain/print-job-controls";
 import { ShortId } from "@/components/domain/short-id";
+import { TabTitle } from "@/components/shell/tab-title";
 import { Button } from "@/components/ui/button";
 import { ButtonLink } from "@/components/ui/button-link";
 import { Card } from "@/components/ui/card";
@@ -76,6 +77,7 @@ export default async function PrintJobPage({ params }: PageProps<"/labels/[jobId
 
   return (
     <>
+      <TabTitle>{`Label ${job.shortId} ${job.content.name}`}</TabTitle>
       <RecordHeader
         badges={
           <>

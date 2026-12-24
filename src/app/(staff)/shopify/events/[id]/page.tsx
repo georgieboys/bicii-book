@@ -10,6 +10,7 @@ import {
   LinkCustomerButton,
   UnlinkCustomerButton,
 } from "@/components/domain/shopify/link-customer-sheet";
+import { TabTitle } from "@/components/shell/tab-title";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
@@ -80,6 +81,7 @@ export default async function ShopifyEventPage({ params }: PageProps<"/shopify/e
 
   return (
     <>
+      <TabTitle>{`Shopify: ${topicLabel(event.topic)}`}</TabTitle>
       <PageHeader
         eyebrow={`Shopify · ${topicLabel(event.topic)}`}
         title={event.subject ?? topicLabel(event.topic)}

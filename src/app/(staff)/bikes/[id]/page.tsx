@@ -9,6 +9,7 @@ import { HeaderPrintLabel, LabelsCard } from "@/components/domain/labels-card";
 import { PhotoGrid } from "@/components/domain/photo-grid";
 import { ShortId } from "@/components/domain/short-id";
 import { TransferOwnershipButton } from "@/components/domain/transfer-sheet";
+import { TabTitle } from "@/components/shell/tab-title";
 import { Badge } from "@/components/ui/badge";
 import { ButtonLink } from "@/components/ui/button-link";
 import { Card } from "@/components/ui/card";
@@ -86,6 +87,7 @@ export default async function BikePage({ params, searchParams }: PageProps<"/bik
 
   return (
     <>
+      <TabTitle>{`${bike.shortId} ${bike.title}`}</TabTitle>
       <RecordHeader
         badges={
           <>

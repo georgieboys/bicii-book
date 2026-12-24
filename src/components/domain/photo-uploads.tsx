@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   createContext,
   useContext,
@@ -16,11 +16,13 @@ import { prepareUploads, recordPhoto } from "@/app/(staff)/attachments/actions";
 import { AlertIcon } from "@/components/ui/icons";
 import { useToast } from "@/components/ui/toast";
 import type { PhotoTarget } from "@/lib/attachments";
+import { callAction } from "@/lib/call-action";
+import { onConnectionBack } from "@/lib/connection";
 import { onUploadProgress } from "@/lib/supabase/upload-progress";
 import { newId } from "@/lib/uuid";
 
 import { preparePhoto } from "./prepare-photo";
-import { UploadStore, targetKeyOf, type PendingUpload } from "./upload-store";
+import { NO_CONNECTION, UploadStore, targetKeyOf, type PendingUpload } from "./upload-store";
 
 export type { PendingUpload };
 
@@ -44,8 +46,8 @@ export function preloadUploadClient() {
 function createStore() {
   return new UploadStore({
     preparePhoto,
-    prepareUploads,
-    recordPhoto,
+    prepareUploads: (input) => callAction(() => prepareUploads(input), undefined, NO_CONNECTION),
+    recordPhoto: (input) => callAction(() => recordPhoto(input), undefined, NO_CONNECTION),
     upload: async (target, blob, onProgress) => {
       const stop = onUploadProgress(target.token, onProgress);
       try {
@@ -74,11 +76,18 @@ export function PhotoUploadsProvider({ children }: { children: ReactNode }) {
   const [store] = useState(createStore);
   const { toast, dismiss } = useToast();
   const router = useRouter();
+  const pathname = usePathname();
 
   useEffect(() => {
     store.setUi({ toast, dismissToast: dismiss, refresh: () => router.refresh() });
     return () => store.setUi(null);
   }, [store, toast, dismiss, router]);
+
+  // Photos that could not be sent go again when the connection is back, and
+  // when another page has opened: a phone on Wi-Fi without internet never
+  // says that it was lost.
+  useEffect(() => onConnectionBack(() => store.retryUnsent()), [store]);
+  useEffect(() => store.retryUnsent(), [store, pathname]);
 
   // Closing or reloading the tab with unsaved photos asks first, whatever
   // screen is open.
@@ -171,8 +180,7 @@ export function UnsavedPhotos() {
     >
       <AlertIcon className="size-4 shrink-0" />
       <span>
-        {n}
-        <span className="sr-only sm:not-sr-only"> {n === 1 ? "photo" : "photos"} not saved</span>
+        {n} <span className="sr-only sm:not-sr-only">{n === 1 ? "photo" : "photos"} not saved</span>
       </span>
     </Link>
   );

@@ -64,4 +64,17 @@ describe("VoidLineControl", () => {
     );
     expect(await screen.findByText("Wheel True is back to ordered")).toBeInTheDocument();
   });
+
+  it("without a connection it says so and keeps the reason for a second press", async () => {
+    voidLine.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    open();
+    fireEvent.change(screen.getByRole("textbox"), { target: { value: "Not needed" } });
+    await new Promise((resolve) => setTimeout(resolve, CONFIRM_GUARD_MS + 20));
+    fireEvent.click(screen.getByRole("button", { name: "Void line" }));
+    expect(await screen.findByText(/Couldn't reach the server/)).toBeInTheDocument();
+    expect(screen.getByRole("textbox")).toHaveValue("Not needed");
+    fireEvent.click(screen.getByRole("button", { name: "Void line" }));
+    expect(await screen.findByText("Disc rotor voided")).toBeInTheDocument();
+    expect(voidLine).toHaveBeenCalledTimes(2);
+  });
 });

@@ -350,6 +350,7 @@ test("sign-out ends the session", async ({ page }) => {
   await page.goto("/settings/profile");
   await page.getByRole("button", { name: "Sign out" }).click();
   await expect(page).toHaveURL(/\/login$/);
+  await expect(page.getByRole("heading", { level: 1, name: "Staff sign in" })).toBeVisible();
   await page.goto("/");
   await expect(page).toHaveURL(/\/login$/);
 });

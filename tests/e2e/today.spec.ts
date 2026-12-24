@@ -235,6 +235,7 @@ test.describe.serial("Milestone M1.5", () => {
     ).toBeVisible();
     await completedList.getByRole("link", { name: new RegExp(job.jobNumber) }).click();
     await expect(page).toHaveURL(new RegExp(`/jobs/${job.id}$`));
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(job.jobNumber);
 
     // "What makes up these figures" lists its lines.
     await page.goto("/?entries=open");
@@ -453,6 +454,7 @@ test("Today shows low stock and the day's significant adjustment", async ({ page
   ).toHaveAttribute("href", "/inventory?filter=low");
   await low.getByRole("link", { name: new RegExp(PRODUCT_SHORT_ID.hydraulicHose) }).click();
   await expect(page).toHaveURL(new RegExp(`/products/${PRODUCT.hydraulicHose}$`));
+  await expect(page.getByRole("heading", { level: 1, name: /hydraulic hose/ })).toBeVisible();
 
   // A2: inner tubes −6, damaged in storage, significant (D33).
   await page.goto(`/?day=${anchorDay(1)}`);

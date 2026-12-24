@@ -149,6 +149,7 @@ test("a breakdown row opens its job, and a product opens its lines", async ({ pa
   await page.goto(report);
   await jobLink(page).click();
   await expect(page).toHaveURL(new RegExp(`/jobs/${JOB_ID}$`));
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(JOB);
 
   await page.goto(report);
   await breakdown(page).getByRole("link", { name: "Product", exact: true }).click();

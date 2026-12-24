@@ -326,6 +326,7 @@ test("a number that is on file already names its customer, who can be taken inst
   await expect(sheet.getByText(`Known ${tag} already has this number.`)).toBeVisible();
   await sheet.getByRole("button", { name: `Use Known ${tag}` }).click();
   await expect(page).toHaveURL(knownUrl);
+  await expect(page.getByRole("heading", { level: 1, name: `Known ${tag}` })).toBeVisible();
 
   // At check-in, the job goes on with them.
   await page.goto("/jobs/new");

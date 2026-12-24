@@ -660,13 +660,16 @@ review, on `feat/staff-roles` in the second worktree, database
   leaves a real one alone. `toast-action.test.tsx`: a confirmation leaves
   with the next tap, an error stays. `people.test.ts` and
   `customer-from-search.test.tsx`: the search that found nobody starts the
-  new customer. `intake-wizard.test.tsx`: New job starts in its search; a
-  bike that was found, tapped or just added, and the only bike a customer
-  has, lead straight to the work, and Back to the bike; a bike with an open
-  job says so on Work and Review; the job can be made once the work is
-  typed, not in the button's first 400 ms, and a refusal is said on the step
-  it came on; 1.5 hours typed at check-in are billed as 1.5 (they became
-  15). `record-sale-sheet.test.tsx`: the search
+  new customer; somebody on file with the same number (with or without the
+  country code) or address is named and can be taken, and that search is left
+  out when the form is sent first, its late answer dropped.
+  `intake-wizard.test.tsx`: New job starts in its search; a bike that was
+  found, tapped or just added, and the only bike a customer has, lead
+  straight to the work, and Back to the bike; a bike with an open job says so
+  on Work and Review; the job can be made once the work is typed, not in the
+  button's first 400 ms, and a refusal is said on the step it came on; 1.5
+  hours typed at check-in are billed as 1.5 (they became 15).
+  `record-sale-sheet.test.tsx`: the search
   stays under the items, and no cost, yield or Cult Commons shows until it is
   opened. `today-lists.test.ts` (unit): Today's lists come from one
   request; a list that failed is null and logged while the others show, a
@@ -2003,6 +2006,9 @@ a result while a search is still waiting to be sent keeps the record open.
 A last test covers what sheets share: a tap beside New customer closes it
 only while nothing was typed, Return goes to the next field, and a name
 searched for while booking starts the new customer, over the booking.
+Somebody whose number is on file, typed again without its country code, is
+named: from Customers their page opens, at check-in the job goes on with
+them, and somebody else can still be added with that number.
 
 Phase 3 E2E helpers live in `tests/e2e/helpers.ts`, not a workshop
 module, because later phases' specs create jobs too: `tagFor(testInfo)`,

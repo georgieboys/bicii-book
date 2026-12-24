@@ -54,6 +54,18 @@ export function mailtoHref(email: string | null | undefined): string | null {
   return `mailto:${raw}`;
 }
 
+/**
+ * What makes two contact details the same: a whole email address, whatever
+ * its capitals, or a phone number's last eight digits, with or without the
+ * country code. Null while it is less than that.
+ */
+export function contactKey(typed: string): string | null {
+  const text = typed.trim().toLowerCase();
+  if (text.includes("@")) return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(text) ? text : null;
+  const digits = text.replace(/\D/g, "");
+  return digits.length >= 8 ? digits.slice(-8) : null;
+}
+
 /** "priya nair", typed into a search box on a phone, is Priya Nair. */
 const asName = (text: string) =>
   text === text.toLowerCase() ? text.replace(/(^|[\s'-])(\p{L})/gu, (m) => m.toUpperCase()) : text;

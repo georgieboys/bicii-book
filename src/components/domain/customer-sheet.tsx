@@ -1,9 +1,9 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useActionState, useId, useRef, useState } from "react";
+import { useActionState, useEffect, useId, useRef, useState } from "react";
 
-import { createCustomer, updateCustomer } from "@/app/(staff)/customers/actions";
+import { createCustomer, searchCustomers, updateCustomer } from "@/app/(staff)/customers/actions";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { PlusIcon } from "@/components/ui/icons";
@@ -11,9 +11,10 @@ import { Input } from "@/components/ui/input";
 import { Sheet } from "@/components/ui/sheet";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/components/ui/toast";
+import { useArmed } from "@/components/ui/use-armed";
 import { useFocusFirstInvalid } from "@/components/ui/use-focus-invalid";
 import type { ActionResult } from "@/lib/actions";
-import { customerFromSearch, customerLabel } from "@/lib/people";
+import { contactKey, customerFromSearch, customerLabel } from "@/lib/people";
 import { isStaleRefusal, STALE_TOAST } from "@/lib/stale-edit-toast";
 import { newId } from "@/lib/uuid";
 import { callAction } from "@/lib/call-action";
@@ -33,6 +34,9 @@ export type CustomerFields = {
 
 type State = ActionResult<unknown> | null;
 
+/** A customer as the sheet hands them on. */
+type Chosen = { id: string; label: string };
+
 /**
  * New or edit customer, in a sheet. A new customer's form carries its own
  * id (idempotency key, made when the sheet opens), so a repeated submit
@@ -40,7 +44,8 @@ type State = ActionResult<unknown> | null;
  * submissions keep what was typed (DESIGN.md "Forms"). Mounted only while
  * open, so every opening starts clean. With `onCreated` (intake), a new
  * customer is handed back and the sheet closes instead of opening their page.
- * `typed` is what staff had searched for: it starts the form.
+ * `typed` is what staff had searched for: it starts the form. Somebody on
+ * file with the same phone number or email can be taken instead (OnFile).
  */
 export function CustomerSheet({
   open,
@@ -55,8 +60,8 @@ export function CustomerSheet({
   customer?: CustomerFields;
   /** New customer: the search that did not find them (a name, phone or email). */
   typed?: string;
-  /** New customer: receive it here instead of navigating to their page. */
-  onCreated?: (created: { id: string; label: string }) => void;
+  /** New customer: receive them, or the one on file taken instead, rather than open their page. */
+  onCreated?: (created: Chosen) => void;
 }) {
   return open ? (
     <CustomerSheetBody
@@ -83,6 +88,66 @@ function labelFromForm(formData: FormData): string {
   });
 }
 
+/**
+ * Who on file has the phone number or email address being typed, to be taken
+ * with one tap. Words only: families share a number, so Create customer stays
+ * as it is. Nor may the search get in its way (a tab's Server Actions run one
+ * after another): it starts after a pause in typing, never once the form is
+ * sent, and an answer that comes later than that is dropped.
+ */
+function OnFile({
+  typed,
+  sent,
+  onUse,
+}: {
+  typed: string;
+  /** The form is being saved, or was. */
+  sent: boolean;
+  onUse: (customer: Chosen) => void;
+}) {
+  const key = contactKey(typed);
+  const [found, setFound] = useState<{ key: string; customers: Chosen[] } | null>(null);
+  const searched = found !== null && found.key === key;
+  const known = searched ? found.customers : [];
+  // They appear where the next field was: a tap meant for that one takes nobody.
+  const armed = useArmed(known.length > 0);
+
+  useEffect(() => {
+    if (key === null || searched || sent) return;
+    let live = true;
+    const timer = setTimeout(async () => {
+      const result = await callAction(() => searchCustomers({ q: key }));
+      if (!live || !result.ok) return;
+      const same = result.data.filter((c) =>
+        c.description?.split(" · ").some((detail) => contactKey(detail) === key),
+      );
+      // The first few: the shop's own number may stand for many.
+      setFound({ key, customers: same.slice(0, 3) });
+    }, 300);
+    return () => {
+      live = false;
+      clearTimeout(timer);
+    };
+  }, [key, searched, sent]);
+
+  return known.map(({ id, label }) => (
+    <div key={id} className="-mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+      <p role="status" className="min-w-0 text-sm font-medium break-words text-waiting-deep">
+        {label} already has this {key?.includes("@") ? "email address" : "number"}.
+      </p>
+      <Button
+        variant="outline"
+        size="sm"
+        wrap
+        disabled={!armed || sent}
+        onClick={() => onUse({ id, label })}
+      >
+        <span className="truncate">Use {label}</span>
+      </Button>
+    </div>
+  ));
+}
+
 function CustomerSheetBody({
   onOpenChange,
   customer,
@@ -92,15 +157,23 @@ function CustomerSheetBody({
   onOpenChange: (open: boolean) => void;
   customer?: CustomerFields;
   typed?: string;
-  onCreated?: (created: { id: string; label: string }) => void;
+  onCreated?: (created: Chosen) => void;
 }) {
   const router = useRouter();
   const { toast } = useToast();
   const formId = useId();
   const [id] = useState(() => customer?.id ?? newId());
   const [start] = useState<Partial<CustomerFields>>(() => customer ?? customerFromSearch(typed));
+  const [phone, setPhone] = useState(start.phone ?? "");
+  const [email, setEmail] = useState(start.email ?? "");
   // With the name there already, the phone number is what comes next.
   const phoneRef = useRef<HTMLInputElement>(null);
+  // To whoever asked for a customer, or else to the customer's page.
+  const handOn = (chosen: Chosen) => {
+    if (!onCreated) return router.push(`/customers/${chosen.id}`);
+    onCreated(chosen);
+    onOpenChange(false);
+  };
   const [state, formAction, pending] = useActionState<State, FormData>(async (prev, formData) => {
     const result = customer
       ? await callAction(
@@ -115,13 +188,9 @@ function CustomerSheetBody({
       if (customer) {
         toast({ title: "Customer saved", tone: "success" });
         onOpenChange(false);
-      } else if (onCreated) {
-        toast({ title: "Customer created", tone: "success" });
-        onCreated({ id, label: labelFromForm(formData) });
-        onOpenChange(false);
       } else {
         toast({ title: "Customer created", tone: "success" });
-        router.push(`/customers/${id}`);
+        handOn({ id, label: labelFromForm(formData) });
       }
     } else if (isStaleRefusal(result)) {
       // The action refreshed the page; this sheet still shows the old values.
@@ -135,6 +204,8 @@ function CustomerSheetBody({
   const values = state && !state.ok ? state.values : undefined;
   const value = (key: keyof Omit<CustomerFields, "id" | "updatedAt">) =>
     values?.[key] ?? start[key] ?? "";
+  const onFile = (detail: string) =>
+    customer ? null : <OnFile typed={detail} sent={pending || state?.ok === true} onUse={handOn} />;
 
   return (
     <Sheet
@@ -194,8 +265,10 @@ function CustomerSheetBody({
             autoComplete="off"
             placeholder="+65 9123 4567"
             defaultValue={value("phone")}
+            onChange={(e) => setPhone(e.target.value)}
           />
         </Field>
+        {onFile(phone)}
         <Field label="Email" error={errors?.email?.[0]}>
           <Input
             type="email"
@@ -205,8 +278,10 @@ function CustomerSheetBody({
             spellCheck={false}
             autoComplete="off"
             defaultValue={value("email")}
+            onChange={(e) => setEmail(e.target.value)}
           />
         </Field>
+        {onFile(email)}
         <Field
           label="Internal notes"
           hint="Staff only. Never shown to the customer."

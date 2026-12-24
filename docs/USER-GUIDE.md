@@ -112,7 +112,11 @@ managers.
      leads to it.
   2. Customer: search, or **New customer** (First name, Last name; what you
      searched for is filled in) → **Create customer**. A bike that you find
-     here brings its owner: you go straight on to Work.
+     here brings its owner: you go straight on to Work. "… already has this
+     number." under **Phone** (or **Email**) means that they are on file:
+     **Use …** takes them instead, wherever you add a customer (from
+     Customers it opens their page). A family may share a number: **Create
+     customer** still adds a new one.
   3. Bike: tap one of theirs, or **Add bike** (Brand, Model) → **Add
      bike**. When a customer has only one bike, it is chosen by itself.
   4. Work: the first line names the bike and the customer. Type the

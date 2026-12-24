@@ -16,6 +16,7 @@ import { JobStatusActions } from "@/components/domain/job-status-actions";
 import { LineTable } from "@/components/domain/line-table";
 import { ManualLineButton } from "@/components/domain/manual-line-sheet";
 import { PhotoGrid } from "@/components/domain/photo-grid";
+import { QuoteAnswerRow } from "@/components/domain/quote-answer-row";
 import { ShortId } from "@/components/domain/short-id";
 import { TellCustomerButton } from "@/components/domain/tell-customer";
 import { TotalsSummary } from "@/components/domain/totals-summary";
@@ -279,6 +280,7 @@ export default async function JobPage({ params, searchParams }: PageProps<"/jobs
           </p>
         ) : null}
       </JobStatusActions>
+      {open ? <QuoteAnswerRow entries={job.timeline} panel={indent} /> : null}
 
       {canTellCustomer(job.status) ? (
         // The bike is ready: the counter tells the customer in place, with

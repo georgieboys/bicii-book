@@ -568,6 +568,8 @@ export type BoardJob = {
   bikeShortId: string;
   /** The first line of the requested work, at most 80 characters. */
   work: string;
+  /** The job is open and an item the customer approved is not ordered, fitted or cancelled yet. */
+  toFit: boolean;
   /** Null when the job has no lead. */
   leadName: string | null;
 };
@@ -589,7 +591,7 @@ export type Board = {
 export const BOARD_OPEN_CAP = 300;
 
 const BOARD_COLUMNS =
-  "id, job_number, status, checked_in_at, status_changed_at, requested_work, lead_mechanic_id, customer:customers(first_name, last_name, display_name, email, phone), bike:bikes(short_id, brand, model, variant)";
+  "id, job_number, status, checked_in_at, status_changed_at, requested_work, lead_mechanic_id, customer:customers(first_name, last_name, display_name, email, phone), bike:bikes(short_id, brand, model, variant), approved:job_part_requests(id)";
 
 const OPEN_STATUSES = WORK_ORDER_STATUSES.filter((s) => !isClosedStatus(s));
 const CLOSED_STATUSES = WORK_ORDER_STATUSES.filter(isClosedStatus);
@@ -632,7 +634,8 @@ function selectBoardJobs(
             .eq("a2.staff_id", people[1])
             .is("a2.unassigned_at", null);
 
-  let q = query;
+  // One approved item is enough for the row to say so.
+  let q = query.eq("approved.status", "approved").limit(1, { referencedTable: "approved" });
   if (f.view === "unassigned") q = q.is("lead_mechanic_id", null);
   if (f.statuses.length > 0) q = q.in("status", f.statuses);
   if (f.customerId) q = q.eq("customer_id", f.customerId);
@@ -657,6 +660,7 @@ type BoardRow = {
   lead_mechanic_id: string | null;
   customer: NameColumns | null;
   bike: { short_id: string; brand: string; model: string; variant: string | null } | null;
+  approved: { id: string }[];
 };
 
 function toBoardJob(r: BoardRow, names: Map<string, string>): BoardJob {
@@ -672,6 +676,7 @@ function toBoardJob(r: BoardRow, names: Map<string, string>): BoardJob {
     bikeTitle: r.bike ? bikeTitle(r.bike) : "Bike",
     bikeShortId: r.bike?.short_id ?? "",
     work: work.length > 80 ? `${work.slice(0, 79)}…` : work,
+    toFit: isOpenStatus(r.status) && r.approved.length > 0,
     leadName: r.lead_mechanic_id ? (names.get(r.lead_mechanic_id) ?? "A former colleague") : null,
   };
 }

@@ -16,6 +16,7 @@ const job: BoardJob = {
   bikeTitle: "Tern Verge D9",
   bikeShortId: "B-000004",
   work: "Gears slipping, index both derailleurs",
+  toFit: false,
   leadName: "Nur Aisyah",
 };
 
@@ -36,11 +37,13 @@ describe("JobRow", () => {
       /^J-000028.*Tern Verge D9.*Priya Ramasamy.*Age 3 d.*Gears slipping, index both derailleurs.*Nur Aisyah$/,
     );
     expect(link).not.toHaveTextContent("Overdue");
+    expect(link).not.toHaveTextContent("Approved");
   });
 
-  it("marks a job without a lead, and one open for more than a week", () => {
-    const link = row({ leadName: null, checkedInAt: "2026-12-10T04:00:00Z" });
+  it("marks a job without a lead, one open for more than a week, and one with approved items", () => {
+    const link = row({ leadName: null, checkedInAt: "2026-12-10T04:00:00Z", toFit: true });
     expect(link).toHaveTextContent("Unassigned");
     expect(link).toHaveTextContent("Overdue");
+    expect(link).toHaveTextContent("Approved, to fit");
   });
 });

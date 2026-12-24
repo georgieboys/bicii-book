@@ -294,6 +294,7 @@ describe("describeEvent", () => {
       title: "Quote answered by Tan Ah Kow: 1 approved, 1 declined",
       detail: null,
       tone: "done",
+      answer: { approved: 1, declined: 1 },
     });
     expect(d({ type: "quote_answered", payload: { approved: 0, declined: 2 } }).tone).toBe(
       "waiting",

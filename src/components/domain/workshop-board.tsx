@@ -60,8 +60,9 @@ export function ActiveFilterChips({
 
 /**
  * One job on the board: the whole row opens it. J- number, status (text
- * and tone) and Overdue (D20) as a red badge with its word; bike, customer
- * and age; the work, and the lead or "Unassigned". Never any money. Three
+ * and tone), Overdue (D20) as a red badge with its word, and "Approved, to
+ * fit" once the customer approved an item of a quote; bike, customer and
+ * age; the work, and the lead or "Unassigned". Never any money. Three
  * lines, or two with the work and the lead in columns of their own where
  * the row itself is wide enough (an iPad lying down).
  */
@@ -80,6 +81,7 @@ export function JobRow({ job, now }: { job: BoardJob; now: Date }) {
                   Overdue
                 </Badge>
               ) : null}
+              {job.toFit ? <Badge tone="done">Approved, to fit</Badge> : null}
             </span>
             {/* The age is here, not after the status: on a phone "Waiting on
                 customer" leaves it no room up there. */}

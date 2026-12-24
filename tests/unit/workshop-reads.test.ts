@@ -146,6 +146,7 @@ describe("listWorkOrders", () => {
     lead_mechanic_id: LEAD,
     customer: WEI,
     bike: YUKON,
+    approved: [],
   };
   const board = async (row: object) => {
     const db = fakeDatabase(({ name, calls }) => ({
@@ -160,23 +161,37 @@ describe("listWorkOrders", () => {
     const { sections } = await listWorkOrders(db.client, DEFAULT_BOARD_FILTERS, {
       me: async () => LEAD,
     });
-    return sections.flatMap((s) => s.jobs);
+    return { job: sections.flatMap((s) => s.jobs)[0], open: db.asked[0] };
   };
 
   it("says what is to be done: the first line of the requested work, cut to a row's length", async () => {
-    await expect(board({ ...ROW, requested_work: "Full service \nRing first" })).resolves.toEqual([
-      expect.objectContaining({
-        jobNumber: "J-000123",
-        customerLabel: "Wei Tan",
-        bikeTitle: "Giant Yukon",
-        leadName: "Nur Aisyah",
-        work: "Full service",
-      }),
-    ]);
-    const [exact] = await board({ ...ROW, requested_work: "x".repeat(80) });
-    expect(exact.work).toBe("x".repeat(80));
-    const [long] = await board({ ...ROW, requested_work: "x".repeat(81) });
-    expect(long.work).toBe(`${"x".repeat(79)}…`);
+    const work = async (requested_work: string) => (await board({ ...ROW, requested_work })).job;
+    await expect(work("Full service \nRing first")).resolves.toMatchObject({
+      jobNumber: "J-000123",
+      customerLabel: "Wei Tan",
+      bikeTitle: "Giant Yukon",
+      leadName: "Nur Aisyah",
+      work: "Full service",
+      toFit: false,
+    });
+    expect((await work("x".repeat(80))).work).toBe("x".repeat(80));
+    expect((await work("x".repeat(81))).work).toBe(`${"x".repeat(79)}…`);
+  });
+
+  it("marks an open job with an item the customer approved, not ordered or fitted yet", async () => {
+    const approved = [{ id: "r1" }];
+    const { job, open } = await board({ ...ROW, approved });
+    expect(job.toFit).toBe(true);
+    // One of them is enough, and a job without any stays on the board (no !inner).
+    expect(open.calls).toEqual(
+      expect.arrayContaining([
+        ["select", expect.stringContaining("approved:job_part_requests(id)"), {}],
+        ["eq", "approved.status", "approved"],
+        ["limit", 1, { referencedTable: "approved" }],
+      ]),
+    );
+    // Completed before its items had to be settled first (R-082): nothing can be fitted.
+    expect((await board({ ...ROW, approved, status: "completed" })).job.toFit).toBe(false);
   });
 });
 

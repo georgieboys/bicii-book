@@ -642,8 +642,9 @@ review, on `feat/staff-roles` in the second worktree, database
   the day (counts, warnings, windows, and a closed day's next open day past
   the end of the week); one appointment reads the schedule only while it is
   live. `workshop-reads.test.ts`: a row of the board holds the first line of
-  the requested work, cut to a row's length (`workshop-board.test.tsx`: what
-  the row then says); intake reads a customer's bikes with the
+  the requested work, cut to a row's length, and whether an open job has an
+  approved indent item to fit, in the same request (`workshop-board.test.tsx`:
+  what the row then says); intake reads a customer's bikes with the
   newest open job of each in one request, a preset bike's owner wins over
   another customer, an archived owner leaves the bike out and says why; a
   status change is one call, a missing reason lands on the note in the words
@@ -1118,7 +1119,11 @@ for cost or purchasing holders only); `settleNeeded` over the 11 job
 statuses × 7 request statuses mirrors the trigger (a move out of the open
 statuses with an approved or ordered item); `settleTitle`,
 `settleDescription` and `quoteWithdrawNote` (open and expired quotes only,
-the item count's words). `tests/unit/job-status-actions.test.tsx`: Complete
+the item count's words). `tests/unit/quote-answer-row.test.tsx`: the
+customer's answer at the top of the job, its link and tone, while an
+approved item is not ordered, fitted or cancelled; with nothing approved,
+until the declined items are cancelled or another quote is sent.
+`tests/unit/job-status-actions.test.tsx`: Complete
 with items reads **Complete…**, opens "Before completing J-…" and calls
 nothing; **Complete job** is disabled until the page's list is empty, then
 completes; Change status opens the same checklist; Cancel job offers only
@@ -2530,7 +2535,10 @@ supplier; sending with nothing chosen says "Approve or decline every item
 (2 still need an answer)."; approving both shows "You approve $275.00";
 with a name the answer is thanked ("You approved 2 of 2 items"), and a
 reload shows the answer with no form; a 43-character link that is no
-quote's says "This link is not valid" (not the sign-in page). The card
+quote's says "This link is not valid" (not the sign-in page). The job's row
+on the board says **Approved, to fit**, and the job says "Customer answered
+the quote: 2 approved, 0 declined" at the top, which leads down to the card
+and is gone once both are fitted. The card
 shows "Quote answered by …" and Approved; **Order approved
 parts** adds the part to the supplier's draft and the job's header shows
 Waiting on parts; the order is submitted and received in SQL as the admin

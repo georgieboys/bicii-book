@@ -137,7 +137,9 @@ managers.
   A row says the job's number and status, the bike and its customer, how
   long ago it came in, what is to be done (the first line of the requested
   work) and who leads it, or **Unassigned**; **Overdue** marks a job open
-  for more than 7 days. Press a row to open the job.
+  for more than 7 days, and **Approved, to fit** one where the customer
+  approved something on a quote that is not ordered or fitted yet. Press a
+  row to open the job.
   - **My jobs** shows the ones you lead or help on, **Unassigned** the ones
     without a lead.
   - A group's button shows that group alone; **Closed** has the jobs
@@ -559,7 +561,13 @@ while an approved or ordered item is neither fitted nor cancelled:
      bike, each item with its price, and the total. They choose
      **Approve** or **Decline** for every item, type **Your name** and
      press **Send my answer**; the page then thanks them and shows what
-     they approved. They can answer once. The card then says "Quote
+     they approved. They can answer once. The top of the job, under the
+     status buttons, then says "Customer answered the quote: 1 approved, 0
+     declined" (press it to go down to the card) until every approved item
+     is ordered, fitted or cancelled; if they approved nothing, until you
+     cancel the declined items or send another quote. While something
+     approved waits, the job's row in **Jobs** says **Approved, to fit**.
+     The card says "Quote
      answered by <name>" and each item shows **Approved** or **Declined**;
      the job's approval is ticked with a note of what was approved, and the
      timeline records it. Anyone with the link can answer, so if in doubt

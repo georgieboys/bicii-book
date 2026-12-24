@@ -18,7 +18,7 @@ import { useToast } from "@/components/ui/toast";
 import type { QueueRow } from "@/lib/domain/shopify";
 import { REASON_MAX_LENGTH } from "@/lib/reasons";
 import { unmappedLineTitle, type UnmappedLine } from "@/lib/shopify";
-import { callAction } from "@/lib/call-action";
+import { callAction, searchWith } from "@/lib/call-action";
 
 import { ReasonConfirm } from "../reason-confirm";
 
@@ -241,11 +241,8 @@ export function ProductLinkPicker({
   value: PickerOption | null;
   onSelect: (option: PickerOption | null) => void;
 }) {
-  const search = async (q: string): Promise<PickerOption[]> => {
-    const result = await callAction(() => searchProductsForLinkAction({ q }));
-    if (!result.ok) throw new Error(result.error);
-    return result.data;
-  };
+  const search = (q: string): Promise<PickerOption[]> =>
+    searchWith(() => searchProductsForLinkAction({ q }));
   return (
     <SearchPicker
       search={search}

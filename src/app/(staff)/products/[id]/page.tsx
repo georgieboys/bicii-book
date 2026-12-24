@@ -23,6 +23,7 @@ import { SplitToUniqueButton } from "@/components/domain/split-to-unique-sheet";
 import { StockBadge } from "@/components/domain/stock-badge";
 import { StockTransferButton } from "@/components/domain/stock-transfer-sheet";
 import { AddUnitButton } from "@/components/domain/unit-sheet";
+import { TabTitle } from "@/components/shell/tab-title";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { ChevronRightIcon } from "@/components/ui/icons";
@@ -159,6 +160,7 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
 
   return (
     <>
+      <TabTitle>{`${product.shortId} ${product.name}`}</TabTitle>
       <RecordHeader
         badges={
           <>

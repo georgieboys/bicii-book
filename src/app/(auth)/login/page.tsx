@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 
 import { Picture } from "@/components/ui/picture";
+import { keptCodeStep } from "@/lib/auth/code-step";
 import { safeNextPath } from "@/lib/auth/redirect";
 import { getSession } from "@/lib/auth/session";
 import { customerSignInUrl } from "@/lib/env";
@@ -15,6 +16,8 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
   const nextPath = safeNextPath(Array.isArray(next) ? next[0] : next);
   // Already signed in: go where they were heading.
   if (await getSession()) redirect(nextPath);
+  // Asked for a code here a moment ago: the page opens where it was left.
+  const asked = await keptCodeStep();
 
   return (
     <div className="flex w-full max-w-sm flex-col gap-8">
@@ -32,7 +35,10 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
           <h1 className="text-4xl">Staff sign in</h1>
         </div>
       </div>
-      <LoginForm next={nextPath === "/" ? undefined : nextPath} />
+      <LoginForm
+        next={nextPath === "/" ? undefined : nextPath}
+        initial={asked ? { step: "code", ...asked } : null}
+      />
       <p className="text-sm text-dust-500">
         No access? Ask an admin to invite or reactivate you in Settings → Staff.
       </p>

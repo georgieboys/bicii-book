@@ -22,7 +22,7 @@ import type { AfterComplete } from "@/lib/workshop";
 import { overdrawWarning, signedQuantity } from "@/lib/inventory";
 import { formatMoney, lineTotal, parseMoney, toDecimal } from "@/lib/money";
 import { newId } from "@/lib/uuid";
-import { callAction } from "@/lib/call-action";
+import { callAction, searchWith } from "@/lib/call-action";
 
 import { AfterCompleteNote, useAddedToast } from "./after-complete";
 import { ManualLineSheet } from "./manual-line-sheet";
@@ -229,9 +229,8 @@ function AddPartSheet({
   const errors = state && !state.ok ? state.fieldErrors : undefined;
 
   const search = async (q: string): Promise<PartPick[]> => {
-    const result = await callAction(() => searchParts({ q }));
-    if (!result.ok) throw new Error(result.error);
-    return result.data.map((p) => ({
+    const found = await searchWith(() => searchParts({ q }));
+    return found.map((p) => ({
       id: `${p.kind}:${p.unitId ?? p.productId}`,
       label: p.title,
       description: [

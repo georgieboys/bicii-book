@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 
 import { noteSignInAttempt } from "@/lib/admin/sign-in-throttle";
+import { dropCodeStep, keepCodeStep } from "@/lib/auth/code-step";
 import { normaliseCode } from "@/lib/auth/otp";
 import { safeNextPath } from "@/lib/auth/redirect";
 import {
@@ -130,11 +131,13 @@ export async function requestCode(prev: LoginState, formData: FormData): Promise
     }
     return { step: "email", email, next, error: SIGN_IN_MESSAGES[outcome] };
   }
+  const sentAt = Date.now();
+  await keepCodeStep({ email, sentAt });
   return {
     step: "code",
     email,
     next,
-    sentAt: Date.now(),
+    sentAt,
     notice: resend ? "We've sent a new code." : undefined,
   };
 }
@@ -219,6 +222,8 @@ export async function verifyCode(prev: LoginState, formData: FormData): Promise<
     );
     failure = "unavailable";
   }
+  // The code is used up, whoever it belonged to.
+  await dropCodeStep();
   if (failure) {
     // A valid code for a login that is not active staff (a deactivated
     // colleague, a customer login): end the session it just created.
@@ -239,6 +244,7 @@ export async function verifyCode(prev: LoginState, formData: FormData): Promise<
 
 /** "Use a different email": back to step 1 with the email kept. */
 export async function changeEmail(_prev: LoginState, formData: FormData): Promise<LoginState> {
+  await dropCodeStep();
   return { step: "email", email: text(formData, "email"), next: nextOf(formData) };
 }
 

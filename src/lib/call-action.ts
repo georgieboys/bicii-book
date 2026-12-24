@@ -9,6 +9,9 @@ import { echoValues } from "@/lib/form-data";
 export const UNREACHABLE =
   "Couldn't reach the server, so this may not have been saved. Check the connection, then check the record before trying again.";
 
+/** The message when a search never came back: nothing was being saved. */
+export const NOT_SEARCHED = "No connection, so the search didn't run.";
+
 /** Next's own control flow (redirect, notFound) travels as a thrown error with a NEXT_ digest. */
 function isNextControlFlow(error: unknown): boolean {
   return (
@@ -31,11 +34,19 @@ function isNextControlFlow(error: unknown): boolean {
 export async function callAction<T>(
   run: () => Promise<ActionResult<T>>,
   formData?: FormData,
+  unreachable = UNREACHABLE,
 ): Promise<ActionResult<T>> {
   try {
     return await run();
   } catch (error) {
     if (isNextControlFlow(error)) throw error;
-    return { ok: false, error: UNREACHABLE, ...(formData ? { values: echoValues(formData) } : {}) };
+    return { ok: false, error: unreachable, ...(formData ? { values: echoValues(formData) } : {}) };
   }
+}
+
+/** A picker's search: what it found, or an Error saying why not (SearchPicker shows it). */
+export async function searchWith<T>(run: () => Promise<ActionResult<T>>): Promise<T> {
+  const result = await callAction(run, undefined, NOT_SEARCHED);
+  if (!result.ok) throw new Error(result.error);
+  return result.data;
 }

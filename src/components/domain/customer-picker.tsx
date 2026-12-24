@@ -6,7 +6,7 @@ import { searchCustomers } from "@/app/(staff)/customers/actions";
 import { Button } from "@/components/ui/button";
 import { PlusIcon } from "@/components/ui/icons";
 import { SearchPicker, type PickerOption } from "@/components/ui/search-picker";
-import { callAction } from "@/lib/call-action";
+import { searchWith } from "@/lib/call-action";
 
 import { CustomerSheet } from "./customer-sheet";
 
@@ -42,9 +42,8 @@ export function CustomerPicker({
   // The customer sheet: closed, or started with what was typed here.
   const [creating, setCreating] = useState<string | null>(null);
   const search = async (q: string): Promise<PickerOption[]> => {
-    const result = await callAction(() => searchCustomers({ q }));
-    if (!result.ok) throw new Error(result.error);
-    return result.data.map((c) => ({
+    const found = await searchWith(() => searchCustomers({ q }));
+    return found.map((c) => ({
       ...c,
       disabled: c.id === currentId,
       meta: c.id === currentId ? "Current owner" : undefined,

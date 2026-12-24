@@ -23,7 +23,7 @@ import type { SaleableRow, SaleLineInput } from "@/lib/domain/sales";
 import { formatMoney, lineTotal, parseMoney, sumMoney } from "@/lib/money";
 import { SALE_QUANTITY_MESSAGE, priceWarnings, previewSale, saleQuantity } from "@/lib/sales";
 import { newId } from "@/lib/uuid";
-import { callAction } from "@/lib/call-action";
+import { callAction, searchWith } from "@/lib/call-action";
 
 import { CustomerPicker } from "./customer-picker";
 import { ShortId } from "./short-id";
@@ -143,10 +143,9 @@ export function SaleablePicker({
   taken: ReadonlySet<string>;
 }) {
   const search = async (q: string): Promise<SalePick[]> => {
-    const result = await callAction(() => searchSaleableAction({ q }));
-    if (!result.ok) throw new Error(result.error);
-    onRate?.(result.data.rate);
-    return result.data.rows.map((row) => ({
+    const found = await searchWith(() => searchSaleableAction({ q }));
+    onRate?.(found.rate);
+    return found.rows.map((row) => ({
       id: row.key,
       label: row.title,
       description: [shortIdOf(row), stockText(row), consignedText(row)].filter(Boolean).join(" · "),

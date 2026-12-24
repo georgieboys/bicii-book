@@ -4,7 +4,7 @@ import { useState } from "react";
 
 import { searchSuppliers } from "@/app/(staff)/purchasing/actions";
 import { SearchPicker, type PickerOption } from "@/components/ui/search-picker";
-import { callAction } from "@/lib/call-action";
+import { searchWith } from "@/lib/call-action";
 
 import { SupplierSheet } from "./supplier-sheet";
 
@@ -39,11 +39,7 @@ export function SupplierPicker({
   placeholder?: string;
 }) {
   const [creating, setCreating] = useState<string | null>(null);
-  const search = async (q: string): Promise<PickerOption[]> => {
-    const result = await callAction(() => searchSuppliers({ q }));
-    if (!result.ok) throw new Error(result.error);
-    return result.data;
-  };
+  const search = (q: string): Promise<PickerOption[]> => searchWith(() => searchSuppliers({ q }));
   return (
     <>
       <SearchPicker

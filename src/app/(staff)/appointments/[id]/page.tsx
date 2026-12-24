@@ -12,6 +12,7 @@ import {
   EditNotesButton,
 } from "@/components/domain/appointments/appointment-edit";
 import { ShortId } from "@/components/domain/short-id";
+import { TabTitle } from "@/components/shell/tab-title";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { StatusPill } from "@/components/ui/status-pill";
@@ -57,6 +58,7 @@ export default async function AppointmentPage({ params }: PageProps<"/appointmen
 
   return (
     <AppointmentStatusScope status={appt.status}>
+      <TabTitle>{`Appointment ${formatAppointmentWhen(appt.startsAt, appt.endsAt)}`}</TabTitle>
       <PageHeader
         back={{ href: `/appointments?date=${day}`, text: "Appointments" }}
         title={formatAppointmentWhen(appt.startsAt, appt.endsAt)}

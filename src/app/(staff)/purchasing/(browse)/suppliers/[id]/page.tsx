@@ -11,6 +11,7 @@ import {
 } from "@/components/domain/purchasing/supplier-product-sheet";
 import { EditSupplierButton } from "@/components/domain/purchasing/supplier-sheet";
 import { ShortId } from "@/components/domain/short-id";
+import { TabTitle } from "@/components/shell/tab-title";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { ChevronRightIcon } from "@/components/ui/icons";
@@ -78,6 +79,7 @@ export default async function SupplierPage({ params }: PageProps<"/purchasing/su
 
   return (
     <>
+      <TabTitle>{supplier.name}</TabTitle>
       <PageHeader
         eyebrow="Supplier"
         title={supplier.name}

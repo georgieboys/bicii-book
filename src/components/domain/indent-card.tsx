@@ -47,7 +47,7 @@ import { depositBlockedIds, depositStates, sentByWords, type DepositState } from
 import { REASON_MAX_LENGTH } from "@/lib/reasons";
 import { newId } from "@/lib/uuid";
 import type { WorkOrderStatus } from "@/lib/workshop";
-import { callAction, UNREACHABLE } from "@/lib/call-action";
+import { callAction, searchWith, UNREACHABLE } from "@/lib/call-action";
 
 import { CopyText } from "./copy-text";
 import { OneOffPartSheet, type OneOffOptions } from "./one-off-part-sheet";
@@ -464,9 +464,8 @@ function ProposePartSheet({
   const errors = errorsOf(result);
 
   const search = async (q: string): Promise<ProductPick[]> => {
-    const r = await callAction(() => searchIndentProductOptions({ q }));
-    if (!r.ok) throw new Error(r.error);
-    return r.data.map((p) => ({
+    const found = await searchWith(() => searchIndentProductOptions({ q }));
+    return found.map((p) => ({
       id: p.id,
       label: p.name,
       description: [p.shortId, p.sku].filter(Boolean).join(" · "),

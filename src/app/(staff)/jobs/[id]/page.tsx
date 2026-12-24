@@ -18,6 +18,7 @@ import { PhotoGrid } from "@/components/domain/photo-grid";
 import { ShortId } from "@/components/domain/short-id";
 import { TellCustomerButton } from "@/components/domain/tell-customer";
 import { TotalsSummary } from "@/components/domain/totals-summary";
+import { TabTitle } from "@/components/shell/tab-title";
 import { Badge } from "@/components/ui/badge";
 import { ButtonLink } from "@/components/ui/button-link";
 import { Card } from "@/components/ui/card";
@@ -205,6 +206,7 @@ export default async function JobPage({ params, searchParams }: PageProps<"/jobs
 
   return (
     <>
+      <TabTitle>{`${job.jobNumber} ${job.bike.title}`}</TabTitle>
       <JobStatusActions
         workOrderId={job.id}
         jobNumber={job.jobNumber}

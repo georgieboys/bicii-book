@@ -65,6 +65,10 @@ export class ActionError extends Error {
   }
 }
 
+/** The answer to a save by somebody whose sign-in has ended (revoked, or signed out elsewhere). */
+export const SIGNED_OUT =
+  "You're signed out, so this wasn't saved. Copy what you typed if you need it, then tap Today to sign in again.";
+
 export type StaffActionOptions = {
   /** Stable name for logs, e.g. "staff.grant_permission". */
   name: string;
@@ -90,10 +94,11 @@ export type StaffAction<Input, Data> = {
  * endpoint, so it
  *
  *   1. authenticates and authorizes on ONE Supabase client:
- *      authorizeStaff(client, { permission, admin, roles }) — redirect to /login
- *      when signed out, 403 when not allowed (these propagate). React
- *      cache() does not memoise inside an action, so requireStaff() would
- *      verify the session twice; the same client then goes to the handler;
+ *      authorizeStaff(client, { permission, admin, roles }) — 403 when not
+ *      allowed (which propagates), a refusal when signed out, so the sheet
+ *      keeps what is typed. React cache() does not memoise inside an action,
+ *      so requireStaff() would verify the session twice; the same client
+ *      then goes to the handler;
  *   2. validates input with zod (field errors come back, nothing runs);
  *   3. runs the handler, which delegates to one domain function (ADR-001
  *      A2) with the RLS client (writes go through RPCs, which check
@@ -115,17 +120,19 @@ export function staffAction<Schema extends z.ZodType, Data>(
 ): StaffAction<z.input<Schema>, Data> {
   const action = async (first: unknown, second?: FormData): Promise<ActionResult<Data>> => {
     const started = Date.now();
+    const raw = second instanceof FormData ? second : first;
+    const values = raw instanceof FormData ? echoValues(raw) : undefined;
     const supabase = await createClient();
-    const { staff, session } = await authorizeStaff(supabase, {
+    const caller = await authorizeStaff(supabase, {
       permission: options.permission,
       admin: options.admin,
       roles: options.roles,
     });
+    if (!caller) return { ok: false, error: SIGNED_OUT, values };
+    const { staff, session } = caller;
     const correlationId = await getCorrelationId();
     const log = child(correlationId, { action: options.name, actor: staff.staffId });
 
-    const raw = second instanceof FormData ? second : first;
-    const values = raw instanceof FormData ? echoValues(raw) : undefined;
     const parsed = schema.safeParse(raw instanceof FormData ? formDataToObject(raw) : raw);
     if (!parsed.success) {
       const fieldErrors = z.flattenError(parsed.error).fieldErrors as Record<string, string[]>;

@@ -86,8 +86,8 @@ beforeEach(() => {
 
 describe("authorizeStaff (Server Actions)", () => {
   it("admits active staff with a verified session", async () => {
-    const { staff } = await authorizeStaff(client(profile()));
-    expect(staff).toMatchObject({ staffId: STAFF_ID, active: true });
+    const caller = await authorizeStaff(client(profile()));
+    expect(caller?.staff).toMatchObject({ staffId: STAFF_ID, active: true });
   });
 
   it("refuses an inactive person whose session is still valid, with no permission required", async () => {
@@ -100,9 +100,9 @@ describe("authorizeStaff (Server Actions)", () => {
     ).rejects.toBeInstanceOf(Forbidden);
   });
 
-  it("refuses a login that is not staff, and sends a signed-out caller to /login", async () => {
+  it("refuses a login that is not staff, and leaves a signed-out caller to the action", async () => {
     await expect(authorizeStaff(client(null))).rejects.toBeInstanceOf(Forbidden);
-    await expect(authorizeStaff(client(profile(), false))).rejects.toThrow(new Redirect("/login"));
+    await expect(authorizeStaff(client(profile(), false))).resolves.toBeNull();
   });
 });
 
@@ -144,7 +144,7 @@ describe("the session check and the staff record", () => {
         createClient.mockResolvedValue(c);
         return requireStaff();
       },
-      (c: ServerSupabase) => authorizeStaff(c).then(({ staff }) => staff),
+      (c: ServerSupabase) => authorizeStaff(c).then((caller) => caller?.staff),
     ]) {
       const { client: c, answer } = slowCheck(profile());
       const staff = ask(c);
@@ -154,7 +154,7 @@ describe("the session check and the staff record", () => {
     }
   });
 
-  it("a signed-out caller goes to /login, whatever became of the record", async () => {
+  it("a signed-out caller is just that, whatever became of the record", async () => {
     for (const read of [
       async () => ({ data: [profile()], error: null }),
       async () => ({ data: null, error: { code: "PGRST301", message: "JWT expired" } }),
@@ -165,7 +165,7 @@ describe("the session check and the staff record", () => {
       answer();
       createClient.mockResolvedValue(c);
       await expect(requireStaff()).rejects.toThrow(new Redirect("/login"));
-      await expect(authorizeStaff(c)).rejects.toThrow(new Redirect("/login"));
+      await expect(authorizeStaff(c)).resolves.toBeNull();
     }
   });
 

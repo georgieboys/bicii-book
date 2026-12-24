@@ -29,7 +29,7 @@ import type { TrackingType } from "@/lib/inventory";
 import { formatMoney } from "@/lib/money";
 import { isStaleRefusal, STALE_TOAST } from "@/lib/stale-edit-toast";
 import { newId } from "@/lib/uuid";
-import { callAction } from "@/lib/call-action";
+import { callAction, searchWith } from "@/lib/call-action";
 
 import { NoActiveLocation } from "./no-active-location";
 
@@ -89,9 +89,8 @@ export function UnitFields({
   );
   const [bike, setBike] = useState<PickerOption | null>(null);
   const searchBikes = async (q: string): Promise<PickerOption[]> => {
-    const result = await callAction(() => searchShopBikes({ q }));
-    if (!result.ok) throw new Error(result.error);
-    return result.data.map((b) => ({
+    const found = await searchWith(() => searchShopBikes({ q }));
+    return found.map((b) => ({
       id: b.id,
       label: b.title,
       description: b.detail ?? undefined,

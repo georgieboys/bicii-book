@@ -5,7 +5,7 @@
  */
 import { describe, expect, it } from "vitest";
 
-import { callAction, UNREACHABLE } from "@/lib/call-action";
+import { callAction, NOT_SEARCHED, searchWith, UNREACHABLE } from "@/lib/call-action";
 
 describe("callAction", () => {
   it("passes an answer through untouched", async () => {
@@ -34,5 +34,22 @@ describe("callAction", () => {
         throw redirect;
       }),
     ).rejects.toBe(redirect);
+  });
+});
+
+describe("searchWith (a picker's search)", () => {
+  it("returns what was found", async () => {
+    await expect(searchWith(async () => ({ ok: true as const, data: ["a"] }))).resolves.toEqual([
+      "a",
+    ]);
+  });
+
+  it("fails with the server's words, or with ones that speak of no save", async () => {
+    await expect(
+      searchWith(async () => ({ ok: false as const, error: "Refused." })),
+    ).rejects.toThrow("Refused.");
+    const lost = async () => Promise.reject(new TypeError("Failed to fetch"));
+    await expect(searchWith(lost)).rejects.toThrow(NOT_SEARCHED);
+    expect(NOT_SEARCHED).not.toMatch(/save/);
   });
 });

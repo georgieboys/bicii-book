@@ -11,6 +11,7 @@ import {
   type ReactNode,
 } from "react";
 import { cn } from "@/lib/cn";
+import { Button } from "./button";
 import { useFieldControlProps } from "./field";
 import { IconButton } from "./icon-button";
 import { CloseIcon, SearchIcon } from "./icons";
@@ -116,6 +117,9 @@ function showList(body: HTMLElement, root: HTMLElement, popup: HTMLElement) {
  * (clearable) the selection; Tab closes. Emptying the field and leaving it
  * also clears a clearable selection. Wrap in <Field> for a label.
  *
+ * A search that failed says why, with "Try again" under it: a tap, or Enter
+ * in the field. Once the connection is back it runs again by itself.
+ *
  * Typed text is not a choice yet, so Enter never submits the form from it.
  * Enter before the answer is there (a fast typist, a barcode scanner)
  * selects the match when it arrives and is the only one. The Enter pressed
@@ -154,6 +158,8 @@ export function SearchPicker<T extends PickerOption = PickerOption>({
   const [said, setSaid] = useState("");
   const [innerSelected, setInnerSelected] = useState<T | null>(null);
   const selected = value !== undefined ? value : innerSelected;
+  /** What was searched last: what "Try again" runs. */
+  const searched = useRef("");
   // Which text the answer on its way belongs to: every change of the text
   // bumps it, so only the latest text's answer is shown.
   const requestSeq = useRef(0);
@@ -231,17 +237,18 @@ export function SearchPicker<T extends PickerOption = PickerOption>({
   };
 
   // Debounced search, driven from the input's events.
-  const runSearch = (raw: string) => {
+  const runSearch = (raw: string, afterMs = debounceMs) => {
     cancelSearch();
     const q = raw.trim();
+    searched.current = q;
     setActive(-1);
     if (q.length < minChars) {
       setState({ kind: "idle" });
       return;
     }
     setState((s) => ({ kind: "loading", items: "items" in s ? s.items : [] }));
-    if (debounceMs === 0) startSearch(q);
-    else timer.current = window.setTimeout(() => latest.current.startSearch(q), debounceMs);
+    if (afterMs === 0) startSearch(q);
+    else timer.current = window.setTimeout(() => latest.current.startSearch(q), afterMs);
   };
 
   // Opens the list without a word typed: a short list whole, otherwise what
@@ -257,6 +264,7 @@ export function SearchPicker<T extends PickerOption = PickerOption>({
   const loading = state.kind === "loading";
   const items = "items" in state ? state.items : [];
   const expanded = open && state.kind !== "idle";
+  const failed = expanded && state.kind === "error";
   const sheetBody = useContext(SheetBodyContext);
   const inSheet = sheetBody !== null;
   const rootRef = useRef<HTMLDivElement>(null);
@@ -331,11 +339,21 @@ export function SearchPicker<T extends PickerOption = PickerOption>({
     if (rowsGuard.current === undefined) run();
   };
 
+  const searchAgain = () => runSearch(searched.current, 0);
+
   // What an answer or a release arriving later calls: this render's props and state.
-  const latest = useRef({ search, select, startSearch, close, items });
+  const latest = useRef({ search, select, startSearch, searchAgain, close, items });
   useEffect(() => {
-    latest.current = { search, select, startSearch, close, items };
+    latest.current = { search, select, startSearch, searchAgain, close, items };
   });
+
+  // The connection is back while a failed search is still on screen.
+  useEffect(() => {
+    if (!failed) return;
+    const again = () => latest.current.searchAgain();
+    window.addEventListener("online", again);
+    return () => window.removeEventListener("online", again);
+  }, [failed]);
 
   // Closing a sheet's list on the press that leaves the field would move what is
   // being pressed (on a phone the sheet's own X), and the tap would miss it:
@@ -397,10 +415,11 @@ export function SearchPicker<T extends PickerOption = PickerOption>({
         // form's: the row it takes is still to be looked at.
         const typed = editing && query.trim() !== "";
         const highlighted = expanded && !loading && active >= 0;
-        if (typed || highlighted) e.preventDefault();
+        if (typed || highlighted || failed) e.preventDefault();
         if (loading) entered.current = typed;
         else if (highlighted && active === actionIndex) runAction();
         else if (highlighted && items[active]) choose(items[active]);
+        else if (failed) searchAgain();
         return;
       }
       case "Escape":
@@ -511,6 +530,15 @@ export function SearchPicker<T extends PickerOption = PickerOption>({
         {state.kind === "results" && items.length === 0 ? (
           <p className="px-4 py-3 text-sm text-dust-500">{emptyMessage}</p>
         ) : null}
+        {state.kind === "error" ? (
+          <div className="flex flex-wrap items-center justify-between gap-x-3 px-4 py-2">
+            <p className="py-1 text-sm font-medium text-danger-deep">{state.message}</p>
+            {/* Not a stop for Tab, which leaves the field: Enter does the same. */}
+            <Button variant="outline" size="sm" tabIndex={-1} onClick={searchAgain}>
+              Try again
+            </Button>
+          </div>
+        ) : null}
         <ul
           id={listId}
           role="listbox"
@@ -586,9 +614,6 @@ export function SearchPicker<T extends PickerOption = PickerOption>({
           >
             Searching…
           </p>
-        ) : null}
-        {state.kind === "error" ? (
-          <p className="px-4 py-3 text-sm font-medium text-danger-deep">{state.message}</p>
         ) : null}
       </div>
       <span className="sr-only" aria-live="polite">

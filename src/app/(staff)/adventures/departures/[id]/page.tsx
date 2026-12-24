@@ -10,6 +10,7 @@ import {
   ObservationButton,
   RemoveStaffButton,
 } from "@/components/domain/adventures/departure-sheets";
+import { TabTitle } from "@/components/shell/tab-title";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
@@ -51,6 +52,7 @@ export default async function DeparturePage({ params }: { params: Promise<{ id: 
 
   return (
     <>
+      <TabTitle>{`${d.routeName} ${formatDateTime(d.startsAt)}`}</TabTitle>
       <PageHeader
         eyebrow={DEPARTURE_KIND_LABELS[d.kind]}
         title={d.routeName}

@@ -15,6 +15,7 @@ vi.mock("@/app/(auth)/login/actions", () => ({
 
 import { LoginForm } from "@/app/(auth)/login/login-form";
 import { SignOutButton } from "@/components/shell/sign-out-button";
+import { COSTS_OPEN_KEY } from "@/lib/costs-open";
 import { clearSignedInDeviceData } from "@/lib/device-data";
 import { INTAKE_DRAFT_KEY } from "@/lib/intake-draft";
 import { RECENT_SEARCHES_KEY } from "@/lib/recent-searches";
@@ -23,11 +24,12 @@ function seedDevice() {
   window.localStorage.setItem(INTAKE_DRAFT_KEY, JSON.stringify({ v: 2 }));
   window.localStorage.setItem("bicii.intake-draft.v1", JSON.stringify({ v: 1 }));
   window.localStorage.setItem(RECENT_SEARCHES_KEY, JSON.stringify(["tan"]));
+  window.localStorage.setItem(COSTS_OPEN_KEY, "1");
   window.localStorage.setItem("unrelated", "kept");
 }
 
 function signedInKeys(): string[] {
-  return [INTAKE_DRAFT_KEY, "bicii.intake-draft.v1", RECENT_SEARCHES_KEY].filter(
+  return [INTAKE_DRAFT_KEY, "bicii.intake-draft.v1", RECENT_SEARCHES_KEY, COSTS_OPEN_KEY].filter(
     (k) => window.localStorage.getItem(k) !== null,
   );
 }

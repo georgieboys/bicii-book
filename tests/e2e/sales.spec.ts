@@ -46,7 +46,10 @@ test("a quantity sale lowers the stock by one; a partial refund leaves the stock
   await expect(line).toContainText(`${before} in stock at Shop floor`);
   await expect(line.getByLabel("Price each")).toHaveValue("16.00");
   await expect(line.getByLabel("Quantity")).toHaveValue("1");
-  // Cost access: the labelled preview (16.00 sale, 7.00 cost).
+  // Cost access: the labelled preview (16.00 sale, 7.00 cost), closed until
+  // it is opened, because the customer may be looking on.
+  await expect(sheet.getByText("$9.00")).toBeHidden();
+  await sheet.getByText("Cost and yield", { exact: true }).click();
   await expect(sheet.getByRole("region", { name: "Preview" })).toContainText("$9.00");
   await sheet.getByRole("button", { name: "Record sale · $16.00" }).click();
   await expect(toast(page, /^S-\d{6} recorded$/)).toBeVisible();

@@ -4,8 +4,8 @@
  * check and the recorded sale never use a different number than the field
  * shows ("1.5" is not read as 1).
  */
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }) }));
 
@@ -129,5 +129,67 @@ describe("RecordSaleSheet consigned stock BICII holds too little of (D267)", () 
     expect(screen.getByText("Only 1 at Shop floor.")).toBeInTheDocument();
     expect(screen.queryByText(/not recorded at/)).not.toBeInTheDocument();
     expect(recordButton()).toBeDisabled();
+  });
+});
+
+describe("RecordSaleSheet with the customer beside the screen", () => {
+  const WITH_COST = { ...ROW, cost: "3.00" };
+  const LUBE = {
+    ...ROW,
+    key: "lube",
+    productId: "9a000000-0000-4000-8000-000000000011",
+    title: "Dry chain lube",
+    unitPrice: "16.00",
+    cost: "7.00",
+  };
+
+  beforeEach(() => {
+    searchSaleableAction.mockResolvedValue({
+      ok: true,
+      data: { rows: [WITH_COST, LUBE], rate: "0.3" },
+    });
+  });
+  afterEach(() => window.localStorage.clear());
+
+  async function openSale() {
+    render(
+      <ToastProvider>
+        <RecordSaleButton viewCosts />
+      </ToastProvider>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "New sale" }));
+    await add(/^Inner tube/);
+  }
+  async function add(name: RegExp) {
+    fireEvent.change(screen.getAllByRole("combobox")[0], { target: { value: "tube" } });
+    fireEvent.click(await screen.findByRole("option", { name }));
+  }
+
+  it("keeps the search for the next item under the lines", async () => {
+    await openSale();
+    expect(screen.getByLabelText("Add another item")).toHaveValue("");
+    await add(/^Dry chain lube/);
+    const items = within(screen.getByRole("list", { name: "Items on this sale" }));
+    expect(items.getAllByRole("listitem")).toHaveLength(2);
+    expect(recordButton()).toHaveTextContent("24.00");
+  });
+
+  it("shows no cost, yield or Cult Commons until staff open it, and then remembers it", async () => {
+    await openSale();
+    const costs = screen.getByText("Cost and yield").closest("details")!;
+    expect(costs.open).toBe(false);
+    expect(screen.queryByText(/Preview: cost/)).toBeNull();
+    costs.open = true;
+    fireEvent(costs, new Event("toggle"));
+    expect(window.localStorage.getItem("bicii.costs-open.v1")).toBe("1");
+    expect(screen.getByRole("region", { name: "Preview" })).toHaveTextContent("$5.00");
+  });
+
+  it("names the selling price once the price differs from it", async () => {
+    await openSale();
+    expect(screen.queryByText(/^Selling price/)).toBeNull();
+    fireEvent.change(screen.getByLabelText(/^Price each/), { target: { value: "6.50" } });
+    expect(screen.getByText("Selling price $8.00")).toBeInTheDocument();
+    expect(screen.getByLabelText(/^Price each/)).toHaveAccessibleDescription("Selling price $8.00");
   });
 });

@@ -79,6 +79,7 @@ test("a manager sees costs and financial screens and records a refund but cannot
     .getByRole("option", { name: new RegExp(escapeRegExp(name)) })
     .first()
     .click();
+  await sheet.getByText("Cost and yield", { exact: true }).click();
   await expect(sheet.getByRole("region", { name: "Preview" })).toContainText("$12.00");
   await sheet.getByRole("button", { name: "Record sale · $20.00" }).click();
   await expect(toast(page, /^S-\d{6} recorded$/)).toBeVisible();

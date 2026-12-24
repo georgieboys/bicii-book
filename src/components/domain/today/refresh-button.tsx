@@ -13,7 +13,8 @@ const STALE_AFTER_MS = 60_000;
  * "Updated 10:42 am" and Refresh (client): `router.refresh()` in a
  * transition re-reads every figure on the server while the page stays
  * usable, with a spinner meanwhile. Returning to the tab (visibilitychange)
- * refreshes too, once the figures are a minute old.
+ * refreshes too, once the figures are a minute old; without a connection it
+ * waits for one, as a phone does that wakes before its Wi-Fi.
  */
 export function RefreshButton({ generatedAt, label }: { generatedAt: string; label: string }) {
   const router = useRouter();
@@ -25,14 +26,18 @@ export function RefreshButton({ generatedAt, label }: { generatedAt: string; lab
   }, [generatedAt]);
 
   useEffect(() => {
-    const onVisible = () => {
-      if (document.visibilityState !== "visible") return;
+    const refreshIfOld = () => {
+      if (document.visibilityState !== "visible" || !navigator.onLine) return;
       if (Date.now() - loadedAt.current < STALE_AFTER_MS) return;
       loadedAt.current = Date.now();
       startTransition(() => router.refresh());
     };
-    document.addEventListener("visibilitychange", onVisible);
-    return () => document.removeEventListener("visibilitychange", onVisible);
+    document.addEventListener("visibilitychange", refreshIfOld);
+    window.addEventListener("online", refreshIfOld);
+    return () => {
+      document.removeEventListener("visibilitychange", refreshIfOld);
+      window.removeEventListener("online", refreshIfOld);
+    };
   }, [router]);
 
   return (

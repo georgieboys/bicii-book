@@ -1575,7 +1575,7 @@ describe.skipIf(!isolatedDatabase())("A sync that only the stock changed for (D8
     });
   });
 
-  it("20261224001000 clears every hash once, so a wrong price that an old one hides goes out with the next stock change", async () => {
+  it("20261224001500 clears every hash once, so a wrong price that an old one hides goes out with the next stock change", async () => {
     await inTx(async (tx) => {
       const productId = await publicQuantityProduct(tx, { price: "20.00", stock: 5 });
       await setPublish(tx, productId, true);
@@ -1589,7 +1589,7 @@ describe.skipIf(!isolatedDatabase())("A sync that only the stock changed for (D8
 
       // The migration's own last statement, run again as the owner.
       const sql = readFileSync(
-        path.join(process.cwd(), "supabase/migrations/20261224001000_background_work_due.sql"),
+        path.join(process.cwd(), "supabase/migrations/20261224001500_background_work_due.sql"),
         "utf8",
       );
       await ownerMode(tx);

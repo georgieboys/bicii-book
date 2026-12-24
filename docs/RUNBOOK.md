@@ -1097,7 +1097,7 @@ Every five minutes the run also reads Shopify Payments fees
 beside the jobs and the Stripe fee sweep.
 
 **Deploy order.** The Admin tolerates the schema before
-`20261224001000_background_work_due.sql` (the default rule above): until
+`20261224001500_background_work_due.sql` (the default rule above): until
 `migrate.yml` applies it, each run tries every step of its minute, as the
 three crons did, and stops claiming jobs after 40 seconds instead of 220;
 a push of a whole product logs "could not forget the last push" and goes

@@ -453,7 +453,7 @@ sale or a part used on a job nothing but the quantity has changed.
    first push, the push after a failure, and Sync now. The stored hash is
    what makes the short push safe, so it must never outlive what it
    describes. The sync clears it (`forget_product_push`,
-   `20261224001000_background_work_due`) before it writes a product or its
+   `20261224001500_background_work_due`) before it writes a product or its
    price, so a push that then fails, waits or stops half way is sent again
    whole; and after a quantity-only push that failed, or that a newer
    change or Sync now overtook. A hash from before this change may have
@@ -493,7 +493,7 @@ changed, because a run stopped claiming jobs after its first 10 seconds.
 
 1. **One route, one question.** `GET /api/cron/work` runs every minute and
    asks Postgres what is due (`background_work_due`,
-   `20261224001000_background_work_due`), then runs only the steps it
+   `20261224001500_background_work_due`), then runs only the steps it
    names. Each condition is its claim function's own, and a database test
    compares the two in every state. No answer (an error, or the app is
    live before its migration): every step is tried, as before.

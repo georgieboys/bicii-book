@@ -631,9 +631,10 @@ review, on `feat/staff-roles` in the second worktree, database
 - Counting stock: `adjust-stock.test.ts` (a fake client): a count is
   recorded while the location still says what the sheet showed, refused
   with `stale_edit` and no RPC once it says something else, and changes
-  nothing when they agree; Add and Remove read nothing first; a new
-  product's first count goes by a request id of its own, and refused it is
-  logged and its reason returned.
+  nothing when they agree, or when it was saved already and only its answer
+  was lost; Add and Remove read nothing first; a new product's first count
+  goes by a request id of its own, and refused it is logged and its reason
+  returned.
   `adjust-stock-sheet.test.tsx` (action mocked): the count starts at the
   chosen location's, one number is enough, an overtaken count stays and is
   sent again with the new number and a new request id, a lost answer with

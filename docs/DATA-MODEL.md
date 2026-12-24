@@ -4375,9 +4375,11 @@ Once a sale, a job or another count has changed that number the difference
 would be wrong, so nothing is recorded: the same `stale_edit` refusal and
 `refresh()`, but the sheet stays open with the count. A location that
 already has as many as were counted is left alone, which also answers a
-retry whose first answer was lost. The RPC itself takes no expected number,
-so a sale in the moment between that read and its lock still makes the
-difference wrong; the toast then says that this isn't what was counted.
+retry whose first answer was lost; when something was sold since, that
+retry is known by its `request_id` in `inventory_movements` and not refused.
+The RPC itself takes no expected number, so a sale in the moment between
+that read and its lock still makes the difference wrong; the toast then says
+that this isn't what was counted.
 
 **Customer job projection (Phase 3, shown in Phase 11; PLAN D8, D17).**
 The four `my_work_order*` RPCs follow the pattern above. Which jobs: those

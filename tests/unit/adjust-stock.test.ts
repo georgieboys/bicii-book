@@ -26,17 +26,20 @@ const input = (delta: number, recorded?: number): AdjustmentInput => ({
   recorded,
 });
 
-/** `recorded` there now; adjust_stock answers with what is there after it. */
-const shop = (recorded: number | null, after = 0) =>
-  fakeDatabase(({ name }) =>
-    name === "stock_levels"
-      ? { data: recorded === null ? null : { on_hand: recorded } }
-      : { data: [{ movement_id: 7, on_hand: after }] },
-  );
+/**
+ * `recorded` there now; adjust_stock answers with what is there after it.
+ * `saved`: the change with this request id is in the ledger already.
+ */
+const shop = (recorded: number | null, { after = 0, saved = false } = {}) =>
+  fakeDatabase(({ name }) => {
+    if (name === "stock_levels") return { data: recorded === null ? null : { on_hand: recorded } };
+    if (name === "inventory_movements") return { data: saved ? { id: 7 } : null };
+    return { data: [{ movement_id: 7, on_hand: after }] };
+  });
 
 describe("adjustStock", () => {
   it("records a count as the difference while the record still says what the sheet showed", async () => {
-    const db = shop(26, 24);
+    const db = shop(26, { after: 24 });
     await expect(adjustStock(db.client, input(-2, 26))).resolves.toEqual({
       movementId: 7,
       onHand: 24,
@@ -46,7 +49,7 @@ describe("adjustStock", () => {
   });
 
   it("counts the first stock at a place that never had any", async () => {
-    const db = shop(null, 6);
+    const db = shop(null, { after: 6 });
     await expect(adjustStock(db.client, input(6, 0))).resolves.toMatchObject({ onHand: 6 });
   });
 
@@ -58,7 +61,25 @@ describe("adjustStock", () => {
     expect((refusal as DomainError).fieldErrors).toHaveProperty("quantity");
     // The action refreshes the page on it, the sheet keeps the count.
     expect(isStaleEdit(refusal)).toBe(true);
-    expect(db.names()).toEqual(["stock_levels"]);
+    expect(db.names()).not.toContain("adjust_stock");
+  });
+
+  it("counts once when its answer was lost and one was sold before the second press", async () => {
+    // 26 counted as 24 and saved, then one sold: not "it went from 26 to 23".
+    const db = shop(23, { saved: true });
+    await expect(adjustStock(db.client, input(-2, 26))).resolves.toEqual({
+      movementId: 7,
+      onHand: 23,
+    });
+    expect(db.names()).not.toContain("adjust_stock");
+    // The same change, not another one sent from the same sheet.
+    expect(db.asked[1].calls).toEqual(
+      expect.arrayContaining([
+        ["eq", "request_id", input(-2).requestId],
+        ["eq", "location_id", input(-2).locationId],
+        ["eq", "quantity_delta", -2],
+      ]),
+    );
   });
 
   it("changes nothing for a count the record agrees with", async () => {
@@ -77,7 +98,7 @@ describe("adjustStock", () => {
   });
 
   it("adds and removes whatever is recorded", async () => {
-    const db = shop(25, 28);
+    const db = shop(25, { after: 28 });
     await expect(adjustStock(db.client, input(3))).resolves.toMatchObject({ onHand: 28 });
     expect(db.names()).toEqual(["adjust_stock"]);
   });
@@ -93,7 +114,7 @@ describe("recordOpeningCount", () => {
   const logger = () => ({ warn: vi.fn(), error: vi.fn() });
 
   it("adds what is there by its own request id", async () => {
-    const db = shop(null, 6);
+    const db = shop(null, { after: 6 });
     const log = logger();
     await expect(recordOpeningCount(db.client, PRODUCT, opening, log)).resolves.toBeNull();
     expect(db.asked.map((a) => a.calls[0])).toEqual([

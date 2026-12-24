@@ -1486,8 +1486,9 @@ export type AdjustmentInput = {
  * only the person at the shelf can say whether they counted before or after
  * it. So how many are recorded is read again first: an overtaken count is
  * refused (STALE_EDIT_CODE: the page refreshes, the sheet stays open). A
- * count that agrees with the record changes nothing (`movementId` null),
- * and so does one saved already whose answer was lost.
+ * count that agrees with the record changes nothing (`movementId` null).
+ * One saved already, whose answer was lost, is found by its request id even
+ * if something was sold after it, so pressing Save again counts it once.
  */
 export async function adjustStock(
   supabase: ServerSupabase,
@@ -1513,6 +1514,16 @@ export async function adjustStock(
     const onHand = level?.on_hand ?? 0;
     if (onHand === shown + input.delta) return { movementId: null, onHand };
     if (onHand !== shown) {
+      const saved = unwrap(
+        await supabase
+          .from("inventory_movements")
+          .select("id")
+          .eq("request_id", input.requestId)
+          .eq("location_id", input.locationId)
+          .eq("quantity_delta", input.delta)
+          .maybeSingle(),
+      );
+      if (saved) return { movementId: saved.id, onHand };
       const message = countOvertaken(shown, onHand);
       throw new DomainError(message, { quantity: [message] }, STALE_EDIT_CODE);
     }

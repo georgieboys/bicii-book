@@ -50,6 +50,11 @@ const ALLOWED: Record<string, Record<string, string>> = {
   // QR code needs, each by its own path (which is not this name).
   "@zxing/library": {},
   "@zxing/browser": {},
+  // 75 KB: the Supabase client. Its import() starts with a photo button;
+  // the queue that asks for it is in the layout of every staff page.
+  "@supabase/ssr": {
+    "src/lib/supabase/browser.ts": "sends a photo straight to Storage, downloaded only for that",
+  },
 };
 
 const allows = (entry: string, file: string) =>
@@ -57,9 +62,11 @@ const allows = (entry: string, file: string) =>
 
 type Module = { directive: string | undefined; imports: string[]; lazy: string[] };
 
+// A directive comes before any statement; comments may come before it.
+const DIRECTIVE = /^(?:\s|\/\/.*\n|\/\*(?:[^*]|\*(?!\/))*\*\/)*"(use \w+)";/;
 // Prettier's own layout: a statement starts its line, uses double quotes and
-// ends with a semicolon.
-const FROM = /^(?:import|export)\s+(?:([^"';]*?)\s+from\s+)?"([^"]+)";$/gm;
+// ends with a semicolon, and only a comment may follow it there.
+const FROM = /^(?:import|export)\s+(?:([^"';]*?)\s+from\s+)?"([^"]+)";(?: *\/[/*].*)?$/gm;
 // import("x"), but not the type import("x").Name.
 const LAZY = /\bimport\("([^"]+)"\)(?!\.[A-Z])/g;
 
@@ -75,7 +82,7 @@ function bringsValues(clause: string | undefined): boolean {
 
 function parse(source: string): Module {
   return {
-    directive: /^"(use \w+)";/.exec(source)?.[1],
+    directive: DIRECTIVE.exec(source)?.[1],
     imports: [...source.matchAll(FROM)].filter((m) => bringsValues(m[1])).map((m) => m[2]),
     lazy: [...source.matchAll(LAZY)].map((m) => m[1]),
   };
@@ -176,6 +183,20 @@ describe("what the client files import", () => {
       imports: ["a", "b", "c", "d", "h", "i"],
       lazy: ["k"],
     });
+  });
+
+  it("reads past comments", () => {
+    const source = [
+      "// Why this one runs in the browser.",
+      "/** And",
+      ' * "use server"; is not what it says. */',
+      '"use client";',
+      'import { a } from "a"; // for the form',
+      'import "b"; /* once */',
+      '// import { c } from "c";',
+    ].join("\n");
+    expect(parse(source)).toEqual({ directive: "use client", imports: ["a", "b"], lazy: [] });
+    expect(parse('import { a } from "a";\n"use client";').directive).toBeUndefined();
   });
 
   it("finds the client files and follows them (the check is live)", () => {

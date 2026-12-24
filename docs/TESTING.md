@@ -1431,9 +1431,9 @@ focus.
 What a phone downloads (2026-12-24). `client-imports.test.ts` follows the
 imports of every `"use client"` file, and of what those files load later
 with `import()`, and fails, printing the chain, when a heavy module (zod,
-`db-errors.ts`, the generated `Constants`, `decimal.js`, the whole of ZXing)
-reaches a file that is not on its list; an entry nothing needs any more
-fails too.
+`db-errors.ts`, the generated `Constants`, `decimal.js`, the whole of ZXing,
+the Supabase client) reaches a file that is not on its list; an entry
+nothing needs any more fails too.
 `enum-lists.test.ts`: each list of an enum's values that the browser uses
 equals the generated one, value by value and in order.
 `supabase-browser.test.ts`: the browser's Supabase client reads the

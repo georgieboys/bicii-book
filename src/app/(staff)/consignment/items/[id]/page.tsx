@@ -7,6 +7,7 @@ import {
   EditTermsButton,
   ReturnToConsignorControl,
 } from "@/components/domain/consignment-item-controls";
+import { CostDetails, WhenCostsOpen } from "@/components/domain/cost-details";
 import { PhotoGrid } from "@/components/domain/photo-grid";
 import { RecordSaleButton } from "@/components/domain/record-sale-sheet";
 import { ShortId, ShortIdLink } from "@/components/domain/short-id";
@@ -43,7 +44,11 @@ export const metadata: Metadata = { title: "Consignment item" };
  * is, quantities for a quantity item, and the sales and jobs that took it
  * (D44). For consignment money users (D48): the money card (agreed amount,
  * charges, liability, owed, paid, outstanding; a labelled yield preview
- * for view_costs while it is for sale), the charges and the history.
+ * for view_costs while it is for sale), the charges and the history. The
+ * buyer reads this page too, so that money is folded away (CostDetails),
+ * and the amounts among the charges and in the history show only while the
+ * fold stands open. Once nothing is left to sell, what is still owed is
+ * work to do and stands above the fold.
  * Listing photos live on the product (they may be public, D26); agreement
  * photos are internal only (D52) and shown to money users, since they
  * carry the terms. Edit terms, Add charge, Void and Return to consignor
@@ -94,6 +99,14 @@ export default async function ConsignmentItemPage({
           rate,
         })
       : null;
+
+  const balance =
+    st.outstanding !== null ? (
+      <p className="my-2 text-sm text-dust-700">
+        {outstandingLabel(st.outstanding, item.currency, st)}
+        {toDecimal(st.outstanding).isNegative() ? `. ${OVERPAID_REMEDIES}` : ""}
+      </p>
+    ) : null;
 
   const sellable = active && (unique ? item.unit?.status === "available" : st.remainingQty > 0);
   const liveJobs = item.jobs.filter((j) => !j.voided);
@@ -279,56 +292,51 @@ export default async function ConsignmentItemPage({
 
         {money && st.agreedAmountOwed !== null ? (
           <Card title="Money" eyebrow="Staff who manage consignments or view costs">
-            <dl
-              aria-label="Consignment money"
-              className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-2 tabular-nums"
-            >
-              <dt>
-                Agreed amount owed{unique ? "" : " each"}
-                <span className="block text-sm text-dust-500">
-                  What we pay the consignor when it sells. It is the cost of the sale.
-                </span>
-              </dt>
-              <dd className="text-right">{fmt(st.agreedAmountOwed)}</dd>
-              {st.shopCharges !== null && toDecimal(st.shopCharges).greaterThan(0) ? (
-                <>
-                  <dt>Shop-paid charges</dt>
-                  <dd className="text-right">{fmt(st.shopCharges)}</dd>
-                </>
-              ) : null}
-              <dt>Liability (sold)</dt>
-              <dd className="text-right">{fmt(st.liability ?? "0")}</dd>
-              {st.consignorCharges !== null && toDecimal(st.consignorCharges).greaterThan(0) ? (
-                <>
-                  <dt>Consignor-paid charges</dt>
-                  <dd className="text-right">−{fmt(st.consignorCharges)}</dd>
-                </>
-              ) : null}
-              <dt>Owed</dt>
-              <dd className="text-right">{fmt(st.owed ?? "0")}</dd>
-              <dt>Paid</dt>
-              <dd className="text-right">{fmt(st.paid ?? "0")}</dd>
-              <dt className="border-t border-hairline pt-2 font-semibold">Outstanding</dt>
-              <dd className="border-t border-hairline pt-2 text-right font-bold">
-                {fmt(st.outstanding ?? "0")}
-              </dd>
-            </dl>
-            {st.outstanding !== null ? (
-              <p className="mt-2 text-sm text-dust-700">
-                {outstandingLabel(st.outstanding, item.currency, st)}
-                {toDecimal(st.outstanding).isNegative() ? `. ${OVERPAID_REMEDIES}` : ""}
-              </p>
-            ) : null}
-            {preview ? (
-              <p
-                role="note"
-                className="mt-3 rounded-xl bg-sunken px-4 py-3 text-sm text-dust-700 tabular-nums"
+            {active ? null : balance}
+            <CostDetails label="What we pay and keep">
+              <dl
+                aria-label="Consignment money"
+                className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-2 tabular-nums"
               >
-                If it sells at the asking price: yield {fmt(preview.yield.toFixed(2))} · Cult
-                Commons {fmt(preview.ccShare.toFixed(2))} · BICII keeps{" "}
-                {fmt(preview.yieldAfterCc.toFixed(2))}
-              </p>
-            ) : null}
+                <dt>
+                  Agreed amount owed{unique ? "" : " each"}
+                  <span className="block text-sm text-dust-500">
+                    What we pay the consignor when it sells. It is the cost of the sale.
+                  </span>
+                </dt>
+                <dd className="text-right">{fmt(st.agreedAmountOwed)}</dd>
+                {st.shopCharges !== null && toDecimal(st.shopCharges).greaterThan(0) ? (
+                  <>
+                    <dt>Shop-paid charges</dt>
+                    <dd className="text-right">{fmt(st.shopCharges)}</dd>
+                  </>
+                ) : null}
+                <dt>Liability (sold)</dt>
+                <dd className="text-right">{fmt(st.liability ?? "0")}</dd>
+                {st.consignorCharges !== null && toDecimal(st.consignorCharges).greaterThan(0) ? (
+                  <>
+                    <dt>Consignor-paid charges</dt>
+                    <dd className="text-right">−{fmt(st.consignorCharges)}</dd>
+                  </>
+                ) : null}
+                <dt>Owed</dt>
+                <dd className="text-right">{fmt(st.owed ?? "0")}</dd>
+                <dt>Paid</dt>
+                <dd className="text-right">{fmt(st.paid ?? "0")}</dd>
+                <dt className="border-t border-hairline pt-2 font-semibold">Outstanding</dt>
+                <dd className="border-t border-hairline pt-2 text-right font-bold">
+                  {fmt(st.outstanding ?? "0")}
+                </dd>
+              </dl>
+              {active ? balance : null}
+              {preview ? (
+                <p role="note" className="mt-3 text-sm text-dust-700 tabular-nums">
+                  If it sells at the asking price: yield {fmt(preview.yield.toFixed(2))} · Cult
+                  Commons {fmt(preview.ccShare.toFixed(2))} · BICII keeps{" "}
+                  {fmt(preview.yieldAfterCc.toFixed(2))}
+                </p>
+              ) : null}
+            </CostDetails>
           </Card>
         ) : null}
       </div>
@@ -357,7 +365,9 @@ export default async function ConsignmentItemPage({
                     }
                   >
                     <span className="font-medium">{c.description}</span>
-                    <span className="tabular-nums">{formatMoney(c.amount, c.currency)}</span>
+                    <WhenCostsOpen>
+                      <span className="tabular-nums">{formatMoney(c.amount, c.currency)}</span>
+                    </WhenCostsOpen>
                     <Badge tone={c.bearer === "shop" ? "progress" : "neutral"}>
                       {CHARGE_BEARER_LABELS[c.bearer]}
                     </Badge>
@@ -427,7 +437,11 @@ export default async function ConsignmentItemPage({
                 return (
                   <li key={e.id} className="flex flex-col">
                     <span className="font-medium">{d.title}</span>
-                    {d.detail ? <span className="text-sm text-dust-700">{d.detail}</span> : null}
+                    {d.detail ? (
+                      <WhenCostsOpen>
+                        <span className="text-sm text-dust-700">{d.detail}</span>
+                      </WhenCostsOpen>
+                    ) : null}
                     {e.reason ? <span className="text-sm text-dust-700">“{e.reason}”</span> : null}
                     <span className="text-sm text-dust-500">
                       <time dateTime={e.at}>{formatDateTime(e.at)}</time>

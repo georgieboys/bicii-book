@@ -12,7 +12,7 @@ export function LowStockList({ items }: { items: readonly LowStockItem[] }) {
   return (
     <RowList label="Low stock">
       {items.map((p) => (
-        <RowLink key={p.productId} href={`/products/${p.productId}`} className="min-h-14 py-2">
+        <RowLink key={p.productId} href={`/products/${p.productId}`} compact>
           <div className="flex min-w-0 flex-1 flex-col gap-1">
             <div className="flex flex-wrap items-center gap-2">
               <ShortId value={p.shortId} />

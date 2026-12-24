@@ -20,7 +20,14 @@ import { getUnitPage } from "@/lib/domain/unit-page";
 
 import { LABEL_TEMPLATE, LOCATION, PRINTER_PROFILE, PRODUCT, UNIT } from "../fixtures/ids";
 import { appClient } from "./app-client";
-import { createConsignor, intakeQuantity, recordSale, staffWith } from "./consignment-fixtures";
+import {
+  createConsignor,
+  intakeQuantity,
+  recordSale,
+  restock,
+  saleLines,
+  staffWith,
+} from "./consignment-fixtures";
 import {
   attachmentPath,
   createAuthUser,
@@ -107,6 +114,8 @@ type Movement = {
   unit: Json | null;
   location: Json;
   job: Json | null;
+  sale: Json | null;
+  purchase_order: Json | null;
 };
 type Labels = {
   refusal: string | null;
@@ -1053,6 +1062,41 @@ describe.skipIf(!isolatedDatabase())("the product and unit pages in one read (AD
         );
         const unit = rows.find((m) => m.unit?.id === w.heldUnitId)!;
         expect(unit.product).toMatchObject({ id: w.shopProductId });
+      });
+    });
+
+    it("names the sale of what was sold and brought back, and the order of a delivery", async () => {
+      await inTransaction(conn, async (tx) => {
+        await actAs(tx, ADMIN);
+        const [line] = await saleLines(tx, w.saleId);
+        await restock(tx, { unitId: w.soldUnitId, saleLineId: line.id });
+        const order = await openPO(tx, {
+          supplierId: w.supplierId,
+          productId: w.quantityProductId,
+          quantity: 3,
+        });
+        await receive(tx, { poId: order.poId, lines: [{ lineId: order.lineId, quantity: 2 }] });
+
+        // Both pages are open to all staff, with no permission of their own.
+        await actAs(tx, MECHANIC2);
+        const sale = {
+          id: w.saleId,
+          sale_number: await scalar(tx, "select sale_number from public.sales where id = $1", [
+            w.saleId,
+          ]),
+        };
+        const unit = await read(tx, "unit_id => $1", [w.soldUnitId]);
+        expect(unit.map((m) => [m.movement_type, m.sale, m.purchase_order, m.job])).toEqual([
+          ["return", sale, null, null],
+          ["retail_sale", sale, null, null],
+          ["stock_adjustment", null, null, null],
+        ]);
+        const counted = await read(tx, "$1", [w.quantityProductId]);
+        expect(counted.filter((m) => m.sale)).toEqual([]);
+        expect(
+          counted.filter((m) => m.purchase_order).map((m) => [m.movement_type, m.purchase_order]),
+        ).toEqual([["purchase_received", { id: order.poId, po_number: order.poNumber }]]);
+        expect(costsIn([unit, counted])).toEqual([]);
       });
     });
 

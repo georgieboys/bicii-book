@@ -5,11 +5,13 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), refresh: 
 
 const setLine = vi.fn();
 const removeLine = vi.fn();
+const costDefaults = vi.fn();
+const searchProducts = vi.fn();
 vi.mock("@/app/(staff)/purchasing/actions", () => ({
   setPurchaseOrderLine: (...args: unknown[]) => setLine(...args),
   removePurchaseOrderLine: (...args: unknown[]) => removeLine(...args),
-  purchaseCostDefaults: vi.fn(async () => ({ ok: true, data: [] })),
-  searchPurchasableProducts: vi.fn(async () => ({ ok: true, data: [] })),
+  purchaseCostDefaults: (...args: unknown[]) => costDefaults(...args),
+  searchPurchasableProducts: (...args: unknown[]) => searchProducts(...args),
   searchSuppliers: vi.fn(async () => ({ ok: true, data: [] })),
 }));
 
@@ -48,10 +50,10 @@ const LINE: EditableLine = {
   unitCost: "24.00",
 };
 
-function renderSheet(order: LineSheetOrder, line?: EditableLine) {
+function renderSheet(order: LineSheetOrder, line?: EditableLine, onClose = vi.fn()) {
   return render(
     <ToastProvider>
-      <PurchaseOrderLineSheet order={order} line={line} onClose={vi.fn()} />
+      <PurchaseOrderLineSheet order={order} line={line} onClose={onClose} />
     </ToastProvider>,
   );
 }
@@ -60,6 +62,8 @@ beforeEach(() => {
   setLine.mockReset();
   removeLine.mockReset();
   setLine.mockImplementation(async () => ({ ok: true, data: null }));
+  costDefaults.mockReset().mockResolvedValue({ ok: true, data: [] });
+  searchProducts.mockReset().mockResolvedValue({ ok: true, data: [] });
 });
 
 describe("QuantityProgress", () => {
@@ -179,5 +183,135 @@ describe("PurchaseOrderLineSheet", () => {
     expect(formData.get("id")).toBe(LINE.id);
     expect(formData.get("quantityOrdered")).toBe("20");
     expect(formData.get("reason")).toBeNull();
+  });
+
+  it("closes once a line was changed", async () => {
+    const onClose = vi.fn();
+    renderSheet(ORDER, LINE, onClose);
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Save line" })));
+    expect(screen.getByText("Chain 11-speed updated")).toBeVisible();
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+});
+
+describe("PurchaseOrderLineSheet, adding", () => {
+  const product = (id: string, name: string) => ({
+    id: `9a000000-0000-4000-8000-0000000000${id}`,
+    shortId: `P-0000${id}`,
+    name,
+    sku: null,
+    onHand: 4,
+    onOrder: 0,
+  });
+  const LUBE = product("11", "Dry chain lube 120ml");
+  const TUBE = product("12", "Road tube 60 mm");
+  const COSTS = [{ productId: LUBE.id, unitCost: "7.00", source: "supplier_last" }];
+
+  const search = () => screen.getByRole("combobox", { name: /Product/ });
+  const quantity = () => screen.getByLabelText<HTMLInputElement>("Quantity", { exact: false });
+  const cost = () => screen.getByLabelText("Unit cost", { exact: false });
+  const find = async (name: string) => {
+    fireEvent.change(search(), { target: { value: name } });
+    return screen.findByRole("option", { name: new RegExp(name) });
+  };
+  const choose = async (name: string) => fireEvent.click(await find(name));
+  const addLine = () =>
+    act(async () => fireEvent.click(screen.getByRole("button", { name: "Add line" })));
+  const sent = (call: number) => Object.fromEntries(setLine.mock.calls[call][1] as FormData);
+
+  beforeEach(() => {
+    searchProducts.mockImplementation(async ({ q }: { q: string }) => ({
+      ok: true,
+      data: [LUBE, TUBE].filter((p) => p.name.includes(q)),
+    }));
+    costDefaults.mockImplementation(async ({ productIds }: { productIds: string[] }) => ({
+      ok: true,
+      data: COSTS.filter((c) => productIds.includes(c.productId)),
+    }));
+  });
+
+  it("says what was added and stands empty for the next line, the cursor in the search", async () => {
+    const onClose = vi.fn();
+    renderSheet(ORDER, undefined, onClose);
+    await choose("Dry chain lube");
+    expect(await screen.findByDisplayValue("7.00")).toBe(cost());
+    fireEvent.change(quantity(), { target: { value: "6" } });
+    expect(screen.getByRole("button", { name: "Cancel" })).toBeEnabled();
+    await addLine();
+
+    expect(sent(0)).toMatchObject({ productId: LUBE.id, quantityOrdered: "6", unitCost: "7.00" });
+    expect(
+      screen.getByText("Added 6 × Dry chain lube 120ml. 2 lines on this order."),
+    ).toBeVisible();
+    expect(screen.getByRole("list", { name: "Notifications" })).toBeEmptyDOMElement();
+    expect(search()).toHaveFocus();
+    expect(search()).toHaveValue("");
+    expect(screen.queryByLabelText("Quantity", { exact: false })).toBeNull();
+    expect(screen.getByRole("button", { name: "Done" })).toBeEnabled();
+
+    await choose("Road tube");
+    expect(await screen.findByText(/^No earlier cost known/)).toBeVisible();
+    expect(screen.getByRole("button", { name: "Cancel" })).toBeEnabled();
+    expect(quantity()).toHaveValue("1");
+    expect(cost()).toHaveValue("");
+    fireEvent.change(cost(), { target: { value: "5.50" } });
+    await addLine();
+    expect(sent(1)).toMatchObject({ productId: TUBE.id, quantityOrdered: "1", unitCost: "5.50" });
+    expect(sent(1).id).not.toBe(sent(0).id);
+    expect(screen.getByText("Added 1 × Road tube 60 mm. 3 lines on this order.")).toBeVisible();
+    expect(onClose).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Done" }));
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it("puts a chosen product's quantity under the cursor, to be typed over", async () => {
+    renderSheet(ORDER);
+    await choose("Dry chain lube");
+    expect(quantity()).toHaveFocus();
+    await waitFor(() => expect(quantity().selectionStart).toBe(0));
+    expect(quantity().selectionEnd).toBe(1);
+  });
+
+  it("doesn't offer again what was just added (D62)", async () => {
+    renderSheet(ORDER);
+    await choose("Dry chain lube");
+    await addLine();
+    expect(await find("Dry chain lube")).toHaveAttribute("aria-disabled", "true");
+    expect(screen.getByText("On this order")).toBeVisible();
+  });
+
+  it("takes the last cost along when the line is added before it is there", async () => {
+    let answer: (result: unknown) => void = () => {};
+    costDefaults.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    renderSheet(ORDER);
+    await choose("Dry chain lube");
+    await addLine();
+    expect(setLine).not.toHaveBeenCalled();
+    await act(async () => answer({ ok: true, data: COSTS }));
+    expect(sent(0)).toMatchObject({ quantityOrdered: "1", unitCost: "7.00" });
+  });
+
+  it("does not keep the cost of a product that was chosen by mistake", async () => {
+    renderSheet(ORDER);
+    await choose("Dry chain lube");
+    await screen.findByDisplayValue("7.00");
+    await choose("Road tube");
+    expect(await screen.findByText(/^No earlier cost known/)).toBeVisible();
+    expect(cost()).toHaveValue("");
+    expect(quantity()).toHaveFocus();
+  });
+
+  it("keeps a refused line as it was typed, and sends it again as the same line", async () => {
+    setLine.mockResolvedValueOnce({ ok: false, error: "Couldn't reach the server." });
+    renderSheet(ORDER);
+    await choose("Dry chain lube");
+    await screen.findByDisplayValue("7.00");
+    fireEvent.change(quantity(), { target: { value: "6" } });
+    await addLine();
+    expect(screen.getByText("Couldn't reach the server.")).toBeVisible();
+    expect(quantity()).toHaveValue("6");
+    await addLine();
+    expect(sent(1)).toEqual(sent(0));
+    expect(screen.getByText(/^Added 6 × Dry chain lube 120ml\./)).toBeVisible();
   });
 });

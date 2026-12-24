@@ -210,7 +210,7 @@ export function JobStatusActions({
             size="sm"
             disabled={pending}
             onClick={() => setSheetOpen(true)}
-            className="px-3 underline underline-offset-4"
+            className="underline underline-offset-4"
           >
             <span>
               Change <span className="max-sm:sr-only">status</span>

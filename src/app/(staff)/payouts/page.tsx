@@ -249,11 +249,7 @@ export default async function PayoutsPage({ searchParams }: PageProps<"/payouts"
         {summary.consignors.owed.length > 0 ? (
           <RowList label="Consignors to pay">
             {summary.consignors.owed.map((o) => (
-              <RowLink
-                key={o.id}
-                href={`/consignment/consignors/${o.id}`}
-                className="min-h-14 py-2"
-              >
+              <RowLink key={o.id} href={`/consignment/consignors/${o.id}`} compact>
                 <div className="flex min-w-0 flex-1 flex-col gap-1">
                   <p className="truncate font-medium">{o.name}</p>
                   <p className="text-sm text-dust-500">

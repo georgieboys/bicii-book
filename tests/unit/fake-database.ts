@@ -40,9 +40,10 @@ export function fakeDatabase(answer: (asked: Asked) => Answer) {
     );
     return builder;
   };
-  const client = {
+  const client: ServerSupabase = {
     from: (table: string) => request(table, null),
     rpc: (fn: string, args?: unknown) => request(fn, ["rpc", args]),
+    schema: () => client,
   } as unknown as ServerSupabase;
   return { client, asked, names: () => asked.map((a) => a.name) };
 }

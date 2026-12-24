@@ -23,6 +23,7 @@ import { TellCustomerButton } from "@/components/domain/tell-customer";
 import { ToPayRow } from "@/components/domain/to-pay-row";
 import { SectionError } from "@/components/domain/today/section-loader";
 import { TotalsSummary } from "@/components/domain/totals-summary";
+import { ScrollToHash } from "@/components/shell/scroll-to-hash";
 import { TabTitle } from "@/components/shell/tab-title";
 import { Badge } from "@/components/ui/badge";
 import { ButtonLink } from "@/components/ui/button-link";
@@ -229,6 +230,7 @@ export default async function JobPage({ params, searchParams }: PageProps<"/jobs
   return (
     <>
       <TabTitle>{`${job.jobNumber} ${job.bike.title}`}</TabTitle>
+      <ScrollToHash />
       <JobStatusActions
         workOrderId={job.id}
         jobNumber={job.jobNumber}

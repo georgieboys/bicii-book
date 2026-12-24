@@ -41,7 +41,7 @@ export function PayOwners({ owed }: { owed: OwedToConsignors }) {
     >
       <RowList label="Consignors to pay">
         {shown.map((c) => (
-          <RowLink key={c.id} href={`/consignment/consignors/${c.id}`} className="min-h-14 py-2">
+          <RowLink key={c.id} href={`/consignment/consignors/${c.id}`} compact>
             <div className="flex min-w-0 flex-1 flex-col gap-1">
               <p className="truncate font-medium">{c.name}</p>
               <p className="text-sm text-dust-500">

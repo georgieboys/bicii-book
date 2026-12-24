@@ -167,7 +167,7 @@ function RowBadges({
 }
 
 /** A badge or pill that may wrap inside a narrow column rather than overflow it. */
-const NARROW_BADGE = "max-w-full min-w-0 rounded-lg whitespace-normal [overflow-wrap:anywhere]";
+const NARROW_BADGE = "max-w-full min-w-0 rounded-lg whitespace-normal! [overflow-wrap:anywhere]";
 
 /**
  * One appointment as a tappable row (whole row links to it), with its notes:
@@ -363,7 +363,7 @@ export function WeekAgenda({
                         </span>
                         <StatusPill
                           status={appointmentTone(a.status)}
-                          className={cn("min-h-6 px-2 text-[0.75rem]", NARROW_BADGE)}
+                          className={cn("min-h-6! px-2! text-[0.75rem]!", NARROW_BADGE)}
                         >
                           {APPOINTMENT_STATUS_LABELS[a.status]}
                         </StatusPill>

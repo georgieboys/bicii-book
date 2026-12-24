@@ -71,6 +71,9 @@ test("a consigned bike is received, used on a job, sold at completion and settle
   await intake.getByLabel("Brand").fill("Colnago");
   await intake.getByLabel("Serial number").fill(`SN${tag}`);
   await fillMoney(page, "500", "1000");
+  // The consignor may be reading along: the shop's share is folded away.
+  await expect(intake.getByText("Cost and yield", { exact: true })).toBeVisible();
+  await expect(intake.getByText(/BICII keeps/)).toBeHidden();
   await intake.getByRole("button", { name: "Receive item" }).click();
   await expect(toast(page, /^C-\d{6} received$/)).toBeVisible();
   await expect(page).toHaveURL(/\/consignment\/items\/[0-9a-f-]{36}$/);
@@ -81,6 +84,16 @@ test("a consigned bike is received, used on a job, sold at completion and settle
   const itemShortId = (await header.getByText(/^C-\d{6}$/).textContent())!.trim();
   await expect(header.getByRole("link", { name: /^U-\d{6}$/ })).toBeVisible();
   await expect(header.getByText("For sale", { exact: true })).toBeVisible();
+
+  // The buyer reads this page too, so its money waits behind a fold.
+  const itemMoney = section(page, "Money");
+  const fold = itemMoney.getByText("What we pay and keep", { exact: true });
+  await expect(itemMoney.getByText("Agreed amount owed")).toBeHidden();
+  await fold.click();
+  await expect(itemMoney.getByText("Agreed amount owed")).toBeVisible();
+  await expect(itemMoney).toContainText("BICII keeps $350.00");
+  await fold.click();
+  await expect(itemMoney.getByText("Agreed amount owed")).toBeHidden();
 
   // Nothing has sold, so nothing is owed yet: not "Settled".
   await page.goto(consignorUrl);
@@ -161,6 +174,8 @@ test("a consigned bike is received, used on a job, sold at completion and settle
 
   await page.goto(itemUrl);
   await expect(page.getByText("Sold, awaiting payment", { exact: true }).first()).toBeVisible();
+  // Now it is work to do, and stands in the open.
+  await expect(itemMoney.getByText("$500.00 owed", { exact: true })).toBeVisible();
   await expect(page.getByRole("link", { name: `Job ${job.jobNumber}` })).toBeVisible();
   await expect(timeline.getByText(`Sold on ${job.jobNumber}`, { exact: true })).toBeVisible();
 

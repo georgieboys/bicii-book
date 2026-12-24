@@ -164,6 +164,30 @@ describe("PrintJobOutcome (a finished job)", () => {
     );
   });
 
+  it("leads back to the delivery first once printed, and to Print again once failed", () => {
+    const order = { id: "d7100000-0000-4000-8000-000000000007", poNumber: "PO-000007" };
+    const solid = () =>
+      screen
+        .getAllByRole("link")
+        .filter((link) => link.classList.contains("bg-ink"))
+        .map((link) => link.textContent);
+    const { rerender } = render(<PrintJobOutcome job={printed} order={order} />);
+    expect(screen.getByRole("link", { name: "Back to PO-000007" })).toHaveAttribute(
+      "href",
+      `/purchasing/orders/${order.id}#receipts`,
+    );
+    expect(solid()).toEqual(["Back to PO-000007"]);
+    rerender(
+      <PrintJobOutcome job={{ ...printed, status: "failed", error: "Jammed" }} order={order} />,
+    );
+    expect(solid()).toEqual(["Print again"]);
+    // The new job leads back to the delivery too.
+    expect(screen.getByRole("link", { name: "Print again" })).toHaveAttribute(
+      "href",
+      reprintPath(printed, order.id),
+    );
+  });
+
   it("disables Print again for an archived record and says why", () => {
     render(
       <PrintJobOutcome

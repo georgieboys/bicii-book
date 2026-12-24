@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useId, useRef, useState, useTransition } from "react";
 
-import { recordSaleAction, searchSaleableAction } from "@/app/(staff)/sales/actions";
+import { countInAction, recordSaleAction, searchSaleableAction } from "@/app/(staff)/sales/actions";
 import { Badge } from "@/components/ui/badge";
 import { Button, type ButtonSize, type ButtonVariant } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
@@ -16,6 +16,7 @@ import { Sheet } from "@/components/ui/sheet";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/components/ui/toast";
 import { useFocusFirstInvalid } from "@/components/ui/use-focus-invalid";
+import { putKeyboardAway } from "@/components/ui/use-keyboard-inset";
 import type { ActionResult } from "@/lib/actions";
 import { cn } from "@/lib/cn";
 import { onConnectionBack } from "@/lib/connection";
@@ -24,7 +25,7 @@ import type { SaleableRow, SaleLineInput } from "@/lib/domain/sales";
 import { formatMoney, lineTotal, parseMoney, sumMoney } from "@/lib/money";
 import { SALE_QUANTITY_MESSAGE, priceWarnings, previewSale, saleQuantity } from "@/lib/sales";
 import { newId } from "@/lib/uuid";
-import { callAction, searchWith } from "@/lib/call-action";
+import { callAction, searchWith, UNREACHABLE } from "@/lib/call-action";
 
 import { CustomerPicker } from "./customer-picker";
 import { ShortId } from "./short-id";
@@ -50,6 +51,8 @@ type Line = {
   /** What staff typed; prefilled with the database selling price. */
   price: string;
   quantity: string;
+  /** Being counted in up to `quantity`, or, with an error, why it was not. */
+  counting?: { requestId: string; quantity: number; error?: string };
 };
 
 /** "U-000123", or the product's P- number. */
@@ -65,11 +68,14 @@ const receivesOnSale = (row: SaleableRow) =>
 /** A consigned product with no consignment stock recorded anywhere. */
 const noneRecorded = (row: SaleableRow) => receivesOnSale(row) && !row.consignment;
 
-/** "3 in stock at Shop floor", or "At Shop floor" for a unit (or nothing recorded). */
+/**
+ * "3 in stock at Shop floor", or "At Shop floor" for a unit (or nothing
+ * recorded). A count that job parts took below zero (D23) reads as 0.
+ */
 const stockText = (row: SaleableRow) =>
   row.kind === "unit" || noneRecorded(row)
     ? `At ${row.locationName}`
-    : `${row.onHand} in stock at ${row.locationName}`;
+    : `${Math.max(row.onHand, 0)} in stock at ${row.locationName}`;
 
 const consignedText = (row: SaleableRow) =>
   row.consignment
@@ -78,8 +84,16 @@ const consignedText = (row: SaleableRow) =>
       ? "Consigned · none recorded: received when sold"
       : null;
 
-/** The most a line may sell: what the row holds, or any quantity when it is received on sale. */
-const maxQuantity = (row: SaleableRow) => (receivesOnSale(row) ? 999 : row.onHand);
+/**
+ * The most a line can come to: what the row holds, or any quantity when the
+ * rest is received on sale or this person may count it in.
+ */
+const maxQuantity = (row: SaleableRow) =>
+  receivesOnSale(row) || row.mayCountIn ? 999 : row.onHand;
+
+/** Shop stock never goes below zero on a sale: more than is recorded has to be counted in first. */
+const tooMany = (row: SaleableRow, qty: number | null) =>
+  row.kind === "product" && !receivesOnSale(row) && qty !== null && qty > row.onHand;
 
 const matches = (row: SaleableRow, p: SalePreset) =>
   (p.unitId === undefined || row.unitId === p.unitId) &&
@@ -131,27 +145,39 @@ export function RecordSaleButton({
  * is and how many, its price and, for consigned stock, its consignor (a
  * consigned quantity row is one consignment, D45). Choosing a result hands
  * it to `onPick` and empties the field for the next item.
+ *
+ * When nothing is in stock, what matches at a count of zero is named: the
+ * item may well be in staff's hand. One of them can be counted in and sold
+ * from here (`onCountIn`, adjust_stock holders): the list's last row, so
+ * that an early Enter never changes stock. Of several, choosing one adds it
+ * to the sale, where its line says the same and has the button.
  */
 export function SaleablePicker({
   onPick,
+  onCountIn,
   onRate,
   taken,
 }: {
   onPick: (row: SaleableRow) => void;
+  onCountIn: (row: SaleableRow) => void;
   /** The Cult Commons rate the search returned (view_costs only). */
   onRate?: (rate: string | null) => void;
   /** Rows already on the sale (a unit can be on it once). */
   taken: ReadonlySet<string>;
 }) {
+  /** The only match, when nothing of it is recorded. */
+  const [uncounted, setUncounted] = useState<SaleableRow | null>(null);
   const search = async (q: string): Promise<SalePick[]> => {
-    const found = await searchWith(() => searchSaleableAction({ q }));
-    onRate?.(found.rate);
-    return found.rows.map((row) => ({
+    setUncounted(null);
+    const { rows, atZero, rate } = await searchWith(() => searchSaleableAction({ q }));
+    onRate?.(rate);
+    setUncounted(atZero.length === 1 ? atZero[0] : null);
+    return (atZero.length > 1 ? atZero : rows).map((row) => ({
       id: row.key,
       label: row.title,
       description: [shortIdOf(row), stockText(row), consignedText(row)].filter(Boolean).join(" · "),
       meta: row.unitPrice !== null ? formatMoney(row.unitPrice) : "No price",
-      disabled: row.kind === "unit" && taken.has(row.key),
+      disabled: row.kind === "unit" ? taken.has(row.key) : tooMany(row, 1) && !row.mayCountIn,
       row,
     }));
   };
@@ -163,7 +189,31 @@ export function SaleablePicker({
         if (option) onPick(option.row);
       }}
       placeholder="Name, SKU, U-, P- or C- number"
-      emptyMessage="Nothing in stock matches. Sold, archived, inactive and customer-owned items are not offered."
+      emptyMessage={
+        uncounted ? (
+          <>
+            <span className="font-medium break-words text-ink">{uncounted.title}</span>: none
+            recorded at {uncounted.locationName}.
+          </>
+        ) : (
+          "Nothing in stock matches. Sold, archived, inactive and customer-owned items are not offered."
+        )
+      }
+      action={
+        uncounted?.mayCountIn && !taken.has(uncounted.key)
+          ? {
+              label: () => (
+                <>
+                  Count it in <span className="sr-only">{uncounted.title}</span>
+                </>
+              ),
+              onSelect: () => {
+                putKeyboardAway(document.activeElement);
+                onCountIn(uncounted);
+              },
+            }
+          : undefined
+      }
       renderOption={(o) => (
         <span className="flex min-w-0 flex-1 flex-col gap-1">
           <span className="flex items-center justify-between gap-2">
@@ -178,7 +228,7 @@ export function SaleablePicker({
               <StockBadge onHand={o.row.onHand} label={stockText(o.row)} />
             )}
             {consignedText(o.row) ? <Badge tone="info">{consignedText(o.row)}</Badge> : null}
-            {o.disabled ? <span>Already on the sale</span> : null}
+            {o.disabled && o.row.kind === "unit" ? <span>Already on the sale</span> : null}
           </span>
         </span>
       )}
@@ -194,8 +244,11 @@ export function SaleablePicker({
  * selling price (any staff may change it, D53: "Below the asking price"
  * for everyone and, for view_costs holders, "Below cost: this sale loses
  * money"; it never blocks), a quantity capped at what the row holds, and
- * remove (consigned stock may go past it: the rest is received from the
- * consignor when the sale is recorded, D267, and the line says so). The
+ * remove. Consigned stock may go past that: the rest is received from the
+ * consignor when the sale is recorded (D267), and the line says so. Shop
+ * stock may for adjust_stock holders: "Count it in" ("Count in 3 more") on
+ * the line brings the count up to the quantity, and only then can the sale
+ * be recorded. The
  * search for the next item stays under them. Optional customer; "Sold
  * earlier?" sets when it was sold (NULL, so now, while closed). The footer
  * shows the running total. View_costs holders can open a preview of cost,
@@ -261,7 +314,10 @@ function RecordSaleSheet({
       if (!live) return;
       if (!result.ok) return setPresetState({ failed: result.error });
       setRate(result.data.rate);
-      const row = result.data.rows.find((r) => matches(r, preset));
+      // The last one was sold a moment ago: who may count one in still can.
+      const row = [...result.data.rows, ...result.data.atZero.filter((r) => r.mayCountIn)].find(
+        (r) => matches(r, preset),
+      );
       setPresetState(row ? "idle" : "missing");
       if (!row) return;
       // Something else may have been added meanwhile.
@@ -293,12 +349,14 @@ function RecordSaleSheet({
     setLines((all) => {
       const existing = all.find((l) => l.row.key === row.key);
       if (existing) {
-        // The same stock twice: one line with one more (never past what it holds).
+        // The same stock twice: one line with one more (never past what it
+        // holds, as this search found it).
         if (row.kind === "unit") return all;
         return all.map((l) =>
           l.row.key === row.key
             ? {
                 ...l,
+                row,
                 quantity: String(Math.min((saleQuantity(l.quantity) ?? 0) + 1, maxQuantity(row))),
               }
             : l,
@@ -311,6 +369,31 @@ function RecordSaleSheet({
     setLines((all) => all.map((l) => (l.row.key === key ? { ...l, ...patch } : l)));
   const remove = (key: string) => setLines((all) => all.filter((l) => l.row.key !== key));
 
+  /** Counts in what the record misses of `quantity`, so that the line can be sold. */
+  const countIn = async (row: SaleableRow, quantity: number) => {
+    const asked = lines.find((l) => l.row.key === row.key)?.counting;
+    const requestId = asked?.quantity === quantity ? asked.requestId : newId();
+    update(row.key, { counting: { requestId, quantity } });
+    const result = await callAction(() =>
+      countInAction({
+        requestId,
+        productId: row.productId,
+        locationId: row.locationId,
+        quantity,
+      }),
+    );
+    if (result.ok) {
+      const counted = { ...row, onHand: result.data.onHand };
+      update(row.key, { row: counted, counting: undefined });
+      setState(null);
+      toast({ title: `${row.title}: ${stockText(counted)}`, tone: "success" });
+      return;
+    }
+    // Only a lost answer is asked for again under the same id.
+    const next = result.error === UNREACHABLE ? requestId : newId();
+    update(row.key, { counting: { requestId: next, quantity, error: result.error } });
+  };
+
   const qtyOf = (l: Line) => {
     if (l.row.kind === "unit") return 1;
     return saleQuantity(l.quantity);
@@ -318,15 +401,10 @@ function RecordSaleSheet({
   const priceOf = (l: Line) => (l.price.trim() === "" ? null : parseMoney(l.price));
   const priced = lines.map((l) => ({ line: l, qty: qtyOf(l), price: priceOf(l) }));
   const complete = priced.every((p) => p.qty !== null && p.price !== null);
-  // Shop stock never goes below zero on a sale; consigned stock BICII holds
-  // too little of is received from the consignor instead (D267).
-  const overStock = priced.some(
-    (p) =>
-      p.line.row.kind === "product" &&
-      !receivesOnSale(p.line.row) &&
-      p.qty !== null &&
-      p.qty > p.line.row.onHand,
-  );
+  const overStock = priced.some((p) => tooMany(p.line.row, p.qty));
+  // Someone else took some of it since the search: the refusal does not say
+  // of which line, and the sheet still shows the older count.
+  const takenMeanwhile = state !== null && !state.ok && state.code === "insufficient_stock";
   const total = complete ? sumMoney(priced.map((p) => lineTotal(p.qty!, p.price!))) : null;
   const recognizedAt = earlier && soldAt ? (fromShopLocal(soldAt)?.toISOString() ?? null) : null;
   const badDate = earlier && soldAt !== "" && recognizedAt === null;
@@ -517,7 +595,13 @@ function RecordSaleSheet({
                     ? null
                     : `Selling price ${formatMoney(row.unitPrice)}`;
               const priceNoteId = `${formId}-${row.key}-price`;
+              const over = tooMany(row, qty);
+              const counting = line.counting !== undefined && !line.counting.error;
               const here = Math.max(row.onHand, 0);
+              // How many, so that a mistyped quantity is noticed here.
+              const missing = (qty ?? 0) - here;
+              const countLabel =
+                missing > 1 ? `Count in ${missing}${row.onHand > 0 ? " more" : ""}` : "Count it in";
               const receiveNote =
                 receivesOnSale(row) && qty !== null && qty > here
                   ? `${qty - here} not recorded at ${row.locationName}: it is received from the consignor when you record the sale, and a manager checks it later.`
@@ -582,8 +666,10 @@ function RecordSaleSheet({
                         error={
                           line.quantity.trim() !== "" && qty === null
                             ? SALE_QUANTITY_MESSAGE
-                            : qty !== null && qty > row.onHand && !receivesOnSale(row)
-                              ? `Only ${row.onHand} at ${row.locationName}.`
+                            : over && !counting
+                              ? row.onHand > 0
+                                ? `Only ${row.onHand} at ${row.locationName}.`
+                                : `None recorded at ${row.locationName}.`
                               : undefined
                         }
                       >
@@ -598,6 +684,30 @@ function RecordSaleSheet({
                       </Field>
                     ) : null}
                   </div>
+                  {row.mayCountIn &&
+                  qty !== null &&
+                  qty <= maxQuantity(row) &&
+                  (over || takenMeanwhile) ? (
+                    <div className="flex flex-col items-end gap-2">
+                      {line.counting?.error ? (
+                        <p role="alert" className="w-full text-sm font-medium text-danger-deep">
+                          {line.counting.error}
+                        </p>
+                      ) : null}
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        aria-label={`${countLabel} ${row.title}`}
+                        // Behind a sale being recorded it would count in what was just sold.
+                        disabled={pending}
+                        pending={counting}
+                        pendingLabel="Counting in…"
+                        onClick={() => void countIn(row, qty)}
+                      >
+                        {countLabel}
+                      </Button>
+                    </div>
+                  ) : null}
                   {priceNote ? (
                     <p id={priceNoteId} className="text-sm text-dust-700 tabular-nums">
                       {priceNote}
@@ -634,7 +744,15 @@ function RecordSaleSheet({
 
         {presetState === "loading" ? null : (
           <Field label={lines.length > 0 ? "Add another item" : "Add item"}>
-            <SaleablePicker onPick={add} onRate={setRate} taken={taken} />
+            <SaleablePicker
+              onPick={add}
+              onCountIn={(row) => {
+                add(row);
+                void countIn(row, 1);
+              }}
+              onRate={setRate}
+              taken={taken}
+            />
           </Field>
         )}
 
@@ -692,7 +810,12 @@ function RecordSaleSheet({
           </Field>
         ) : (
           <div>
-            <Button variant="ghost" size="sm" className="-ml-4" onClick={() => setEarlier(true)}>
+            <Button
+              variant="ghost"
+              size="sm"
+              className="-ml-4 underline underline-offset-4"
+              onClick={() => setEarlier(true)}
+            >
               Sold earlier?
             </Button>
           </div>

@@ -15,6 +15,7 @@ import {
 import { PurchaseOrderStatusPill } from "@/components/domain/purchasing/purchase-order-status-pill";
 import { QuantityProgress } from "@/components/domain/purchasing/quantity-progress";
 import { ShortId, ShortIdLink } from "@/components/domain/short-id";
+import { ScrollToHash } from "@/components/shell/scroll-to-hash";
 import { TabTitle } from "@/components/shell/tab-title";
 import { Badge } from "@/components/ui/badge";
 import { ButtonLink } from "@/components/ui/button-link";
@@ -46,7 +47,8 @@ export const metadata: Metadata = { title: "Purchase order" };
  * order for <supplier>" instead of editing. Each receipt line has "Print N
  * labels" (any staff, Phase 8): the product page with the print sheet open
  * at the received count (R-029). Receiving returns here, so this is the
- * receive screen's success state.
+ * receive screen's success state: for a day the note has those links too,
+ * since the receipts are far down the page.
  */
 export default async function PurchaseOrderPage({ params }: PageProps<"/purchasing/orders/[id]">) {
   const [{ id }, supabase] = await Promise.all([params, createClient()]);
@@ -61,6 +63,10 @@ export default async function PurchaseOrderPage({ params }: PageProps<"/purchasi
   const canEdit = manage && isEditableStatus(po.status);
   const canReceive = manage && isOpenStatus(po.status);
   const money = (v: string) => formatMoney(v, po.currency);
+  const yesterday = new Date().getTime() - 86_400_000;
+  const justReceived = po.receipts
+    .filter((r) => new Date(r.receivedAt).getTime() >= yesterday)
+    .flatMap((r) => r.lines);
   const lineOrder = {
     id: po.id,
     supplierId: po.supplier.id,
@@ -72,6 +78,7 @@ export default async function PurchaseOrderPage({ params }: PageProps<"/purchasi
   return (
     <>
       <TabTitle>{`${po.poNumber} ${po.supplier.name}`}</TabTitle>
+      <ScrollToHash />
       <RecordHeader
         badges={
           <>
@@ -152,12 +159,28 @@ export default async function PurchaseOrderPage({ params }: PageProps<"/purchasi
       ) : null}
 
       {po.status === "received" ? (
-        <div className="flex flex-col gap-3 rounded-2xl bg-done-soft p-4 text-done-deep sm:flex-row sm:items-center sm:justify-between">
+        <div className="grid gap-3 rounded-2xl bg-done-soft p-4 text-done-deep sm:grid-cols-[minmax(0,1fr)_fit-content(50%)] sm:items-center">
           <p className="font-medium">
             Fully received
             {po.receivedAt ? ` on ${formatDateTime(po.receivedAt)}` : ""}. Extra or late units go on
             a new order.
           </p>
+          {justReceived.length > 0 ? (
+            <div className="flex flex-wrap gap-2 sm:order-last sm:col-span-2">
+              {justReceived.map((rl) => (
+                <ButtonLink
+                  key={rl.id}
+                  href={printLabelsPath("product", rl.product.id, rl.quantity, po.id)}
+                  variant="outline"
+                  size="sm"
+                  wrap
+                  className="wrap-anywhere"
+                >
+                  Print {rl.quantity} {rl.quantity === 1 ? "label" : "labels"}: {rl.product.name}
+                </ButtonLink>
+              ))}
+            </div>
+          ) : null}
           {manage && !po.supplier.archived ? (
             <NewPurchaseOrderButton
               supplier={{ id: po.supplier.id, name: po.supplier.name }}
@@ -221,7 +244,7 @@ export default async function PurchaseOrderPage({ params }: PageProps<"/purchasi
           </Card>
         ) : null}
 
-        <Card title="Receipts">
+        <Card title="Receipts" id="receipts" className="scroll-mt-20">
           {po.receipts.length === 0 ? (
             <p className="text-dust-700">Nothing received yet.</p>
           ) : (
@@ -248,7 +271,7 @@ export default async function PurchaseOrderPage({ params }: PageProps<"/purchasi
                         />
                         <span className="text-dust-500">to {rl.location}</span>
                         <Link
-                          href={printLabelsPath("product", rl.product.id, rl.quantity)}
+                          href={printLabelsPath("product", rl.product.id, rl.quantity, po.id)}
                           aria-label={`Print ${rl.quantity} ${rl.quantity === 1 ? "label" : "labels"} for ${rl.product.name}`}
                           className="inline-flex min-h-tap items-center font-semibold underline underline-offset-4"
                         >

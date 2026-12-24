@@ -94,13 +94,17 @@ export type PublicationAction = { to: PublicationStatus; label: string };
  * "Make internal" takes a draft to internal only, "Restore" brings an
  * archived listing back to internal only and "Archive listing" archives
  * it. Never 'sold' (sales set it); a sold product offers only Archive
- * listing; a unique product with no available unit has no Publish.
+ * listing; a unique product with no available unit has no Publish. A draft
+ * that has all that publishing needs (`ready`) offers Publish too:
+ * setPublicationStatus then makes both moves.
  */
 export function publicationActions(
   from: PublicationStatus,
-  options: { trackingType: TrackingType; availableUnits: number },
+  { ready, ...options }: { trackingType: TrackingType; availableUnits: number; ready: boolean },
 ): PublicationAction[] {
-  return manualPublicationTargets(from, options).map((to) => ({
+  const targets = manualPublicationTargets(from, options);
+  if (from === "draft" && ready) targets.unshift("public");
+  return targets.map((to) => ({
     to,
     label:
       to === "public"
@@ -208,6 +212,22 @@ export function stockLabel(onHand: number): string {
   return `${count(onHand)} in stock`;
 }
 
+/**
+ * Where a product is and how many, for the first lines of its page: "26 at
+ * Shop floor, 4 at Workshop store", or for a unique product "1 available at
+ * Shop floor". Null when no place has any.
+ */
+export function stockPlaces(
+  places: readonly { name: string; onHand: number }[],
+  { unique = false }: { unique?: boolean } = {},
+): string | null {
+  const held = places.filter((p) => p.onHand > 0);
+  if (held.length === 0) return null;
+  return held
+    .map((p, i) => `${count(p.onHand)}${unique && i === 0 ? " available" : ""} at ${p.name}`)
+    .join(", ");
+}
+
 /** "+3", "−2" or "0": a ledger delta with a real minus sign. */
 export function signedQuantity(delta: number): string {
   if (delta > 0) return `+${count(delta)}`;
@@ -310,6 +330,11 @@ export function movementLabel(
 export const MOVEMENT_FILTERS = {
   all: { label: "All", types: null },
   jobs: { label: "Jobs", types: ["job_consumption", "reversal", "outside_purchase"] },
+  sales: { label: "Sales", types: ["retail_sale", "online_sale", "return"] },
+  deliveries: {
+    label: "Deliveries",
+    types: ["purchase_received", "consignment_received", "consignment_returned"],
+  },
   adjustments: { label: "Adjustments", types: ["stock_adjustment", "damaged"] },
   transfers: { label: "Transfers", types: ["transfer"] },
 } as const satisfies Record<string, { label: string; types: readonly MovementType[] | null }>;
@@ -361,6 +386,11 @@ export function adjustmentPreview(
 ): { after: number; wouldGoNegative: boolean } {
   const after = onHand + delta;
   return { after, wouldGoNegative: after < 0 };
+}
+
+/** Why a count was not saved: how many are recorded changed from what the sheet showed. */
+export function countOvertaken(shown: number, now: number): string {
+  return `Stock moved while you were counting: it went from ${count(shown)} to ${count(now)}. Check your count, then save again.`;
 }
 
 /** The NEG-CONSUMPTION warning (D23) for adding `quantity` where `onHand` are counted, or null. */

@@ -100,6 +100,7 @@ const preset: PrintLabelPreset = {
   profileId: PDF,
   templateId: TEMPLATE,
   reprintPrice: "45.00",
+  orderId: null,
 };
 
 const render = (ui: ReactElement) => renderBare(ui, { wrapper: ToastProvider });
@@ -216,6 +217,32 @@ describe("PrintLabelButton", () => {
     await waitFor(() => expect(replace).toHaveBeenCalledWith(`/print/labels/${JOB}`));
     expect(push).not.toHaveBeenCalled();
     expect(createJob).toHaveBeenCalledWith(expect.objectContaining({ reprintOfId: JOB }));
+  });
+
+  it("tells the print view which delivery the labels are for", async () => {
+    createJob.mockResolvedValue({ ok: true, data: { jobId: JOB, adapter: "browser" } });
+    const orderId = "d7100000-0000-4000-8000-000000000007";
+    render(
+      <PrintLabelButton
+        kind="product"
+        entityId={ENTITY}
+        shortId="P-000011"
+        setup={setup()}
+        preset={{
+          requestedQuantity: 4,
+          reprintOfId: null,
+          profileId: null,
+          templateId: null,
+          reprintPrice: null,
+          orderId,
+        }}
+      />,
+    );
+    const submit = await screen.findByRole("button", { name: "Print 4 labels" });
+    await act(async () => fireEvent.click(submit));
+    await waitFor(() =>
+      expect(replace).toHaveBeenCalledWith(`/print/labels/${JOB}?order=${orderId}`),
+    );
   });
 
   it("lists the printers as radios with their hints, never a sideways scroller", () => {

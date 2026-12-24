@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 
+import { ShowCostsButton, WhenCostsOpen } from "@/components/domain/cost-details";
 import { RecordSaleButton } from "@/components/domain/record-sale-sheet";
 import { saleShopifyFeeLine } from "@/components/domain/sale-shopify-fees";
 import { SearchField } from "@/components/domain/search-field";
@@ -37,7 +38,8 @@ export const metadata: Metadata = { title: "Sales" };
  * search (S- number, customer, item words; a search looks across every
  * date). Each row: the S- number and time, the customer or "Walk-in", the
  * first item and how many more, the total, Refunded / Partly refunded and
- * Restocked; staff with View costs also see yield and Cult Commons (D48).
+ * Restocked; staff with View costs also see yield and Cult Commons (D48),
+ * while costs stand open on their device (Show costs, CostDetails).
  * Every active staff member may record a sale (New sale).
  */
 export default async function SalesPage({ searchParams }: PageProps<"/sales">) {
@@ -66,13 +68,16 @@ export default async function SalesPage({ searchParams }: PageProps<"/sales">) {
         />
       </div>
       <section aria-labelledby="sale-results" className="flex flex-col gap-2">
-        <h2 id="sale-results" className="eyebrow text-dust-500">
-          {q
-            ? `${items.length} ${items.length === 1 ? "match" : "matches"}, every date`
-            : day
-              ? formatShopDay(day)
-              : (SALE_RANGES.find((r) => r.key === range)?.label ?? "Sales")}
-        </h2>
+        <div className="flex items-center justify-between gap-4">
+          <h2 id="sale-results" className="eyebrow text-dust-500">
+            {q
+              ? `${items.length} ${items.length === 1 ? "match" : "matches"}, every date`
+              : day
+                ? formatShopDay(day)
+                : (SALE_RANGES.find((r) => r.key === range)?.label ?? "Sales")}
+          </h2>
+          {costs && items.length > 0 ? <ShowCostsButton /> : null}
+        </div>
         {more ? (
           <p className="text-sm text-dust-700">
             Showing the latest {items.length}. Search by S- number or customer to find an older one.
@@ -128,15 +133,19 @@ export default async function SalesPage({ searchParams }: PageProps<"/sales">) {
                     </span>
                     <span className="text-sm text-dust-700 tabular-nums">
                       {s.customer ? s.customer.label : "Walk-in"}
-                      {costs && s.yieldTotal !== null && s.cultCommons !== null
-                        ? ` · Yield ${formatMoney(s.yieldTotal)} · Cult Commons ${formatMoney(s.cultCommons)}`
-                        : null}
+                      {costs && s.yieldTotal !== null && s.cultCommons !== null ? (
+                        <WhenCostsOpen>
+                          {` · Yield ${formatMoney(s.yieldTotal)} · Cult Commons ${formatMoney(s.cultCommons)}`}
+                        </WhenCostsOpen>
+                      ) : null}
                     </span>
                     {costs && s.shopifyFees ? (
                       // D274: an online sale's Shopify fees and net Cult Commons.
-                      <span className="text-dense text-dust-700 tabular-nums">
-                        {saleShopifyFeeLine(s.shopifyFees)}
-                      </span>
+                      <WhenCostsOpen>
+                        <span className="text-dense text-dust-700 tabular-nums">
+                          {saleShopifyFeeLine(s.shopifyFees)}
+                        </span>
+                      </WhenCostsOpen>
                     ) : null}
                   </span>
                   <ChevronRightIcon className="size-5 shrink-0 text-dust-500" />

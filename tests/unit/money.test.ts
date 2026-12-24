@@ -6,6 +6,7 @@ import {
   lineTotal,
   minorDigits,
   parseMoney,
+  priceRange,
   roundMoney,
   sumMoney,
   toDecimal,
@@ -41,6 +42,18 @@ describe("formatMoney", () => {
 
   it("rejects invalid currency codes", () => {
     expect(() => formatMoney("1", "dollars")).toThrow(RangeError);
+  });
+});
+
+describe("priceRange", () => {
+  it("shows one price once, two as a range by amount, and none as null", () => {
+    expect(priceRange(["900"])).toBe("$900.00");
+    expect(priceRange(["900", "900.00", null])).toBe("$900.00");
+    expect(priceRange(["1200", "85.5", "900"])).toBe("$85.50 to $1,200.00");
+    expect(priceRange(["12"], "USD")).toBe("US$12.00");
+    expect(priceRange(["0"])).toBe("$0.00");
+    expect(priceRange([null])).toBeNull();
+    expect(priceRange([])).toBeNull();
   });
 });
 

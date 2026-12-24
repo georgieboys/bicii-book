@@ -186,6 +186,18 @@ export function formatMoney(
   );
 }
 
+/** "$900.00", or "$900.00 to $1,200.00" where the prices differ; null when none is set. */
+export function priceRange(
+  prices: readonly (MoneyInput | null)[],
+  currency: CurrencyCode = DEFAULT_CURRENCY,
+): string | null {
+  const set = prices.filter((p) => p !== null).map(toDecimal);
+  if (set.length === 0) return null;
+  const low = formatMoney(Decimal.min(...set), currency);
+  const high = formatMoney(Decimal.max(...set), currency);
+  return low === high ? low : `${low} to ${high}`;
+}
+
 /** Sum for previews (running totals before the database confirms). */
 export function sumMoney(values: readonly MoneyInput[]): Decimal {
   return values.reduce<Decimal>((acc, v) => acc.plus(toDecimal(v)), new Decimal(0));

@@ -22,6 +22,7 @@ import { cn } from "@/lib/cn";
 import { toShopLocal } from "@/lib/dates";
 import type { PurchaseOrderStatus } from "@/lib/purchasing";
 import { formatMoney } from "@/lib/money";
+import { orderReceiptsPath } from "@/lib/printing/links";
 import {
   RECEIVE_INTO_KEY,
   buildReceiptLines,
@@ -265,12 +266,19 @@ export function ReceiveForm({
       clearReceiveDraft(order.id);
       dispatch({ type: "succeeded" });
       const { unitsReceived, outstandingAfter, status } = result.data;
+      const finished = status === "received";
       toast({
-        title:
-          status === "received"
-            ? "Order fully received."
-            : `Received ${itemsText(unitsReceived)}. ${outstandingAfter} still to come.`,
+        title: finished
+          ? "Order fully received."
+          : `Received ${itemsText(unitsReceived)}. ${outstandingAfter} still to come.`,
         tone: "success",
+        // The page of a finished order opens on its labels, unless the
+        // delivery is dated back. A toast with a button stays, and would lie
+        // on the print sheet: none where the page has the links in view.
+        action:
+          finished && at === undefined
+            ? undefined
+            : { label: "Print labels", onAction: () => router.push(orderReceiptsPath(order.id)) },
       });
       router.push(`/purchasing/orders/${order.id}`);
       return;
@@ -464,97 +472,103 @@ export function ReceiveForm({
               const zero = q.ok && q.quantity === 0;
               const poCost = l.unitCost ?? "0.00";
               const nameId = `${uid}-${l.id}-name`;
+              // Side by side the fields end level (items-end): only the cost
+              // has a hint above it.
               return (
-                <li
-                  key={l.id}
-                  role="group"
-                  aria-labelledby={nameId}
-                  className={cn(
-                    "grid gap-3 rounded-2xl border border-hairline p-4 transition-opacity @4xl:grid-cols-[minmax(0,1fr)_4rem_4.5rem_4rem_13rem_9rem_10rem] @4xl:items-start",
-                    zero && "opacity-60",
-                  )}
-                >
-                  <div className="flex min-w-0 flex-col gap-1">
-                    <span id={nameId} className="font-medium break-words">
-                      {l.product.name}
-                    </span>
-                    <span className="flex flex-wrap items-center gap-2 text-dense text-dust-500">
-                      <ShortIdLink href={`/products/${l.product.id}`} value={l.product.shortId} />
-                      {l.product.sku ? <span className="font-mono">{l.product.sku}</span> : null}
-                      <span className="tabular-nums">On hand {l.onHand}</span>
-                    </span>
-                  </div>
-                  <dl className="grid grid-cols-3 gap-2 text-dense tabular-nums @4xl:contents">
-                    <div className="flex flex-col @4xl:text-right">
-                      <dt className="text-dust-500 @4xl:sr-only">Ordered</dt>
-                      <dd className="font-semibold @4xl:pt-3">{l.ordered}</dd>
-                    </div>
-                    <div className="flex flex-col @4xl:text-right">
-                      <dt className="text-dust-500 @4xl:sr-only">Received</dt>
-                      <dd className="font-semibold @4xl:pt-3">{l.received}</dd>
-                    </div>
-                    <div className="flex flex-col @4xl:text-right">
-                      <dt className="text-dust-500 @4xl:sr-only">To come</dt>
-                      <dd className="font-semibold @4xl:pt-3">{l.outstanding}</dd>
-                    </div>
-                  </dl>
-                  <Field
-                    label={<span className="@4xl:sr-only">Receive now</span>}
-                    error={!q.ok ? q.message : undefined}
+                <li key={l.id}>
+                  <div
+                    role="group"
+                    aria-labelledby={nameId}
+                    className={cn(
+                      "grid gap-3 rounded-2xl border border-hairline p-4 transition-opacity @sm:grid-cols-2 @sm:items-end @xl:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1fr)] @4xl:grid-cols-[minmax(0,1fr)_4rem_4.5rem_4rem_13rem_9rem_10rem] @4xl:items-start",
+                      zero && "opacity-60",
+                    )}
                   >
-                    <NumberInput
-                      kind="quantity"
-                      stepper
-                      minValue={0}
-                      maxValue={l.outstanding}
-                      value={v.quantity}
-                      disabled={!editable}
-                      onValueChange={(text) => setLine(l.id, { quantity: text })}
-                      onBlur={() => {
-                        // A typed value beyond the bounds keeps its message;
-                        // only a negative or fractional one is tidied.
-                        const n = Number(v.quantity);
-                        if (v.quantity.trim() !== "" && Number.isFinite(n) && n < 0) {
-                          setLine(l.id, { quantity: String(clampQuantity(n, l.outstanding)) });
-                        }
-                      }}
-                    />
-                  </Field>
-                  <Field
-                    label={<span className="@4xl:sr-only">Actual unit cost</span>}
-                    hint={
-                      <span className="flex flex-wrap items-center gap-1.5">
-                        Ordered at {money(poCost)}
-                        {costDiffers(v.unitCost, poCost, currency) ? <Badge>Differs</Badge> : null}
+                    <div className="flex min-w-0 flex-col gap-1 @xl:col-span-2 @4xl:col-span-1">
+                      <span id={nameId} className="font-medium break-words">
+                        {l.product.name}
                       </span>
-                    }
-                    error={!zero && !c.ok ? c.message : undefined}
-                  >
-                    <NumberInput
-                      kind="money"
-                      currencySymbol={symbol}
-                      value={v.unitCost}
-                      disabled={!editable}
-                      onValueChange={(text) => setLine(l.id, { unitCost: text })}
-                    />
-                  </Field>
-                  <Field label={<span className="@4xl:sr-only">Location</span>}>
-                    <Select
-                      value={v.locationId ?? values.receiveInto}
-                      disabled={!editable}
-                      onChange={(e) =>
-                        setLine(l.id, {
-                          locationId: e.target.value === values.receiveInto ? null : e.target.value,
-                        })
-                      }
+                      <span className="flex flex-wrap items-center gap-2 text-dense text-dust-500">
+                        <ShortIdLink href={`/products/${l.product.id}`} value={l.product.shortId} />
+                        {l.product.sku ? <span className="font-mono">{l.product.sku}</span> : null}
+                        <span className="tabular-nums">On hand {l.onHand}</span>
+                      </span>
+                    </div>
+                    <dl className="grid grid-cols-3 gap-2 text-dense tabular-nums @sm:flex @sm:justify-between @4xl:contents">
+                      <div className="flex flex-col @4xl:text-right">
+                        <dt className="text-dust-500 @4xl:sr-only">Ordered</dt>
+                        <dd className="font-semibold @4xl:pt-3">{l.ordered}</dd>
+                      </div>
+                      <div className="flex flex-col @4xl:text-right">
+                        <dt className="text-dust-500 @4xl:sr-only">Received</dt>
+                        <dd className="font-semibold @4xl:pt-3">{l.received}</dd>
+                      </div>
+                      <div className="flex flex-col @4xl:text-right">
+                        <dt className="text-dust-500 @4xl:sr-only">To come</dt>
+                        <dd className="font-semibold @4xl:pt-3">{l.outstanding}</dd>
+                      </div>
+                    </dl>
+                    <Field
+                      label={<span className="@4xl:sr-only">Receive now</span>}
+                      error={!q.ok ? q.message : undefined}
                     >
-                      {locations.map((loc) => (
-                        <option key={loc.id} value={loc.id}>
-                          {loc.name}
-                        </option>
-                      ))}
-                    </Select>
-                  </Field>
+                      <NumberInput
+                        kind="quantity"
+                        stepper
+                        minValue={0}
+                        maxValue={l.outstanding}
+                        value={v.quantity}
+                        disabled={!editable}
+                        onValueChange={(text) => setLine(l.id, { quantity: text })}
+                        onBlur={() => {
+                          // A typed value beyond the bounds keeps its message;
+                          // only a negative or fractional one is tidied.
+                          const n = Number(v.quantity);
+                          if (v.quantity.trim() !== "" && Number.isFinite(n) && n < 0) {
+                            setLine(l.id, { quantity: String(clampQuantity(n, l.outstanding)) });
+                          }
+                        }}
+                      />
+                    </Field>
+                    <Field
+                      label={<span className="@4xl:sr-only">Actual unit cost</span>}
+                      hint={
+                        <span className="flex flex-wrap items-center gap-1.5">
+                          Ordered at {money(poCost)}
+                          {costDiffers(v.unitCost, poCost, currency) ? (
+                            <Badge>Differs</Badge>
+                          ) : null}
+                        </span>
+                      }
+                      error={!zero && !c.ok ? c.message : undefined}
+                    >
+                      <NumberInput
+                        kind="money"
+                        currencySymbol={symbol}
+                        value={v.unitCost}
+                        disabled={!editable}
+                        onValueChange={(text) => setLine(l.id, { unitCost: text })}
+                      />
+                    </Field>
+                    <Field label={<span className="@4xl:sr-only">Location</span>}>
+                      <Select
+                        value={v.locationId ?? values.receiveInto}
+                        disabled={!editable}
+                        onChange={(e) =>
+                          setLine(l.id, {
+                            locationId:
+                              e.target.value === values.receiveInto ? null : e.target.value,
+                          })
+                        }
+                      >
+                        {locations.map((loc) => (
+                          <option key={loc.id} value={loc.id}>
+                            {loc.name}
+                          </option>
+                        ))}
+                      </Select>
+                    </Field>
+                  </div>
                 </li>
               );
             })}
@@ -719,7 +733,7 @@ function RecordedBanner({
       </p>
       <div className="flex flex-wrap gap-2">
         <ButtonLink
-          href={`/purchasing/orders/${receipt.purchaseOrderId}`}
+          href={orderReceiptsPath(receipt.purchaseOrderId)}
           variant={canReceiveMore ? "outline" : "solid"}
         >
           Open {sameOrder ? poNumber : receipt.poNumber}

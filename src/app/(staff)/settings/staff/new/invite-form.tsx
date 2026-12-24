@@ -2,7 +2,8 @@
 
 import { useActionState, useState } from "react";
 
-import { Button, ButtonLink } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
+import { ButtonLink } from "@/components/ui/button-link";
 import { Field } from "@/components/ui/field";
 import { CheckIcon } from "@/components/ui/icons";
 import { Input } from "@/components/ui/input";

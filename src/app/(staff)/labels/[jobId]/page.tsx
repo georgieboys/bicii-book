@@ -5,7 +5,8 @@ import type { ReactNode } from "react";
 
 import { PrintJobConfirm } from "@/components/domain/print-job-controls";
 import { ShortId } from "@/components/domain/short-id";
-import { Button, ButtonLink } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
+import { ButtonLink } from "@/components/ui/button-link";
 import { Card } from "@/components/ui/card";
 import { StatusPill } from "@/components/ui/status-pill";
 import { requireStaff } from "@/lib/auth/session";

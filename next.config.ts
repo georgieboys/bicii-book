@@ -148,9 +148,9 @@ const nextConfig: NextConfig = {
   // can be the home directory, watched and traced as a whole.
   turbopack: { root: projectRoot() },
   outputFileTracingRoot: projectRoot(),
-  // Every <Image> already passes `unoptimized`: images are served as they
-  // are from Supabase Storage or /public. Saying so here keeps the image
-  // optimizer, an unauthenticated endpoint nothing uses, out of the picture.
+  // Images are served as they are from Supabase Storage or /public, through
+  // Picture (src/components/ui/picture.tsx), never next/image. This keeps the
+  // image optimizer, an unauthenticated endpoint nothing uses, switched off.
   images: { unoptimized: true },
   experimental: {
     // forbidden() / unauthorized() and forbidden.tsx / unauthorized.tsx

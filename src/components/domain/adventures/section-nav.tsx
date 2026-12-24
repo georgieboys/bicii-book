@@ -1,5 +1,4 @@
-import Link from "next/link";
-
+import { TapLink } from "@/components/ui/tap-link";
 import { cn } from "@/lib/cn";
 
 const SECTIONS = [
@@ -28,7 +27,10 @@ export function AdventuresSectionNav({ current }: { current: AdventureSection })
   );
 }
 
-/** A 48px link styled as a chip; the current one is filled. */
+/**
+ * A 48px link styled as a chip; the current one is filled. Not fetched
+ * ahead: no page of Adventures has a loading.tsx to show.
+ */
 export function PillLink({
   href,
   active,
@@ -39,8 +41,9 @@ export function PillLink({
   children: React.ReactNode;
 }) {
   return (
-    <Link
+    <TapLink
       href={href}
+      prefetch={false}
       aria-current={active ? "page" : undefined}
       className={cn(
         "inline-flex min-h-12 items-center rounded-full border-2 px-4 text-sm font-semibold transition-colors",
@@ -48,6 +51,6 @@ export function PillLink({
       )}
     >
       {children}
-    </Link>
+    </TapLink>
   );
 }

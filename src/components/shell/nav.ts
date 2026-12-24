@@ -40,11 +40,17 @@ export type NavItem = {
    * listed for them only.
    */
   roles?: readonly StaffRole[];
+  /**
+   * `false` for a page without a loading.tsx (DESIGN.md "Loading"): what is
+   * fetched ahead for it is never shown. A unit test holds these against
+   * the files (nav-prefetch.test.tsx).
+   */
+  prefetch?: false;
 };
 
 /** Bottom tab bar on phones; Scan sits in the middle, raised. */
 export const TABS: readonly NavItem[] = [
-  { href: "/", label: "Today", icon: HomeIcon },
+  { href: "/", label: "Today", icon: HomeIcon, prefetch: false },
   { href: "/jobs", label: "Jobs", icon: WrenchIcon },
   { href: "/scan", label: "Scan", icon: ScanIcon },
   { href: "/inventory", label: "Inventory", icon: BoxIcon, also: ["/products", "/units"] },
@@ -71,6 +77,7 @@ export const MORE_ITEMS: readonly NavItem[] = [
     label: "Adventures",
     icon: RouteIcon,
     description: "Routes, bookings, ride reviews and packs",
+    prefetch: false,
   },
   {
     href: "/consignment",
@@ -90,6 +97,7 @@ export const MORE_ITEMS: readonly NavItem[] = [
     icon: BagIcon,
     description: "Online sync, orders and errors",
     adminOnly: true,
+    prefetch: false,
   },
   {
     href: "/purchasing",
@@ -106,13 +114,20 @@ export const MORE_ITEMS: readonly NavItem[] = [
     description: "New shops and corrections from bicii.sg/shops",
     roles: ["admin", "manager"],
   },
-  { href: "/reports", label: "Reports", icon: ChartIcon, description: "Daily and period reports" },
+  {
+    href: "/reports",
+    label: "Reports",
+    icon: ChartIcon,
+    description: "Daily and period reports",
+    prefetch: false,
+  },
   {
     href: "/payouts",
     label: "Payouts",
     icon: ReceiptIcon,
     description: "What you owe at month end, and payments made",
     adminOnly: true,
+    prefetch: false,
   },
   {
     // D277: every staff member's own service pay (empty state without a rule).
@@ -120,12 +135,14 @@ export const MORE_ITEMS: readonly NavItem[] = [
     label: "My pay",
     icon: UserIcon,
     description: "Your service pay and what has been paid to you",
+    prefetch: false,
   },
   {
     href: "/settings",
     label: "Settings",
     icon: SettingsIcon,
     description: "Profile, staff and app",
+    prefetch: false,
   },
 ];
 

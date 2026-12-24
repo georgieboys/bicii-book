@@ -87,7 +87,7 @@ http://localhost:3000 with a seeded login: every step is in
 
 Next.js 16 (App Router, Turbopack; `proxy.ts` and async request APIs, see
 [AGENTS.md](AGENTS.md)), React 19, TypeScript 5, Tailwind 4, Supabase
-(Postgres, Auth, Storage, RLS), zod, decimal.js, pino and `@zxing/browser`
+(Postgres, Auth, Storage, RLS), zod, decimal.js, pino and `@zxing/library`
 for the QR scanner, tested with Vitest and Playwright on GitHub Actions;
 Vercel is planned for hosting. Installed versions and how the parts fit:
 [ARCHITECTURE.md](docs/ARCHITECTURE.md#current-system).

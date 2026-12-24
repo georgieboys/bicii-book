@@ -26,6 +26,21 @@ export type { PendingUpload };
 
 const UploadsContext = createContext<UploadStore | null>(null);
 
+/**
+ * The Supabase client, which only an upload needs: about 75 KB compressed
+ * that every staff page would otherwise download before it is interactive.
+ */
+const loadUploadClient = () => import("@/lib/supabase/browser");
+
+/**
+ * Starts that download when a photo button is pressed or a photo is picked,
+ * so the first photo does not wait for it. One that fails is asked for
+ * again by the upload itself.
+ */
+export function preloadUploadClient() {
+  loadUploadClient().catch(() => {});
+}
+
 function createStore() {
   return new UploadStore({
     preparePhoto,
@@ -34,10 +49,7 @@ function createStore() {
     upload: async (target, blob, onProgress) => {
       const stop = onUploadProgress(target.token, onProgress);
       try {
-        // Loaded on the first upload, not with the layout: supabase-js and
-        // the env check (zod) are about 160 KB gzip every staff page would
-        // otherwise download before it is interactive.
-        const { getBrowserClient } = await import("@/lib/supabase/browser");
+        const { getBrowserClient } = await loadUploadClient();
         return await getBrowserClient()
           .storage.from(target.bucket)
           .uploadToSignedUrl(target.path, target.token, blob, { contentType: target.mediaType });
@@ -113,7 +125,10 @@ export function usePhotoUploads(target: PhotoTarget) {
   const items = useMemo(() => all.filter((it) => it.targetKey === key), [all, key]);
   const actions = useMemo(
     () => ({
-      addFiles: (files: File[]) => store.add({ entityType, entityId }, files),
+      addFiles: (files: File[]) => {
+        preloadUploadClient();
+        store.add({ entityType, entityId }, files);
+      },
       retry: (k: string) => store.retry(k),
       discard: (k: string) => store.discard(k),
       forgetShown: (ids: readonly string[]) => store.forgetShown(ids),

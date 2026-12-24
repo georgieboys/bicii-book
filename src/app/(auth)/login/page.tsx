@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
-import Image from "next/image";
 import { redirect } from "next/navigation";
 
+import { Picture } from "@/components/ui/picture";
 import { safeNextPath } from "@/lib/auth/redirect";
 import { getSession } from "@/lib/auth/session";
 import { customerSignInUrl } from "@/lib/env";
@@ -19,12 +19,11 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
   return (
     <div className="flex w-full max-w-sm flex-col gap-8">
       <div className="flex flex-col gap-4">
-        <Image
+        <Picture
           src="/logo.svg"
           alt="BICII"
           width={2016}
           height={952}
-          unoptimized
           loading="eager"
           className="h-9 w-auto self-start"
         />

@@ -880,7 +880,9 @@ describe("runProductSync", () => {
       expect((await s.sync()).outcome).toBe("unchanged");
     });
 
-    it.each<[string, ShopifyError, "variantsBulkUpdate" | "inventorySetQuantities"]>([
+    it.each<
+      [string, InstanceType<typeof ShopifyError>, "variantsBulkUpdate" | "inventorySetQuantities"]
+    >([
       ["a price", new ShopifyError("shopify_unavailable", true, "No."), "variantsBulkUpdate"],
       [
         "a quantity",

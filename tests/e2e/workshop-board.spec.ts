@@ -5,7 +5,8 @@ import { createJobViaIntake, section, signIn, tagFor, toast } from "./helpers";
 
 /**
  * M1.3 workshop, on a phone and an iPad: the board and My Jobs with their
- * filters (SPEC §7.2), the cost boundary for a mechanic without
+ * filters (SPEC §7.2), a tap that shows before the server answers
+ * (DESIGN.md "Loading"), the cost boundary for a mechanic without
  * view_costs (D14), job search (§20), service history, a service created
  * in settings reaching a job, and reassignment with notes (§7.2, §31).
  * Seeded jobs are only read, so both projects share one database; every
@@ -86,6 +87,34 @@ test("the board: My jobs, Unassigned, the Overdue age and a single status", asyn
   await expect(page).toHaveURL(/q=j000004/);
   await expect(job(page, "J-000004")).toBeVisible();
   await expect(job(page, "J-000006")).toHaveCount(0);
+});
+
+test("a tap on a filter shows at once, before the server answers", async ({ page }) => {
+  // Signing in opens the board without a page load, so the link is ready.
+  await signIn(page, "mechanic2", "/jobs");
+  const mine = page
+    .getByRole("navigation", { name: "Show jobs" })
+    .getByRole("link", { name: "My jobs" });
+  await expect(mine).toBeVisible();
+
+  // Slow shop Wi-Fi: the answer to the tap waits until the test lets it go.
+  let answer = () => {};
+  const held = new Promise<void>((resolve) => (answer = resolve));
+  await page.route(/\/jobs\?/, async (route) => {
+    if (route.request().headers()["rsc"]) await held;
+    await route.continue();
+  });
+  await mine.click();
+  // The mark has no box, so it is counted, not seen; the link dims from it.
+  const mark = mine.locator("[data-pending]");
+  await expect(mark).toHaveCount(1);
+  expect(await mine.evaluate((el) => Number(getComputedStyle(el).opacity))).toBeLessThan(0.8);
+  await expect(page).toHaveURL(/\/jobs$/);
+
+  answer();
+  await expect(page).toHaveURL(/\/jobs\?view=mine$/);
+  await expect(mine).toHaveAttribute("aria-current", "page");
+  await expect(mark).toHaveCount(0);
 });
 
 test("a mechanic without cost access never sees a cost, yield or Cult Commons", async ({

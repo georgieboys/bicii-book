@@ -66,7 +66,26 @@ function setup(overrides: Partial<UploadDeps> = {}) {
   };
 }
 
-const file = (name = "image.jpg") => new File(["x"], name, { type: "image/jpeg" });
+const file = (name = "image.jpg", type = "image/jpeg") => new File(["x"], name, { type });
+
+/** The server's answer to prepareUploads: a link for every photo asked for, in order. */
+function linkEach() {
+  let n = 0;
+  return vi.fn<UploadDeps["prepareUploads"]>(async ({ mediaTypes }) => ({
+    ok: true,
+    data: mediaTypes.map((mediaType) => {
+      n++;
+      const path = `bike/x/att-${n}.${mediaType.replace("image/", "")}`;
+      return {
+        attachmentId: `att-${n}`,
+        bucket: "media-internal",
+        path,
+        token: `t${n}`,
+        mediaType,
+      };
+    }),
+  }));
+}
 
 describe("photo upload queue", () => {
   it("saves a batch and refreshes the record's page once, when its queue drains", async () => {
@@ -196,5 +215,123 @@ describe("photo upload queue", () => {
     store.discard(first.key);
     expect(dismissed).toEqual([`photo-uploads:bike:${BIKE.entityId}`]);
     expect(store.unsaved()).toHaveLength(1);
+  });
+});
+
+describe("upload links", () => {
+  /** How many links each request asked for. */
+  const asked = (prepareUploads: ReturnType<typeof linkEach>) =>
+    prepareUploads.mock.calls.map(([input]) => input.mediaTypes.length);
+  const tokens = (deps: UploadDeps) =>
+    vi.mocked(deps.upload).mock.calls.map(([target]) => target.token);
+
+  it("asks once for all of a record's waiting photos, and gives each its own", async () => {
+    const prepareUploads = linkEach();
+    const { store, deps } = setup({ prepareUploads });
+    store.add(BIKE, [file(), file(), file(), file(), file(), file()]);
+    await settle();
+    expect(prepareUploads.mock.calls).toEqual([
+      [{ ...BIKE, mediaTypes: Array(6).fill("image/jpeg") }],
+    ]);
+    expect(tokens(deps)).toEqual(["t1", "t2", "t3", "t4", "t5", "t6"]);
+    const ids = ["att-1", "att-2", "att-3", "att-4", "att-5", "att-6"];
+    expect(store.getItems().map((i) => i.attachmentId)).toEqual(ids);
+    expect(vi.mocked(deps.recordPhoto).mock.calls.map(([input]) => input.attachmentId)).toEqual(
+      ids,
+    );
+  });
+
+  it("asks for at most 20 at a time, and for each record by itself", async () => {
+    const prepareUploads = linkEach();
+    const { store } = setup({ prepareUploads });
+    store.add(
+      BIKE,
+      Array.from({ length: 25 }, () => file()),
+    );
+    store.add(OTHER, [file(), file()]);
+    await settle();
+    expect(asked(prepareUploads)).toEqual([20, 5, 2]);
+    expect(prepareUploads.mock.calls.map(([input]) => input.entityId)).toEqual([
+      BIKE.entityId,
+      BIKE.entityId,
+      OTHER.entityId,
+    ]);
+    expect(store.getItems().every((i) => i.status === "done")).toBe(true);
+  });
+
+  it("asks by itself for a photo that stays as it is (HEIC); its spare link goes to the next", async () => {
+    const prepareUploads = linkEach();
+    const preparePhoto: UploadDeps["preparePhoto"] = async (blob) => ({
+      blob,
+      mediaType: blob.type as "image/jpeg" | "image/heic",
+      width: null,
+      height: null,
+    });
+    const { store, deps } = setup({ prepareUploads, preparePhoto });
+    store.add(BIKE, [file(), file("IMG_0001.HEIC", "image/heic"), file()]);
+    await settle();
+    expect(prepareUploads.mock.calls.map(([input]) => input.mediaTypes)).toEqual([
+      ["image/jpeg", "image/jpeg", "image/jpeg"],
+      ["image/heic"],
+    ]);
+    const recorded = vi.mocked(deps.recordPhoto).mock.calls.map(([input]) => input);
+    expect(recorded.map((r) => [r.mediaType, r.path.split(".")[1]])).toContainEqual([
+      "image/heic",
+      "heic",
+    ]);
+    store.add(BIKE, [file()]);
+    await settle();
+    expect(asked(prepareUploads)).toEqual([3, 1]);
+    expect(new Set(tokens(deps)).size).toBe(4);
+    expect(store.getItems().every((i) => i.status === "done")).toBe(true);
+  });
+
+  it("a request that fails fails only the photos waiting for it; Retry all asks once more", async () => {
+    const prepareUploads = linkEach();
+    prepareUploads.mockResolvedValueOnce({ ok: false, error: "The database is unavailable." });
+    const { store, toasts } = setup({ prepareUploads });
+    store.add(BIKE, [file(), file(), file()]);
+    await settle();
+    expect(store.getItems().map((i) => i.status)).toEqual(["failed", "failed", "done"]);
+    expect(store.getItems()[0].error).toBe("The database is unavailable.");
+    expect(asked(prepareUploads)).toEqual([3, 1]);
+
+    const failures = toasts.filter((t) => t.title === "2 photos not saved");
+    failures.at(-1)!.action!.onAction();
+    await settle();
+    expect(store.getItems().map((i) => i.status)).toEqual(["done", "done", "done"]);
+    expect(asked(prepareUploads)).toEqual([3, 1, 2]);
+  });
+
+  it("does not use a link that has waited over 90 minutes", async () => {
+    const prepareUploads = linkEach();
+    const upload = vi.fn(async () => {
+      queue.later(UPLOAD_URL_MAX_AGE_MS / 2 + 1);
+      return { error: null };
+    });
+    const queue = setup({ prepareUploads, upload });
+    queue.store.add(BIKE, [file(), file(), file()]);
+    await settle();
+    expect(asked(prepareUploads)).toEqual([3, 1]);
+    expect(tokens(queue.deps)).toEqual(["t1", "t2", "t4"]);
+  });
+
+  it("after a refused link, asks for new ones instead of using the rest of that request", async () => {
+    const prepareUploads = linkEach();
+    const upload = vi
+      .fn<UploadDeps["upload"]>()
+      .mockResolvedValueOnce({ error: { message: "jwt expired", statusCode: "400" } })
+      .mockResolvedValue({ error: null });
+    const { store, deps } = setup({ prepareUploads, upload });
+    store.add(BIKE, [file(), file(), file()]);
+    await settle();
+    expect(store.getItems()[0]).toMatchObject({
+      status: "failed",
+      error: "The upload link was refused. Retry to get a new one.",
+    });
+    store.retry(store.getItems()[0].key);
+    await settle();
+    expect(store.getItems().map((i) => i.status)).toEqual(["done", "done", "done"]);
+    expect(tokens(deps)).toEqual(["t1", "t2", "t4", "t5"]);
   });
 });

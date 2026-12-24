@@ -15,7 +15,7 @@ import { useToast } from "@/components/ui/toast";
 import { useFocusFirstInvalid } from "@/components/ui/use-focus-invalid";
 import type { ActionResult } from "@/lib/actions";
 import { paidAtFromDate, stockToMove, type ChangeOwnerStock } from "@/lib/consignment";
-import { RECLASSIFY_REASON_MAX } from "@/lib/consignment-forms";
+import { RECLASSIFY_REASON_MAX } from "@/lib/form-limits";
 import { shopToday } from "@/lib/dates";
 import { signedQuantity } from "@/lib/inventory";
 import { newId } from "@/lib/uuid";

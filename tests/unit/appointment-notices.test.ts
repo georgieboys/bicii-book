@@ -11,7 +11,7 @@ import {
   type NoticeDeps,
   type NoticeOutcome,
 } from "@/lib/appointment-notices";
-import { bookingAlertsSchema } from "@/lib/schedule";
+import { bookingAlertsSchema } from "@/lib/schedule-forms";
 
 const ID = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 

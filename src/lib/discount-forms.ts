@@ -5,10 +5,9 @@
  */
 import { z } from "zod";
 
+import { DISCOUNT_REASON_MAX } from "@/lib/form-limits";
 import { money } from "@/lib/inventory-forms";
 import { parseMoney } from "@/lib/money";
-
-export const DISCOUNT_REASON_MAX = 300;
 
 const amount = money("amount to take off").refine((v) => parseMoney(v)!.greaterThan(0), {
   error: "Take off an amount above zero.",

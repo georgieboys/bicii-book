@@ -1,5 +1,4 @@
-import Link from "next/link";
-
+import { TapLink } from "@/components/ui/tap-link";
 import { formatMoney, toDecimal } from "@/lib/money";
 import { formatMonth } from "@/lib/payouts";
 
@@ -27,12 +26,12 @@ export function ToPay({
       title={`To pay this month: ${formatMoney(total, currency)}`}
       description={`Service pay, Cult Commons and the services reserve for ${formatMonth(month)} and before, and consignors.`}
       actions={
-        <Link
+        <TapLink
           href={`/payouts?month=${month}`}
           className="inline-flex min-h-tap items-center text-sm font-semibold underline"
         >
           Open Payouts
-        </Link>
+        </TapLink>
       }
     >
       {null}

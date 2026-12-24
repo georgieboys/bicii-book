@@ -8,15 +8,28 @@
  * these tables with them pair by pair. The app uses this copy to offer only
  * the moves the database will accept. Pure.
  */
-import { Constants, type Database } from "@/lib/database.types";
+import type { Database } from "@/lib/database.types";
 
 export type PublicationStatus = Database["public"]["Enums"]["publication_status"];
 export type UnitStatus = Database["public"]["Enums"]["unit_status"];
 export type TrackingType = Database["public"]["Enums"]["tracking_type"];
 
-export const PUBLICATION_STATUSES: readonly PublicationStatus[] =
-  Constants.public.Enums.publication_status;
-export const UNIT_STATUSES: readonly UnitStatus[] = Constants.public.Enums.unit_status;
+/** In the database's order, as UNIT_STATUSES (tests/unit/enum-lists.test.ts compares them). */
+export const PUBLICATION_STATUSES: readonly PublicationStatus[] = [
+  "draft",
+  "internal_only",
+  "public",
+  "sold",
+  "archived",
+];
+export const UNIT_STATUSES: readonly UnitStatus[] = [
+  "available",
+  "reserved",
+  "sold",
+  "returned_to_consignor",
+  "written_off",
+  "held_for_customer",
+];
 
 /**
  * Every allowed publication move (D26). `sold` is entered only by a sale

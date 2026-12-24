@@ -1,10 +1,18 @@
-import { render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+const reviewCounterPaymentAction = vi.fn();
+vi.mock("@/app/(staff)/jobs/payment-actions", () => ({
+  reviewCounterPaymentAction: (...a: unknown[]) => reviewCounterPaymentAction(...a),
+}));
+
 import { AdjustmentList } from "@/components/domain/today/adjustment-list";
+import { CounterReviewList } from "@/components/domain/today/counter-review-list";
 import { ExceptionList } from "@/components/domain/today/exception-list";
 import { FinancialEntries } from "@/components/domain/today/financial-entries";
 import { MoneyTile, StatTile, moneySizeClass } from "@/components/domain/today/stat-tile";
+import { ToastProvider } from "@/components/ui/toast";
+import type { CounterPaymentToReview } from "@/lib/domain/payments";
 import {
   ADJUSTMENT_ROWS,
   NOT_TRACKED,
@@ -278,5 +286,62 @@ describe("FinancialEntries (D273: a Stripe fee entry is a deduction, not a line)
     const list = screen.getByLabelText("Lines of J-000014");
     expect(within(list).getByText("Not reported yet")).toBeInTheDocument();
     expect(within(list).getByText("Fee not reported yet")).toBeInTheDocument();
+  });
+});
+
+describe("counter payments to review (D270)", () => {
+  const cash: CounterPaymentToReview = {
+    id: "22222222-3333-4444-8555-000000000001",
+    workOrderId: "d5000000-0000-4000-8000-000000000004",
+    jobNumber: "J-000014",
+    kind: "balance",
+    amount: "1045.00",
+    currency: "SGD",
+    method: "cash",
+    receivedAt: "2026-10-05T03:00:00Z",
+    reference: "R-7",
+    recordedBy: "Nur Mechanic",
+    createdAt: "2026-10-05T03:00:00Z",
+  };
+  const show = (rows: CounterPaymentToReview[], total = rows.length) =>
+    render(
+      <ToastProvider>
+        <CounterReviewList rows={rows} total={total} />
+      </ToastProvider>,
+    );
+
+  it("says what was taken, how, on which job and by whom", () => {
+    show([cash], 52);
+    const row = screen.getByRole("listitem", {
+      name: "$1,045.00 towards the bill on J-000014",
+    });
+    expect(row).toHaveTextContent("$1,045.00 · Towards the bill · Cash");
+    expect(row).toHaveTextContent("paid 5 Oct 2026 · Ref R-7 · recorded by Nur Mechanic");
+    expect(within(row).getByRole("link", { name: "J-000014" })).toHaveAttribute(
+      "href",
+      `/jobs/${cash.workOrderId}#customer-payments`,
+    );
+    expect(screen.getByRole("heading")).toHaveTextContent("Counter payments to review (52)");
+    expect(screen.getByText("51 more after these, oldest first.")).toBeInTheDocument();
+  });
+
+  it("Looks right sends that payment; a failure says so and the button works again", async () => {
+    reviewCounterPaymentAction.mockResolvedValueOnce({ ok: false, error: "Try again." });
+    show([cash, { ...cash, id: "22222222-3333-4444-8555-000000000002", kind: "deposit" }]);
+    const row = screen.getByRole("listitem", { name: "$1,045.00 deposit on J-000014" });
+    const button = within(row).getByRole("button", { name: "Looks right" });
+    await act(async () => {
+      fireEvent.click(button);
+    });
+    expect(reviewCounterPaymentAction).toHaveBeenCalledExactlyOnceWith({
+      counterPaymentId: "22222222-3333-4444-8555-000000000002",
+    });
+    expect(screen.getByText("Not saved")).toBeInTheDocument();
+    expect(button).toBeEnabled();
+  });
+
+  it("shows nothing when there is nothing to review", () => {
+    const { container } = render(<CounterReviewList rows={[]} total={0} />);
+    expect(container).toBeEmptyDOMElement();
   });
 });

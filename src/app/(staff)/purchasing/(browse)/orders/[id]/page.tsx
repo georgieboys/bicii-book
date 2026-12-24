@@ -16,7 +16,7 @@ import { PurchaseOrderStatusPill } from "@/components/domain/purchasing/purchase
 import { QuantityProgress } from "@/components/domain/purchasing/quantity-progress";
 import { ShortIdLink } from "@/components/domain/short-id";
 import { Badge } from "@/components/ui/badge";
-import { ButtonLink } from "@/components/ui/button";
+import { ButtonLink } from "@/components/ui/button-link";
 import { Card } from "@/components/ui/card";
 import { requireStaff, requireStaffWith } from "@/lib/auth/session";
 import { formatDateTime } from "@/lib/dates";

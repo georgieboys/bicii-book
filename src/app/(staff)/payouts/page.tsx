@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 
 import {
   RecordPayoutButton,
@@ -9,6 +8,7 @@ import {
 import { Card } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
 import { RowLink, RowList } from "@/components/ui/row-list";
+import { TapLink } from "@/components/ui/tap-link";
 import { requireAdmin } from "@/lib/auth/session";
 import { cn } from "@/lib/cn";
 import { formatDate } from "@/lib/dates";
@@ -60,9 +60,13 @@ function CarryOver({
       {from ? (
         <>
           {" "}
-          <Link href={`/payouts?month=${from}`} className="underline underline-offset-2">
+          <TapLink
+            href={`/payouts?month=${from}`}
+            prefetch={false}
+            className="underline underline-offset-2"
+          >
             Pay {formatMonth(from)}
-          </Link>
+          </TapLink>
         </>
       ) : null}
     </p>
@@ -119,17 +123,25 @@ export default async function PayoutsPage({ searchParams }: PageProps<"/payouts"
 
       <nav aria-label="Months" className="flex flex-wrap items-center gap-1">
         {previous ? (
-          <Link href={`/payouts?month=${previous}`} className={cn(navLink, "hover:bg-dust-100")}>
+          <TapLink
+            href={`/payouts?month=${previous}`}
+            prefetch={false}
+            className={cn(navLink, "hover:bg-dust-100")}
+          >
             <span aria-hidden="true">‹&nbsp;</span>Previous month
-          </Link>
+          </TapLink>
         ) : null}
         <span aria-current="page" className={cn(navLink, "bg-ink text-paper")}>
           {label}
         </span>
         {next ? (
-          <Link href={`/payouts?month=${next}`} className={cn(navLink, "hover:bg-dust-100")}>
+          <TapLink
+            href={`/payouts?month=${next}`}
+            prefetch={false}
+            className={cn(navLink, "hover:bg-dust-100")}
+          >
             Next month<span aria-hidden="true">&nbsp;›</span>
-          </Link>
+          </TapLink>
         ) : null}
       </nav>
 

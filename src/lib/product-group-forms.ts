@@ -4,6 +4,8 @@
  */
 import { z } from "zod";
 
+import { OPTION_NAME_MAX, OPTION_VALUE_MAX } from "@/lib/form-limits";
+
 const text = (max: number, what: string) =>
   z
     .string()
@@ -11,9 +13,6 @@ const text = (max: number, what: string) =>
     .max(max, { error: `Keep the ${what} under ${max.toLocaleString("en-SG")} characters.` })
     .nullish()
     .transform((v) => (v ? v : null));
-
-export const OPTION_NAME_MAX = 40;
-export const OPTION_VALUE_MAX = 60;
 
 export const productGroupSchema = z.object({
   id: z.guid({ error: "Unknown group." }),

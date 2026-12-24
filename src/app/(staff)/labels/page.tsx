@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { SearchField } from "@/components/domain/search-field";
 import { ShortId } from "@/components/domain/short-id";
 import { LinkSegments } from "@/components/domain/workshop-board";
-import { ButtonLink } from "@/components/ui/button";
+import { ButtonLink } from "@/components/ui/button-link";
 import { EmptyState } from "@/components/ui/empty-state";
 import { BikeIcon, BoxIcon, ChevronRightIcon, PrinterIcon, TagIcon } from "@/components/ui/icons";
 import { PageHeader } from "@/components/ui/page-header";

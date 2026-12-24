@@ -106,7 +106,10 @@ Rules for the next function of this kind:
   green, while the app is deployed at the merge. A page may therefore call a
   new function only in a later pull request than the migration that adds it.
 - The document of a page is not typed by the generated types (it is `Json`),
-  so its shape is written in the domain module beside the mapper.
+  so its shape is written in the domain module beside the mapper. The
+  database tests run each page's own reader on the documents the functions
+  build (`tests/db/app-client.ts`): a key the document does not have fails
+  there, so a name changed on one side only does not reach a screen.
 - One slow part makes its whole document slow (R-141).
 
 ## Revisit trigger

@@ -3,18 +3,20 @@ import { describe, expect, it } from "vitest";
 
 import {
   WEEKDAYS,
-  appointmentTypeSchema,
   cancelCutoffSentence,
   capacitySentence,
   closureDays,
   closureLabel,
-  closureSchema,
-  deleteClosureSchema,
   formatDuration,
   formatIntervals,
+} from "@/lib/schedule";
+import {
+  appointmentTypeSchema,
+  closureSchema,
+  deleteClosureSchema,
   shopHoursSchema,
   shopSettingsSchema,
-} from "@/lib/schedule";
+} from "@/lib/schedule-forms";
 
 const ID = "e4000000-0000-4000-8000-0000000000aa";
 const errorsOf = (r: {

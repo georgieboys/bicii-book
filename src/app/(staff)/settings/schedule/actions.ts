@@ -17,7 +17,7 @@ import {
   deleteClosureSchema,
   shopHoursSchema,
   shopSettingsSchema,
-} from "@/lib/schedule";
+} from "@/lib/schedule-forms";
 
 /**
  * Shop hours, closures and booking capacity (SPEC §6; Settings → Shop

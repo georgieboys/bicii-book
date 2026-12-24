@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { Suspense } from "react";
 
 import { ReconciliationScope } from "@/components/domain/reports/reconciliation-scope";
@@ -11,6 +10,7 @@ import { ExportLink, ReportSection } from "@/components/domain/reports/report-se
 import { SectionLoader, SectionSkeleton } from "@/components/domain/today/section-loader";
 import { CloseIcon } from "@/components/ui/icons";
 import { PageHeader } from "@/components/ui/page-header";
+import { TapLink } from "@/components/ui/tap-link";
 import { hasPermission } from "@/lib/auth/permissions";
 import { requireStaff } from "@/lib/auth/session";
 import {
@@ -70,14 +70,14 @@ export default async function ReconciliationPage({
       <div className="mb-6 flex flex-wrap items-center gap-3">
         <ReconciliationScope all={params.all} productId={params.productId} />
         {params.productId ? (
-          <Link
+          <TapLink
             href={reconciliationHref({ all: params.all })}
             aria-label={`Remove the product filter${product ? `: ${product.shortId} ${product.name}` : ""}`}
             className="inline-flex min-h-12 items-center gap-2 rounded-full border-2 border-ink bg-ink px-4 text-sm font-semibold text-paper"
           >
             {product ? `${product.shortId} · ${product.name}` : "One product"}
             <CloseIcon className="size-4" />
-          </Link>
+          </TapLink>
         ) : null}
       </div>
 

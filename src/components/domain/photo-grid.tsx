@@ -1,11 +1,11 @@
 "use client";
 
-import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 
 import { Badge } from "@/components/ui/badge";
 import { CameraIcon } from "@/components/ui/icons";
+import { Picture } from "@/components/ui/picture";
 import { VISIBILITY_LABELS, type PhotoTarget } from "@/lib/attachments";
 import type { Photo } from "@/lib/domain/attachments";
 
@@ -63,13 +63,11 @@ export function PhotoGrid({
                 className="block size-full cursor-pointer overflow-hidden rounded-xl bg-sunken focus-visible:outline-offset-2"
               >
                 {photo.thumbUrl ? (
-                  <Image
+                  <Picture
                     src={photo.thumbUrl}
                     alt={photo.caption ?? ""}
                     width={photo.width ?? 400}
                     height={photo.height ?? 400}
-                    unoptimized
-                    loading="lazy"
                     onError={onBroken}
                     className="size-full object-cover"
                   />

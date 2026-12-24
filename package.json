@@ -28,10 +28,8 @@
     "test:e2e": "playwright test"
   },
   "dependencies": {
-    "@pdf-lib/standard-fonts": "^1.0.0",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.117.2",
-    "@zxing/browser": "^0.2.1",
     "@zxing/library": "^0.23.0",
     "decimal.js": "^10.6.0",
     "fit-file-parser": "6.2.3",
@@ -45,6 +43,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@pdf-lib/standard-fonts": "^1.0.0",
     "@playwright/test": "^1.63.0",
     "@tailwindcss/postcss": "^4",
     "@testing-library/dom": "^10.4.2",
@@ -56,6 +55,7 @@
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "@vitejs/plugin-react": "^6.1.1",
+    "@zxing/browser": "^0.2.1",
     "eslint": "^9",
     "eslint-config-next": "16.4.6",
     "jsdom": "^29.1.1",

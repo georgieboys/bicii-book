@@ -3,12 +3,13 @@
  * sold in, the order it was delivered for, and nothing in their place while
  * the database does not say yet (before 20261224001800_movement_sources).
  */
-import { render, screen, within } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { act, render, screen, within } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
 
 import { MovementList } from "@/components/domain/movement-list";
+import { setCostsOpen } from "@/lib/costs-open";
 import { listMovements } from "@/lib/domain/inventory";
 
 import { fakeDatabase } from "./fake-database";
@@ -31,9 +32,9 @@ const row = (id: number, movement_type: string, more: object = {}) => ({
   ...more,
 });
 
-async function show(rows: object[], props: { showProduct?: boolean } = {}) {
+async function show(rows: object[], props: { showProduct?: boolean } = {}, viewCosts = false) {
   const db = fakeDatabase(({ name }) => ({ data: name === "stock_movements" ? rows : [] }));
-  const page = await listMovements(db.client, {}, { viewCosts: Promise.resolve(false) });
+  const page = await listMovements(db.client, {}, { viewCosts: Promise.resolve(viewCosts) });
   render(<MovementList movements={page.items} {...props} />);
   return screen.getAllByRole("listitem").map((item) =>
     within(item)
@@ -41,6 +42,8 @@ async function show(rows: object[], props: { showProduct?: boolean } = {}) {
       .map((link) => [link.textContent, link.getAttribute("href")]),
   );
 }
+
+afterEach(() => act(() => setCostsOpen(false)));
 
 describe("MovementList", () => {
   it("links the sale of what was sold or came back, and the order of a delivery", async () => {
@@ -65,5 +68,12 @@ describe("MovementList", () => {
     expect(await show([row(2, "retail_sale")], { showProduct: false })).toEqual([[]]);
     expect(screen.getByRole("listitem", { name: "Sold in shop −1" })).toHaveTextContent("#2");
     expect(screen.queryByText("Road inner tube")).toBeNull();
+  });
+
+  it("says what one cost only while costs stand open on the device", async () => {
+    await show([row(1, "purchase_received", { unit_cost: "4.20" })], {}, true);
+    expect(screen.queryByText(/cost/)).toBeNull();
+    act(() => setCostsOpen(true));
+    expect(screen.getByText("Unit cost $4.20")).toBeVisible();
   });
 });

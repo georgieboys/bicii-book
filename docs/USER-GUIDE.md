@@ -1034,7 +1034,9 @@ while an approved or ordered item is neither fitted nor cancelled:
 - **Movements**, under the title, lists every change to stock, newest first:
   all of them, or one location's, or only **Jobs**, **Sales** (and what came
   back), **Deliveries**, **Adjustments** or **Transfers**. The J-, S- or PO-
-  number on a row opens the job, the sale or the order it belongs to. A
+  number on a row opens the job, the sale or the order it belongs to. With
+  View costs, a row also has the unit cost while **Cost and yield** is open
+  on your device; it starts closed, because a customer may be looking. A
   product's page has its own under **All movements**.
 - To find one, type its P- number, SKU, or a word of its name or brand. A
   search shows the best matches on one page; add more of the name to

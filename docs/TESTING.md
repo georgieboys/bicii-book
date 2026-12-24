@@ -689,12 +689,13 @@ review, on `feat/staff-roles` in the second worktree, database
   Search asks for prices and places beside the search and without costs, and
   keeps the search's own words for what is inactive, sold or further down
   the list, or when that read fails. `movement-list.test.tsx`: a movement
-  links its sale or its purchase order, and shows the rest as before while
-  the database names neither; `inventory.test.ts`: every kind of movement
-  has one filter chip. `delivery-labels.test.tsx`: a finished order offers
-  the labels of the last day's deliveries at the top, the print view of a
-  delivery leads back to its order (and to the record for an id that is
-  none), and the card named in the address is brought into view.
+  links its sale or its purchase order, shows the rest as before while the
+  database names neither, and says what one cost only while costs stand open
+  on the device; `inventory.test.ts`: every kind of movement has one filter
+  chip. `delivery-labels.test.tsx`: a finished order offers the labels of
+  the last day's deliveries at the top, the print view of a delivery leads
+  back to its order (and to the record for an id that is none), and the card
+  named in the address is brought into view.
   `receive-form-view.test.tsx`: the message after a part delivery leads to
   its labels, the one of a finished order only when it was dated back; the
   lines are a list, each item a group of fields named by its product.

@@ -71,6 +71,8 @@ export type SearchPickerProps<T extends PickerOption = PickerOption> = {
    */
   clearable?: boolean;
   disabled?: boolean;
+  /** Takes the focus when it appears: a page that starts with a search. */
+  autoFocus?: boolean;
   id?: string;
   "aria-describedby"?: string;
   required?: boolean;
@@ -142,6 +144,7 @@ export function SearchPicker<T extends PickerOption = PickerOption>({
   action,
   clearable,
   disabled = false,
+  autoFocus = false,
   className,
   ...rest
 }: SearchPickerProps<T>) {
@@ -469,6 +472,7 @@ export function SearchPicker<T extends PickerOption = PickerOption>({
           enterKeyHint="search"
           placeholder={placeholder}
           disabled={disabled}
+          autoFocus={autoFocus}
           value={inputValue}
           onChange={(e) => {
             setEditing(true);

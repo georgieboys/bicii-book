@@ -184,7 +184,7 @@ export async function createJobViaIntake(
   await customerSheet.getByRole("button", { name: "Create customer" }).click();
   await expect(customerSheet).toBeHidden();
 
-  // 2. Bike, added for them (and so chosen).
+  // 2. Bike, added for them: chosen, so the wizard goes on to the work by itself.
   await expect(page.getByText("Step 2 of 5", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Add bike" }).click();
   const bikeSheet = page.getByRole("dialog", { name: "New bike" });
@@ -192,10 +192,7 @@ export async function createJobViaIntake(
   await bikeSheet.getByLabel("Model").fill(model);
   await bikeSheet.getByRole("button", { name: "Add bike" }).click();
   await expect(bikeSheet).toBeHidden();
-  await expect(
-    page.getByRole("button", { name: new RegExp(`Brompton ${escapeRegExp(model)}`) }),
-  ).toHaveAttribute("aria-pressed", "true");
-  await nextIntakeStep(page, "Step 3 of 5");
+  await expect(page.getByText("Step 3 of 5", { exact: true })).toBeVisible();
 
   // 3. Work.
   await page.getByLabel("Requested work").fill(requestedWork);

@@ -174,7 +174,7 @@ export default async function PurchaseOrderPage({ params }: PageProps<"/purchasi
                   variant="outline"
                   size="sm"
                   wrap
-                  className="break-words"
+                  className="wrap-anywhere"
                 >
                   Print {rl.quantity} {rl.quantity === 1 ? "label" : "labels"}: {rl.product.name}
                 </ButtonLink>

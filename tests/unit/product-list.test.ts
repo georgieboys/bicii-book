@@ -25,6 +25,7 @@ const PADS = {
   reorder_point: 10,
   active: true,
   archived_at: null,
+  units: [],
 };
 
 describe("listProducts", () => {
@@ -39,7 +40,7 @@ describe("listProducts", () => {
           { product_id: "p1", location_id: "floor", on_hand: 34 },
           { product_id: "p1", location_id: "store", on_hand: 20 },
         ],
-        selling_prices: [{ product_id: "p1", selling_price: 28 }],
+        selling_prices: [{ product_id: "p1", inventory_unit_id: null, selling_price: 28 }],
       }[name],
     }));
     const { items } = await listProducts(db.client, { q: "" });
@@ -56,5 +57,37 @@ describe("listProducts", () => {
     ]);
     expect(db.names()).toEqual(["products", "product_stock", "stock_levels", "selling_prices"]);
     expect(JSON.stringify(db.asked)).not.toMatch(/cost/);
+  });
+
+  it("gives a unique product the price of its units, and none where they differ", async () => {
+    const unique = (id: string, ...units: string[]) => ({
+      ...PADS,
+      id,
+      units: units.map((status, i) => ({ id: `${id}-${i}`, status })),
+    });
+    const prices = (product_id: string, own: number | null, ...units: number[]) => [
+      { product_id, inventory_unit_id: null, selling_price: own },
+      ...units.map((selling_price, i) => ({
+        product_id,
+        inventory_unit_id: `${product_id}-${i}`,
+        selling_price,
+      })),
+    ];
+    const db = fakeDatabase(({ name }) => ({
+      data: {
+        products: [
+          unique("bike", "sold", "available"),
+          unique("wheels", "available", "available"),
+          unique("frame", "sold"),
+        ],
+        selling_prices: [
+          ...prices("bike", null, 850, 900),
+          ...prices("wheels", 300, 300, 250),
+          ...prices("frame", null, 1200),
+        ],
+      }[name],
+    }));
+    const { items } = await listProducts(db.client, { q: "" });
+    expect(items.map((p) => p.salePrice)).toEqual(["900.00", undefined, "1200.00"]);
   });
 });

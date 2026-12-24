@@ -740,7 +740,8 @@ review, on `feat/staff-roles` in the second worktree, database
   where ("9 at Shop floor", "12 at Shop floor · 20 total"), and keeps
   "Out of stock", "−2 (recount needed)" and "1 available".
   `product-list.test.ts` (a fake client): the Inventory list reads counts,
-  places and prices at once and asks for no cost. `search-page.test.tsx`:
+  places and prices at once and asks for no cost, and a unique product has
+  the price of its units. `search-page.test.tsx`:
   Search asks for prices and places beside the search and without costs, and
   keeps the search's own words for what is inactive, sold or further down
   the list, or when that read fails. `movement-list.test.tsx`: a movement

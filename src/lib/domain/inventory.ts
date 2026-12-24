@@ -268,8 +268,11 @@ export type ProductListItem = {
   /** At or below the reorder point, or below zero anywhere (reporting.low_stock's rule). */
   low: boolean;
   publicationStatus: PublicationStatus;
-  /** public.selling_prices; null when none is set. */
-  salePrice: Money | null;
+  /**
+   * public.selling_prices; null when none is set. A unique product's is the
+   * price of its units, undefined when they differ.
+   */
+  salePrice: Money | null | undefined;
   currency: string;
   active: boolean;
   archived: boolean;
@@ -278,7 +281,7 @@ export type ProductListItem = {
 type OwnershipType = Database["public"]["Enums"]["ownership_type"];
 
 const LIST_COLUMNS =
-  "id, short_id, name, sku, brand, tracking_type, ownership_type, publication_status, currency, reorder_point, active, archived_at, updated_at";
+  "id, short_id, name, sku, brand, tracking_type, ownership_type, publication_status, currency, reorder_point, active, archived_at, updated_at, units:inventory_units!inventory_units_product_id_fkey(id, status)";
 
 type ListRow = {
   id: string;
@@ -293,6 +296,7 @@ type ListRow = {
   reorder_point: number | null;
   active: boolean;
   archived_at: string | null;
+  units: { id: string; status: UnitStatus }[];
 };
 
 /** Product rows (explicit columns), their stock and selling prices, in `ids` order. */
@@ -318,20 +322,28 @@ async function productItems(
       .in("product_id", ids),
     supabase
       .from("selling_prices")
-      .select("product_id, selling_price")
-      .is("inventory_unit_id", null)
+      .select("product_id, inventory_unit_id, selling_price")
       .in("product_id", ids),
   ]);
   const rows = new Map((unwrap(rowsResult) ?? []).map((r) => [r.id, r as ListRow]));
   const stock = new Map((unwrap(stockResult) ?? []).map((s) => [s.product_id, s]));
   const levels = unwrap(levelResult) ?? [];
-  const prices = new Map((unwrap(priceResult) ?? []).map((p) => [p.product_id, p.selling_price]));
+  const prices = unwrap(priceResult) ?? [];
   return ids.flatMap((id) => {
     const r = rows.get(id);
     if (!r) return [];
     const s = stock.get(id);
     const onHand = s?.on_hand ?? 0;
     const negativeLocations = s?.negative_locations ?? 0;
+    // What its units sell for: those available, or all once none is left.
+    const available = r.units.filter((u) => u.status === "available");
+    const units = available.length > 0 ? available : r.units;
+    const priced: (string | null)[] = units.length > 0 ? units.map((u) => u.id) : [null];
+    const [price = null, ...others] = new Set(
+      prices
+        .filter((p) => p.product_id === id && priced.includes(p.inventory_unit_id))
+        .map((p) => money(p.selling_price)),
+    );
     return [
       {
         id: r.id,
@@ -353,7 +365,7 @@ async function productItems(
           r.tracking_type === "quantity" &&
           (s?.below_reorder === true || onHand < 0 || negativeLocations > 0),
         publicationStatus: r.publication_status,
-        salePrice: money(prices.get(id)),
+        salePrice: others.length > 0 ? undefined : price,
         currency: r.currency,
         active: r.active,
         archived: r.archived_at !== null,

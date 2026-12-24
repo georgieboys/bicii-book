@@ -232,6 +232,10 @@ export const AUTHENTICATED_FUNCTIONS: readonly string[] = [
   "public.consignor_payout_details(uuid)",
   "public.consignor_statement(uuid, uuid)",
   "public.list_consignors(text, boolean, integer)",
+  // ADR-031: the consigned items list (masked the same way) and one item's
+  // page in one read each
+  "public.consignment_item_page(uuid)",
+  "public.list_consignment_items(text, consignment_status, integer)",
   "public.list_sales(timestamp with time zone, timestamp with time zone, text, integer)",
   "public.sale_lines_detail(uuid)",
   "public.saleable_stock(text, integer)",
@@ -292,6 +296,8 @@ export const AUTHENTICATED_FUNCTIONS: readonly string[] = [
   "public.set_supplier_product(uuid, uuid, text, integer, boolean)",
   "public.submit_purchase_order(uuid)",
   "public.update_purchase_order(uuid, uuid, date, text, text)",
+  // ADR-031: one order, and receiving on it, in one read (as the caller)
+  "public.purchase_order_page(uuid)",
   // Purchasing (Phase 7) reorder (D66 D-REORDER): suggestions for active
   // staff (no costs); the one-tap draft needs manage_purchasing
   "public.create_purchase_order_from_low_stock(uuid, uuid, uuid[])",

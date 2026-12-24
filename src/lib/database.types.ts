@@ -9226,6 +9226,7 @@ export type Database = {
         };
       };
       clear_work_order_build: { Args: { reason: string; work_order_id: string }; Returns: string };
+      consignment_item_page: { Args: { consignment_item_id: string }; Returns: Json };
       consignor_payout_details: { Args: { consignor_id: string }; Returns: string };
       consignor_statement: {
         Args: { target_consignor_id?: string; target_item_id?: string };
@@ -10039,6 +10040,29 @@ export type Database = {
           isOneToOne: true;
           isSetofReturn: false;
         };
+      };
+      list_consignment_items: {
+        Args: {
+          item_status?: Database["public"]["Enums"]["consignment_status"];
+          max_rows?: number;
+          q?: string;
+        };
+        Returns: {
+          asking_price: number;
+          consignor_id: string;
+          consignor_name: string;
+          currency: string;
+          id: string;
+          outstanding: number;
+          product_name: string;
+          quantity: number;
+          received_at: string;
+          remaining_qty: number;
+          short_id: string;
+          status: Database["public"]["Enums"]["consignment_status"];
+          tracking_type: Database["public"]["Enums"]["tracking_type"];
+          unit_short_id: string;
+        }[];
       };
       list_consignors: {
         Args: { include_archived?: boolean; max_rows?: number; q?: string };
@@ -10936,6 +10960,7 @@ export type Database = {
           unit_cost: unknown;
         }[];
       };
+      purchase_order_page: { Args: { purchase_order_id: string }; Returns: Json };
       purchase_receipt_by_key: {
         Args: { idempotency_key: string };
         Returns: {

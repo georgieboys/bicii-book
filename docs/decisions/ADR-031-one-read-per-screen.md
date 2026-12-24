@@ -27,24 +27,31 @@ efficient. What a page waited for, measured first:
 ## Decision
 
 1. **One function per heavy screen or search.** It returns everything the
-   screen shows, read once: `job_page`, `product_page`, `unit_page` and
-   `today_lists` each return one JSON document with a key for each part of
-   the page; `part_options`, `product_options` and `saleable_stock` return
-   one row for each thing found. A part that several pages show is a function
-   of its own (`record_photos`, `record_labels`, `stock_movements`).
-2. **The function never decides access by itself.** The pages' functions are
-   `security invoker`: each part is read as the caller, through the same row
-   policies, column grants, `_staff` views and checked functions the separate
-   requests used, so a cost is missing from the document for exactly the
-   people it was missing for before. A search that has to look past the
-   caller's grants is `security definer`, begins with
-   `private.require_staff()` and gates its cost column on `view_costs`.
+   screen shows, read once: `job_page`, `product_page`, `unit_page`,
+   `consignment_item_page`, `purchase_order_page` and `today_lists` each
+   return one JSON document with a key for each part of the page;
+   `part_options`, `product_options`, `saleable_stock` and
+   `list_consignment_items` return one row for each thing found. A part that
+   several pages show is a function of its own (`record_photos`,
+   `record_labels`, `stock_movements`).
+2. **The function never decides access by itself.** The five record pages'
+   functions are `security invoker`: each part is read as the caller, through
+   the same row policies, column grants, `_staff` views and checked functions
+   the separate requests used, so a cost is missing from the document for
+   exactly the people it was missing for before. A function that has to look
+   past the caller's grants is `security definer` and begins with
+   `private.require_staff()`: a search or a list then gates its cost or money
+   column on the permission for it, and `today_lists` reads each list through
+   the function that already checked who may have it.
 3. **One snapshot.** The parts of a page can no longer disagree with each
    other, because one statement's snapshot serves them all.
-4. **A part may fail alone where it could before.** The job's payments and
-   its memo of unfitted parts, and each list on Today, catch their own errors
-   and come back as `{"error": sqlstate}`; the page logs the code, never the
-   text, and shows the rest.
+4. **A part may fail alone where it could before**, for an error in the part
+   itself. The job's payments and its memo of unfitted parts, and each list
+   on Today, catch their own errors and come back as `{"error": sqlstate}`;
+   the page logs the code, never the text, and shows the rest. Running out of
+   time is not such an error: the parts share one statement and so one time
+   limit (R-141), and Postgres does not let a function catch its own
+   cancelling. Today's figures are a request of their own for that reason.
 5. **Figures of a day are worked out for the days asked for.**
    `private.shop_day_figures(from, to, …)` is the one definition;
    `reporting.daily_summary`, `public.daily_summary` and `today_dashboard`
@@ -93,6 +100,7 @@ Rules for the next function of this kind:
   new function only in a later pull request than the migration that adds it.
 - The document of a page is not typed by the generated types (it is `Json`),
   so its shape is written in the domain module beside the mapper.
+- One slow part makes its whole document slow (R-141).
 
 ## Revisit trigger
 
@@ -103,9 +111,10 @@ page shows.
 ## Evidence
 
 Migrations `20261224000100_day_figures`, `…000200_job_page`,
-`…000300_item_searches`, `…000400_item_pages`, `…001300_today_lists`. Tests:
-`tests/db/job-page.test.ts`, `item-pages.test.ts`, `item-searches.test.ts`,
-`today-lists.test.ts`. Measurements, 2026-12-24:
+`…000300_item_searches`, `…000400_item_pages`, `…001300_today_lists`,
+`…001400_consignment_and_order_pages`. Tests: `tests/db/job-page.test.ts`,
+`item-pages.test.ts`, `item-searches.test.ts`, `today-lists.test.ts`,
+`order-pages.test.ts`. Measurements, 2026-12-24:
 
 | Read | Before | After |
 |---|---|---|

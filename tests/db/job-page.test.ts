@@ -15,6 +15,7 @@ import { randomUUID } from "node:crypto";
 import { beforeAll, describe, expect, it } from "vitest";
 
 import { LOCATION, STAFF } from "../fixtures/ids";
+import { refundObject } from "../fixtures/stripe";
 import { createConsignor, intakeQuantity, staffWith } from "./consignment-fixtures";
 import { attachmentPath, createAuthUser, customerClaims } from "./customer-fixtures";
 import {
@@ -42,6 +43,7 @@ import {
 } from "./inventory-fixtures";
 import {
   answered,
+  deliver,
   fitPartOnly,
   ownerLink,
   pay,
@@ -97,6 +99,7 @@ type World = {
   /** A job with a paid deposit, a fitted part, a service still to fit, money at the counter and a link. */
   paidJob: string;
   paidRequests: { part: string; service: string };
+  linkId: string;
   linkToken: string;
   voidedCounter: string;
   /** A job built from a package, with a consigned part and its own online order. */
@@ -258,6 +261,7 @@ async function build(tx: Connection): Promise<World> {
     customer,
     paidJob: d.job.id,
     paidRequests: { part: d.partId, service: d.serviceRequestId },
+    linkId: link.linkId,
     linkToken: link.token,
     voidedCounter: mistake.counter_payment_id,
     buildJob: buildJob.id,
@@ -599,6 +603,19 @@ describe.skipIf(!isolatedDatabase())("the job page in one read (ADR-031)", () =>
           [id],
         );
         expect(paid.payments, who).toEqual(payments.map((p) => ({ ...p, refund_pending: false })));
+        expect(paid.counter_payments, who).toEqual(
+          await rowsAsJson(
+            tx,
+            `select c.id, c.kind, c.quote_id, c.amount, c.currency, c.method, c.received_at,
+                    c.reference, c.note, c.recorded_by, c.created_at, c.needs_review, c.reviewed_at,
+                    (select jsonb_build_object('kind', v.kind, 'reason', v.reason,
+                              'voided_by', v.voided_by, 'voided_at', v.voided_at)
+                       from public.counter_payment_voids v where v.counter_payment_id = c.id) as voided
+               from public.counter_payments c where c.work_order_id = $1
+              order by c.received_at, c.created_at`,
+            [id],
+          ),
+        );
       });
       await asUser(conn, MECHANIC2, async (tx) => {
         const paid = money((await read(tx, w.paidJob))!);
@@ -628,6 +645,59 @@ describe.skipIf(!isolatedDatabase())("the job page in one read (ADR-031)", () =>
         expect(text).not.toContain(w.linkToken);
         expect(text).not.toContain("token");
         expect(money((await read(tx, w.quietJob))!).link).toBeNull();
+      });
+    });
+
+    it("shows only the live link: a withdrawn one is no link", async () => {
+      const link = async (tx: Connection, id: string) => {
+        await actAs(tx, MECHANIC2);
+        return money((await read(tx, id))!).link;
+      };
+      await inTransaction(conn, async (tx) => {
+        expect(await link(tx, w.paidJob)).toMatchObject({ id: w.linkId });
+        for (const job of [w.paidJob, w.quietJob]) {
+          await ownerMode(tx);
+          await tx.query(
+            `insert into public.balance_links
+               (id, work_order_id, token_hash, channel, expires_at, amount_at_send, sent_by,
+                withdrawn_at, withdrawn_reason)
+             values (gen_random_uuid(), $1, sha256(gen_random_uuid()::text::bytea), 'link',
+                     clock_timestamp() + interval '7 days', 10, $2, clock_timestamp(), 'reopened')`,
+            [job, STAFF.admin],
+          );
+        }
+        expect(await link(tx, w.paidJob)).toMatchObject({ id: w.linkId });
+        expect(await link(tx, w.quietJob)).toBeNull();
+      });
+    });
+
+    it("says while a refund is on its way in Stripe, and not once it is decided", async () => {
+      await inTransaction(conn, async (tx) => {
+        const d = await answered(tx);
+        const paid = await startDepositCheckout(tx, d);
+        await pay(tx, paid);
+        const pending = async () => {
+          await actAs(tx, MECHANIC2);
+          return money((await read(tx, d.job.id))!).payments.map((p) => p.refund_pending);
+        };
+        expect(await pending()).toEqual([false]);
+        for (const [status, waiting] of [
+          ["pending", true],
+          ["requires_action", true],
+          ["succeeded", false],
+        ] as const) {
+          await deliver(
+            tx,
+            status === "pending" ? "refund.created" : "refund.updated",
+            refundObject({
+              id: `re_${paid.pi.slice(3)}`,
+              paymentIntent: paid.pi,
+              amountCents: 500,
+              status,
+            }),
+          );
+          expect(await pending(), status).toEqual([waiting]);
+        }
       });
     });
   });

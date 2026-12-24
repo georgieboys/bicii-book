@@ -288,6 +288,14 @@
     overflow-x: clip;
   }
 
+  /* A phone's tab bar and its raised Scan disc cover the bottom of every
+     page: a field tabbed to stops above them. */
+  @media (width < 48rem) {
+    html {
+      scroll-padding-bottom: calc(6.5rem + env(safe-area-inset-bottom));
+    }
+  }
+
   /* A page with a sticky action footer (data-sticky-footer: Receive,
      Reorder) keeps a focused or scrolled-to control clear of it and of the
      phone tab bar below it (WCAG 2.4.11). scroll-padding on the root, not

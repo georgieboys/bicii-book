@@ -12,6 +12,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { PlusIcon } from "@/components/ui/icons";
+import { returnMovesOn } from "@/components/ui/return-moves-on";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/components/ui/toast";
@@ -128,6 +129,8 @@ export function CheckInForm({
         ref={formRef}
         noValidate
         className="flex flex-col gap-8"
+        // A page's form, not a sheet's: Return goes on, and does not check in.
+        onKeyDown={(e) => returnMovesOn(e.nativeEvent, e.currentTarget)}
         onSubmit={(e) => {
           e.preventDefault();
           submit();

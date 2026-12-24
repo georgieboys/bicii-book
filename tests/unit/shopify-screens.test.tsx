@@ -422,13 +422,10 @@ describe("JsonView", () => {
     expect(block).toHaveTextContent('"title": "Cap"');
     expect(block).toHaveClass("whitespace-pre", "overflow-auto", "max-h-[60vh]");
     const wrap = screen.getByRole("button", { name: "Wrap lines" });
-    expect(wrap).toHaveAttribute("aria-pressed", "false");
     fireEvent.click(wrap);
     expect(block).toHaveClass("whitespace-pre-wrap");
-    expect(screen.getByRole("button", { name: "Don't wrap" })).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
+    // The words say the state; aria-pressed on top would say it twice.
+    expect(screen.getByRole("button", { name: "Don't wrap" })).not.toHaveAttribute("aria-pressed");
     fireEvent.click(screen.getByRole("button", { name: "Show all" }));
     expect(block).not.toHaveClass("max-h-[60vh]");
     expect(screen.queryByRole("button", { name: "Show all" })).toBeNull();

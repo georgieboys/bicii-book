@@ -353,12 +353,7 @@ export function Scanner({ publicBases }: { publicBases: readonly string[] }) {
         </p>
         {torch.supported ? (
           <div className="flex justify-center">
-            <Button
-              variant="outline"
-              size="sm"
-              aria-pressed={torch.on}
-              onClick={() => void toggleTorch()}
-            >
+            <Button variant="outline" size="sm" onClick={() => void toggleTorch()}>
               {torch.on ? "Torch off" : "Torch on"}
             </Button>
           </div>

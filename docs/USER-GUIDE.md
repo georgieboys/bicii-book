@@ -1452,10 +1452,10 @@ website's account pages go live when the owner switches them on,
 ### Read Today
 
 - Steps: **Today**. Right now (Received, Waiting, Ready to start, In
-  progress, Awaiting collection, Overdue), the day's flow (Checked in,
-  Started, Completed, Ready for collection, Collected, Cancelled),
-  Appointments (arrivals, still expected, arrived), Stock (parts used, low
-  stock, significant adjustments), Needs attention, Activity and the Last 7
+  progress, Awaiting collection, Overdue), Appointments (arrivals, still
+  expected, arrived), Needs attention, the day's flow (Checked in,
+  Started, Completed, Ready for collection, Collected, Cancelled), Stock
+  (parts used, low stock, significant adjustments), Activity and the Last 7
   days. The arrows and the date field open an earlier day; **Today**,
   between the arrows, comes back.
 - **To pay this month: $…** (admins, today only): the **Total to
@@ -1506,7 +1506,8 @@ website's account pages go live when the owner switches them on,
   than 30 days after the sale (D107) only with Manage consignments or View
   costs (admins and managers by role); failed integrations only admins.
   Each row opens its record (a job, product, item, consignment item or
-  sale). **See all** beside the count, or the "Showing the 20 most urgent
+  sale). The five most urgent show; **Show N more** opens the others in
+  place. **See all** beside the count, or the "Showing the 20 most urgent
   of …" line, opens the full list on Reports → Exceptions.
 - Admins also see **Shopify needs attention** rows under Needs attention:
   an online order or product sync BICII could not finish, with the reason;

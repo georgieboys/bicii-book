@@ -698,12 +698,13 @@ review, on `feat/staff-roles` in the second worktree, database
   `NOT_TRACKED`; MoneyTile keeps the amount on one line with the code
   free to wrap, sized by `moneySizeClass` smaller for longer amounts and
   never below 1rem; ExceptionList renders two negative_stock rows for one
-  product without a duplicate key and says "Showing the N most urgent of
-  M" only when capped; AdjustmentList puts significant ones first, lists
-  `ADJUSTMENT_ROWS` and puts the rest behind "Show N more"). E2E
-  (`today.spec.ts`) also checks that every visible box in each Money tile
-  stays inside the tile's padding at the project's size, 1024 × 1366 and
-  390 × 844 (the page never scrolls sideways, so nothing else catches a
+  product without a duplicate key, says "Showing the N most urgent of
+  M" only when capped, keeps the rows after `first` behind "Show N more"
+  and is one line on a quiet day; AdjustmentList puts significant ones
+  first, lists `ADJUSTMENT_ROWS` and puts the rest behind "Show N more").
+  E2E (`today.spec.ts`) also checks that every visible box in each Money
+  tile stays inside the tile's padding at the project's size, 1024 × 1366
+  and 390 × 844 (the page never scrolls sideways, so nothing else catches a
   figure running into the next card), that "Right now" says "Awaiting
   collection", and that a `?day=` before `EARLIEST_SHOP_DAY` shows today.
   It also books an arrival for today for a customer with a name of 31
@@ -1338,8 +1339,9 @@ sentence, so the row never repeats it, and its tone, `stripe_attention`
 "Stripe needs attention" always danger with "Check Stripe deliveries in
 Settings → Customer payments", a
 `stripe_event` row linking to Settings → Customer payments' deliveries,
-`exceptionSubjectIsSentence`: true for those two kinds only, whose
-subject is the actionable sentence and wraps in full, while every other
+`exceptionSubjectIsSentence`: true for those two kinds and
+`integration_failed`, whose subject is the actionable sentence and wraps in
+full, while every other
 kind's subject stays one truncated line, and the "Customer payments"
 section after Shopify's in `groupExceptions`), `reconciliation.test.ts` (the section order and
 kinds), `workshop-timeline.test.ts` (`part_ordered` with
@@ -2160,10 +2162,12 @@ collected, gross, yield and Cult Commons, the shown day `aria-current`;
 `?day=garbage` is today. "Low stock and the day's significant adjustment":
 P-000009, P-000008 and P-000012 listed and linking to their pages, "See
 all" → `/inventory?filter=low`; A2 (P-000021 −6, "Water damage in
-storage", Significant, Damaged) on anchorDay(1). "What needs attention"
+storage", Significant, Damaged) on anchorDay(1). "What needs attention":
+the section is Today's third, after Right now and Appointments; then
 (skipped with a message unless the seed's anchor is the live day, since
-exceptions are relative to it): J-000017 overdue and J-000016 waiting for
-collection, each opening its job.
+exceptions are relative to it) J-000017 overdue and J-000016 waiting for
+collection, each opening its job. `openAttention` in `helpers.ts` opens
+"Show N more" first, since a shared database may hold more than five rows.
 
 Phase 2 spec (`appointments.spec.ts`, step 3; API helpers in
 `tests/e2e/api.ts`: `signInApi(email)` signs in with an email code

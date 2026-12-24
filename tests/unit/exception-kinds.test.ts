@@ -147,14 +147,12 @@ describe("exception kinds (D34, D106–D108)", () => {
     ).toEqual({ text: "Check Stripe deliveries in Settings → Customer payments", tone: "danger" });
   });
 
-  it("shows the payment and Stripe sentences in full; every other subject stays one line (Phase 14, D159b)", () => {
+  it("shows the payment, Stripe and Shopify sentences in full; every other subject stays one line (Phase 14, D159b)", () => {
     // ExceptionList wraps these subjects instead of truncating them: the
     // subject is the actionable sentence and the text only says where to act.
-    expect(exceptionSubjectIsSentence("payment_attention")).toBe(true);
-    expect(exceptionSubjectIsSentence("stripe_attention")).toBe(true);
-    // D274: a sale's unread Shopify fee says what to do; a queue job's row does not.
-    expect(exceptionSubjectIsSentence("integration_failed", "sale")).toBe(true);
-    expect(exceptionSubjectIsSentence("integration_failed", "integration_job")).toBe(false);
+    for (const kind of ["payment_attention", "stripe_attention", "integration_failed"]) {
+      expect(exceptionSubjectIsSentence(kind)).toBe(true);
+    }
     for (const kind of [
       "overdue_job",
       "uncollected_job",
@@ -163,7 +161,6 @@ describe("exception kinds (D34, D106–D108)", () => {
       "unit_state_mismatch",
       "unsettled_consignment",
       "currency_mismatch",
-      "integration_failed",
       "a_kind_from_a_later_phase",
     ]) {
       expect(exceptionSubjectIsSentence(kind)).toBe(false);

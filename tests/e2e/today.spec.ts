@@ -27,6 +27,7 @@ import {
   anchorDay,
   createJobViaIntake,
   createProduct,
+  openAttention,
   pickPart,
   readCount,
   readMoney,
@@ -496,14 +497,15 @@ test("Today lists what needs attention", async ({ page }) => {
   await signIn(page, "admin");
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Right now", exact: true })).toBeVisible();
+  // What someone must do stands before the day's figures.
+  const titles = await page.getByRole("heading", { level: 2 }).allTextContents();
+  expect(titles.slice(0, 3)).toEqual(["Right now", "Appointments", "Needs attention"]);
   // Exceptions are relative to the live day: exact only when the seed is today's.
   test.skip(
     (await shownDay(page)) !== formatShopDay(seedAnchor()),
     `The seed's anchor (${seedAnchor()}) is not the live day; overdue and uncollected depend on it.`,
   );
-  const attention = section(page, "Needs attention").getByRole("list", {
-    name: "Needs attention",
-  });
+  const attention = await openAttention(page);
   const overdue = attention.getByRole("link", { name: new RegExp(REPORT_JOB_NUMBER.overdue) });
   const uncollected = attention.getByRole("link", {
     name: new RegExp(REPORT_JOB_NUMBER.uncollected),
@@ -514,8 +516,7 @@ test("Today lists what needs attention", async ({ page }) => {
   await uncollected.click();
   await expect(page).toHaveURL(new RegExp(`/jobs/${REPORT_JOB.uncollected}$`));
   await page.goBack();
-  await section(page, "Needs attention")
-    .getByRole("link", { name: new RegExp(REPORT_JOB_NUMBER.overdue) })
-    .click();
+  await openAttention(page);
+  await overdue.click();
   await expect(page).toHaveURL(new RegExp(`/jobs/${REPORT_JOB.overdue}$`));
 });

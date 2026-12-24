@@ -9,7 +9,7 @@ import { splitAdjustments, type AdjustmentRow } from "@/lib/reports";
  * The day's stock adjustments and damaged stock (server): significant ones
  * first, then newest first; the first few listed and the rest behind a
  * "Show N more" disclosure (no JavaScript), so an opening stock count does
- * not push "Needs attention" screens down. Each row: the product's P-
+ * not push the day's Activity screens down. Each row: the product's P-
  * number (linked), the signed change, the reason, who and when, a
  * "Significant" badge (D33, shown to everyone) and the value at cost only
  * when the database returned it (view_costs, D30).

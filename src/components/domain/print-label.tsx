@@ -1,12 +1,22 @@
 "use client";
 
-import dynamic from "next/dynamic";
 import { usePathname, useRouter } from "next/navigation";
-import { useId, useState, useSyncExternalStore } from "react";
+import {
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type MouseEvent,
+} from "react";
 
 import { Button } from "@/components/ui/button";
 import { PrinterIcon } from "@/components/ui/icons";
+import { useToast } from "@/components/ui/toast";
 import type { LabelContent, LabelKind, LabelTemplate, PrinterProfile } from "@/lib/printing/types";
+
+import type { PrintLabelSheet } from "./print-label-sheet";
 
 /**
  * Printing from a record (SPEC §16: open the record → Print label → how
@@ -39,17 +49,29 @@ export type PrintLabelPreset = {
 
 const noSubscribe = () => () => {};
 
+type SheetComponent = typeof PrintLabelSheet;
+
+/** The sheet once a button has loaded it, for every button after that. */
+let loadedSheet: SheetComponent | null = null;
+
 /**
  * The sheet and what it draws the label with (the QR encoder and the
- * layout, about 20 KB compressed) load when it first opens, not with every
- * product, unit and bike page.
+ * layout, about 20 KB compressed) load when it is first wanted, not with
+ * every product, unit and bike page. A plain import(), not next/dynamic:
+ * that keeps a failed download for as long as the tab is open, so the
+ * button would never work again.
  */
-const PrintLabelSheet = dynamic(
-  () => import("./print-label-sheet").then((m) => m.PrintLabelSheet),
-  {
-    ssr: false,
-  },
-);
+async function loadSheet(): Promise<SheetComponent> {
+  loadedSheet = (await import("./print-label-sheet")).PrintLabelSheet;
+  return loadedSheet;
+}
+
+/** Starts the download while the finger is still down. The tap reports a failure. */
+function preloadSheet() {
+  if (!loadedSheet) loadSheet().catch(() => {});
+}
+
+const LOAD_FAILED = "print-label-load";
 
 /**
  * "Print label" (outline, 48 px). Disabled, with the reason beneath it,
@@ -57,6 +79,8 @@ const PrintLabelSheet = dynamic(
  * (the page's `?print=1&qty=…&reprint=…`) the sheet opens once by itself;
  * closing it drops those parameters from the address, and printing from
  * it replaces that address with the print view (Back does not reopen it).
+ * The button is busy while the sheet downloads; when that fails a toast
+ * says so and the next tap downloads it again.
  */
 export function PrintLabelButton({
   kind,
@@ -87,7 +111,52 @@ export function PrintLabelButton({
   const [manual, setManual] = useState(false);
   const [presetDone, setPresetDone] = useState(false);
   const auto = mounted && setup !== null && preset !== null && !presetDone;
-  const open = manual || auto;
+  const wanted = manual || auto;
+
+  const { toast, dismiss } = useToast();
+  const [Sheet, setSheet] = useState<SheetComponent | null>(() => loadedSheet);
+  const [failed, setFailed] = useState(false);
+  const loading = wanted && Sheet === null && !failed;
+  const open = wanted && Sheet !== null;
+  useEffect(() => {
+    if (!loading) return;
+    let here = true;
+    loadSheet().then(
+      (sheet) => here && setSheet(() => sheet),
+      () => {
+        if (!here) return;
+        setFailed(true);
+        toast({
+          key: LOAD_FAILED,
+          tone: "error",
+          title: "Couldn't load the print sheet",
+          description:
+            "Check the connection and press Print label again. If it keeps happening, reload the page.",
+        });
+      },
+    );
+    return () => {
+      here = false;
+    };
+  }, [loading, toast]);
+
+  // The sheet gives focus back to what had it when it opened. The busy
+  // button is disabled and so loses focus: give it back first.
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const hadFocus = useRef(false);
+  useLayoutEffect(() => {
+    if (open && hadFocus.current && document.activeElement === document.body) {
+      buttonRef.current?.focus({ preventScroll: true });
+    }
+  }, [open]);
+
+  const openSheet = (e: MouseEvent<HTMLButtonElement>) => {
+    hadFocus.current = document.activeElement === e.currentTarget;
+    dismiss(LOAD_FAILED);
+    setFailed(false);
+    setSheet(() => loadedSheet);
+    setManual(true);
+  };
 
   const close = () => {
     setManual(false);
@@ -122,14 +191,18 @@ export function PrintLabelButton({
   return (
     <>
       <Button
+        ref={buttonRef}
         variant="outline"
         icon={<PrinterIcon className="size-5" />}
-        onClick={() => setManual(true)}
+        pending={loading}
+        onPointerDown={preloadSheet}
+        onFocus={preloadSheet}
+        onClick={openSheet}
       >
         Print label
       </Button>
       {open ? (
-        <PrintLabelSheet
+        <Sheet
           kind={kind}
           entityId={entityId}
           shortId={shortId}

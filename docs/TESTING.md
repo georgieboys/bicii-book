@@ -894,6 +894,11 @@ manual print pushes; the printers are a radio list (never a sideways
 segmented row), each described by its hint; a 0.00 price draws `$0.00` and
 a NULL price no price line; the not-public hint and a refusal kept with
 its field error; a conflict mints a new id and links the record's jobs.
+`print-label-loading.test.tsx` (the sheet's download held back by the test):
+the button is busy until the sheet opens and has the focus back when it
+closes; the download starts while the finger is down and the tap uses that
+one; a failed one is a toast and the next tap downloads again, a reprint
+link still opening its reprint; a failed early download says nothing.
 `number-input.test.tsx` "NumberInput decimal stepper": 0.5 steps through 0
 to negatives, from empty, rounding to the step and clamping to ±5, a whole
 step, no buttons without `stepper`. `printing/schemas.test.ts`:

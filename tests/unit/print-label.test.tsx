@@ -1,5 +1,13 @@
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  act,
+  fireEvent,
+  render as renderBare,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
+import type { ReactElement } from "react";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 const push = vi.fn();
 const replace = vi.fn();
@@ -19,6 +27,7 @@ import {
   type PrintLabelPreset,
   type PrintLabelSetup,
 } from "@/components/domain/print-label";
+import { ToastProvider } from "@/components/ui/toast";
 import { LABEL_PRINTER_KEY } from "@/lib/printing/print-sheet";
 import { labelLayoutSchema } from "@/lib/printing/schemas";
 import type { LabelContent } from "@/lib/printing/types";
@@ -93,9 +102,15 @@ const preset: PrintLabelPreset = {
   reprintPrice: "45.00",
 };
 
+const render = (ui: ReactElement) => renderBare(ui, { wrapper: ToastProvider });
 const dialog = () => screen.getByRole("dialog");
 const labelText = () =>
   Array.from(dialog().querySelectorAll("svg text")).map((t) => t.textContent ?? "");
+
+// The sheet's own files, before the first tap asks for them: on a busy
+// machine they load slower than a test waits. How the button loads them is
+// print-label-loading.test.tsx's subject.
+beforeAll(() => import("@/components/domain/print-label-sheet"), 30_000);
 
 beforeEach(() => {
   push.mockReset();
@@ -131,7 +146,7 @@ describe("PrintLabelButton", () => {
       <PrintLabelButton kind="product" entityId={ENTITY} shortId="P-000011" setup={setup()} />,
     );
     fireEvent.click(screen.getByRole("button", { name: "Print label" }));
-    // The sheet's module loads when it first opens (next/dynamic).
+    // The first tap waits for import(); after that the sheet opens at once.
     await screen.findByRole("dialog");
     expect(
       within(dialog()).getByRole("heading", { name: "Print labels · P-000011" }),
@@ -258,7 +273,9 @@ describe("PrintLabelButton", () => {
     fireEvent.click(screen.getByRole("button", { name: "Print label" }));
     expect(screen.getByText(/^Not public yet: anyone who scans this label/)).toBeVisible();
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Print 1 label" })));
-    expect(await screen.findByRole("alert")).toHaveTextContent("Check the highlighted fields.");
+    expect(await within(dialog()).findByRole("alert")).toHaveTextContent(
+      "Check the highlighted fields.",
+    );
     expect(screen.getByText("Print 1 to 500 labels per job.")).toBeVisible();
     expect(push).not.toHaveBeenCalled();
   });

@@ -1498,15 +1498,16 @@ URLs, or customer data in this file.
   while its order still needs attention is held back twice until the
   order is dismissed (the RUNBOOK says to dismiss it right after).
   Two gaps in what counts as unchanged, found on 2026-12-24 by running the
-  sync from before and after the quantity-only push (D87) over the same
-  random events; both versions have them. (1) An online sale and an equal
+  sync from before and after the short push of a stock change (D87) over
+  the same random events; both versions have them. (1) An online sale and an equal
   arrival before the product's next sync, or during its 2-minute wait,
   bring the quantity back to the one pushed last: the sync ends
   `unchanged` and Shopify shows too few until the next stock change or
   Sync now. (2) A product group's push that Shopify took but BICII could
   not record, undone in BICII before the retry, is not sent again: Shopify
-  keeps the undone price or text until the group changes again (Sync now
-  sends a member's quantity, not its group).
+  keeps the undone text until the group changes again, and an undone price
+  until that member's next stock change or Sync now (which sends a member's
+  price and quantity, not its group).
 - Next action: compare Shopify's own count before ending `unchanged` after
   an online sale, and forget a group's hash before its push; otherwise
   kept as built in step 3 (no database change); revisit the
@@ -3676,8 +3677,8 @@ URLs, or customer data in this file.
   push ("Grade B+" on a graded frame, none otherwise), so a tag added in
   Shopify is removed on the product's next sync, and the product drops out
   of a collection built on it. Since 2026-12-24 that is the next change of
-  the product itself or Sync now: a stock change sends only the quantity
-  (D87). Shopify's tag handles drop "+", so "Grade
+  the product itself or Sync now: a stock change sends only the price and
+  the quantity (D87). Shopify's tag handles drop "+", so "Grade
   B", "Grade B+" and "Grade B++" share the handle `grade-b`: an exact-value
   collection condition or filter tells them apart, a legacy tag URL does
   not. A grouped product's grade is not on Shopify at all (its listing is
@@ -4086,8 +4087,8 @@ URLs, or customer data in this file.
   owner (a test store).
 - Trigger: any push of the whole product: its price, name, description,
   frame grade, photos, status or group changed, Sync now, or the push after
-  a failure. Not a stock change since 2026-12-24 (only the quantity is
-  sent, D87).
+  a failure. Not a stock change since 2026-12-24 (only the price and the
+  quantity are sent, D87).
 - Impact: `productSet` gets every public photo as a file with an
   `originalSource` address (`graphql-admin.ts`, up to 20 for a frame).
   Shopify's documentation names an existing file by its id, which BICII

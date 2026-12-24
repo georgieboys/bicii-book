@@ -3875,10 +3875,10 @@ D81, D83, D84, D86, D87):
   last complete push. The worker compares it twice: with the product's
   present hash (equal: nothing to send) and with the hash it would have at
   `last_pushed_quantity` (equal: only the stock changed, so only the
-  quantity is sent; D87 note of 2026-12-24). A hash that outlived what it
+  price and the quantity are sent; D87 note of 2026-12-24). A hash that outlived what it
   describes would hide a difference, so the worker clears it
   (`forget_product_push`, `20261224001500_background_work_due`) before it
-  writes a product or its price in Shopify, and after a quantity-only push
+  writes a product or a changed price in Shopify, and after a short push
   that failed or that another queued sync overtook; the next complete push
   stores it again. A product group's push goes by the group's own hash,
   which is not cleared

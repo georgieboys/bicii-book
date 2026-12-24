@@ -1510,9 +1510,9 @@ describe.skipIf(!isolatedDatabase())("A sync that only the stock changed for (D8
   }
 
   const FULL = ["productSet", "inventorySetQuantities", "publish"];
-  const STOCK = ["inventorySetQuantities"];
+  const STOCK = ["variantsBulkUpdate", "inventorySetQuantities"];
 
-  it("sends the quantity alone; after a price change, a push that stopped half way and Sync now, all of it", async () => {
+  it("sends the price and the quantity; after a price change, a push that stopped half way and Sync now, all of it", async () => {
     await inTx(async (tx) => {
       const productId = await publicQuantityProduct(tx, { price: "20.00", stock: 5 });
       await setPublish(tx, productId, true);
@@ -1522,14 +1522,16 @@ describe.skipIf(!isolatedDatabase())("A sync that only the stock changed for (D8
       expect(await run()).toMatchObject({ outcome: "pushed", calls: FULL });
       expect([price(), quantity()]).toEqual(["20.00", 5]);
 
-      // Two sold at the counter: one Shopify call, three to the database.
+      // Two sold at the counter: two small Shopify calls, three to the
+      // database. A price typed in Shopify meanwhile is put back.
+      [...fake.variants.values()][0].price = "2.00";
       await addStock(tx, productId, -2);
       expect(await run()).toEqual({
         outcome: "pushed",
         calls: STOCK,
         rpcs: ["product_sync_state", "product_group_sync_state", "record_product_sync_result"],
       });
-      expect(quantity()).toBe(3);
+      expect([price(), quantity()]).toEqual(["20.00", 3]);
       const synced = await syncRow(tx, productId);
       expect(synced).toMatchObject({ sync_status: "synced", last_pushed_quantity: 3 });
       expect(synced?.desired_hash).toMatch(/^[0-9a-f]{64}$/);
@@ -1575,17 +1577,18 @@ describe.skipIf(!isolatedDatabase())("A sync that only the stock changed for (D8
     });
   });
 
-  it("20261224001500 clears every hash once, so a wrong price that an old one hides goes out with the next stock change", async () => {
+  it("20261224001500 clears every hash once, so what an old one hides is put right by the next stock change", async () => {
     await inTx(async (tx) => {
       const productId = await publicQuantityProduct(tx, { price: "20.00", stock: 5 });
       await setPublish(tx, productId, true);
       const { fake, run } = worker(tx, productId);
-      const variant = () => [...fake.variants.values()][0];
+      const listing = () => [...fake.products.values()][0];
       expect(await run()).toMatchObject({ outcome: "pushed", calls: FULL });
-      // What a push from before the migration could leave: 25.00 reached
-      // Shopify and it stopped, then the price went back to 20.00, the one
-      // the stored hash still speaks of.
-      variant().price = "25.00";
+      // What a push from before the migration could leave: a new name reached
+      // Shopify and it stopped, then the name was changed back to the one the
+      // stored hash still speaks of.
+      const name = listing().title;
+      listing().title = "A name taken back";
 
       // The migration's own last statement, run again as the owner.
       const sql = readFileSync(
@@ -1606,7 +1609,7 @@ describe.skipIf(!isolatedDatabase())("A sync that only the stock changed for (D8
 
       await addStock(tx, productId, -1);
       expect(await run()).toMatchObject({ outcome: "pushed", calls: FULL });
-      expect(variant().price).toBe("20.00");
+      expect(listing().title).toBe(name);
       await addStock(tx, productId, -1);
       expect(await run()).toMatchObject({ outcome: "pushed", calls: STOCK });
     });

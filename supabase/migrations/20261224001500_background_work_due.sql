@@ -13,8 +13,8 @@ set local statement_timeout = '120s';
 --   forget_product_push   clears the hash of a product's last complete push,
 --                         so its next sync sends the whole product. A sync
 --                         that finds only the quantity changed now sends only
---                         the quantity; this keeps that safe when an earlier
---                         push stopped half way (see its comment).
+--                         the price and the quantity; this keeps that safe when
+--                         an earlier push stopped half way (see its comment).
 --
 -- It also clears every stored hash once (at the end), so that no hash from
 -- before it is trusted.
@@ -144,8 +144,9 @@ grant execute on function public.background_work_due(boolean, boolean) to servic
 -- complete push. The sync writes the product first and stores the hash last,
 -- so in between, and after a push that failed, waited (D83) or stopped, the
 -- old hash is out of date. Until now that did little harm: any difference
--- sent the whole product again. A sync that may send only the quantity needs
--- the hash to be true, so the sync clears it before it writes a product.
+-- sent the whole product again. A sync that may send only the price and the
+-- quantity needs the hash to be true, so it clears it before it writes a
+-- product.
 create function public.forget_product_push(p_product_id uuid)
 returns void
 language sql
@@ -160,7 +161,7 @@ as $$
 $$;
 
 comment on function public.forget_product_push(uuid) is
-  'service_role (the product sync): forget the hash of the product''s last complete push, so its next sync sends the whole product and not only the quantity, as Sync now does. Called before a sync writes the product or its price in Shopify (a push that then fails, waits or stops half way is sent again in full), and after a quantity-only push that failed or that a newer change or Sync now overtook. Changes nothing else; an unknown product changes nothing.';
+  'service_role (the product sync): forget the hash of the product''s last complete push, so its next sync sends the whole product and not only the price and the quantity, as Sync now does. Called before a sync writes the product or its price in Shopify (a push that then fails, waits or stops half way is sent again in full), and after such a short push that failed or that a newer change or Sync now overtook. Changes nothing else; an unknown product changes nothing.';
 
 revoke all on function public.forget_product_push(uuid)
   from public, anon, authenticated, service_role;
@@ -168,9 +169,10 @@ grant execute on function public.forget_product_push(uuid) to service_role;
 
 -- Once, for every product: a hash stored before this may be out of date
 -- already. The sync before this one left it in place when a push stopped or
--- waited after writing a price, and so does this one in the minutes it runs
--- without the function above. With the price then changed back, only the
--- quantity would seem to differ, and Shopify would keep the wrong price.
+-- waited after writing the product, and so does this one in the minutes it
+-- runs without the function above. With the change then taken back, only the
+-- quantity would seem to differ, and Shopify would keep the wrong name, text
+-- or photos.
 -- Nothing is queued: each product's next sync sends all of it, as every
 -- stock change did until now.
 update public.shopify_product_sync set desired_hash = null where desired_hash is not null;

@@ -30,7 +30,7 @@ import {
  *     the variant's price; then the absolute quantity with the last pushed
  *     quantity as the compare quantity. When only the quantity changed since
  *     the last complete push (its hash, with the quantity pushed then), the
- *     quantity is the only call: no product, no price, no step 8;
+ *     push is short: the price and the quantity, no product, no step 8;
  *   7 Shopify's count moved: deferred once (the order webhook may be on its
  *     way), then overwritten without a compare (BICII is the stock truth);
  *   8 an ACTIVE product is published to the Online Store, after its ids
@@ -39,10 +39,10 @@ import {
  *     retry pushes again by id with the right compare quantity;
  *   9 pushed, with the ids, quantity, price, hash and API version.
  *
- * The stored hash is what makes a quantity-only push safe, so it must never
+ * The stored hash is what makes a short push safe, so it must never
  * outlive what it describes: it is forgotten before a product is written
  * (a push that then fails, waits or stops half way is sent again in full),
- * and after a quantity-only push that failed or that a newer change or Sync
+ * and after a short push that failed or that a newer change or Sync
  * now overtook. Not before a group's product (D243): that has a hash of its
  * own, stored once Shopify has taken it (docs/RISKS.md R-046).
  */
@@ -160,9 +160,14 @@ export async function runProductSync(job: SyncJob, deps: IntegrationDeps): Promi
     }
   }
 
+  /**
+   * After a short push that failed, the retry sends all of it: what Shopify
+   * holds may not be what the hash says (a variant removed there, say). So
+   * it is always worth that retry, also when Shopify refused it for good.
+   */
   async function failed(code: string, message: string, retriable: boolean): Promise<SyncResult> {
     if (stockOnly) await forgetLastPush();
-    return record({ outcome: "failed", code, message, retriable });
+    return record({ outcome: "failed", code, message, retriable: retriable || stockOnly });
   }
 
   /** Records a push; a business refusal of it (e.g. shopify_ids_conflict) fails the job. */
@@ -274,6 +279,12 @@ export async function runProductSync(job: SyncJob, deps: IntegrationDeps): Promi
         (grouped
           ? memberHash(grouped.groupHash, { ...desired, quantity: lastQuantity }, options)
           : desiredHash({ ...desired, quantity: lastQuantity }, options));
+    /**
+     * The product itself is not sent, so its price goes with the quantity:
+     * BICII's price is what customers pay (SPEC §1), whatever was typed in
+     * Shopify since.
+     */
+    let priceToo = false;
     let ids: ShopifyIds;
     if (grouped && group) {
       if (!grouped.included) {
@@ -287,6 +298,7 @@ export async function runProductSync(job: SyncJob, deps: IntegrationDeps): Promi
         state.shopify_inventory_item_id;
       if (known) {
         stockOnly = sameButQuantity;
+        priceToo = true;
         ids = {
           productId: group.shopify_product_id!,
           variantId: state.shopify_variant_id!,
@@ -336,6 +348,7 @@ export async function runProductSync(job: SyncJob, deps: IntegrationDeps): Promi
       }
     } else if (sameButQuantity) {
       stockOnly = true;
+      priceToo = true;
       ids = {
         productId: state.shopify_product_id!,
         variantId: state.shopify_variant_id!,
@@ -372,6 +385,13 @@ export async function runProductSync(job: SyncJob, deps: IntegrationDeps): Promi
       };
     }
 
+    if (priceToo && desired.price !== null) {
+      await admin.updateVariantPrice({
+        productId: ids.productId,
+        variantId: ids.variantId,
+        price: desired.price,
+      });
+    }
     const setQuantity = (compareQuantity: number | null, phase: string) =>
       admin.setAvailableQuantity({
         inventoryItemId: ids.inventoryItemId,
@@ -439,7 +459,7 @@ export async function runProductSync(job: SyncJob, deps: IntegrationDeps): Promi
       await admin.publishToOnlineStore(ids.productId);
     }
 
-    // 9. Done. A Sync now pressed during a quantity-only push asked for the
+    // 9. Done. A Sync now pressed during a short push asked for the
     // whole product, and this record has just stored the hash again.
     const result = await recordPush(pushed);
     if (stockOnly && result.outcome === "pushed" && overtaken) await forgetLastPush();

@@ -602,7 +602,11 @@ describe("runProductSync", () => {
       fake.calls.length = 0;
       const result = await runProductSync(job(), deps);
       expect(result.outcome).toBe("pushed");
-      expect(fake.calls.map((c) => c.kind)).toEqual(["inventorySetQuantities", "publish"]);
+      expect(fake.calls.map((c) => c.kind)).toEqual([
+        "variantsBulkUpdate",
+        "inventorySetQuantities",
+        "publish",
+      ]);
       expect(rpcs.some((r) => r.name === "record_product_group_push")).toBe(false);
     });
 
@@ -629,6 +633,7 @@ describe("runProductSync", () => {
       let row = state(first);
       let group = firstGroup;
       let rpcs: string[] = [];
+      let lastRecord: Record<string, unknown> | null = null;
       /** What the database answers beside the row (a test may change them). */
       const db = {
         queuedBehind: false,
@@ -651,6 +656,7 @@ describe("runProductSync", () => {
           return {};
         },
         record_product_sync_result: (args) => {
+          lastRecord = args;
           if (args.outcome === "pushed") {
             row = {
               ...row,
@@ -689,6 +695,10 @@ describe("runProductSync", () => {
         get row() {
           return row;
         },
+        /** What the last sync recorded. */
+        get lastRecord() {
+          return lastRecord;
+        },
         change: (o: Partial<SyncState>) => {
           row = { ...row, ...o };
         },
@@ -706,7 +716,8 @@ describe("runProductSync", () => {
     }
 
     const FULL = ["productSet", "inventorySetQuantities", "publish"];
-    const STOCK = ["inventorySetQuantities"];
+    /** The short push: the price again, then the quantity. */
+    const STOCK = ["variantsBulkUpdate", "inventorySetQuantities"];
     /** Made in Shopify and linked (D84); never synced yet. */
     const LINKED: Partial<SyncState> = {
       shopify_origin: "external",
@@ -715,7 +726,7 @@ describe("runProductSync", () => {
       shopify_variant_id: IDS.variantId,
     };
 
-    it("sends the quantity alone, compared with the one pushed last", async () => {
+    it("sends the price and the quantity, compared with the one pushed last", async () => {
       const s = shop();
       expect((await s.sync()).calls).toEqual(FULL);
 
@@ -725,7 +736,10 @@ describe("runProductSync", () => {
         calls: STOCK,
         rpcs: ["product_sync_state", "product_group_sync_state", "record_product_sync_result"],
       });
-      expect(s.fake.calls[0]).toMatchObject({ quantity: 49, compareQuantity: 50 });
+      expect(s.fake.calls).toMatchObject([
+        { variantId: IDS.variantId, price: "12.00" },
+        { quantity: 49, compareQuantity: 50 },
+      ]);
       expect(s.fake.quantities.get(IDS.inventoryItemId)).toBe(49);
       // The next sync finds nothing to do, and the next sale is as cheap.
       expect(await s.sync()).toMatchObject({ outcome: "unchanged", calls: [] });
@@ -764,15 +778,35 @@ describe("runProductSync", () => {
       expect((await s.sync()).calls).toEqual(FULL);
     });
 
-    it("a product made in Shopify: the quantity without its price (D84)", async () => {
+    it("a product made in Shopify: its price and quantity, never the product (D84)", async () => {
       const s = shop(LINKED);
       s.fake.seedProduct(IDS, 3);
-      expect((await s.sync()).calls).toEqual(["variantsBulkUpdate", ...STOCK]);
-      s.change({ available_quantity: 49 });
       expect((await s.sync()).calls).toEqual(STOCK);
+      s.change({ available_quantity: 49 });
+      expect(await s.sync()).toMatchObject({
+        calls: STOCK,
+        rpcs: expect.not.arrayContaining(["forget_product_push"]),
+      });
       s.change({ available_quantity: 48, sale_price: 13 });
-      expect((await s.sync()).calls).toEqual(["variantsBulkUpdate", ...STOCK]);
+      expect(await s.sync()).toMatchObject({
+        calls: STOCK,
+        rpcs: expect.arrayContaining(["forget_product_push"]),
+      });
       expect(s.fake.variants.get(IDS.variantId)?.price).toBe("13.00");
+    });
+
+    it.each<[string, Partial<SyncState>]>([
+      ["made in BICII", {}],
+      ["made in Shopify", LINKED],
+    ])("a price typed in Shopify is put back by the next sale: %s", async (_what, first) => {
+      const s = shop(first);
+      s.fake.seedProduct(IDS, 3, "bicii-p-000032");
+      await s.sync();
+      s.fake.variants.get(IDS.variantId)!.price = "1.20";
+      s.change({ available_quantity: 49 });
+      expect(await s.sync()).toMatchObject({ outcome: "pushed", calls: STOCK });
+      expect(s.fake.variants.get(IDS.variantId)?.price).toBe("12.00");
+      expect(s.fake.quantities.get(IDS.inventoryItemId)).toBe(49);
     });
 
     it("a member of a group: its own quantity, until the group or its price changes (D243)", async () => {
@@ -809,14 +843,23 @@ describe("runProductSync", () => {
       expect((await s.sync()).calls).toEqual(FULL);
       expect((await s.sync()).calls).toEqual(FULL);
 
+      // Its own price goes with its quantity; the other member is left alone.
+      const own = s.row.shopify_variant_id!;
+      const other = [...s.fake.variants.keys()].find((id) => id !== own)!;
+      s.fake.variants.get(own)!.price = "1.20";
+      s.fake.variants.get(other)!.price = "1.40";
       s.change({ available_quantity: 49 });
       expect((await s.sync()).calls).toEqual(STOCK);
+      expect(s.fake.variants.get(own)?.price).toBe("12.00");
+      expect(s.fake.variants.get(other)?.price).toBe("1.40");
       s.changeGroup({ name: "Retro saddle, wide" });
       s.change({ available_quantity: 48 });
       expect((await s.sync()).calls).toEqual(FULL);
-      // Sync now on a member goes past the quantity, as before.
+      // Sync now on a member: its price and quantity, and the publish.
+      s.fake.variants.get(own)!.price = "1.20";
       s.change({ last_desired_hash: null });
-      expect((await s.sync()).calls).toEqual(["inventorySetQuantities", "publish"]);
+      expect((await s.sync()).calls).toEqual([...STOCK, "publish"]);
+      expect(s.fake.variants.get(own)?.price).toBe("12.00");
     });
 
     it("waits for an online order, then waits once and overwrites when Shopify's count moved (D83)", async () => {
@@ -830,21 +873,50 @@ describe("runProductSync", () => {
       expect(await s.sync()).toMatchObject({ outcome: "deferred", calls: STOCK });
       expect(await s.sync("shopify_quantity_changed")).toMatchObject({
         outcome: "pushed",
-        calls: [...STOCK, ...STOCK],
+        calls: [...STOCK, "inventorySetQuantities"],
       });
-      expect(s.fake.calls.map((c) => c.compareQuantity)).toEqual([50, null]);
+      expect(s.fake.calls.slice(1).map((c) => c.compareQuantity)).toEqual([50, null]);
       expect(s.fake.quantities.get(IDS.inventoryItemId)).toBe(49);
       expect((await s.sync()).outcome).toBe("unchanged");
     });
 
-    it("after a quantity that failed, the retry sends all of it", async () => {
+    it.each<[string, ShopifyError, "variantsBulkUpdate" | "inventorySetQuantities"]>([
+      ["a price", new ShopifyError("shopify_unavailable", true, "No."), "variantsBulkUpdate"],
+      [
+        "a quantity",
+        new ShopifyError("shopify_unavailable", true, "No."),
+        "inventorySetQuantities",
+      ],
+      [
+        "a price refused",
+        new ShopifyError("shopify_user_error", false, "No."),
+        "variantsBulkUpdate",
+      ],
+      [
+        "a quantity refused",
+        new ShopifyError("shopify_user_error", false, "No."),
+        "inventorySetQuantities",
+      ],
+    ])("after %s that failed, a retry follows and sends all of it", async (_what, error, call) => {
       const s = shop();
       await s.sync();
       s.change({ available_quantity: 49 });
-      s.fake.failNext(new ShopifyError("shopify_unavailable", true, "Shopify is unreachable."));
-      expect(await s.sync()).toMatchObject({ outcome: "failed", calls: STOCK });
-      expect(await s.sync("shopify_unavailable")).toMatchObject({ outcome: "pushed", calls: FULL });
+      s.fake.failNext(error, call);
+      expect(await s.sync()).toMatchObject({
+        outcome: "failed",
+        calls: STOCK.slice(0, STOCK.indexOf(call) + 1),
+      });
+      // Refused for good or not: the whole product is always worth one try.
+      expect(s.lastRecord).toMatchObject({ outcome: "failed", retriable: true });
+      expect(await s.sync(error.code)).toMatchObject({ outcome: "pushed", calls: FULL });
       expect(s.fake.quantities.get(IDS.inventoryItemId)).toBe(49);
+    });
+
+    it("a whole product that Shopify refuses is not tried again by itself", async () => {
+      const s = shop();
+      s.fake.failNext(new ShopifyError("shopify_user_error", false, "No."), "productSet");
+      expect((await s.sync()).outcome).toBe("failed");
+      expect(s.lastRecord).toMatchObject({ outcome: "failed", retriable: false });
     });
 
     it("after a publish that failed, a sale does not hide it: all of it is sent (A-09)", async () => {
@@ -862,7 +934,7 @@ describe("runProductSync", () => {
 
     it.each<[string, Partial<SyncState>, string[]]>([
       ["made in BICII", {}, FULL],
-      ["made in Shopify", LINKED, ["variantsBulkUpdate", ...STOCK]],
+      ["made in Shopify", LINKED, STOCK],
     ])("a push that stopped half way is sent again whole: %s", async (_what, first, whole) => {
       const s = shop(first);
       s.fake.seedProduct(IDS, 0, "bicii-p-000032");
@@ -883,7 +955,7 @@ describe("runProductSync", () => {
 
     it.each<[string, Partial<SyncState>, "upsertProduct" | "updateVariantPrice", string[]]>([
       ["made in BICII", {}, "upsertProduct", FULL],
-      ["made in Shopify", LINKED, "updateVariantPrice", ["variantsBulkUpdate", ...STOCK]],
+      ["made in Shopify", LINKED, "updateVariantPrice", STOCK],
     ])("so is one that Shopify took without answering: %s", async (_what, first, call, whole) => {
       const s = shop(first);
       s.fake.seedProduct(IDS, 0, "bicii-p-000032");

@@ -266,7 +266,7 @@ stock pushes (`ShopifyAdmin.publishToOnlineStore`; `sync.ts` step 8). The
 publication is found by its name, "Online Store", once per server process.
 A repeat publish is harmless, so it runs on every ACTIVE push (since
 2026-12-24 on every ACTIVE push of the whole product: the amendment "a
-stock change sends only the quantity" below). A DRAFT push does not
+stock change sends the price and the quantity" below). A DRAFT push does not
 unpublish: DRAFT already hides a product. A product made in
 Shopify (`variant_only`, D84) is never published by BICII. The desired
 state's hash now includes the sales channel, so every product is re-pushed
@@ -430,20 +430,24 @@ blocked, the scanner says so); Export CSV downloads in place when framed,
 but a label's Open PDF opens a new tab, which needs a sign-in at the
 Admin's own address; Safari and App Bridge behaviour are unverified.
 
-## Amendment 2026-12-24: a stock change sends only the quantity (D87)
+## Amendment 2026-12-24: a stock change sends the price and the quantity (D87)
 
 Every stock movement of a published product queues a sync, and one that
 changed the online quantity sent the whole product: `productSet` with every
 photo, then the quantity, then the publish to the Online Store. After a
 sale or a part used on a job nothing but the quantity has changed.
 
-1. **One Shopify call when only the quantity changed.** The stored hash
+1. **Two small calls when only the quantity changed.** The stored hash
    covers everything a push sends, the quantity included. The sync now also
    works out what the hash would be with the quantity it pushed last (the
    same code: `desiredHash`, and `memberHash` for a grouped product). When
    that is the stored one, only the stock has changed since the last
-   complete push, and `inventorySetQuantities` is the only call: no
-   `productSet`, no price, no publish.
+   complete push, and the sync sends the variant's price
+   (`productVariantsBulkUpdate`) and the quantity
+   (`inventorySetQuantities`): no `productSet`, so no photos or text, and
+   no publish. The price goes although BICII's has not changed: a price
+   typed in Shopify is what customers pay there, BICII is the source of
+   truth (SPEC §1), and until now the next sale put it back.
 2. **D83 and D262 are untouched.** An online order in flight still defers
    the push, paid orders not recorded yet still hold their units back, the
    last pushed quantity is still the compare quantity, and a count that
@@ -455,8 +459,10 @@ sale or a part used on a job nothing but the quantity has changed.
    describes. The sync clears it (`forget_product_push`,
    `20261224001500_background_work_due`) before it writes a product or its
    price, so a push that then fails, waits or stops half way is sent again
-   whole; and after a quantity-only push that failed, or that a newer
-   change or Sync now overtook. A hash from before this change may have
+   whole; and after a short push that failed, or that a newer
+   change or Sync now overtook. So the retry of a short push sends
+   everything, and is made even when Shopify refused it in a way that
+   otherwise waits for a person (a variant deleted there, say). A hash from before this change may have
    outlived a push already (the old sync left it in place, and so does the
    new one until its migration is applied), so the migration clears them
    all once. It queues nothing: each product's next sync sends it whole, as
@@ -464,18 +470,19 @@ sale or a part used on a job nothing but the quantity has changed.
    compared as it was
    ([R-046](../RISKS.md#r-046--the-product-sync-queue-is-coarse)).
 4. **What a person can notice.** An edit made by hand in Shopify to a
-   product BICII put there (its price, its title, a tag, its status, the
-   Online Store switched off), or to the price of a variant BICII is linked
-   to, used to be undone by the next sale. It now stays until the product
-   itself changes in BICII, or someone presses Sync now. So a price typed
-   in Shopify is what customers pay online until then.
+   product BICII put there, other than its price (its title, its text, a
+   tag, its status, the Online Store switched off), used to be undone by
+   the next sale. It now stays until the product itself changes in BICII,
+   or someone presses Sync now. A price typed there is still put back by
+   the next stock change.
 
-Considered: storing the quantity outside the hash (a new column and a
-changed result function for the same answer); comparing hashes without ever
-clearing the stored one, or trusting those from before this change (a push
-that wrote a new price and then failed or waited, while the price was
-changed back, would be taken for a stock change and leave the wrong price
-in Shopify).
+Considered: the quantity alone (one call less, but a price typed in Shopify
+would stay, and be charged, until the product changed in BICII); storing
+the quantity outside the hash (a new column and a changed result function
+for the same answer); comparing hashes without ever clearing the stored
+one, or trusting those from before this change (a push that wrote a new
+name and then failed or waited, while the name was changed back, would be
+taken for a stock change and leave the wrong name in Shopify).
 Not changed: a push of the whole product still sends all its photos again
 ([R-140](../RISKS.md#r-140--every-push-of-a-whole-product-sends-its-photos-to-shopify-again)).
 Tests: `tests/unit/shopify-sync.test.ts` "when only the stock changed

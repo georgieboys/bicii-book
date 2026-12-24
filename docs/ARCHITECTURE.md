@@ -274,8 +274,9 @@ Publish online toggle and sync status on the product page in step 4
    a person acts; the same hash as the last push → `unchanged` with no
    Shopify call; an order in flight → `deferred` with no call. When the
    last push's hash is the one the product would have with the quantity
-   pushed then, only the stock has changed and the quantity is the only
-   call (D87, ADR-020 amendment of 2026-12-24). The absolute quantity is
+   pushed then, only the stock has changed: the price and the quantity are
+   sent, not the product (D87, ADR-020 amendment of 2026-12-24). The
+   absolute quantity is
    set with the last pushed quantity as the compare quantity; when
    Shopify's count moved the job is deferred once, then overwritten
    without a compare (BICII is the stock truth, D83). Every

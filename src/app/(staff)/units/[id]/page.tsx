@@ -13,6 +13,7 @@ import { RestockControl } from "@/components/domain/sale-controls";
 import { ShortId, ShortIdLink } from "@/components/domain/short-id";
 import { StockTransferButton } from "@/components/domain/stock-transfer-sheet";
 import { EditUnitButton, WriteOffUnitControl } from "@/components/domain/unit-sheet";
+import { ScrollToHash } from "@/components/shell/scroll-to-hash";
 import { TabTitle } from "@/components/shell/tab-title";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
@@ -97,6 +98,7 @@ export default async function UnitPage({ params, searchParams }: PageProps<"/uni
   return (
     <>
       <TabTitle>{`${unit.shortId} ${unit.product.name}`}</TabTitle>
+      <ScrollToHash />
       <RecordHeader
         badges={
           <>

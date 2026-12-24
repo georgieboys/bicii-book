@@ -287,7 +287,7 @@ function RefundSheet({
           {stockNote}
         </p>
         {returns.length > 0 ? (
-          <fieldset disabled={saving} className="flex flex-col">
+          <fieldset disabled={saving} className="flex min-w-0 flex-col break-words">
             <legend className="mb-1 font-display text-xs font-bold tracking-wide uppercase">
               What came back?
             </legend>

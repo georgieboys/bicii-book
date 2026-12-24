@@ -2126,7 +2126,8 @@ sees Cult Commons $52.80 and BICII yield after Cult Commons $123.20 on
 J-000002 and the 30% rate (without Schedule). The admin's header search
 for "j4" opens J-000004 directly (Phase 4's short-ID jump), /search
 for "j-4" lists Jobs first and opens J-000004, and Chloe's page and her
-Giant's both start with it under In the shop. On a tagged service and
+Giant's both start with it under In the shop (the Giant's cards in their
+order, DESIGN "Phones"). On a tagged service and
 job: the service created in settings is offered in the job's Add service; the lead is
 reassigned from Marcus Tan to Nur Aisyah in the Assign sheet (which says
 Marcus leaves the job); a note, the approval switch and a details edit

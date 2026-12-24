@@ -112,6 +112,10 @@ came for starts as high on the screen as it can:
   what it belongs to, then what can be done with it, the main action first
   and solid. A rare or final step (Archive, Change owner) has a card of its
   own at the end of the page.
+- **A record page answers "what is happening with it" first**, at every
+  width. A bike: In the shop (its open jobs, when it has any), Stock (shop
+  and consigned bikes), Service history, Photos, Owner and Ownership history,
+  Details and Internal notes, Labels, Archive.
 - **A search box says in itself what it finds** (`placeholder`); there is
   no line of help under it.
 - **Few controls before the list.** One row of segments (they share the

@@ -191,16 +191,26 @@ test("search finds a job by number and by its bike; its bike and its customer sh
   await expect(page.getByRole("list", { name: "Bikes" })).toContainText("Giant TCR Advanced Pro");
 
   // The customer's page and the bike's open with the job it is in the shop for.
-  const first = page.getByRole("main").getByRole("heading", { level: 2 }).first();
+  const cards = page.getByRole("main").getByRole("heading", { level: 2 });
   const inTheShop = page
     .getByRole("list", { name: "In the shop" })
     .getByRole("link")
     .filter({ hasText: "J-000004" });
   await page.goto(`/customers/${CUSTOMER.chloe}`);
-  await expect(first).toHaveText("In the shop");
+  await expect(cards.first()).toHaveText("In the shop");
   await expect(inTheShop).toContainText("Giant TCR Advanced Pro");
   await page.goto(`/bikes/${BIKE.chloeGiant}`);
-  await expect(first).toHaveText("In the shop");
+  await expect(cards).toHaveText([
+    "In the shop",
+    "Service history",
+    "Photos",
+    "Owner",
+    "Ownership history",
+    "Details",
+    "Internal notes",
+    "Labels",
+    "Archive",
+  ]);
   await inTheShop.click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("J-000004");
 });

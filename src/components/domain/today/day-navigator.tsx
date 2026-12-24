@@ -91,6 +91,7 @@ export function DayNavigator({
         className={cn("flex items-center gap-2", pending && "pending-look")}
         onSubmit={(e) => {
           e.preventDefault();
+          if (timer.current) clearTimeout(timer.current); // or it asks again
           const asked = new FormData(e.currentTarget).get("day");
           startTransition(() => router.push(`/?day=${asked}`));
         }}

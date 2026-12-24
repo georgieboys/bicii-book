@@ -289,6 +289,15 @@ describe("what moves with the router", () => {
     expect(dayForm()).toHaveClass("pending-look");
   });
 
+  it("Enter, or Go, right after picking a date opens it once", async () => {
+    vi.useFakeTimers();
+    inShell(today);
+    showDay("2026-12-20");
+    await act(async () => fireEvent.submit(dayForm()));
+    await act(async () => vi.advanceTimersByTime(600));
+    expect(opened).toEqual(["/?day=2026-12-20"]);
+  });
+
   it("a short ID in the header turns the icon into a spinner until the record is there", async () => {
     inShell(<HeaderSearch />);
     const search = screen.getByRole("search");

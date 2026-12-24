@@ -100,10 +100,13 @@ describe("ProductRow", () => {
     );
   });
 
-  it("says when there is no price, and nothing where the price was not read", () => {
+  it("says when there is no price, and nothing where it was not read or units differ", () => {
     row({ salePrice: null, currency: "SGD" });
     expect(screen.getByRole("link")).toHaveTextContent("No price");
     row();
-    expect(screen.getAllByRole("link")[1]).not.toHaveTextContent(/price|\$/);
+    row({ salePrice: undefined, currency: "SGD" });
+    const [, notRead, differ] = screen.getAllByRole("link");
+    expect(notRead).not.toHaveTextContent(/price|\$/);
+    expect(differ).not.toHaveTextContent(/price|\$/);
   });
 });

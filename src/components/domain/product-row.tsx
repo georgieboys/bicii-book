@@ -24,8 +24,8 @@ export function ProductRow({
   href: string;
   name: string;
   shortId: string | null;
-  /** The selling price; null when none is set. Left out where it was not read. */
-  price?: { salePrice: string | null; currency: string };
+  /** The selling price; null when none is set. Left out where it was not read or units differ. */
+  price?: { salePrice: string | null | undefined; currency: string };
   children: ReactNode;
 }) {
   return (
@@ -33,7 +33,7 @@ export function ProductRow({
       <span className="flex min-w-0 flex-1 flex-col gap-1">
         <span className="flex items-start justify-between gap-3">
           <span className="min-w-0 font-medium break-words">{name}</span>
-          {price ? (
+          {price?.salePrice !== undefined ? (
             <span
               className={cn(
                 "shrink-0 tabular-nums",

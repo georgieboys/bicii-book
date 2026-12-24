@@ -1879,7 +1879,7 @@ each job checks.
   and "The nightly E2E run on main did not pass". While an issue is open,
   the next such run is a comment on it. Close it when `main` is green again;
   nothing closes it by itself. A CI run that a newer push replaced ends
-  `cancelled` and is reported too: then the newer run is the one to look at.
+  `cancelled` and is not reported: the newer run answers for both.
 - Create the label once: `gh label create e2e --description "Run Playwright in CI"`.
 - Branch protection on `main`: require `check`, `unit`, `db` and `build`.
   (Until 2026-12-24 `unit` and `db` were one job, `test (unit + db)`: a rule

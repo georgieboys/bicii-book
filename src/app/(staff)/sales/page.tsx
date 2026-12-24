@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 
-import { WhenCostsOpen } from "@/components/domain/cost-details";
+import { ShowCostsButton, WhenCostsOpen } from "@/components/domain/cost-details";
 import { RecordSaleButton } from "@/components/domain/record-sale-sheet";
 import { saleShopifyFeeLine } from "@/components/domain/sale-shopify-fees";
 import { SearchField } from "@/components/domain/search-field";
@@ -39,7 +39,7 @@ export const metadata: Metadata = { title: "Sales" };
  * date). Each row: the S- number and time, the customer or "Walk-in", the
  * first item and how many more, the total, Refunded / Partly refunded and
  * Restocked; staff with View costs also see yield and Cult Commons (D48),
- * while "Cost and yield" stands open on their device (CostDetails).
+ * while costs stand open on their device (Show costs, CostDetails).
  * Every active staff member may record a sale (New sale).
  */
 export default async function SalesPage({ searchParams }: PageProps<"/sales">) {
@@ -68,13 +68,16 @@ export default async function SalesPage({ searchParams }: PageProps<"/sales">) {
         />
       </div>
       <section aria-labelledby="sale-results" className="flex flex-col gap-2">
-        <h2 id="sale-results" className="eyebrow text-dust-500">
-          {q
-            ? `${items.length} ${items.length === 1 ? "match" : "matches"}, every date`
-            : day
-              ? formatShopDay(day)
-              : (SALE_RANGES.find((r) => r.key === range)?.label ?? "Sales")}
-        </h2>
+        <div className="flex items-center justify-between gap-4">
+          <h2 id="sale-results" className="eyebrow text-dust-500">
+            {q
+              ? `${items.length} ${items.length === 1 ? "match" : "matches"}, every date`
+              : day
+                ? formatShopDay(day)
+                : (SALE_RANGES.find((r) => r.key === range)?.label ?? "Sales")}
+          </h2>
+          {costs && items.length > 0 ? <ShowCostsButton /> : null}
+        </div>
         {more ? (
           <p className="text-sm text-dust-700">
             Showing the latest {items.length}. Search by S- number or customer to find an older one.

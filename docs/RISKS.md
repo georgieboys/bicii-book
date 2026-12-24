@@ -728,7 +728,7 @@ URLs, or customer data in this file.
   `list_sales` (`refunded_total`, `restocked_lines`) and on the consignor
   ledger; refunds are for admins and managers (D94) and capped at the sale
   total (D49). Since
-  Phase 6 step 4 the sale page's Yield card says "Refunds and restocks do
+  Phase 6 step 4 the sale page's Cost and yield says "Refunds and restocks do
   not change these figures yet", the Sales list marks Partly refunded /
   Refunded and Restocked, and `tests/e2e/sales.spec.ts` shows a partial
   refund on the sale and in the list.

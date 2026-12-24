@@ -378,15 +378,22 @@ function ConsignmentIntakeSheet({
             2. What
           </legend>
           {presetProduct ? null : (
-            <SegmentedControl
-              label="How many"
-              value={kind}
-              onValueChange={(v) => setKind(v)}
-              options={[
-                { value: "unique", label: "One item (bike, frame, wheelset)" },
-                { value: "quantity", label: "Several identical" },
-              ]}
-            />
+            <div className="flex flex-col gap-2">
+              <SegmentedControl
+                label="How many"
+                value={kind}
+                onValueChange={(v) => setKind(v)}
+                options={[
+                  { value: "unique", label: "One item" },
+                  { value: "quantity", label: "Several identical" },
+                ]}
+              />
+              <p className="text-sm text-dust-500">
+                {kind === "unique"
+                  ? "A bike, a frame, a wheelset: it gets its own U- number."
+                  : "Counted together, each on the same terms (jerseys, tyres)."}
+              </p>
+            </div>
           )}
           {kind === "unique" ? (
             <Field

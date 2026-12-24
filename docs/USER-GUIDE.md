@@ -930,9 +930,9 @@ while an approved or ordered item is neither fitted nor cancelled:
     name and choose **New consignor "…"**; fill in phone or email and,
     optionally, link their **Customer record** (it fills in the name,
     phone and email). They are created with the item.
-  - **One item (bike, frame, wheelset)** or **Several identical**. A bike
-    may link a **Shop bike record**; only bikes with no owner that are not
-    in stock are offered. If the bike is registered to the consignor,
+  - **One item** (a bike, a frame, a wheelset) or **Several identical**. A
+    bike may link a **Shop bike record**; only bikes with no owner that are
+    not in stock are offered. If the bike is registered to the consignor,
     first open the bike and **Transfer** it to the shop with a reason such
     as "Consigned by Daniel Ong" (D51).
   - **Name**; for several, the **Quantity**.
@@ -1098,8 +1098,9 @@ while an approved or ordered item is neither fitted nor cancelled:
   of cost, yield and Cult Commons (it starts closed, because the customer may
   see the screen; this device remembers how you left it). The sale page has
   the same **Cost and yield** under the total, with what a consignor is owed
-  for it; while it is open, the Sales list shows each sale's yield and Cult
-  Commons too.
+  for it. In the Sales list, **Show costs** adds each sale's yield and Cult
+  Commons. They are one setting: open in one place, costs stand open
+  everywhere on this device until you close them.
 - If it fails: "Below the asking price" and "Below cost: this sale loses
   money" are warnings, not blocks (D53). "That item has already been
   sold." outlines the line that went meanwhile: remove it and record the
@@ -1184,9 +1185,9 @@ while an approved or ordered item is neither fitted nor cancelled:
   all of them, or one location's, or only **Jobs**, **Sales** (and what came
   back), **Deliveries**, **Adjustments** or **Transfers**. The J-, S- or PO-
   number on a row opens the job, the sale or the order it belongs to. With
-  View costs, a row also has the unit cost while **Cost and yield** is open
-  on your device; it starts closed, because a customer may be looking. A
-  product's page has its own under **All movements**.
+  View costs, **Show costs** adds the unit cost to the rows; they start
+  without it, because a customer may be looking. A product's page has its
+  own under **All movements**.
 - To find one, type its P- number, SKU, or a word of its name or brand. A
   search shows the best matches on one page; add more of the name to
   narrow it.
@@ -1565,7 +1566,7 @@ while an approved or ordered item is neither fitted nor cancelled:
   tap a printer to rename it, nudge its **Calibration offset X / Y** in
   0.5 mm steps when labels come out off-centre, switch it off, or **Make
   default**; **Add printer** for another browser-print or PDF printer
-  (network and Bluetooth printers need Phase 12). **Label templates**: tap
+  (network and Bluetooth printers can't be added yet). **Label templates**: tap
   one, or **Add template**, to set the size, QR size and margin, QR side,
   which fields print, name lines and text size, watching the preview.
 - Success looks like: toasts "QR address saved", "… saved", "… is the

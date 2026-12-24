@@ -111,6 +111,10 @@ test("a quantity sale lowers the stock by one; a partial refund leaves the stock
   await expect(row).toContainText("Partly refunded");
   await expect(row).toContainText("$16.00");
   await expect(row).toContainText("Walk-in · Yield $9.00 · Cult Commons $2.70");
+  // Costs stand open since the sheet; the list closes them for the counter.
+  await page.getByRole("button", { name: "Hide costs" }).click();
+  await expect(row).not.toContainText("Yield");
+  await expect(page.getByRole("button", { name: "Show costs" })).toBeVisible();
 });
 
 test("a wrong sale is undone in the refund sheet: the money, and what is ticked", async ({

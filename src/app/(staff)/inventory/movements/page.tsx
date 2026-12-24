@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 
+import { ShowCostsButton } from "@/components/domain/cost-details";
 import { MovementList } from "@/components/domain/movement-list";
 import { ActiveFilterChips } from "@/components/domain/workshop-board";
 import { ButtonLink } from "@/components/ui/button-link";
@@ -26,7 +27,8 @@ const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v
  * Deliveries, Adjustments, Transfers). Each row: time (Singapore), what,
  * the product, the signed quantity, where, who, why, the job, sale or
  * purchase order and the reversal links; the unit cost only for view_costs
- * holders. "Load more" pages back with ?before=<id>.
+ * holders, while costs stand open on their device (Show costs). "Load more"
+ * pages back with ?before=<id>.
  */
 export default async function MovementsPage({ searchParams }: PageProps<"/inventory/movements">) {
   const [params, supabase] = await Promise.all([searchParams, createClient()]);
@@ -36,7 +38,7 @@ export default async function MovementsPage({ searchParams }: PageProps<"/invent
   const type: MovementFilter = isMovementFilter(typeParam) ? typeParam : "all";
   const beforeParam = first(params.before);
   const before = /^\d{1,15}$/.test(beforeParam) ? Number(beforeParam) : undefined;
-  const [, [page, locations, product]] = await requireStaffWith(
+  const [staff, [page, locations, product]] = await requireStaffWith(
     Promise.all([
       listMovements(
         supabase,
@@ -46,7 +48,7 @@ export default async function MovementsPage({ searchParams }: PageProps<"/invent
           types: MOVEMENT_FILTERS[type].types,
           before,
         },
-        { viewCosts: requireStaff().then((staff) => hasPermission(staff, "view_costs")) },
+        { viewCosts: requireStaff().then((s) => hasPermission(s, "view_costs")) },
       ),
       listLocations(supabase),
       productId ? productLabel(supabase, productId) : Promise.resolve(null),
@@ -116,9 +118,12 @@ export default async function MovementsPage({ searchParams }: PageProps<"/invent
         />
       </div>
       <section aria-labelledby="movement-results" className="flex flex-col gap-3">
-        <h2 id="movement-results" className="eyebrow text-dust-500">
-          {before !== undefined ? `Before #${before}` : "Newest first"}
-        </h2>
+        <div className="flex items-center justify-between gap-4">
+          <h2 id="movement-results" className="eyebrow text-dust-500">
+            {before !== undefined ? `Before #${before}` : "Newest first"}
+          </h2>
+          {hasPermission(staff, "view_costs") && page.items.length > 0 ? <ShowCostsButton /> : null}
+        </div>
         {page.items.length === 0 ? (
           <EmptyState
             icon={<BoxIcon />}

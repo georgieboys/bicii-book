@@ -696,7 +696,8 @@ review, on `feat/staff-roles` in the second worktree, database
   delivery leads back to its order (and to the record for an id that is
   none), and the card named in the address is brought into view.
   `receive-form-view.test.tsx`: the message after a part delivery leads to
-  its labels, the one of a finished order only when it was dated back.
+  its labels, the one of a finished order only when it was dated back; the
+  lines are a list, each item a group of fields named by its product.
 
 - Phase 5 (M1.5) app: shop days for people (`dates.test.ts`: today
   flips at 16:00:00Z, `shopDayToDate` is noon Singapore time and reads back

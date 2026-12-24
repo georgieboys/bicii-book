@@ -61,6 +61,20 @@ beforeEach(() => {
   window.sessionStorage.clear();
 });
 
+describe("ReceiveForm's lines", () => {
+  it("are items of a list, each a group of fields named by its product", () => {
+    renderForm();
+    const [line, ...others] = within(
+      screen.getByRole("list", { name: "Lines to receive" }),
+    ).getAllByRole("listitem");
+    expect(others).toEqual([]);
+    const fields = within(within(line!).getByRole("group", { name: "Bottle cage" }));
+    expect(fields.getByLabelText("Receive now")).toHaveValue("20");
+    expect(fields.getByLabelText("Actual unit cost")).toHaveValue("4.00");
+    expect(fields.getByLabelText("Location")).toHaveValue(SHELF.id);
+  });
+});
+
 describe("ReceiveForm, once a delivery is recorded", () => {
   const recorded = (status: string, unitsReceived: number, outstandingAfter: number) =>
     receivePurchase.mockResolvedValue({

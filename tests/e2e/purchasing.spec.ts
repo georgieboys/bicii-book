@@ -512,16 +512,21 @@ test("purchasing fits a phone: no sideways scroll, names in full, the Receive fo
   expect(footerBox && commitBox).toBeTruthy();
   // One row: the footer is no taller than its button plus its own padding.
   expect(footerBox!.height).toBeLessThan(commitBox!.height + 40);
-  const quantity = page
+  const line = page
     .getByRole("list", { name: "Lines to receive" })
-    .getByRole("group")
+    .getByRole("listitem")
     .first()
-    .getByRole("textbox")
-    .first();
+    .getByRole("group");
+  const quantity = line.getByLabel("Receive now");
+  if (testInfo.project.name !== "phone") {
+    // An iPad has the quantity and the cost side by side, level.
+    const cost = await line.getByLabel("Actual unit cost").boundingBox();
+    expect(cost!.y).toBeCloseTo((await quantity.boundingBox())!.y, 0);
+    return;
+  }
   // On a phone (the iPad's page is too short to scroll there), park the
   // field inside the viewport but under the footer, where a Tab would
   // otherwise leave it hidden, then focus it (WCAG 2.4.11).
-  if (testInfo.project.name !== "phone") return;
   const [field, bar] = await Promise.all([quantity.boundingBox(), footer.boundingBox()]);
   await page.evaluate(
     (by) => window.scrollBy({ top: by, behavior: "instant" }),

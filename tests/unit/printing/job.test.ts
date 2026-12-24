@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from "vitest";
 
 import { LABEL_ENTITY_NOT_FOUND, labelUnavailable } from "@/lib/printing/availability";

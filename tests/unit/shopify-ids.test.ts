@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * Shopify gids and handles (DATA-MODEL §13; D84). The table shared with
  * the database parity test lives in tests/fixtures/shopify-gids.ts.

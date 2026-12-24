@@ -117,13 +117,12 @@ export default async function TodayPage({ searchParams }: PageProps<"/">) {
   };
   const firstName = staff.displayName.split(/\s+/)[0];
   // U1-2: the greeting and placeholders at once, after the session check
-  // (so its redirect and 403 keep their status), while the dashboard loads;
-  // for each day chosen, so its figures never show under another day.
+  // (so its redirect and 403 keep their status), while the dashboard loads.
+  // No key for the day: stepping to another one leaves this one on screen
+  // until the new one is complete, so no figure stands under another day,
+  // and the focus and whatever was opened stay where they are.
   return (
-    <Suspense
-      key={asked ?? "today"}
-      fallback={<TodayLoading asked={asked} firstName={firstName} />}
-    >
+    <Suspense fallback={<TodayLoading asked={asked} firstName={firstName} />}>
       <TodayContent staff={staff} reading={reading} entries={entries} />
     </Suspense>
   );

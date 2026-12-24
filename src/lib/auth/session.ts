@@ -79,17 +79,10 @@ export async function readStaffProfile(supabase: ServerSupabase): Promise<StaffD
  * from an action into that render, so every tap would read it twice. Keyed
  * by the request's headers object, of which Next keeps one per request, so
  * a record never outlives its request or reaches another. The render still
- * verifies the session itself.
+ * verifies the session itself. No action can make the record stale: nobody
+ * may change their own role, access or permissions (D90, D92).
  */
 const authorised = new WeakMap<object, StaffDTO>();
-
-/**
- * After an action changed a staff record that may be the caller's own: the
- * page rendered next reads it again.
- */
-export async function forgetStaff(): Promise<void> {
-  authorised.delete(await headers());
-}
 
 /**
  * The verified signed-in user, or null.

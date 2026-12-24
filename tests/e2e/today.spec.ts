@@ -307,6 +307,12 @@ test("Several days of history reconcile on Today", async ({ page }) => {
   await page.getByRole("link", { name: "Previous day" }).click();
   await expect(page).toHaveURL(new RegExp(`\\?day=${anchorDay(4)}$`));
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  // The link keeps the keyboard's focus, so Enter steps on.
+  const previous = page.getByRole("link", { name: "Previous day" });
+  await previous.focus();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(new RegExp(`\\?day=${anchorDay(5)}$`));
+  await expect(previous).toBeFocused();
   await page.goto(`/?day=${anchorDay(3)}`);
   await page.getByRole("link", { name: "Next day" }).click();
   await expect(page).toHaveURL(new RegExp(`\\?day=${anchorDay(2)}$`));

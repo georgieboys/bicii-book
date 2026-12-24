@@ -446,7 +446,7 @@ function ProposePartSheet({
   onOneOff?: (query: string) => void;
   onClose: () => void;
 }) {
-  const [lastQuery, setLastQuery] = useState("");
+  const [typed, setTyped] = useState("");
   const { toast } = useToast();
   const [requestId] = useState(newId);
   const [newProductId, setNewProductId] = useState(newId);
@@ -464,7 +464,6 @@ function ProposePartSheet({
   const errors = errorsOf(result);
 
   const search = async (q: string): Promise<ProductPick[]> => {
-    setLastQuery(q);
     const r = await callAction(() => searchIndentProductOptions({ q }));
     if (!r.ok) throw new Error(r.error);
     return r.data.map((p) => ({
@@ -557,6 +556,7 @@ function ProposePartSheet({
           <Field label="Part" error={errors?.productId?.[0]} required>
             <SearchPicker<ProductPick>
               search={search}
+              onQueryChange={setTyped}
               value={picked}
               onSelect={setPicked}
               placeholder="Name, SKU or P- number"
@@ -582,7 +582,7 @@ function ProposePartSheet({
               type="button"
               variant="outline"
               size="sm"
-              onClick={() => onOneOff(lastQuery.trim())}
+              onClick={() => onOneOff(typed.trim())}
             >
               New one-off item
             </Button>

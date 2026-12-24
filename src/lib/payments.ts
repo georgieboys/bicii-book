@@ -332,9 +332,8 @@ export function showsPaymentTotals(payments: {
   payments: readonly unknown[];
   counterPayments?: readonly unknown[];
   link?: unknown;
-  totals: { paidAtCounter: string; processingOnline?: string } | null;
+  totals: { paidAtCounter: string; processingOnline?: string };
 }): boolean {
-  if (!payments.totals) return false;
   return (
     payments.payments.length > 0 ||
     (payments.counterPayments?.length ?? 0) > 0 ||

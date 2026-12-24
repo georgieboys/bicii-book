@@ -12,9 +12,9 @@ import type { TrackingType, UnitStatus } from "@/lib/inventory";
 import { DEFAULT_CURRENCY, Decimal, toDecimal, toMoneyString } from "@/lib/money";
 import type { ServerSupabase } from "@/lib/supabase/server";
 
-import { listPhotos, type Photo } from "./attachments";
+import { toPhotos, type Photo, type RecordPhotos } from "./attachments";
 import { DomainError } from "./errors";
-import { listLocations } from "./inventory";
+import type { LocationRow } from "./inventory";
 import { staffNames } from "@/lib/domain/staff-directory";
 
 /**
@@ -32,9 +32,10 @@ import { staffNames } from "@/lib/domain/staff-directory";
  * Money visibility (D48): consignors, consignment_items and
  * consignment_settlements have column grants, so this module lists its
  * columns and never selects `*`. The read RPCs (list_consignors,
- * consignor_statement) return consignment money as NULL to staff without
- * manage_consignments or view_costs; charges, events, settlements, their
- * lines and reversals are row-gated the same way. The DTOs carry `null`
+ * list_consignment_items, consignor_statement, consignment_item_page)
+ * return consignment money as NULL to staff without manage_consignments or
+ * view_costs; charges, events, settlements, their lines and reversals are
+ * row-gated the same way. The DTOs carry `null`
  * for hidden money, and screens render nothing for it. Payout details
  * (bank, PayNow) come only through consignor_payout_details
  * (manage_consignments).
@@ -254,16 +255,6 @@ export async function consignorStatement(
   return (rows as StatementRpcRow[]).map(toStatementRow);
 }
 
-/** consignor_statement for one item, or null when there is no such item. */
-async function itemStatement(
-  supabase: ServerSupabase,
-  itemId: string,
-): Promise<StatementRow | null> {
-  const rows = unwrap(await supabase.rpc("consignor_statement", { target_item_id: itemId })) ?? [];
-  const row = (rows as StatementRpcRow[])[0];
-  return row ? toStatementRow(row) : null;
-}
-
 export type SettlementLine = {
   itemId: string;
   shortId: string;
@@ -318,20 +309,13 @@ export async function getConsignor(
   id: string,
   { canSeeMoney }: { canSeeMoney: boolean },
 ): Promise<ConsignorDetail | null> {
-  const row = unwrap(
-    await supabase.from("consignors").select(CONSIGNOR_COLUMNS).eq("id", id).maybeSingle(),
-  );
-  if (!row) return null;
-  const [items, settlements] = await Promise.all([
+  const [header, items, settlements] = await Promise.all([
+    supabase.from("consignors").select(CONSIGNOR_COLUMNS).eq("id", id).maybeSingle(),
     consignorStatement(supabase, id),
     canSeeMoney ? consignorSettlements(supabase, id) : Promise.resolve(null),
   ]);
-  const shortIds = new Map(items.map((i) => [i.itemId, i.shortId]));
-  if (settlements) {
-    for (const s of settlements) {
-      for (const l of s.lines) l.shortId = shortIds.get(l.itemId) ?? l.shortId;
-    }
-  }
+  const row = unwrap(header);
+  if (!row) return null;
   let totals: ConsignorTotals | null = null;
   if (canSeeMoney) {
     // reporting.consignor_ledger is defined as these sums of the item rows.
@@ -376,60 +360,39 @@ async function consignorSettlements(
   supabase: ServerSupabase,
   consignorId: string,
 ): Promise<Settlement[]> {
-  const [headersResult, names] = await Promise.all([
+  const [result, names] = await Promise.all([
     supabase
       .from("consignment_settlements")
-      .select("id, amount, currency, paid_at, reference, notes, created_by, created_at")
+      .select(
+        "id, amount, currency, paid_at, reference, notes, created_by, lines:settlement_lines(consignment_item_id, amount_applied, override_reason, item:consignment_items(short_id)), reversal:consignment_settlement_reversals(reason, created_by, created_at)",
+      )
       .eq("consignor_id", consignorId)
       .order("paid_at", { ascending: false })
-      .order("created_at", { ascending: false }),
+      .order("created_at", { ascending: false })
+      .order("created_at", { referencedTable: "lines", ascending: true })
+      .order("id", { referencedTable: "lines", ascending: true }),
     staffNames(supabase),
   ]);
-  const headers = unwrap(headersResult) ?? [];
-  if (headers.length === 0) return [];
-  const ids = headers.map((h) => h.id);
-  const [linesResult, reversalsResult] = await Promise.all([
-    supabase
-      .from("settlement_lines")
-      .select(
-        "settlement_id, consignment_item_id, amount_applied, override_reason, item:consignment_items(short_id)",
-      )
-      .in("settlement_id", ids)
-      .order("created_at", { ascending: true }),
-    supabase
-      .from("consignment_settlement_reversals")
-      .select("settlement_id, reason, created_by, created_at")
-      .in("settlement_id", ids),
-  ]);
-  const lines = unwrap(linesResult) ?? [];
-  const reversals = new Map((unwrap(reversalsResult) ?? []).map((r) => [r.settlement_id, r]));
-  return headers.map((h) => {
-    const reversal = reversals.get(h.id);
-    return {
-      id: h.id,
-      amount: toMoneyString(h.amount),
-      currency: h.currency,
-      paidAt: h.paid_at,
-      reference: h.reference,
-      notes: h.notes,
-      createdByName: nameOf(names, h.created_by),
-      lines: lines
-        .filter((l) => l.settlement_id === h.id)
-        .map((l) => ({
-          itemId: l.consignment_item_id,
-          shortId: l.item?.short_id ?? "",
-          amount: toMoneyString(l.amount_applied),
-          overrideReason: l.override_reason,
-        })),
-      reversal: reversal
-        ? {
-            reason: reversal.reason,
-            byName: nameOf(names, reversal.created_by),
-            at: reversal.created_at,
-          }
-        : null,
-    };
-  });
+  return (unwrap(result) ?? []).map((s) => ({
+    id: s.id,
+    amount: toMoneyString(s.amount),
+    currency: s.currency,
+    paidAt: s.paid_at,
+    reference: s.reference,
+    notes: s.notes,
+    createdByName: nameOf(names, s.created_by),
+    lines: s.lines.map((l) => ({
+      itemId: l.consignment_item_id,
+      shortId: l.item?.short_id ?? "",
+      amount: toMoneyString(l.amount_applied),
+      overrideReason: l.override_reason,
+    })),
+    reversal: s.reversal && {
+      reason: s.reversal.reason,
+      byName: nameOf(names, s.reversal.created_by),
+      at: s.reversal.created_at,
+    },
+  }));
 }
 
 /** Bank or PayNow details (manage_consignments only, D48); null when none are on file. */
@@ -622,7 +585,7 @@ export type ConsignmentItemListItem = {
   productName: string;
   trackingType: TrackingType;
   quantity: number;
-  /** Quantity items: what the shop still holds (consignor_statement); null for unique items. */
+  /** Quantity items: what the shop still holds; null for unique items. */
   remaining: number | null;
   consignor: { id: string; name: string };
   askingPrice: Money | null;
@@ -633,65 +596,39 @@ export type ConsignmentItemListItem = {
   outstanding: Money | null;
 };
 
-const ITEM_LIST_COLUMNS =
-  "id, short_id, status, quantity, asking_price, currency, received_at, consignor:consignors(id, display_name), product:products!consignment_items_product_id_fkey(name, tracking_type), unit:inventory_units!consignment_items_inventory_unit_id_fkey(short_id)";
-
 /**
- * Consignment items, newest intake first, filtered by status; `q` goes
- * through staff_search's consignment_item kind (C- number, product name,
- * consignor). Quantities and outstanding come from consignor_statement.
+ * Consignment items, newest intake first, filtered by status; `q` finds
+ * what staff_search finds (C- number, product name, consignor). One read
+ * (list_consignment_items), the ledger's figures included.
  */
 export async function listConsignmentItems(
   supabase: ServerSupabase,
   { status, q, limit = 50 }: { status: ItemStatusFilterValue; q: string; limit?: number },
 ): Promise<{ items: ConsignmentItemListItem[]; more: boolean }> {
-  let ids: string[] | null = null;
-  if (q) {
-    const hits =
-      unwrap(
-        await supabase.rpc("staff_search", {
-          q,
-          kinds: ["consignment_item"],
-          max_results: 50,
-        }),
-      ) ?? [];
-    ids = hits.map((h) => h.id);
-    if (ids.length === 0) return { items: [], more: false };
-  }
-  let query = supabase.from("consignment_items").select(ITEM_LIST_COLUMNS);
-  if (status !== "all") query = query.eq("status", status);
-  if (ids) query = query.in("id", ids);
   const rows =
     unwrap(
-      await query
-        .order("received_at", { ascending: false })
-        .order("short_id", { ascending: false })
-        .limit(limit + 1),
+      await supabase.rpc("list_consignment_items", {
+        q: q || undefined,
+        item_status: status === "all" ? undefined : status,
+        max_rows: limit + 1,
+      }),
     ) ?? [];
-  const shown = rows.slice(0, limit);
-  const consignorIds = [...new Set(shown.map((r) => r.consignor?.id).filter(Boolean))] as string[];
-  const statements = await Promise.all(consignorIds.map((c) => consignorStatement(supabase, c)));
-  const byItem = new Map(statements.flat().map((s) => [s.itemId, s]));
   return {
-    items: shown.map((r) => {
-      const st = byItem.get(r.id);
-      const tracking = (r.product?.tracking_type ?? "unique") as TrackingType;
-      return {
-        id: r.id,
-        shortId: r.short_id,
-        status: r.status,
-        productName: r.product?.name ?? "",
-        trackingType: tracking,
-        quantity: r.quantity,
-        remaining: tracking === "quantity" ? (st?.remainingQty ?? null) : null,
-        consignor: { id: r.consignor?.id ?? "", name: r.consignor?.display_name ?? "" },
-        askingPrice: money(r.asking_price),
-        currency: r.currency,
-        receivedAt: r.received_at,
-        unitShortId: r.unit?.short_id ?? null,
-        outstanding: st?.outstanding ?? null,
-      };
-    }),
+    items: rows.slice(0, limit).map((r) => ({
+      id: r.id,
+      shortId: r.short_id,
+      status: r.status,
+      productName: r.product_name,
+      trackingType: r.tracking_type,
+      quantity: r.quantity,
+      remaining: r.remaining_qty,
+      consignor: { id: r.consignor_id, name: r.consignor_name },
+      askingPrice: money(r.asking_price),
+      currency: r.currency,
+      receivedAt: r.received_at,
+      unitShortId: r.unit_short_id,
+      outstanding: money(r.outstanding),
+    })),
     more: rows.length > limit,
   };
 }
@@ -775,113 +712,127 @@ export type ConsignmentItemDetail = {
   events: ItemEvent[] | null;
   /** Listing photos (on the product; may be public, D26). */
   listingPhotos: Photo[];
-  /** Agreement photos (internal only, D52); null when not loaded (no money access). */
+  /** Agreement photos (internal only, D52); null without consignment money access. */
   agreementPhotos: Photo[] | null;
+  /** The Cult Commons rate in force, for the yield preview (view_costs only); null otherwise. */
+  ccRate: string | null;
 };
 
-const ITEM_COLUMNS =
-  "id, short_id, status, quantity, asking_price, currency, received_at, sold_at, returned_at, return_reason, agreement_notes, internal_notes, consignor:consignors(id, display_name, archived_at), product:products!consignment_items_product_id_fkey(id, short_id, name, brand, tracking_type), unit:inventory_units!consignment_items_inventory_unit_id_fkey(id, short_id, status, serial_number, location:locations(id, name))";
+/** consignment_item_page: the whole page in one document (ADR-031). */
+type ConsignmentItemPageRows = {
+  item: {
+    id: string;
+    short_id: string;
+    status: ConsignmentStatus;
+    quantity: number;
+    asking_price: number | null;
+    currency: string;
+    received_at: string;
+    sold_at: string | null;
+    returned_at: string | null;
+    return_reason: string | null;
+    agreement_notes: string | null;
+    internal_notes: string | null;
+    consignor: { id: string; display_name: string; archived_at: string | null };
+    product: {
+      id: string;
+      short_id: string;
+      name: string;
+      brand: string | null;
+      tracking_type: TrackingType;
+    };
+    unit: {
+      id: string;
+      short_id: string;
+      status: UnitStatus;
+      serial_number: string | null;
+      location: { id: string; name: string };
+    } | null;
+  };
+  statement: StatementRpcRow;
+  bike: {
+    id: string;
+    short_id: string;
+    brand: string;
+    model: string;
+    variant: string | null;
+  } | null;
+  sales: {
+    id: string;
+    sale_id: string;
+    quantity: number;
+    unit_sale_price_snapshot: number;
+    sale_total: number;
+    restocked_at: string | null;
+    sale_number: string;
+    recognized_at: string | null;
+    sale_status: string;
+  }[];
+  jobs: {
+    id: string;
+    quantity: number;
+    unit_sale_price_snapshot: number;
+    voided_at: string | null;
+    work_order_id: string;
+    job_number: string;
+    completed_at: string | null;
+  }[];
+  /** Null without consignment money access, like the events. */
+  charges:
+    | {
+        id: string;
+        description: string;
+        amount: number;
+        bearer: ChargeBearer;
+        currency: string;
+        created_by: string | null;
+        created_at: string;
+        voided_at: string | null;
+        voided_by: string | null;
+        void_reason: string | null;
+      }[]
+    | null;
+  events:
+    | {
+        id: string;
+        event_type: ConsignmentEventType;
+        payload: unknown;
+        reason: string | null;
+        actor_staff_id: string | null;
+        created_at: string;
+      }[]
+    | null;
+  /** This item's own stock where it has some; empty for a unique item. */
+  levels: { location_id: string; on_hand: number }[];
+  locations: LocationRow[];
+  /** staff_directory(): everyone who ever worked here. */
+  staff: { id: string; display_name: string }[];
+  listing_photos: RecordPhotos;
+  agreement_photos: RecordPhotos | null;
+  cult_commons_rate: number | null;
+};
 
-/** One consignment item with its ledger, sales, jobs and (for money users) charges and history. */
+/**
+ * One consignment item with its ledger, sales, jobs and photos and, for
+ * money users, its charges and history; null if unknown. One read, as the
+ * signed-in staff member, so row policies and permissions decide what is
+ * in it.
+ */
 export async function getConsignmentItem(
   supabase: ServerSupabase,
   id: string,
-  { canSeeMoney }: { canSeeMoney: boolean },
 ): Promise<ConsignmentItemDetail | null> {
-  const row = unwrap(
-    await supabase.from("consignment_items").select(ITEM_COLUMNS).eq("id", id).maybeSingle(),
-  );
-  if (!row || !row.product || !row.consignor) return null;
-  const quantityTracked = row.product.tracking_type === "quantity";
-  const [
-    statement,
-    salesResult,
-    jobsResult,
-    chargesResult,
-    eventsResult,
-    names,
-    listingPhotos,
-    agreementPhotos,
-    levelsResult,
-    locations,
-  ] = await Promise.all([
-    itemStatement(supabase, id),
-    supabase
-      .from("sale_lines")
-      .select(
-        "id, sale_id, quantity, unit_sale_price_snapshot, sale_total, restocked_at, sale:sales(sale_number, recognized_at, status)",
-      )
-      .eq("consignment_item_id", id)
-      .order("created_at", { ascending: true }),
-    supabase
-      .from("work_order_line_items")
-      .select(
-        "id, quantity, unit_sale_price_snapshot, voided_at, job:work_orders(id, job_number, completed_at)",
-      )
-      .eq("consignment_item_id", id)
-      .order("created_at", { ascending: true }),
-    canSeeMoney
-      ? supabase
-          .from("consignment_item_charges")
-          .select(
-            "id, description, amount, bearer, currency, created_by, created_at, voided_at, voided_by, void_reason",
-          )
-          .eq("consignment_item_id", id)
-          .order("created_at", { ascending: true })
-      : Promise.resolve({ data: null, error: null }),
-    canSeeMoney
-      ? supabase
-          .from("consignment_item_events")
-          .select("id, event_type, payload, reason, actor_staff_id, created_at")
-          .eq("consignment_item_id", id)
-          .order("created_at", { ascending: false })
-          .order("id", { ascending: false })
-          .limit(100)
-      : Promise.resolve({ data: null, error: null }),
-    staffNames(supabase),
-    listPhotos(supabase, { entityType: "product", entityId: row.product.id }),
-    canSeeMoney
-      ? listPhotos(supabase, { entityType: "consignment_item", entityId: id })
-      : Promise.resolve(null),
-    // D54: this item's own stock per location (every consigned movement
-    // names its item), not the product's, which other consignors share.
-    quantityTracked
-      ? supabase
-          .from("inventory_movements")
-          .select("location_id, quantity_delta")
-          .eq("consignment_item_id", id)
-      : Promise.resolve({ data: [], error: null }),
-    quantityTracked ? listLocations(supabase) : Promise.resolve(null),
+  const page = unwrap(
+    await supabase.rpc("consignment_item_page", { consignment_item_id: id }),
+  ) as ConsignmentItemPageRows | null;
+  if (!page) return null;
+  const { item: row, bike, charges, events } = page;
+  const [listingPhotos, agreementPhotos] = await Promise.all([
+    toPhotos(supabase, page.listing_photos),
+    page.agreement_photos && toPhotos(supabase, page.agreement_photos),
   ]);
-  if (!statement) return null;
-
-  let bike: ConsignmentItemDetail["bike"] = null;
-  if (statement.bikeId) {
-    const b = unwrap(
-      await supabase
-        .from("bikes")
-        .select("id, short_id, brand, model, variant")
-        .eq("id", statement.bikeId)
-        .maybeSingle(),
-    );
-    if (b) bike = { id: b.id, shortId: b.short_id, title: bikeTitle(b) };
-  }
-
-  const levels = new Map<string, number>();
-  for (const m of (unwrap(levelsResult) ?? []) as {
-    location_id: string;
-    quantity_delta: number;
-  }[]) {
-    levels.set(m.location_id, (levels.get(m.location_id) ?? 0) + m.quantity_delta);
-  }
-  const stock: ItemLocation[] = locations
-    ? locations.locations
-        .filter((l) => l.active || (levels.get(l.id) ?? 0) !== 0)
-        .map((l) => ({ locationId: l.id, name: l.name, onHand: levels.get(l.id) ?? 0 }))
-    : [];
-
-  const charges = unwrap(chargesResult);
-  const events = unwrap(eventsResult);
+  const names = new Map(page.staff.map((s) => [s.id, s.display_name]));
+  const levels = new Map(page.levels.map((l) => [l.location_id, l.on_hand]));
   return {
     id: row.id,
     shortId: row.short_id,
@@ -913,32 +864,35 @@ export async function getConsignmentItem(
           shortId: row.unit.short_id,
           status: row.unit.status,
           serialNumber: row.unit.serial_number,
-          location: { id: row.unit.location?.id ?? "", name: row.unit.location?.name ?? "" },
+          location: row.unit.location,
         }
       : null,
-    bike,
-    statement,
-    sales: (unwrap(salesResult) ?? []).map((s) => ({
+    bike: bike && { id: bike.id, shortId: bike.short_id, title: bikeTitle(bike) },
+    statement: toStatementRow(page.statement),
+    sales: page.sales.map((s) => ({
       id: s.id,
       saleId: s.sale_id,
-      saleNumber: s.sale?.sale_number ?? "",
-      quantity: Number(s.quantity ?? 0),
-      unitPrice: toMoneyString(s.unit_sale_price_snapshot ?? 0),
-      total: toMoneyString(s.sale_total ?? 0),
-      recognizedAt: s.sale?.recognized_at ?? null,
+      saleNumber: s.sale_number,
+      quantity: Number(s.quantity),
+      unitPrice: toMoneyString(s.unit_sale_price_snapshot),
+      total: toMoneyString(s.sale_total),
+      recognizedAt: s.recognized_at,
       restocked: s.restocked_at !== null,
-      voided: s.sale?.status === "voided",
+      voided: s.sale_status === "voided",
     })),
-    jobs: (unwrap(jobsResult) ?? []).map((l) => ({
-      id: l.id ?? "",
-      jobId: l.job?.id ?? "",
-      jobNumber: l.job?.job_number ?? "",
-      quantity: Number(l.quantity ?? 0),
-      unitPrice: toMoneyString(l.unit_sale_price_snapshot ?? 0),
-      completed: l.job?.completed_at != null,
+    jobs: page.jobs.map((l) => ({
+      id: l.id,
+      jobId: l.work_order_id,
+      jobNumber: l.job_number,
+      quantity: Number(l.quantity),
+      unitPrice: toMoneyString(l.unit_sale_price_snapshot),
+      completed: l.completed_at !== null,
       voided: l.voided_at !== null,
     })),
-    stock,
+    // Every active location, and an inactive one that still holds some (D54).
+    stock: page.locations
+      .filter((l) => l.active || (levels.get(l.id) ?? 0) !== 0)
+      .map((l) => ({ locationId: l.id, name: l.name, onHand: levels.get(l.id) ?? 0 })),
     charges: charges
       ? charges.map((c) => ({
           id: c.id,
@@ -965,6 +919,7 @@ export async function getConsignmentItem(
       : null,
     listingPhotos,
     agreementPhotos,
+    ccRate: page.cult_commons_rate === null ? null : String(page.cult_commons_rate),
   };
 }
 

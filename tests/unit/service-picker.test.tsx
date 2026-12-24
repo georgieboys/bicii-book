@@ -5,9 +5,9 @@ import { ServicePicker } from "@/components/domain/service-picker";
 import type { ServiceOption } from "@/lib/domain/services";
 import { matchServices } from "@/lib/services";
 
-const listServiceOptions = vi.fn();
+const searchServiceOptions = vi.fn();
 vi.mock("@/app/(staff)/jobs/actions", () => ({
-  listServiceOptions: (...args: unknown[]) => listServiceOptions(...args),
+  searchServiceOptions: (...args: unknown[]) => searchServiceOptions(...args),
 }));
 
 const service = (id: string, name: string, categoryName: string): ServiceOption => ({
@@ -41,7 +41,7 @@ describe("ServicePicker", () => {
   const enter = () => act(async () => screen.getByRole("combobox").focus());
 
   it("lists the services as the field is entered and reads them once", async () => {
-    listServiceOptions.mockResolvedValue({ ok: true, data: services });
+    searchServiceOptions.mockResolvedValue({ ok: true, data: services });
     render(<ServicePicker />);
     await enter();
     expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual([
@@ -53,15 +53,15 @@ describe("ServicePicker", () => {
     expect(screen.getAllByRole("option")).toHaveLength(2);
     fireEvent.change(screen.getByRole("combobox"), { target: { value: "wheel b" } });
     expect(screen.getAllByRole("option")).toHaveLength(1);
-    expect(listServiceOptions).toHaveBeenCalledTimes(1);
+    expect(searchServiceOptions).toHaveBeenCalledTimes(1);
   });
 
   it("says so when the list cannot be read, and tries again at the next key", async () => {
-    listServiceOptions.mockResolvedValueOnce({ ok: false, error: "Not now." });
-    listServiceOptions.mockResolvedValue({ ok: true, data: services });
+    searchServiceOptions.mockResolvedValueOnce({ ok: false, error: "Not now." });
+    searchServiceOptions.mockResolvedValue({ ok: true, data: services });
     render(<ServicePicker />);
     await enter();
-    expect(screen.getByText("Not now.")).toBeInTheDocument();
+    expect(screen.getAllByText("Not now.")).toHaveLength(2); // shown, and heard
     await act(async () => {
       fireEvent.change(screen.getByRole("combobox"), { target: { value: "true" } });
     });

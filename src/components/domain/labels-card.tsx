@@ -16,7 +16,7 @@ import { PrintLabelButton, type PrintLabelPreset, type PrintLabelSetup } from ".
 import { ShortId } from "./short-id";
 
 /**
- * A record page's label context (getLabelContext) as PrintLabelButton
+ * A record page's label context (toLabelContext) as PrintLabelButton
  * takes it: the setup when a label can print now, else null and the reason.
  */
 export function labelSetup(ctx: LabelContext): {

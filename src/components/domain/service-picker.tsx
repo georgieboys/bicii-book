@@ -2,7 +2,7 @@
 
 import { useRef } from "react";
 
-import { listServiceOptions } from "@/app/(staff)/jobs/actions";
+import { searchServiceOptions } from "@/app/(staff)/jobs/actions";
 import {
   SearchPicker,
   type PickerOption,
@@ -40,7 +40,7 @@ export function ServicePicker(
   const search = (q: string) =>
     services.current
       ? picks(services.current, q)
-      : callAction(() => listServiceOptions({})).then((result) => {
+      : callAction(() => searchServiceOptions({})).then((result) => {
           if (!result.ok) throw new Error(result.error);
           services.current = result.data;
           return picks(result.data, q);

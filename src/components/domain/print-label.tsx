@@ -17,7 +17,7 @@ import type { LabelContent, LabelKind, LabelTemplate, PrinterProfile } from "@/l
  * opens) and opens its print view.
  */
 
-/** What the sheet needs from the record page's label context (getLabelContext, ok). */
+/** What the sheet needs from the record page's label context (toLabelContext, ok). */
 export type PrintLabelSetup = {
   content: LabelContent;
   templates: LabelTemplate[];
@@ -70,7 +70,7 @@ export function PrintLabelButton({
   entityId: string;
   shortId: string;
   setup: PrintLabelSetup | null;
-  /** Why printing is unavailable (getLabelContext's message) when `setup` is null. */
+  /** Why printing is unavailable (toLabelContext's message) when `setup` is null. */
   unavailable?: string | null;
   preset?: PrintLabelPreset | null;
 }) {

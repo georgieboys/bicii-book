@@ -35,8 +35,9 @@ import {
 
 /**
  * The lists on Today in one read (ADR-031): public.today_lists returns each
- * list as its own part of one document, read as the signed-in staff member,
- * and the module that owns a list turns its rows into the page's DTO.
+ * list as its own part of one document, through the function that checks
+ * what the signed-in staff member may see of it, and the module that owns a
+ * list turns its rows into the page's DTO.
  */
 type ListRows = {
   entries: FinancialLineRow[];

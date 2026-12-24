@@ -1300,8 +1300,7 @@ one place and adds these unit tests: `payments-card.test.tsx` (new: the
 job's Customer payments card hides its totals on a job with a deposit
 asked and nothing paid, although `work_order_payment_totals` now returns
 a row for every job, shows them once there is a Stripe payment, as
-before, or only a counter payment, with the wording unchanged, and stays
-hidden without a totals row; the test fails with the guard removed);
+before, or only a counter payment, with the wording unchanged);
 `payments.test.ts` (`showsPaymentTotals`); `job-payments.test.ts`
 (`paid_at_counter` read and mapped); `db-errors.test.ts` (every new P0001
 and P0002 code, CHECK and unique index of `20261014001300` and

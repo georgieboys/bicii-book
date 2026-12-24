@@ -106,7 +106,7 @@ export class StorageFailure extends Error {
 const COLUMNS =
   "id, entity_type, entity_id, storage_bucket, storage_path, visibility, caption, media_type, width, height, byte_size, created_at";
 
-export type PhotoRow = {
+type PhotoRow = {
   id: string;
   entity_type: string;
   entity_id: string;
@@ -212,7 +212,7 @@ async function urlsFor(
 }
 
 /** An object no attachment points at any more, safe to remove (attachment_stray_objects). */
-export type StrayObject = { bucket: string; path: string };
+type StrayObject = { bucket: string; path: string };
 
 /**
  * Removes what a failed Storage cleanup or an interrupted change left

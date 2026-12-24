@@ -2,16 +2,12 @@ import "server-only";
 
 import type { StaffDTO } from "@/lib/auth/permissions";
 import { DbError, mapDbError, unwrap } from "@/lib/db-errors";
-import { defaultLocation } from "@/lib/inventory";
 import { toMoneyString } from "@/lib/money";
 import {
   PURCHASE_ORDER_FILTERS,
-  canManagePurchasing,
   canSeePurchaseCosts,
   describePurchaseOrderEvent,
   eventShowsReason,
-  isEditableStatus,
-  isOpenStatus,
   waitingJobParts,
   type PurchaseOrderEventType,
   type PurchaseOrderFilter,
@@ -26,6 +22,7 @@ import {
 import type { ServerSupabase } from "@/lib/supabase/server";
 
 import { DomainError } from "./errors";
+import { toLocationList, type LocationRow } from "./inventory";
 import type { ListPage } from "./list";
 import { staffSearch } from "./search";
 import { staffNames } from "@/lib/domain/staff-directory";
@@ -39,11 +36,11 @@ import { staffNames } from "@/lib/domain/staff-directory";
  * Cost visibility (D60): purchase_order_lines and purchase_receipt_lines
  * have no column grant on their costs, so this module lists its columns
  * (never `select *`, which fails by design). Unit costs, line totals,
- * receipt costs and PO totals come only from the *_staff views and are
- * queried and returned only when canSeePurchaseCosts(staff); otherwise the
- * DTO has no such key. Totals are the database's (purchase_order_totals_staff),
- * never summed here. Money stays a decimal string. History payloads carry
- * costs, so events are read only for cost-visible staff (RLS enforces it).
+ * receipt costs and PO totals come only from the *_staff views, which are
+ * empty without view_costs or manage_purchasing; the DTO then has no such
+ * key. Totals are the database's (purchase_order_totals_staff), never
+ * summed here. Money stays a decimal string. History payloads carry costs,
+ * so events come only to cost-visible staff (RLS enforces it).
  */
 
 type Money = string;
@@ -323,362 +320,221 @@ export type PurchaseOrderDetail = {
   totals?: { ordered: Money; received: Money; outstanding: Money };
   /** D60: present only for cost-visible staff (events carry costs). */
   history?: PurchaseOrderHistoryEntry[];
-  canSeeCosts: boolean;
-  flags: { canEdit: boolean; canSubmit: boolean; canCancel: boolean; canReceive: boolean };
 };
 
 type ProductBrief = { id: string; short_id: string; name: string; sku: string | null };
 
-async function productBriefs(
+/** purchase_order_page: the order's page and the Receive screen in one document (ADR-031). */
+type PurchaseOrderPageRows = {
+  order: {
+    id: string;
+    po_number: string;
+    status: PurchaseOrderStatus;
+    expected_at: string | null;
+    supplier_reference: string | null;
+    currency: string;
+    notes: string | null;
+    created_at: string;
+    created_by: string | null;
+    submitted_at: string | null;
+    submitted_by: string | null;
+    received_at: string | null;
+    cancelled_at: string | null;
+    cancelled_by: string | null;
+    cancellation_reason: string | null;
+    supplier: { id: string; name: string; archived_at: string | null };
+  };
+  lines: {
+    id: string;
+    quantity_ordered: number;
+    expected_at: string | null;
+    notes: string | null;
+    product: ProductBrief;
+    quantity_received: number;
+    quantity_outstanding: number;
+    quantity_cancelled: number;
+    is_overdue: boolean;
+    on_hand: number;
+    costs: { unit_cost: number; ordered_total: number; received_value: number } | null;
+    /** Job parts ordered on this line (D145), whatever became of them. */
+    job_parts: {
+      id: string;
+      work_order_id: string;
+      job_number: string;
+      status: string;
+      quantity: number;
+      ordered_at: string | null;
+      created_at: string;
+    }[];
+  }[];
+  receipts: {
+    id: string;
+    reference: string | null;
+    received_at: string;
+    received_by: string | null;
+    notes: string | null;
+    lines: {
+      id: string;
+      line_number: number;
+      quantity_received: number;
+      product: Omit<ProductBrief, "sku">;
+      location: string;
+      costs: { unit_cost_actual: number; received_total: number } | null;
+    }[];
+  }[];
+  /** Null without view_costs or manage_purchasing (D60), like the events. */
+  totals: { ordered_total: number; received_total: number; outstanding_total: number } | null;
+  events:
+    | {
+        id: string;
+        event_type: PurchaseOrderEventType;
+        purchase_order_line_id: string | null;
+        payload: Record<string, unknown>;
+        reason: string | null;
+        actor_staff_id: string | null;
+        created_at: string;
+      }[]
+    | null;
+  /** The products the events name: a removed line is only in the history. */
+  event_products: { id: string; name: string }[] | null;
+  locations: LocationRow[];
+  /** staff_directory(): everyone who ever worked here. */
+  staff: { id: string; display_name: string }[];
+};
+
+/** Read as the signed-in staff member; null when they see no such order. */
+async function readPurchaseOrderPage(
   supabase: ServerSupabase,
-  ids: readonly string[],
-): Promise<Map<string, ProductBrief>> {
-  if (ids.length === 0) return new Map();
-  const rows =
-    unwrap(
-      await supabase
-        .from("products")
-        .select("id, short_id, name, sku")
-        .in("id", [...ids]),
-    ) ?? [];
-  return new Map(rows.map((p) => [p.id, p]));
+  id: string,
+): Promise<PurchaseOrderPageRows | null> {
+  return unwrap(
+    await supabase.rpc("purchase_order_page", { purchase_order_id: id }),
+  ) as PurchaseOrderPageRows | null;
 }
 
 /** A purchase order with its lines, receipts and (cost-visible staff) totals and history. */
 export async function getPurchaseOrder(
   supabase: ServerSupabase,
   id: string,
-  staff: StaffDTO,
 ): Promise<PurchaseOrderDetail | null> {
-  const seeCosts = canSeePurchaseCosts(staff);
-  const po = unwrap(
-    await supabase
-      .from("purchase_orders")
-      .select(
-        "id, po_number, status, supplier_id, expected_at, supplier_reference, currency, notes, created_at, created_by, submitted_at, submitted_by, received_at, cancelled_at, cancelled_by, cancellation_reason, suppliers(id, name, archived_at)",
-      )
-      .eq("id", id)
-      .maybeSingle(),
-  );
-  if (!po) return null;
+  const page = await readPurchaseOrderPage(supabase, id);
+  return page && toPurchaseOrder(page);
+}
 
-  const [
-    linesResult,
-    progressResult,
-    receiptsResult,
-    totalsResult,
-    costsResult,
-    eventsResult,
-    names,
-  ] = await Promise.all([
-    supabase
-      .from("purchase_order_lines")
-      .select("id, product_id, quantity_ordered, expected_at, notes, created_at")
-      .eq("purchase_order_id", id)
-      .order("created_at", { ascending: true })
-      .order("id", { ascending: true }),
-    supabase
-      .schema("reporting")
-      .from("purchase_order_progress")
-      .select(
-        "purchase_order_line_id, quantity_ordered, quantity_received, quantity_outstanding, quantity_cancelled, is_overdue",
-      )
-      .eq("purchase_order_id", id),
-    supabase
-      .from("purchase_receipts")
-      .select("id, reference, received_at, received_by, notes, created_at")
-      .eq("purchase_order_id", id)
-      .order("received_at", { ascending: false })
-      .order("created_at", { ascending: false }),
-    seeCosts
-      ? supabase
-          .from("purchase_order_totals_staff")
-          .select("ordered_total, received_total, outstanding_total")
-          .eq("purchase_order_id", id)
-          .maybeSingle()
-      : Promise.resolve({ data: null, error: null }),
-    seeCosts
-      ? supabase
-          .from("purchase_order_lines_staff")
-          .select("purchase_order_line_id, unit_cost, ordered_total, received_value")
-          .eq("purchase_order_id", id)
-      : Promise.resolve({ data: [], error: null }),
-    seeCosts
-      ? supabase
-          .from("purchase_order_events")
-          .select(
-            "id, event_type, purchase_order_line_id, payload, reason, actor_staff_id, created_at",
-          )
-          .eq("purchase_order_id", id)
-          .order("created_at", { ascending: false })
-          .order("id", { ascending: true })
-          .limit(500)
-      : Promise.resolve({ data: [], error: null }),
-    staffNames(supabase),
-  ]);
+const toProductRef = (p: Omit<ProductBrief, "sku">) => ({
+  id: p.id,
+  shortId: p.short_id,
+  name: p.name,
+});
 
-  const lineRows = unwrap(linesResult) ?? [];
-  const progress = new Map(
-    (unwrap(progressResult) ?? []).map((p) => [p.purchase_order_line_id, p]),
-  );
-  const receiptRows = unwrap(receiptsResult) ?? [];
-  const lineCosts = new Map(
-    (
-      (unwrap(costsResult) ?? []) as {
-        purchase_order_line_id: string | null;
-        unit_cost: number | null;
-        ordered_total: number | null;
-        received_value: number | null;
-      }[]
-    ).map((c) => [c.purchase_order_line_id, c]),
-  );
-  const events = (unwrap(eventsResult) ?? []) as {
-    id: string;
-    event_type: PurchaseOrderEventType;
-    purchase_order_line_id: string | null;
-    payload: unknown;
-    reason: string | null;
-    actor_staff_id: string | null;
-    created_at: string;
-  }[];
+function toPurchaseOrder(page: PurchaseOrderPageRows): PurchaseOrderDetail {
+  const { order: po, totals, events } = page;
+  const names = new Map(page.staff.map((s) => [s.id, s.display_name]));
 
-  const receiptIds = receiptRows.map((r) => r.id);
-  const [receiptLinesResult, receiptCostsResult] = await Promise.all([
-    receiptIds.length > 0
-      ? supabase
-          .from("purchase_receipt_lines")
-          .select(
-            "id, purchase_receipt_id, product_id, location_id, line_number, quantity_received",
-          )
-          .in("purchase_receipt_id", receiptIds)
-          .order("line_number", { ascending: true })
-      : Promise.resolve({ data: [], error: null }),
-    seeCosts && receiptIds.length > 0
-      ? supabase
-          .from("purchase_receipt_lines_staff")
-          .select("purchase_receipt_line_id, unit_cost_actual, received_total")
-          .in("purchase_receipt_id", receiptIds)
-      : Promise.resolve({ data: [], error: null }),
-  ]);
-  const receiptLines = (unwrap(receiptLinesResult) ?? []) as {
-    id: string;
-    purchase_receipt_id: string;
-    product_id: string;
-    location_id: string;
-    line_number: number;
-    quantity_received: number;
-  }[];
-  const receiptCosts = new Map(
-    (
-      (unwrap(receiptCostsResult) ?? []) as {
-        purchase_receipt_line_id: string | null;
-        unit_cost_actual: number | null;
-        received_total: number | null;
-      }[]
-    ).map((c) => [c.purchase_receipt_line_id, c]),
-  );
-
-  // Line ids of every line ever on the order (removed ones too) -> product.
-  const lineProduct = new Map<string, string>(lineRows.map((l) => [l.id, l.product_id]));
-  for (const e of events) {
-    const p = e.payload as Record<string, unknown> | null;
-    if (e.purchase_order_line_id && typeof p?.product_id === "string") {
-      lineProduct.set(e.purchase_order_line_id, p.product_id);
-    }
-  }
-  const productIds = [
-    ...new Set([...lineProduct.values(), ...receiptLines.map((r) => r.product_id)]),
-  ];
-  const locationIds = [...new Set(receiptLines.map((r) => r.location_id))];
-  const [products, stockResult, locationsResult, jobPartsResult] = await Promise.all([
-    productBriefs(supabase, productIds),
-    lineRows.length > 0
-      ? supabase
-          .schema("reporting")
-          .from("product_stock")
-          .select("product_id, on_hand")
-          .in(
-            "product_id",
-            lineRows.map((l) => l.product_id),
-          )
-      : Promise.resolve({ data: [], error: null }),
-    locationIds.length > 0
-      ? supabase.from("locations").select("id, name").in("id", locationIds)
-      : Promise.resolve({ data: [], error: null }),
-    lineRows.length > 0
-      ? supabase
-          .from("job_part_requests")
-          .select(
-            "id, work_order_id, status, quantity, ordered_at, created_at, purchase_order_line_id",
-          )
-          .in(
-            "purchase_order_line_id",
-            lineRows.map((l) => l.id),
-          )
-      : Promise.resolve({ data: [], error: null }),
-  ]);
-  const jobParts = (unwrap(jobPartsResult) ?? []) as {
-    id: string;
-    work_order_id: string;
-    status: string;
-    quantity: number;
-    ordered_at: string | null;
-    created_at: string;
-    purchase_order_line_id: string | null;
-  }[];
-  const jobPartLines = new Set(jobParts.map((r) => r.purchase_order_line_id));
   // A-21: the jobs still waiting on each line, so a refused cancel or cut
   // can be acted on from here.
-  const waiting = waitingJobParts(
-    jobParts.flatMap((r) =>
-      r.purchase_order_line_id
-        ? [
-            {
-              id: r.id,
-              workOrderId: r.work_order_id,
-              lineId: r.purchase_order_line_id,
-              status: r.status,
-              quantity: Number(r.quantity),
-              orderedAt: r.ordered_at,
-              createdAt: r.created_at,
-            },
-          ]
-        : [],
-    ),
-    new Map(lineRows.map((l) => [l.id, progress.get(l.id)?.quantity_received ?? 0])),
-  );
-  const waitingJobIds = [
-    ...new Set([...waiting.values()].flatMap((w) => w.jobs.map((j) => j.workOrderId))),
-  ];
   const jobNumbers = new Map(
-    (waitingJobIds.length > 0
-      ? ((unwrap(
-          await supabase.from("work_orders").select("id, job_number").in("id", waitingJobIds),
-        ) ?? []) as { id: string; job_number: string }[])
-      : []
-    ).map((w) => [w.id, w.job_number]),
+    page.lines.flatMap((l) => l.job_parts.map((r) => [r.work_order_id, r.job_number])),
   );
-  const onHand = new Map(
-    ((unwrap(stockResult) ?? []) as { product_id: string | null; on_hand: number | null }[]).map(
-      (s) => [s.product_id, s.on_hand ?? 0],
-    ),
-  );
-  const locations = new Map(
-    ((unwrap(locationsResult) ?? []) as { id: string; name: string }[]).map((l) => [l.id, l.name]),
-  );
-  const brief = (pid: string) => {
-    const p = products.get(pid);
-    return {
-      id: pid,
-      shortId: p?.short_id ?? "",
-      name: p?.name ?? "Product",
-      sku: p?.sku ?? null,
-    };
-  };
-
-  const lines: PurchaseOrderLine[] = lineRows.map((l) => {
-    const p = progress.get(l.id);
-    const c = lineCosts.get(l.id);
-    const received = p?.quantity_received ?? 0;
-    return {
-      id: l.id,
-      product: brief(l.product_id),
-      ordered: l.quantity_ordered,
-      received,
-      outstanding: p?.quantity_outstanding ?? 0,
-      cancelled: p?.quantity_cancelled ?? 0,
-      expectedAt: l.expected_at,
-      notes: l.notes,
-      onHand: onHand.get(l.product_id) ?? 0,
-      hasReceipts: received > 0,
-      hasJobParts: jobPartLines.has(l.id),
-      waitingJobs: (waiting.get(l.id)?.jobs ?? []).map((j) => ({
-        id: j.workOrderId,
-        jobNumber: jobNumbers.get(j.workOrderId) ?? "A job",
-        quantity: j.quantity,
+  const waiting = waitingJobParts(
+    page.lines.flatMap((l) =>
+      l.job_parts.map((r) => ({
+        id: r.id,
+        workOrderId: r.work_order_id,
+        lineId: l.id,
+        status: r.status,
+        quantity: Number(r.quantity),
+        orderedAt: r.ordered_at,
+        createdAt: r.created_at,
       })),
-      waitingQuantity: waiting.get(l.id)?.quantity ?? 0,
-      overdue: p?.is_overdue === true,
-      ...(seeCosts && c
-        ? {
-            costs: {
-              unitCost: money(c.unit_cost) ?? "0.00",
-              orderedTotal: money(c.ordered_total) ?? "0.00",
-              receivedValue: money(c.received_value) ?? "0.00",
-            },
-          }
-        : {}),
-    };
-  });
+    ),
+    new Map(page.lines.map((l) => [l.id, l.quantity_received])),
+  );
 
-  const receipts: PurchaseReceipt[] = receiptRows.map((r) => ({
+  const lines: PurchaseOrderLine[] = page.lines.map((l) => ({
+    id: l.id,
+    product: { ...toProductRef(l.product), sku: l.product.sku },
+    ordered: l.quantity_ordered,
+    received: l.quantity_received,
+    outstanding: l.quantity_outstanding,
+    cancelled: l.quantity_cancelled,
+    expectedAt: l.expected_at,
+    notes: l.notes,
+    onHand: l.on_hand,
+    hasReceipts: l.quantity_received > 0,
+    hasJobParts: l.job_parts.length > 0,
+    waitingJobs: (waiting.get(l.id)?.jobs ?? []).map((j) => ({
+      id: j.workOrderId,
+      jobNumber: jobNumbers.get(j.workOrderId) ?? "A job",
+      quantity: j.quantity,
+    })),
+    waitingQuantity: waiting.get(l.id)?.quantity ?? 0,
+    overdue: l.is_overdue,
+    ...(l.costs && {
+      costs: {
+        unitCost: toMoneyString(l.costs.unit_cost),
+        orderedTotal: toMoneyString(l.costs.ordered_total),
+        receivedValue: toMoneyString(l.costs.received_value),
+      },
+    }),
+  }));
+
+  const receipts: PurchaseReceipt[] = page.receipts.map((r) => ({
     id: r.id,
     receivedAt: r.received_at,
     receivedBy: actorOf(names, r.received_by) ?? "Someone",
     reference: r.reference,
     notes: r.notes,
-    lines: receiptLines
-      .filter((rl) => rl.purchase_receipt_id === r.id)
-      .map((rl) => {
-        const c = receiptCosts.get(rl.id);
-        const b = brief(rl.product_id);
-        return {
-          id: rl.id,
-          lineNumber: rl.line_number,
-          product: { id: b.id, shortId: b.shortId, name: b.name },
-          quantity: rl.quantity_received,
-          location: locations.get(rl.location_id) ?? "A location",
-          ...(seeCosts && c
-            ? {
-                costs: {
-                  unitCostActual: money(c.unit_cost_actual) ?? "0.00",
-                  receivedTotal: money(c.received_total) ?? "0.00",
-                },
-              }
-            : {}),
-        };
+    lines: r.lines.map((rl) => ({
+      id: rl.id,
+      lineNumber: rl.line_number,
+      product: toProductRef(rl.product),
+      quantity: rl.quantity_received,
+      location: rl.location,
+      ...(rl.costs && {
+        costs: {
+          unitCostActual: toMoneyString(rl.costs.unit_cost_actual),
+          receivedTotal: toMoneyString(rl.costs.received_total),
+        },
       }),
+    })),
   }));
 
-  const totalsRow = unwrap(totalsResult) as {
-    ordered_total: number | null;
-    received_total: number | null;
-    outstanding_total: number | null;
-  } | null;
-
-  const history: PurchaseOrderHistoryEntry[] = events.map((e) => {
-    const payload = (e.payload ?? {}) as Record<string, unknown>;
-    const productId = e.purchase_order_line_id ? lineProduct.get(e.purchase_order_line_id) : null;
+  // Every line ever on the order (removed ones too) -> its product's name.
+  const productNames = new Map((page.event_products ?? []).map((p) => [p.id, p.name]));
+  const lineProduct = new Map(page.lines.map((l) => [l.id, l.product.name]));
+  for (const { purchase_order_line_id: lineId, payload } of events ?? []) {
+    const name = productNames.get(payload.product_id as string);
+    if (lineId && name) lineProduct.set(lineId, name);
+  }
+  const history = events?.map((e) => {
     const event = {
       type: e.event_type,
-      payload,
+      payload: e.payload,
       reason: e.reason,
       actor: actorOf(names, e.actor_staff_id),
-      productName: productId ? (products.get(productId)?.name ?? null) : null,
+      productName: (e.purchase_order_line_id && lineProduct.get(e.purchase_order_line_id)) || null,
     };
     return {
       id: e.id,
       at: e.created_at,
       type: e.event_type,
-      text: describePurchaseOrderEvent(event, { currency: po.currency, showCosts: seeCosts }),
+      text: describePurchaseOrderEvent(event, { currency: po.currency, showCosts: true }),
       reason: eventShowsReason(event) ? e.reason : null,
     };
   });
 
-  const manage = canManagePurchasing(staff);
-  const status = po.status as PurchaseOrderStatus;
   const sum = (key: "ordered" | "received" | "outstanding" | "cancelled") =>
     lines.reduce((n, l) => n + l[key], 0);
-  const supplier = po.suppliers as { id: string; name: string; archived_at: string | null } | null;
 
   return {
     id: po.id,
     poNumber: po.po_number,
-    status,
+    status: po.status,
     supplier: {
-      id: po.supplier_id,
-      name: supplier?.name ?? "Supplier",
-      archived: supplier?.archived_at != null,
+      id: po.supplier.id,
+      name: po.supplier.name,
+      archived: po.supplier.archived_at !== null,
     },
     currency: po.currency,
     expectedAt: po.expected_at,
@@ -701,23 +557,14 @@ export async function getPurchaseOrder(
       cancelled: sum("cancelled"),
     },
     overdue: lines.some((l) => l.overdue),
-    ...(seeCosts
-      ? {
-          totals: {
-            ordered: money(totalsRow?.ordered_total) ?? "0.00",
-            received: money(totalsRow?.received_total) ?? "0.00",
-            outstanding: money(totalsRow?.outstanding_total) ?? "0.00",
-          },
-          history,
-        }
-      : {}),
-    canSeeCosts: seeCosts,
-    flags: {
-      canEdit: manage && isEditableStatus(status),
-      canSubmit: manage && status === "draft",
-      canCancel: manage && isEditableStatus(status),
-      canReceive: manage && isOpenStatus(status),
-    },
+    ...(totals && {
+      totals: {
+        ordered: toMoneyString(totals.ordered_total),
+        received: toMoneyString(totals.received_total),
+        outstanding: toMoneyString(totals.outstanding_total),
+      },
+    }),
+    ...(history && { history }),
   };
 }
 
@@ -1087,26 +934,12 @@ export type ReceiveFormData = {
 export async function getReceiveForm(
   supabase: ServerSupabase,
   purchaseOrderId: string,
-  staff: StaffDTO,
   now: Date = new Date(),
 ): Promise<ReceiveFormData | null> {
-  const [po, locationRows] = await Promise.all([
-    getPurchaseOrder(supabase, purchaseOrderId, staff),
-    supabase
-      .from("locations")
-      .select("id, name, kind, active, sort_order")
-      .eq("active", true)
-      .order("sort_order", { ascending: true })
-      .order("name", { ascending: true }),
-  ]);
-  if (!po) return null;
-  const locations = (unwrap(locationRows) ?? []).map((l) => ({
-    id: l.id,
-    name: l.name,
-    kind: l.kind as string,
-    active: l.active,
-    sortOrder: l.sort_order,
-  }));
+  const page = await readPurchaseOrderPage(supabase, purchaseOrderId);
+  if (!page) return null;
+  const po = toPurchaseOrder(page);
+  const { locations, defaultLocationId } = toLocationList(page.locations);
   const units = (r: PurchaseReceipt) => r.lines.reduce((n, l) => n + l.quantity, 0);
   const since = now.getTime() - 86_400_000;
   return {
@@ -1127,8 +960,10 @@ export async function getReceiveForm(
         onHand: l.onHand,
         unitCost: l.costs?.unitCost ?? null,
       })),
-    locations: locations.map(({ id, name, kind, sortOrder }) => ({ id, name, kind, sortOrder })),
-    defaultLocationId: defaultLocation(locations)?.id ?? null,
+    locations: locations
+      .filter((l) => l.active)
+      .map(({ id, name, kind, sortOrder }) => ({ id, name, kind, sortOrder })),
+    defaultLocationId,
     recentReceipts: po.receipts
       .filter((r) => new Date(r.receivedAt).getTime() >= since)
       .map((r) => ({

@@ -27,13 +27,7 @@ vi.mock("next/headers", () => ({ headers: async () => requestHeaders, cookies: v
 const createClient = vi.fn();
 vi.mock("@/lib/supabase/server", () => ({ createClient: () => createClient() }));
 
-import {
-  authorizeStaff,
-  forgetStaff,
-  requireAdmin,
-  requireStaff,
-  requireStaffWith,
-} from "@/lib/auth/session";
+import { authorizeStaff, requireAdmin, requireStaff, requireStaffWith } from "@/lib/auth/session";
 import type { ServerSupabase } from "@/lib/supabase/server";
 
 const USER = "c0000000-0000-4000-8000-000000000001";
@@ -163,7 +157,7 @@ describe("the page rendered after an action", () => {
     await expect(requireAdmin()).rejects.toBeInstanceOf(Forbidden);
   });
 
-  it("reads it again in another request, for another login, or after forgetStaff", async () => {
+  it("reads it again in another request or for another login", async () => {
     const fresh = () => {
       const c = client(profile({ display_name: "Read again" }));
       createClient.mockResolvedValue(c);
@@ -178,12 +172,6 @@ describe("the page rendered after an action", () => {
     await authorizeStaff(client(profile({ auth_user_id: "c0000000-0000-4000-8000-0000000000ff" })));
     page = fresh();
     await expect(requireStaff()).resolves.toMatchObject({ displayName: "Read again" });
-    expect(reads(page)).toBe(1);
-
-    await authorizeStaff(client(profile()));
-    await forgetStaff();
-    page = fresh();
-    await requireStaff();
     expect(reads(page)).toBe(1);
   });
 

@@ -798,8 +798,9 @@ URLs, or customer data in this file.
   part's cost (D4) …".
 - Workaround or containment: read the consignment item's Money card. The
   sale sheet's "Below cost" warning and preview (Phase 6 step 4) also use
-  agreed amount plus shop-paid charges (`searchSaleable` reads
-  `consignor_statement`), so only the unit page's Phase 4 card is affected.
+  agreed amount plus shop-paid charges (`saleable_stock`'s `unit_cost`, from
+  `private.consigned_unit_cost`), so only the unit page's Phase 4 card is
+  affected.
 - Next action: a later migration adds shop-paid charges to
   `inventory_unit_costs` for consigned units (same columns).
 - Revisit trigger: the next migration touching `inventory_unit_costs`, or
@@ -1107,11 +1108,10 @@ URLs, or customer data in this file.
 - Evidence and confidence: high; `private.can_view_purchase_costs()` in
   `20261005000100_suppliers.sql`; `tests/db/purchasing-access.test.ts`
   ("manage_purchasing alone runs purchasing and sees purchase costs, but no
-  Phase 3/4/5 cost surface" and the prefill test); `tests/unit/purchasing.test.ts`
-  ("shows supplier last costs on the product page to view_costs holders
-  and admins only", and since the staff roles a manager seeing purchase
-  costs through View costs while a mechanic with the exception sees them on
-  purchasing screens only); `tests/db/staff-roles.test.ts` (an exception the
+  Phase 3/4/5 cost surface" and the prefill test); `tests/db/item-pages.test.ts`
+  (supplier costs in `product_page` for each kind of staff, and none for a
+  mechanic who holds only the purchasing exception) and `order-pages.test.ts`
+  (the order's costs, totals and history); `tests/db/staff-roles.test.ts` (an exception the
   role implies is refused).
 - Workaround or containment: grant the exception only to people trusted
   with unit costs, or make a buyer who needs costs a manager; Settings →

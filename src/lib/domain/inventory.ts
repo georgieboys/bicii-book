@@ -36,13 +36,13 @@ import { staffNames } from "@/lib/domain/staff-directory";
  * records twice. Product and unit details are plain RLS writes
  * (manage_inventory), checked again by the tables' triggers.
  *
- * Cost visibility (SPEC §4.2): products, inventory_units and
- * inventory_movements have no column grant on their cost columns, so this
- * module never selects `*` from them; it lists its columns. Costs, expected
- * yield and Cult Commons come only from product_costs,
- * inventory_unit_costs and inventory_movement_costs, and only when the
- * caller has view_costs: without it those keys are absent from the DTO
- * (undefined, not null), so there is nothing for a screen to hide.
+ * Cost visibility (SPEC §4.2) is decided in the database: products,
+ * inventory_units and inventory_movements have no column grant on their cost
+ * columns, so this module never selects `*` from them. product_page,
+ * unit_page, stock_movements and part_options (ADR-031) read costs, expected
+ * yield and Cult Commons from the *_costs views, for a view_costs holder
+ * only; without it those keys are absent from the DTO (undefined, not null),
+ * so there is nothing for a screen to hide.
  *
  * Displayed selling prices come from public.selling_prices (the single
  * private.selling_price source), never re-derived here, so Phase 6's
@@ -495,7 +495,7 @@ export type MovementPage = {
 };
 
 /** One row of stock_movements. */
-export type MovementRow = {
+type MovementRow = {
   id: number;
   created_at: string;
   movement_type: MovementType;
@@ -514,7 +514,7 @@ export type MovementRow = {
 };
 
 /** Movement rows with who recorded them; the unit cost only for view_costs holders. */
-export function toMovements(
+function toMovements(
   rows: MovementRow[],
   names: ReadonlyMap<string, string>,
   { viewCosts }: { viewCosts: boolean },
@@ -591,7 +591,7 @@ export type PublicPreview = {
 };
 
 /** The columns of a reporting.public_items row that the preview shows. */
-export type ListingRow = {
+type ListingRow = {
   short_id: string;
   slug: string | null;
   name: string | null;
@@ -625,7 +625,7 @@ export type HistoryEntry = {
 };
 
 /** A product_events or inventory_unit_events row. */
-export type HistoryRow = {
+type HistoryRow = {
   id: string;
   event_type: string;
   payload: unknown;
@@ -648,7 +648,7 @@ const toHistory = (rows: HistoryRow[], names: ReadonlyMap<string, string>): Hist
   }));
 
 /** What a product_costs or inventory_unit_costs row says (view_costs only). */
-export type ItemCostRow = {
+type ItemCostRow = {
   cost: number | null;
   effective_cost: number | null;
   expected_yield: number | null;

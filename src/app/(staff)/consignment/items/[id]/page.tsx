@@ -14,7 +14,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { StatusPill } from "@/components/ui/status-pill";
 import { canViewConsignmentMoney, canViewSaleCosts, hasPermission } from "@/lib/auth/permissions";
-import { requireStaff } from "@/lib/auth/session";
+import { requireStaff, requireStaffWith } from "@/lib/auth/session";
 import {
   CHARGE_BEARER_LABELS,
   OVERPAID_REMEDIES,
@@ -27,7 +27,6 @@ import {
 import { lineEconomics } from "@/lib/cult-commons";
 import { formatDate, formatDateTime } from "@/lib/dates";
 import { getConsignmentItem } from "@/lib/domain/consignment";
-import { currentCultCommonsRate } from "@/lib/domain/services";
 import { unitStatusLabel } from "@/lib/inventory";
 import { formatMoney, sumMoney, toDecimal } from "@/lib/money";
 import { createClient } from "@/lib/supabase/server";
@@ -53,18 +52,17 @@ export const metadata: Metadata = { title: "Consignment item" };
 export default async function ConsignmentItemPage({
   params,
 }: PageProps<"/consignment/items/[id]">) {
-  const staff = await requireStaff();
-  const { id } = await params;
-  if (!isUuid(id)) notFound();
+  const [{ id }, supabase] = await Promise.all([params, createClient()]);
+  if (!isUuid(id)) {
+    await requireStaff();
+    notFound();
+  }
+  const [staff, item] = await requireStaffWith(getConsignmentItem(supabase, id));
+  if (!item) notFound();
   const manage = hasPermission(staff, "manage_consignments");
   const money = canViewConsignmentMoney(staff);
   const costs = canViewSaleCosts(staff);
-  const supabase = await createClient();
-  const [item, rate] = await Promise.all([
-    getConsignmentItem(supabase, id, { canSeeMoney: money }),
-    costs ? currentCultCommonsRate(supabase) : Promise.resolve(null),
-  ]);
-  if (!item) notFound();
+  const rate = item.ccRate;
   const st = item.statement;
   const fmt = (v: string) => formatMoney(v, item.currency);
   const active = item.status === "active";

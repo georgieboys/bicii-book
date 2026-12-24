@@ -28,6 +28,7 @@ import {
 import { addPartSchema, oneOffPartSchema } from "@/lib/inventory-forms";
 import { Decimal, parseMoney, toMoneyString } from "@/lib/money";
 import { REASON_MAX_LENGTH } from "@/lib/reasons";
+import { matchServices } from "@/lib/services";
 
 /**
  * Workshop actions (SPEC §7, §9, §22; src/lib/domain/workshop.ts and
@@ -276,12 +277,20 @@ export const listIntakeBikes = staffAction(
   async ({ customerId }, { supabase }) => customerBikesForIntake(supabase, customerId),
 );
 
-/** The active services, for Add service and Propose service (costs only for view_costs). */
-export const listServiceOptions = staffAction(
-  z.object({}),
-  { name: "jobs.service_options" },
-  async (_, { supabase, staff }) =>
-    listActiveServices(supabase, { viewCosts: hasPermission(staff, "view_costs") }),
+/**
+ * The active services, for Add service and Propose service (costs only for
+ * view_costs). The picker reads them all and narrows them in the browser;
+ * `q` is what a page left open from an older build still sends, one search
+ * for every pause in typing.
+ */
+export const searchServiceOptions = staffAction(
+  z.object({ q: z.string().trim().max(200).default("") }),
+  { name: "jobs.search_services" },
+  async ({ q }, { supabase, staff }) =>
+    matchServices(
+      await listActiveServices(supabase, { viewCosts: hasPermission(staff, "view_costs") }),
+      q,
+    ),
 );
 
 /**

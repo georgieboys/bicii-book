@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 import { cn } from "@/lib/cn";
 import { IconButton } from "./icon-button";
 import { CloseIcon } from "./icons";
-import { InSheetBodyContext } from "./sheet-context";
+import { SheetBodyContext } from "./sheet-context";
 
 /** CSS variable the toast viewport (toast.tsx) uses as its bottom inset while a sheet is open. */
 export const TOAST_INSET_VAR = "--toast-inset-bottom";
@@ -80,6 +80,7 @@ export function Sheet({
   const id = useId();
   const panelRef = useRef<HTMLDivElement>(null);
   const portalRef = useRef<HTMLDivElement>(null);
+  const bodyRef = useRef<HTMLDivElement>(null);
   const footerRef = useRef<HTMLElement>(null);
   const onOpenChangeRef = useRef(onOpenChange);
   const dismissibleRef = useRef(dismissible);
@@ -257,6 +258,7 @@ export function Sheet({
           />
         </header>
         <div
+          ref={bodyRef}
           className={cn(
             "min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 md:px-6",
             // Without a footer the body is the bottom edge: clear the iPhone
@@ -264,7 +266,7 @@ export function Sheet({
             footer ? "pb-5" : "pb-[max(1.25rem,env(safe-area-inset-bottom))]",
           )}
         >
-          <InSheetBodyContext value={true}>{children}</InSheetBodyContext>
+          <SheetBodyContext value={bodyRef}>{children}</SheetBodyContext>
         </div>
         {footer ? (
           <footer

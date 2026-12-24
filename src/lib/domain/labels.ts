@@ -201,7 +201,7 @@ export type PrintJobListItem = {
 const LIST_COLUMNS =
   "id, label_kind, product_id, inventory_unit_id, bike_id, short_id, content, quantity, profile_snapshot, adapter, status, error, requested_by, created_at";
 
-export type PrintJobListRow = Pick<
+type PrintJobListRow = Pick<
   PrintJobRow,
   | "id"
   | "label_kind"
@@ -401,7 +401,7 @@ export type LabelRows = {
 };
 
 /** A product's or unit's publication, as its labels need it. */
-export type LabelPublication = {
+type LabelPublication = {
   status: Database["public"]["Enums"]["publication_status"];
   isPublic: boolean;
 };

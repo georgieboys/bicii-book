@@ -90,7 +90,8 @@ export function CustomerPicker({
           typed={creating ?? ""}
           onCreated={(created) => {
             setCreating(null);
-            onSelect?.({ id: created.id, label: created.label });
+            // It may be somebody on file: not the one who can't be chosen here.
+            if (created.id !== currentId) onSelect?.({ id: created.id, label: created.label });
           }}
         />
       ) : null}

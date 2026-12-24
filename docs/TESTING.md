@@ -678,8 +678,16 @@ review, on `feat/staff-roles` in the second worktree, database
   leaves a real one alone. `toast-action.test.tsx`: a confirmation leaves
   with the next tap, an error stays. `people.test.ts` and
   `customer-from-search.test.tsx`: the search that found nobody starts the
-  new customer. `intake-wizard.test.tsx`: 1.5 hours typed at check-in are
-  billed as 1.5 (they became 15). `record-sale-sheet.test.tsx`: the search
+  new customer; somebody on file with the same number (with or without the
+  country code) or address is named and can be taken, and that search is left
+  out when the form is sent first, its late answer dropped.
+  `intake-wizard.test.tsx`: New job starts in its search; a bike that was
+  found, tapped or just added, and the only bike a customer has, lead
+  straight to the work, and Back to the bike; a bike with an open job says so
+  on Work and Review; the job can be made once the work is typed, not in the
+  button's first 400 ms, and a refusal is said on the step it came on; 1.5
+  hours typed at check-in are billed as 1.5 (they became 15).
+  `record-sale-sheet.test.tsx`: the search
   stays under the items, and no cost, yield or Cult Commons shows until it is
   opened. `today-lists.test.ts` (unit): Today's lists come from one
   request; a list that failed is null and logged while the others show, a
@@ -2050,6 +2058,9 @@ a result while a search is still waiting to be sent keeps the record open.
 A last test covers what sheets share: a tap beside New customer closes it
 only while nothing was typed, Return goes to the next field, and a name
 searched for while booking starts the new customer, over the booking.
+Somebody whose number is on file, typed again without its country code, is
+named: from Customers their page opens, at check-in the job goes on with
+them, and somebody else can still be added with that number.
 
 Phase 3 E2E helpers live in `tests/e2e/helpers.ts`, not a workshop
 module, because later phases' specs create jobs too: `tagFor(testInfo)`,
@@ -2062,7 +2073,8 @@ the wizard walked to Create job, intake photos skipped; signs nobody in).
 
 Phase 3 spec (`workshop.spec.ts`, `tagFor` from `helpers.ts`): SPEC §27.3
 journey 1 (its part line came with Phase 4, below), as the admin: /jobs → New job → a new
-customer and a new bike from the intake's sheets → requested work and
+customer and a new bike from the intake's sheets (which leads to the work;
+Back shows the bike chosen, with its B- number) → requested work and
 condition → Marcus Tan lead, Nur Aisyah additional → Full Service →
 Review → Create job; the job opens on its J- number with the Intake photos
 card, the fixture photo uploads and shows, Done drops `?intake`; People
@@ -2082,7 +2094,11 @@ with nothing on its bill says so in the toast, under the status buttons and
 in Tell the customer, whose message names no money; **Add service** beside
 the words adds Wheel True, and it reads To pay $35.00. A reload mid-intake
 offers the draft back (Continue restores step and customer; Discard starts
-afresh). mechanic2 (no view_costs) opens J-000002 and sees its $300.00 total
+afresh). A known bike: the search has the cursor, the bike found goes
+straight to the work, which says that it is in the shop on its open job and
+links there; its owner, found by name, brings the only bike by itself; and
+Create job on Work makes the second job (at 320 px it still ends inside the
+screen). mechanic2 (no view_costs) opens J-000002 and sees its $300.00 total
 but no cost, yield or Cult Commons, and the page's data holds no cost key.
 
 Phase 4 (`inventory.spec.ts`, phone and iPad, every record tagged and

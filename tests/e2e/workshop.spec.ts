@@ -8,11 +8,11 @@ import { createJobViaIntake, nextIntakeStep, section, signIn, tagFor, toast } fr
 /**
  * M1.3 workshop, on a phone and an iPad: SPEC §27.3 journey 1 (walk-in bike
  * -> intake photos -> job -> services and a part from stock -> complete ->
- * ready -> collected), a job completed with nothing on its bill, and the
- * intake draft surviving a reload. Every record carries tagFor(testInfo);
- * nothing counts rows across the shared database, and the seeded part's
- * stock is asserted relative to what the picker showed before (other runs
- * use it too).
+ * ready -> collected), a job completed with nothing on its bill, a known
+ * bike checked in from the Work step, and the intake draft surviving a
+ * reload. Every record carries tagFor(testInfo); nothing counts rows across
+ * the shared database, and the seeded part's stock is asserted relative to
+ * what the picker showed before (other runs use it too).
  */
 
 const PHOTO = path.join(__dirname, "fixtures", "bike-photo.jpg");
@@ -38,7 +38,7 @@ test("journey 1: a walk-in bike is checked in with photos, priced, completed and
   await customerSheet.getByRole("button", { name: "Create customer" }).click();
   await expect(customerSheet).toBeHidden();
 
-  // 2. Bike: added for them, then chosen.
+  // 2. Bike: added for them, which leads on to the work; Back shows it chosen.
   await expect(page.getByText("Step 2 of 5", { exact: true })).toBeVisible();
   await expect(page.getByText(`Walkin ${tag}`)).toBeVisible();
   await page.getByRole("button", { name: "Add bike" }).click();
@@ -48,6 +48,8 @@ test("journey 1: a walk-in bike is checked in with photos, priced, completed and
   await bikeSheet.getByLabel("Model").fill(model);
   await bikeSheet.getByRole("button", { name: "Add bike" }).click();
   await expect(bikeSheet).toBeHidden();
+  await expect(page.getByText("Step 3 of 5", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Back", exact: true }).click();
   const bikeCard = page.getByRole("button", { name: new RegExp(`Brompton ${model}`) });
   await expect(bikeCard).toHaveAttribute("aria-pressed", "true");
   await expect(bikeCard).toContainText(/B-\d{6}/);
@@ -270,6 +272,54 @@ test("a job completed with nothing on its bill says so before the customer is to
   await expect(addService).toBeHidden();
   await expect(page.getByText("To pay", { exact: true }).locator("..")).toContainText("$35.00");
   await expect(nothing).toHaveCount(0);
+});
+
+test("a known bike is checked in from the Work step, and says that it is here already", async ({
+  page,
+}, testInfo) => {
+  test.setTimeout(90_000);
+  const tag = tagFor(testInfo);
+  await signIn(page, "admin");
+  const first = await createJobViaIntake(page, { tag });
+
+  // The search has the cursor. A bike brings its owner: straight to the work.
+  await page.goto("/jobs/new");
+  const search = page.getByRole("combobox", { name: "Find the customer or bike" });
+  await expect(search).toBeFocused();
+  await search.fill(tag);
+  await page.getByRole("option", { name: new RegExp(`^Brompton Intake \\d+ ${tag}`) }).click();
+  await expect(page.getByText("Step 3 of 5", { exact: true })).toBeVisible();
+  const here = page.getByText(`This bike is already in the shop on ${first.jobNumber}.`);
+  await expect(here).toBeVisible();
+  await expect(page.getByRole("link", { name: `Open ${first.jobNumber}` })).toHaveAttribute(
+    "href",
+    `/jobs/${first.id}`,
+  );
+
+  // Its owner has no other bike: found by name, the bike is chosen by itself.
+  await page.reload();
+  await page.getByRole("button", { name: "Discard" }).click();
+  await expect(search).toBeFocused();
+  await search.fill(tag);
+  await page.getByRole("option", { name: new RegExp(`^Intake ${tag}`) }).click();
+  await expect(page.getByText("Step 3 of 5", { exact: true })).toBeVisible();
+  await expect(here).toBeVisible();
+
+  // With the work typed the job can be made: a third button, that fits the narrowest phone.
+  const createJob = page.getByRole("button", { name: "Create job" });
+  await expect(createJob).toHaveCount(0);
+  await page.getByLabel("Requested work").fill("Brake check");
+  await expect(createJob).toBeEnabled();
+  const size = page.viewportSize()!;
+  await page.setViewportSize({ ...size, width: 320 });
+  const box = (await createJob.boundingBox())!;
+  expect(box.x + box.width).toBeLessThanOrEqual(320);
+  await page.setViewportSize(size);
+  await createJob.click();
+  await expect(page).toHaveURL(/\/jobs\/[0-9a-f-]{36}\?intake=photos$/);
+  const heading = page.getByRole("heading", { level: 1 });
+  await expect(heading).toHaveText(/^J-\d{6}$/);
+  await expect(heading).not.toHaveText(first.jobNumber);
 });
 
 test("an intake interrupted by a reload comes back from the draft", async ({ page }, testInfo) => {

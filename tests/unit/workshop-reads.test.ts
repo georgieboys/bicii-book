@@ -10,7 +10,12 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 
 import { DomainError } from "@/lib/domain/errors";
-import { customerBikesForIntake, intakePreset, setWorkOrderStatus } from "@/lib/domain/workshop";
+import {
+  customerBikesForIntake,
+  intakePreset,
+  searchIntakeOptions,
+  setWorkOrderStatus,
+} from "@/lib/domain/workshop";
 
 import { fakeDatabase, type Answer, type Asked } from "./fake-database";
 
@@ -65,6 +70,39 @@ describe("customerBikesForIntake", () => {
         ["is", "archived_at", null],
         ...newestOpenJob,
       ]),
+    );
+  });
+});
+
+describe("searchIntakeOptions", () => {
+  it("brings a bike's owner and open job, all bikes found in one request", async () => {
+    const db = fakeDatabase(({ name }) => ({
+      data:
+        name === "staff_search"
+          ? [
+              { kind: "customer", id: "c1", title: "Wei Tan", subtitle: null },
+              { kind: "bike", id: "b1", title: "Giant Yukon" },
+              { kind: "bike", id: "b2", title: "Giant Yukon" },
+            ]
+          : [
+              { ...YUKON, customer: WEI },
+              { ...YUKON, id: "b2", customer: null },
+            ],
+    }));
+    const wei = { id: "c1", label: "Wei Tan" };
+    await expect(searchIntakeOptions(db.client, "wei")).resolves.toMatchObject([
+      { kind: "customer", customer: wei, bike: null },
+      { kind: "bike", description: "Owned by Wei Tan", customer: wei, bike: yukon },
+      {
+        kind: "bike",
+        description: "Shop bike · no customer",
+        customer: null,
+        bike: { ...yukon, id: "b2" },
+      },
+    ]);
+    expect(db.names()).toEqual(["staff_search", "bikes"]);
+    expect(db.asked[1].calls).toEqual(
+      expect.arrayContaining([["in", "id", ["b1", "b2"]], ...newestOpenJob]),
     );
   });
 });

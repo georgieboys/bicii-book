@@ -301,3 +301,35 @@ test("a sheet keeps what was typed: a stray tap, Return, and a booking for someb
   await expect(sheet).toBeHidden();
   await expect(customer).toHaveValue(`Newcomer ${surname}`);
 });
+
+test("a number that is on file already names its customer, who can be taken instead", async ({
+  page,
+}, testInfo) => {
+  test.setTimeout(60_000);
+  const tag = tagFor(testInfo);
+  // Eight digits that no other run uses.
+  const number = `8${String(Date.now()).slice(-7)}`;
+  await signIn(page, "mechanic2");
+  const knownUrl = await createCustomer(page, "Known", tag, `+65 ${number}`);
+
+  // On Customers, typed without the country code: their page opens.
+  await page.goto("/customers");
+  await page.getByRole("button", { name: "New customer" }).first().click();
+  const sheet = page.getByRole("dialog", { name: "New customer" });
+  await sheet.getByLabel("Phone").fill(number);
+  await expect(sheet.getByText(`Known ${tag} already has this number.`)).toBeVisible();
+  await sheet.getByRole("button", { name: `Use Known ${tag}` }).click();
+  await expect(page).toHaveURL(knownUrl);
+
+  // At check-in, the job goes on with them.
+  await page.goto("/jobs/new");
+  await page.getByRole("button", { name: "New customer" }).click();
+  await sheet.getByLabel("Phone").fill(number);
+  await sheet.getByRole("button", { name: `Use Known ${tag}` }).click();
+  await expect(sheet).toBeHidden();
+  await expect(page.getByText("Step 2 of 5", { exact: true })).toBeVisible();
+  await expect(page.getByText(`Known ${tag}`)).toBeVisible();
+
+  // A family shares a number: somebody else can be added with it.
+  await createCustomer(page, "Family", tag, number);
+});

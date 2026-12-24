@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const voidLine = vi.fn();
@@ -109,9 +109,12 @@ describe("VoidLineControl", () => {
     expect(screen.getAllByText(/no longer open/)).toHaveLength(1);
     expect(reason).toHaveValue("Not needed");
 
-    voidLine.mockReturnValueOnce(new Promise(() => {}));
+    let answer: (result: unknown) => void = () => {};
+    voidLine.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
     fireEvent.click(screen.getByRole("button", { name: "Void line" }));
     await waitFor(() => expect(screen.queryByText(/no longer open/)).toBeNull());
+    // Until it is answered, React counts every later save as still running.
+    await act(async () => answer({ ok: true, data: null }));
   });
 
   it("without a connection it says so and keeps the reason for a second press", async () => {

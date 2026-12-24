@@ -122,20 +122,33 @@ managers.
 - Before you start: the customer's name (or find them by name, phone,
   email, B- number or serial).
 - Steps:
-  1. **Jobs** → **New job**. The intake has five steps and a review.
+  1. **Jobs** → **New job**. The intake has five steps and a review. A step
+     that is answered already is skipped; **Back** (an arrow on a phone)
+     leads to it.
   2. Customer: search, or **New customer** (First name, Last name; what you
-     searched for is filled in) → **Create customer**.
-  3. Bike: choose one of theirs, or **Add bike** (Brand, Model) → **Add
-     bike**. **Next**.
-  4. Work: **Requested work** (required) and **Condition on arrival**.
-     **Next**.
+     searched for is filled in) → **Create customer**. A bike that you find
+     here brings its owner: you go straight on to Work. "… already has this
+     number." under **Phone** (or **Email**) means that they are on file:
+     **Use …** takes them instead, wherever you add a customer (from
+     Customers it opens their page). A family may share a number: **Create
+     customer** still adds a new one.
+  3. Bike: tap one of theirs, or **Add bike** (Brand, Model) → **Add
+     bike**. When a customer has only one bike, it is chosen by itself.
+  4. Work: the first line names the bike and the customer. Type the
+     **Requested work** (required) and the **Condition on arrival**. Now
+     **Create job** makes the job: people and services can be added on it
+     later. Or go on with **Next**.
   5. People: pick the **Lead mechanic** and any **Additional staff**.
      **Next**.
   6. Services: tap the services to include, and set how many (1.5 for an
-     hour and a half). **Next**, check the review, then **Create job**.
+     hour and a half). **Create job**, or **Next** to check the review
+     first.
   7. The job opens on **Intake photos**: **Choose photos**, then **Done**.
      Or press **Start work** at once: the photos go on uploading and are
      then in the **Photos** card.
+- "This bike is already in the shop on J-…": it has an open job. **Open
+  J-…** goes there (what you typed here is kept); or go on, for a second
+  job.
 - Success looks like: the job page with its J- number, the photos, the
   people and the totals; its timeline starts "Checked in as J-…".
 - If it fails: an interrupted intake offers "Continue the intake you

@@ -18,19 +18,20 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Chip } from "@/components/ui/chip";
 import { Field } from "@/components/ui/field";
-import { PlusIcon, SearchIcon } from "@/components/ui/icons";
+import { ChevronLeftIcon, PlusIcon, SearchIcon } from "@/components/ui/icons";
 import { Input } from "@/components/ui/input";
 import { NumberInput } from "@/components/ui/number-input";
 import { SearchPicker, type PickerOption } from "@/components/ui/search-picker";
 import { Skeleton } from "@/components/ui/skeleton";
+import { TapLink } from "@/components/ui/tap-link";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/components/ui/toast";
-import type { ActionResult } from "@/lib/actions";
+import { useArmed } from "@/components/ui/use-armed";
 import { cn } from "@/lib/cn";
 import { jobEconomics } from "@/lib/cult-commons";
 import { formatTime } from "@/lib/dates";
 import type { ServiceOption } from "@/lib/domain/services";
-import type { IntakeBike, IntakeOption } from "@/lib/domain/workshop";
+import type { IntakeBike, IntakeBikeRef, IntakeOption } from "@/lib/domain/workshop";
 import {
   clearDraft,
   isQuantityTyped,
@@ -74,6 +75,7 @@ export type IntakeWizardProps = {
 };
 
 const STEPS = ["Customer", "Bike", "Work", "People", "Services", "Review"] as const;
+const WORK = 2;
 const REVIEW = STEPS.length - 1;
 /** Above this many services, a search field filters the chips. */
 const SEARCH_THRESHOLD = 12;
@@ -96,8 +98,12 @@ const noSubscribe = () => () => {};
  * New intake / walk-in (SPEC §7.1, §21, §22), phone first, one step at a
  * time: customer (or a bike, which brings its owner), bike, the work
  * wanted and the bike's condition, the people on it, known services, then
- * a review and "Create job". Photos come straight after, on the job page
- * (the job has to exist before a photo can be recorded against it).
+ * a review. A step that is answered already is skipped: a bike that was
+ * found or just added, and the only bike a customer has, go straight on to
+ * the work, and Back leads to the bike. Once the work is typed, "Create job"
+ * stands on every step: people and services can follow on the job. Photos
+ * come straight after, on the job page (the job has to exist before a photo
+ * can be recorded against it).
  *
  * The wizard owns the idempotency keys (the job's id and each service
  * line's), so a double tap or a retry after a lost response never makes
@@ -129,7 +135,7 @@ function freshDraft(preset: IntakeWizardProps["preset"], staffId: string): Intak
     staffId,
     startedAt: new Date().toISOString(),
     workOrderId: newId(),
-    step: preset.customer ? (preset.bike ? 2 : 1) : 0,
+    step: preset.customer ? (preset.bike ? WORK : 1) : 0,
     customer: preset.customer,
     bike: preset.bike
       ? { id: preset.bike.id, shortId: preset.bike.shortId, title: preset.bike.title }
@@ -154,10 +160,11 @@ function Wizard({ me, staff, services, viewCosts, ccRate, preset, currency }: In
   // offered back before anything else.
   const [offer, setOffer] = useState<IntakeDraft | null>(() => readDraft(me.id));
   const [bikes, setBikes] = useState<BikesState | null>(null);
+  // The bike as it was found: with the job it is in the shop for, which the draft leaves out.
+  const [foundBike, setFoundBike] = useState(preset.bike);
   // The New customer sheet: closed, or started with what was searched for.
   const [newCustomer, setNewCustomer] = useState<string | null>(null);
   const [bikeSheet, setBikeSheet] = useState(false);
-  const [result, setResult] = useState<ActionResult<unknown> | null>(null);
   const [stepError, setStepError] = useState<string | null>(preset.notice ?? null);
   // What Continue removed from a restored draft.
   const [notice, setNotice] = useState<string | null>(null);
@@ -166,9 +173,12 @@ function Wizard({ me, staff, services, viewCosts, ccRate, preset, currency }: In
   const [creating, startCreate] = useTransition();
   const finished = useRef(false);
   const headingRef = useRef<HTMLHeadingElement>(null);
-  const firstStep = useRef(true);
   const step = draft.step;
+  const shownStep = useRef(step);
   const customerId = draft.customer?.id ?? null;
+  const canCreate = step === REVIEW || (step >= WORK && draft.requestedWork.trim() !== "");
+  // It appears where Next was: a second tap on Next must not make the job.
+  const armed = useArmed(canCreate);
 
   // Autosave, unless a stored draft is still waiting for Continue/Discard.
   useEffect(() => {
@@ -182,9 +192,16 @@ function Wizard({ me, staff, services, viewCosts, ccRate, preset, currency }: In
     let live = true;
     listIntakeBikes({ customerId }).then(
       (r) => {
-        if (live) {
-          setBikes({ customerId, items: r.ok ? r.data : [], error: r.ok ? null : r.error });
-        }
+        if (!live) return;
+        const items = r.ok ? r.data : [];
+        setBikes({ customerId, items, error: r.ok ? null : r.error });
+        // The only one they have is chosen by itself, as when a booking is checked in.
+        if (items.length !== 1) return;
+        const [{ id, shortId, title }] = items;
+        setStepError(null);
+        setDraft((d) =>
+          d.step === 1 && !d.bike ? { ...d, bike: { id, shortId, title }, step: WORK } : d,
+        );
       },
       () => {
         if (live) setBikes({ customerId, items: [], error: BIKES_FAILED });
@@ -197,10 +214,8 @@ function Wizard({ me, staff, services, viewCosts, ccRate, preset, currency }: In
 
   // Each new step's heading takes focus (screen readers hear where they are).
   useEffect(() => {
-    if (firstStep.current) {
-      firstStep.current = false;
-      return;
-    }
+    if (shownStep.current === step) return;
+    shownStep.current = step;
     headingRef.current?.focus();
   }, [step]);
 
@@ -214,7 +229,7 @@ function Wizard({ me, staff, services, viewCosts, ccRate, preset, currency }: In
   const blocker = (s: number): string | null => {
     if (s === 0 && !draft.customer) return "Choose the customer, or add a new one.";
     if (s === 1 && !draft.bike) return "Choose the bike, or add it.";
-    if (s === 2 && !draft.requestedWork.trim()) return "Say what the customer wants done.";
+    if (s === WORK && !draft.requestedWork.trim()) return "Say what the customer wants done.";
     return null;
   };
 
@@ -246,13 +261,16 @@ function Wizard({ me, staff, services, viewCosts, ccRate, preset, currency }: In
 
   const chooseCustomer = (customer: { id: string; label: string }) => {
     setStepError(null);
-    setDraft((d) => ({
-      ...d,
-      customer,
+    setDraft((d) => {
       // A bike only stays if it is a shop bike chosen first, or theirs.
-      bike: d.customer?.id === customer.id ? d.bike : d.bike && !d.customer ? d.bike : null,
-      step: 1,
-    }));
+      const bike = !d.customer || d.customer.id === customer.id ? d.bike : null;
+      return { ...d, customer, bike, step: bike ? WORK : 1 };
+    });
+  };
+
+  const chooseBike = ({ id, shortId, title }: IntakeBikeRef) => {
+    update({ bike: { id, shortId, title } });
+    goTo(WORK);
   };
 
   const pickOption = (option: IntakeOption | null) => {
@@ -268,12 +286,14 @@ function Wizard({ me, staff, services, viewCosts, ccRate, preset, currency }: In
       return;
     }
     if (option.bike) {
+      const { id, shortId, title } = option.bike;
+      setFoundBike(option.bike);
       // A bike brings its owner; a shop bike waits for the customer.
       setDraft((d) => ({
         ...d,
-        bike: option.bike,
+        bike: { id, shortId, title },
         customer: option.customer ?? null,
-        step: option.customer ? 1 : 0,
+        step: option.customer ? WORK : 0,
       }));
     }
   };
@@ -293,7 +313,7 @@ function Wizard({ me, staff, services, viewCosts, ccRate, preset, currency }: In
     }));
 
   const create = () => {
-    for (const s of [0, 1, 2]) {
+    for (const s of [0, 1, WORK]) {
       const problem = blocker(s);
       if (problem) {
         goTo(s);
@@ -322,14 +342,11 @@ function Wizard({ me, staff, services, viewCosts, ccRate, preset, currency }: In
             })),
         }),
       );
-      setResult(r);
       if (!r.ok) {
         const field = Object.keys(r.fieldErrors ?? {}).find((f) => f in FIELD_STEP);
         toast({ title: "Job not created", description: r.error, tone: "error" });
-        if (field) {
-          setStepError(r.fieldErrors?.[field]?.[0] ?? r.error);
-          update({ step: FIELD_STEP[field] });
-        }
+        setStepError((field && r.fieldErrors?.[field]?.[0]) || r.error);
+        if (field) update({ step: FIELD_STEP[field] });
         return;
       }
       finished.current = true;
@@ -401,7 +418,8 @@ function Wizard({ me, staff, services, viewCosts, ccRate, preset, currency }: In
   const additional = staff.filter(
     (s) => draft.additionalIds.includes(s.id) && s.id !== draft.leadId,
   );
-  const failed = result && !result.ok ? result : null;
+  const chosenBike = [...(bikeList ?? []), foundBike].find((b) => b?.id === draft.bike?.id);
+  const openJob = chosenBike?.openJob;
 
   return (
     // Enter advances the wizard (SPEC §22: keyboard on desktop/iPad); every
@@ -436,6 +454,25 @@ function Wizard({ me, staff, services, viewCosts, ccRate, preset, currency }: In
             {stepError}
           </p>
         ) : null}
+        {step === WORK && draft.bike && draft.customer ? (
+          // Said here: it may have been chosen by itself, and the job can be made now.
+          <p className="break-words text-dust-700">
+            <span className="font-medium text-ink">{draft.bike.title}</span>{" "}
+            {draft.bike.shortId ? <ShortId value={draft.bike.shortId} /> : null} ·{" "}
+            {draft.customer.label}
+          </p>
+        ) : null}
+        {openJob && (step === WORK || step === REVIEW) ? (
+          <div className="flex flex-wrap items-center justify-between gap-x-4 rounded-xl bg-waiting-soft p-3 text-waiting-deep">
+            <p role="status">This bike is already in the shop on {openJob.jobNumber}.</p>
+            <TapLink
+              href={`/jobs/${openJob.id}`}
+              className="inline-flex min-h-tap items-center font-semibold underline underline-offset-4"
+            >
+              Open {openJob.jobNumber}
+            </TapLink>
+          </div>
+        ) : null}
 
         {step === 0 ? (
           <div className="flex flex-col gap-4">
@@ -453,6 +490,7 @@ function Wizard({ me, staff, services, viewCosts, ccRate, preset, currency }: In
                 }}
                 value={null}
                 onSelect={(picked) => pickOption(picked?.option ?? null)}
+                autoFocus={!draft.customer}
                 minChars={2}
                 debounceMs={250}
                 placeholder="Search customers and bikes"
@@ -510,12 +548,9 @@ function Wizard({ me, staff, services, viewCosts, ccRate, preset, currency }: In
               <Skeleton className="h-20" />
             ) : (
               <BikeChoices
-                bikes={withChosen(bikeList, draft.bike)}
+                bikes={withChosen(bikeList, chosenBike ?? draft.bike)}
                 chosenId={draft.bike?.id ?? null}
-                onChoose={(b) => {
-                  setStepError(null);
-                  update({ bike: { id: b.id, shortId: b.shortId, title: b.title } });
-                }}
+                onChoose={chooseBike}
               />
             )}
             <div>
@@ -530,7 +565,7 @@ function Wizard({ me, staff, services, viewCosts, ccRate, preset, currency }: In
           </div>
         ) : null}
 
-        {step === 2 ? (
+        {step === WORK ? (
           <div className="flex flex-col gap-5">
             <Field
               label="Requested work"
@@ -598,11 +633,6 @@ function Wizard({ me, staff, services, viewCosts, ccRate, preset, currency }: In
 
         {step === REVIEW ? (
           <div className="flex flex-col gap-3">
-            {failed ? (
-              <p role="alert" className="text-sm font-medium text-danger-deep">
-                {failed.error}
-              </p>
-            ) : null}
             <ReviewRow label="Customer" onEdit={() => goTo(0)}>
               {draft.customer?.label ?? "—"}
             </ReviewRow>
@@ -616,7 +646,7 @@ function Wizard({ me, staff, services, viewCosts, ccRate, preset, currency }: In
                 "—"
               )}
             </ReviewRow>
-            <ReviewRow label="Work" onEdit={() => goTo(2)}>
+            <ReviewRow label="Work" onEdit={() => goTo(WORK)}>
               <span className="whitespace-pre-line">{draft.requestedWork}</span>
               {draft.intakeNotes.trim() ? (
                 <span className="mt-1 block text-sm whitespace-pre-line text-dust-700">
@@ -656,18 +686,33 @@ function Wizard({ me, staff, services, viewCosts, ccRate, preset, currency }: In
       </section>
 
       {/* On a phone at the bottom of the screen on every step, however
-          short: Next is where the thumb left it. */}
-      <ActionBar className="-mx-1 flex justify-between gap-3 p-1 max-md:mt-auto">
-        <Button variant="outline" disabled={step === 0 || creating} onClick={() => goTo(step - 1)}>
-          Back
+          short: the buttons are where the thumb left them. */}
+      <ActionBar className="-mx-1 flex gap-3 p-1 max-md:mt-auto">
+        <Button
+          variant="outline"
+          icon={<ChevronLeftIcon className="size-5 sm:hidden" />}
+          disabled={step === 0 || creating}
+          onClick={() => goTo(step - 1)}
+          className="mr-auto max-sm:w-12 max-sm:px-0"
+        >
+          <span className="max-sm:sr-only">Back</span>
         </Button>
-        {step === REVIEW ? (
-          <Button pending={creating} pendingLabel="Creating…" onClick={create}>
+        {step === REVIEW || creating ? null : (
+          <Button variant={canCreate ? "outline" : "solid"} onClick={next}>
+            Next
+          </Button>
+        )}
+        {canCreate ? (
+          <Button
+            pending={creating}
+            pendingLabel="Creating…"
+            disabled={!armed}
+            onClick={create}
+            className="max-[360px]:px-4"
+          >
             Create job
           </Button>
-        ) : (
-          <Button onClick={next}>Next</Button>
-        )}
+        ) : null}
       </ActionBar>
 
       <CustomerSheet
@@ -683,7 +728,7 @@ function Wizard({ me, staff, services, viewCosts, ccRate, preset, currency }: In
           owner={draft.customer}
           onCreated={({ id, label }) => {
             const owner = draft.customer!.id;
-            update({ bike: { id, shortId: "", title: label } });
+            chooseBike({ id, shortId: "", title: label });
             listIntakeBikes({ customerId: owner }).then(
               (r) => {
                 if (!r.ok) return;
@@ -708,9 +753,9 @@ function Wizard({ me, staff, services, viewCosts, ccRate, preset, currency }: In
 }
 
 /** The customer's bikes, plus a chosen bike that is not theirs (a shop bike). */
-function withChosen(list: IntakeBike[], chosen: IntakeDraft["bike"]): IntakeBike[] {
+function withChosen(list: IntakeBike[], chosen: IntakeBike | IntakeDraft["bike"]): IntakeBike[] {
   if (!chosen || list.some((b) => b.id === chosen.id)) return list;
-  return [...list, { ...chosen, colour: null, openJob: null }];
+  return [...list, { colour: null, openJob: null, ...chosen }];
 }
 
 function BikeChoices({

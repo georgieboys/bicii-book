@@ -354,7 +354,7 @@ export type IntakeOption = {
   meta?: string;
   /** The customer this choice selects; null for a bike nobody owns (a shop bike). */
   customer: { id: string; label: string } | null;
-  bike: IntakeBikeRef | null;
+  bike: IntakeBike | null;
   /**
    * The bike's owner when they are archived: the bike is still theirs (D18),
    * so it is neither a shop bike nor theirs to check in until they are
@@ -378,11 +378,7 @@ export async function searchIntakeOptions(
   const bikeIds = hits.filter((h) => h.kind === "bike").map((h) => h.id);
   const bikes = new Map<
     string,
-    {
-      short_id: string;
-      brand: string;
-      model: string;
-      variant: string | null;
+    IntakeBikeRow & {
       owner: { id: string; label: string } | null;
       archivedOwner: { id: string; label: string } | null;
     }
@@ -393,9 +389,12 @@ export async function searchIntakeOptions(
         await supabase
           .from("bikes")
           .select(
-            "id, short_id, brand, model, variant, customer:customers(id, first_name, last_name, display_name, email, phone, archived_at)",
+            `${INTAKE_BIKE}, customer:customers(id, first_name, last_name, display_name, email, phone, archived_at)`,
           )
-          .in("id", bikeIds),
+          .in("id", bikeIds)
+          .not("open_jobs.status", "in", CLOSED)
+          .order("checked_in_at", { ...OPEN_JOBS, ascending: false })
+          .limit(1, OPEN_JOBS),
       ) ?? [];
     for (const r of rows) {
       const owner = r.customer ? { id: r.customer.id, label: labelOf(r.customer) } : null;
@@ -436,7 +435,7 @@ export async function searchIntakeOptions(
             : "Shop bike · no customer",
         meta: bike.short_id,
         customer: bike.owner,
-        bike: { id: h.id, shortId: bike.short_id, title: bikeTitle(bike) },
+        bike: toIntakeBike(bike),
         archivedOwner: bike.archivedOwner,
       },
     ];

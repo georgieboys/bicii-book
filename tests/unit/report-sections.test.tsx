@@ -1,9 +1,9 @@
 /** The parts of /reports whose columns or rows depend on the room or the day. */
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import { BreakdownView } from "@/components/domain/reports/report-sections";
-import type { BreakdownRow } from "@/lib/period-reports";
+import { BreakdownView, SeriesList } from "@/components/domain/reports/report-sections";
+import type { BreakdownRow, SeriesBucket } from "@/lib/period-reports";
 
 const row = {
   key: "tyre",
@@ -55,5 +55,37 @@ describe("BreakdownView's table", () => {
       <BreakdownView rows={[row]} dimension="product" showCosts={false} caption="By product" />,
     );
     expect(headings(true)).toEqual(["Name", "Lines", "Qty", "Gross"]);
+  });
+});
+
+describe("SeriesList", () => {
+  /** December's days, each with its number as the gross. */
+  const month = Array.from({ length: 31 }, (_, i) => {
+    const day = `2026-12-${String(i + 1).padStart(2, "0")}`;
+    return { start: day, end: day, partial: false, saleTotal: `${i + 1}.00`, currency: "SGD" };
+  }) as unknown as SeriesBucket[];
+  const list = () => screen.getByRole("list", { name: "By bucket" });
+
+  it("ends with today, and the longest bar is the best day so far", () => {
+    render(<SeriesList buckets={month} grain="day" today="2026-12-24" showCosts={false} />);
+    const rows = within(list()).getAllByRole("listitem");
+    expect(rows).toHaveLength(24);
+    expect(rows[23]).toHaveTextContent("Thu, 24 Dec$24.00");
+    expect(rows[23].querySelector("[style]")).toHaveStyle({ width: "100.0%" });
+    expect(list()).toHaveClass("lg:columns-2");
+  });
+
+  it("a week stays one column", () => {
+    render(
+      <SeriesList buckets={month.slice(20, 27)} grain="day" today="2026-12-24" showCosts={false} />,
+    );
+    expect(within(list()).getAllByRole("listitem")).toHaveLength(4);
+    expect(list()).not.toHaveClass("lg:columns-2");
+  });
+
+  it("a week that has begun counts, though it ends later", () => {
+    const week = { ...month[20], end: "2026-12-27" };
+    render(<SeriesList buckets={[week]} grain="week" today="2026-12-24" showCosts={false} />);
+    expect(within(list()).getAllByRole("listitem")).toHaveLength(1);
   });
 });

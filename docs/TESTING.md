@@ -1883,7 +1883,8 @@ J-000013 row opens `/jobs/<id>`; Product then the wheelset row opens
 `expectNoSideScroll` leaves out): at 768 and 1024 px the breakdown by
 product, category and job, and J-000013's lines, rows at 768 and a table
 at 1024. `today.spec.ts` checks the Last 7 days the same way, and
-`report-sections.test.tsx` which columns of the breakdown stay. **No label
+`report-sections.test.tsx` which columns of the breakdown stay (and that
+the period's rows end with today, in two columns for a month). **No label
 or amount leaves its tile** (`tileOverflow`, on both devices);
 `report-summary-tiles.test.tsx`: all amounts have one size.
 **The export**: the breakdown's Export CSV link has `target=_blank` and

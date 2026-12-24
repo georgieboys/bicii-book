@@ -1337,8 +1337,10 @@ table in `src/lib/report-exports.ts`.
   linking to `/reports/exceptions` (D104). Without View financial reports
   the financial part is one sentence and there is no basis control.
 - **Buckets.** Not for a single day: one row per day, ISO week or month
-  (`autoGrain`: days up to 31, weeks up to 184, else months), partial
-  buckets marked, with a thin `aria-hidden` bar whose width is the
+  (`autoGrain`: days up to 31, weeks up to 184, else months) up to the one
+  today is in; those still to come would only say $0.00 (the CSV has
+  them). More than 14 rows stand in two columns from `lg`. Partial
+  buckets are marked, with a thin `aria-hidden` bar whose width is the
   bucket's gross over the largest gross (two database strings divided
   with `toDecimal` for presentation only; the value is in text).
 - **A table shows all its columns.** An iPad shows no scroll bar, so a
@@ -1447,7 +1449,7 @@ table in `src/lib/report-exports.ts`.
   balance reads "Towards the bill", a Stripe one "Balance", as on the job
   card. An empty period: EmptyState "No customer money moved in this
   period."
-- **More reports.** The links at the bottom of `/reports` open
+- **More reports.** The links under the period of `/reports` open
   Exceptions (with the caller's count as a Badge, waiting tone when above
   zero, from `report_exception_counts`; nothing while it loads) and Stock
   reconciliation.

@@ -1894,7 +1894,7 @@ trackers and handovers needs **Manage adventures**.
   Shopify Payments fees (D274) work the same way: a **Shopify fees** tile,
   a **Shopify fees** group in the Breakdown, "Shopify fees (less GST) $…"
   on the lines list and `shopify_fee` in the lines export.
-  Below: the period day by day (or week by week), the
+  Below: the period so far, day by day (or week by week), the
   **Breakdown** by job or sale, product, category, service, mechanic,
   ownership or channel (tap a row for the job, the sale or its lines),
   **Stock at cost now** (stock at this moment, whatever period you chose)
@@ -2025,9 +2025,9 @@ trackers and handovers needs **Manage adventures**.
 
 ### Check what needs attention (Exceptions)
 
-- Steps: **Reports** → **Exceptions** (or **See all** under Needs
-  attention on Today). The count on the Exceptions link is how many you
-  can see.
+- Steps: **Reports** → **Exceptions**, right under the period (or **See
+  all** under Needs attention on Today). The count on the Exceptions link
+  is how many you can see.
 - Success looks like: the exceptions grouped by what is wrong, the most
   serious first: Stock below zero, Items in an impossible state, Lines in
   another currency, Unsettled consignments (Manage consignments or View

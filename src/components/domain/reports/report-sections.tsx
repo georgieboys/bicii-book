@@ -294,18 +294,23 @@ export function ForeignCurrencyNote({ count }: { count: number }) {
  * The period in buckets (report_period_series): a date label, gross with
  * a thin bar proportional to the largest bucket's gross (presentation
  * only: the ratio of two database strings), and yield with view_costs.
- * Buckets cut by the range are marked partial.
+ * Buckets cut by the range are marked partial; those still to come are left
+ * out. The days of a month stand in two columns where there is room.
  */
 export function SeriesList({
   buckets,
   grain,
+  today,
   showCosts,
 }: {
   buckets: readonly SeriesBucket[];
   grain: ReportGrain;
+  /** The shop's today ('YYYY-MM-DD'). */
+  today: string;
   showCosts: boolean;
 }) {
-  const max = buckets.reduce(
+  const shown = buckets.filter((b) => b.start <= today);
+  const max = shown.reduce(
     (top, b) => (toDecimal(b.saleTotal).greaterThan(top) ? toDecimal(b.saleTotal) : top),
     toDecimal(0),
   );
@@ -318,10 +323,13 @@ export function SeriesList({
   return (
     <ol
       aria-label="By bucket"
-      className="flex flex-col divide-y divide-hairline rounded-2xl border border-hairline bg-card"
+      className={cn(
+        "flex flex-col divide-y divide-hairline rounded-2xl border border-hairline bg-card",
+        shown.length > 14 && "lg:block lg:columns-2 lg:gap-0",
+      )}
     >
-      {buckets.map((b) => (
-        <li key={b.start} className="flex flex-col gap-1 px-4 py-2">
+      {shown.map((b) => (
+        <li key={b.start} className="flex break-inside-avoid flex-col gap-1 px-4 py-2">
           <div className="flex items-baseline justify-between gap-3">
             <span className="flex items-center gap-2 text-sm font-semibold">
               {formatBucketLabel(grain, b.start, b.end)}

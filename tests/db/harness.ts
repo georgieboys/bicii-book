@@ -241,3 +241,22 @@ export async function scalar<T>(tx: Connection, sql: string, params: unknown[] =
   const { rows } = await tx.query({ text: sql, values: params, rowMode: "array" });
   return rows[0]?.[0] as T;
 }
+
+/** A query's rows as one JSON array: numbers and times read as a function's own JSON gives them. */
+export const rowsAsJson = <T = Record<string, unknown>>(
+  tx: Connection,
+  sql: string,
+  params: unknown[] = [],
+) =>
+  scalar<T[]>(tx, `select coalesce(jsonb_agg(to_jsonb(x)), '[]'::jsonb) from (${sql}) x`, params);
+
+/** The paths at which a page's JSON document holds a value whose path matches `pattern`. */
+export function valuesAt(value: unknown, pattern: RegExp, path = ""): string[] {
+  if (Array.isArray(value)) {
+    return [...new Set(value.flatMap((v) => valuesAt(v, pattern, path)))];
+  }
+  if (value === null || typeof value !== "object") {
+    return value !== null && pattern.test(path) ? [path] : [];
+  }
+  return Object.entries(value).flatMap(([k, v]) => valuesAt(v, pattern, path ? `${path}.${k}` : k));
+}

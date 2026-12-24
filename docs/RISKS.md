@@ -2021,7 +2021,15 @@ URLs, or customer data in this file.
 ## R-059 — Today and the exception counts are slow at a busy year's volume
 
 - Category: performance (measured).
-- Status and owner: open; build agent (Phase 9 step 4 or a follow-up).
+- Status and owner: reduced 2026-12-24 (`20261224000100_day_figures`,
+  `20261224001300_today_lists`, [ADR-031](decisions/ADR-031-one-read-per-screen.md));
+  open for the exception counts only; build agent.
+- What changed: the figures of a day are worked out for the days asked for,
+  not for every day since the first activity. On the same volume, old and
+  new side by side on one loaded laptop: one day 28.9 s to 0.08 s, a week
+  80.3 s to 0.19 s, `today_dashboard(null)` 38.2 s to 1.2–2.1 s. What is
+  left of `today_dashboard` is mostly the exceptions count, which Today no
+  longer asks it for: `operational_exceptions` says how many there are.
 - Trigger: a year of busy-shop data: the bench in
   `scripts/bench/report-volume.sql` (15,021 jobs, 51,025 work-order lines,
   10,004 sale lines, about 110,000 movements, 3,006 unique units, 1,503
@@ -2052,16 +2060,12 @@ URLs, or customer data in this file.
   page never waits for it).
 - Workaround or containment: none needed at today's volume. The
   reconciliation RPCs are well inside target (48–90 ms).
-- Next action: rewrite `public.daily_summary(d, d)` to compute only the
-  requested days from the source tables (the same columns, proved equal
-  by `period-reports.test.ts`' daily_summary comparison), and consider
-  `jit = off` on `today_dashboard` (an attribute change the brief kept out
-  of this step); only if the counts still miss, a trigger-maintained
-  projection of the exception counts (the documented D106 follow-up), never
-  a hand-maintained total.
+- Next action: none at today's volume. If the counts are ever felt, a
+  trigger-maintained projection of them (the documented D106 follow-up),
+  never a hand-maintained total.
 - Revisit trigger: Today takes more than a second in use, or the shop's
   data approaches the bench volume.
-- Last checked: 2026-10-06 (Phase 9 step 4).
+- Last checked: 2026-12-24.
 
 ## R-065 — A mistyped customer email lets someone else claim that record
 
@@ -4012,7 +4016,7 @@ URLs, or customer data in this file.
     member opens **My pay**, which shows only their own service pay row
     and the service pay recorded to them, through `my_service_pay`
     (`private.require_staff()`; their own staff row only). It reads the
-    same `private.payout_figures` as `payout_summary`, so the figures
+    same `private.service_pay_figures` as `payout_summary`, so the figures
     agree; what it leaves out is Cult Commons, consignors, the reserve,
     other mechanics, ad hoc labour payees and the totals. Their own pay
     still reveals, by the formula, roughly what the other service after
@@ -4104,3 +4108,31 @@ URLs, or customer data in this file.
   merge. The owner can make Vercel wait for the migrations instead, by
   requiring the `db push` check in its Deployment Checks
   ([RUNBOOK](RUNBOOK.md#from-github-actions-the-hosted-project)).
+
+## R-141 — The parts of a screen share one time limit
+
+- Category: reliability trade-off.
+- Status and owner: open, accepted; the build agent
+  ([ADR-031](decisions/ADR-031-one-read-per-screen.md)).
+- Trigger: one part of a page's document runs into the database's time limit
+  for a request (8 seconds for signed-in staff on the hosted project, read
+  2026-12-24).
+- Impact: on Today the list it ran out in and those after it say "Couldn't
+  load this. Refresh the page to try again." (To pay, My pay, the Reorder
+  link and the exceptions count hide); the lists before it and the figures
+  above them, a request of their own, still show. The job page shows without
+  its customer payments, the memo of unfitted parts and the suggested
+  consignor when it happens in one of those, which are read last. Anywhere
+  else in a record page's document (job, product, unit, consigned item,
+  order) the page shows the error screen with "Try again". Before 2026-12-24
+  each part had the limit to itself, and took part of the page's 10 to 36
+  requests to get it.
+- Why accepted: the parts together now take a fraction of what one of them
+  took before (hosted: the job page about 95 ms in all; a year's data on an
+  overloaded laptop: `today_dashboard` 1.2 to 2.1 s, down from 38 s), and an
+  ordinary error in a part that may fail alone is still contained to it.
+- Evidence: `tests/db/today-lists.test.ts` and `job-page.test.ts`: a part
+  whose relation cannot be read, and one that runs out of a two-second limit,
+  come back as `{"error": …}` with what was read before them.
+- Next action: if a page's own read is ever seen above two seconds in the
+  API's logs, give its slowest part a call of its own.

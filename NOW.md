@@ -1,5 +1,26 @@
 # Current state
 
+Updated: 2026-12-24 SGT (speed, the database half; branch
+`perf/database-reads` off `main` at `ddfee00`, migrations `20261224000100`
+to `20261224001400`, eight files). The owner asked for the whole Admin to
+be made faster and its screens best in class. Measured first: a page waited
+for its many requests, not for its queries, and one day's figures were
+worked out for every day since the shop opened (R-059). Built here: one
+function for each heavy screen, list and search (`job_page`, `product_page`,
+`unit_page`, `consignment_item_page`, `purchase_order_page`, `today_lists`,
+`list_consignment_items`, `part_options`, `product_options`,
+`record_photos`, `record_labels`, `stock_movements`), a day's figures for
+the days asked for only (`private.shop_day_figures`), the bookable times of
+a range in one statement, and a mechanic's service pay without the whole
+Reports set. No rule, figure or access changes; ADR-031, R-141, DATA-MODEL
+§14 and §16, TESTING. Verified in CI: the whole database suite with five new
+files that compare each part with its own query for each kind of sign-in;
+before that, old and new read side by side on generated data. The app keeps running unchanged on these migrations: it
+calls the new functions only after the next pull request. Also merged since
+the entry below: D127 (PR #140) and CI in four parallel jobs (PR #141).
+First next action: once `migrate.yml` has applied them, the app half
+(`perf/audit-1`), then the browser-code, feedback and background batches.
+Before that,
 Updated: 2026-12-17 SGT (D127 shop suggestions; branch
 `feat/shop-suggestions` off `main` at `cd39325`, migration
 `20261217000300_shop_suggestions`, pushed, PR open, not merged, not

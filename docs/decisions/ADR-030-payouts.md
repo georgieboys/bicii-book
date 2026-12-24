@@ -111,6 +111,16 @@ they have no pay rule. **My pay** (`/my-pay`) shows it read-only, and
 Today shows "Your service pay for <month>". `payout_summary`,
 `list_payouts` and the tables stay admin-only.
 
+Since 2026-12-24 (`20261224001200_service_pay.sql`) the shared function is
+the service pay rule alone, `private.service_pay_figures(p_month)`: the
+mechanics and the reserve, from the service lines. `private.payout_figures`
+reads it and adds Cult Commons, the consignors and the total for
+`payout_summary`; `my_service_pay` reads the caller's row of it. The rule
+is still in one place, and a mechanic's page no longer works out the whole
+shop's Reports rows to throw them away. No figure changed. Both RPCs may
+also be called without a month and then use the one the pages open on
+(`private.payout_default_month`).
+
 **D278, "Include it"** ("Total includes the month's reserve top-up, for
 when you move reserve money into a separate account each month."). The
 reserve has its own account. Its transfer due for a month = own + other −
@@ -146,6 +156,8 @@ stops having its own account, or payroll comes into scope.
 `supabase/migrations/20261128000100_payouts.sql`;
 `supabase/migrations/20261217000100_reserve_transfer_enum.sql`,
 `supabase/migrations/20261217000200_my_service_pay.sql` (D277, D278);
+`supabase/migrations/20261224001200_service_pay.sql` (the rule in one
+function);
 `tests/db/payouts.test.ts` (the owner's example and every rule above);
 `tests/unit/payouts.test.ts`; DATA-MODEL §19 "Month-end payouts"; PLAN
 D276; R-137.

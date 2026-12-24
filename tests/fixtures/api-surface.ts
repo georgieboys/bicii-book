@@ -147,6 +147,8 @@ export const AUTHENTICATED_FUNCTIONS: readonly string[] = [
   "public.update_service(uuid, text, money_amount, text, uuid, boolean, boolean, money_amount)",
   "public.update_work_order(uuid, text, text, text, text)",
   "public.void_line(uuid, text)",
+  // A wrong quantity put right in one step: voids the line and adds it again
+  "public.change_line_quantity(uuid, uuid, line_quantity)",
   "public.work_order_timeline(uuid, integer)",
   // ADR-031: the job page and the part search in one read each (as the caller)
   "public.job_page(uuid, integer)",

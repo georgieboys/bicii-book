@@ -58,7 +58,7 @@ export function PageHeader({
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="flex max-w-full min-w-0 flex-col gap-1 sm:gap-2">
           {eyebrow ? <p className="eyebrow text-dust-500">{eyebrow}</p> : null}
-          <h1 className="text-3xl sm:text-5xl">{title}</h1>
+          <h1 className="text-3xl break-words sm:text-5xl">{title}</h1>
         </div>
         {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
       </div>

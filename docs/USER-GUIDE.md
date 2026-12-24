@@ -291,6 +291,11 @@ managers.
   - **Add manual line**: **Description**, **Quantity**, **Unit price** and,
     with cost access, **Unit cost** ("Enter 0 when there is no direct cost.
     Left empty, the line is marked cost pending.").
+  - To put a wrong quantity right: **Quantity…** on its row, **+** or **−**
+    (or type it), **Change to 2**. The price stays. The old line is voided
+    with "Quantity 1 to 2" as its reason and the new one stands at the end
+    of the list; a part's stock follows. A unique item, a part fitted from
+    a quote and a build's labour line have no **Quantity…**: void those.
   - To remove a line: **Void…** on its row, give the reason, **Void line**.
     Nothing is deleted; **Show voided** lists them. Voiding a part returns
     it to stock. Voiding the line a fitted indent item became puts the

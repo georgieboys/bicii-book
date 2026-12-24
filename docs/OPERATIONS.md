@@ -345,7 +345,7 @@ see counter problems on the card and in Exceptions but cannot void
 ([R-090](RISKS.md#r-090--a-counter-payment-rests-on-an-admins-word)).
 The steps: [USER-GUIDE](USER-GUIDE.md#send-a-payment-link),
 [Record a counter payment](USER-GUIDE.md#record-a-counter-payment),
-[Review counter payments](USER-GUIDE.md#review-counter-payments-admins);
+[Review counter payments](USER-GUIDE.md#review-counter-payments-admins-and-managers);
 problems: [RUNBOOK](RUNBOOK.md#stripe-resolving-problems).
 (`tests/e2e/payments.spec.ts`.)
 

@@ -4180,9 +4180,10 @@ URLs, or customer data in this file.
 - Impact: on Today the list it ran out in and those after it say "Couldn't
   load this. Refresh the page to try again." (To pay, My pay, the Reorder
   link and the exceptions count hide); the lists before it and the figures
-  above them, a request of their own, still show. The job page shows without
-  its customer payments, the memo of unfitted parts and the suggested
-  consignor when it happens in one of those, which are read last. Anywhere
+  above them, a request of their own, still show. The job page says that
+  the payments couldn't be loaded, in their place and beside Collected, or
+  shows without the memo of unfitted parts or the suggested consignor, when
+  it happens in one of those, which are read last. Anywhere
   else in a record page's document (job, product, unit, consigned item,
   order) the page shows the error screen with "Try again". Before 2026-12-24
   each part had the limit to itself, and took part of the page's 10 to 36

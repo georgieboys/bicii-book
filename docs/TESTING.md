@@ -2031,6 +2031,16 @@ scroll, and the back link returns to `#reports-payments`; the iPad then
 turns 1024 px wide, where the table starts, and shows all its columns.
 Passes with `E2E_RESET=0` too.
 
+Payouts and My pay spec (`payouts.spec.ts`, D276, D277; the phone and the
+iPad each take a mechanic of their own and assert only their own payment,
+as the month's figures count every spec's jobs): **the owner** opens the
+month, sets that mechanic's monthly cap ($3,000.00, which the card then
+names beside "Outstanding for <month>") and records $12.34 with a
+reference; it is under Payments recorded. **The mechanic** finds it under
+Payments to you on `/my-pay`, and `/payouts` shows them "You can't open
+this". The owner reverses it with a reason, and both lists keep it, with
+"Reversed" and why. No horizontal scroll on either page.
+
 Exceptions and reconciliation spec (`exceptions.spec.ts`, Phase 9 step 4,
 D106–D108; phone and iPad). Setup in `beforeAll`, as the admin through
 `signInApi` and the real RPCs: a consignor (`new_consignor`) and a

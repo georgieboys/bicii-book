@@ -2326,7 +2326,8 @@ trackers and handovers needs **Manage adventures**.
   and names no amount to take; the line under the status buttons says the
   same instead of **To pay**. Press **Check with Stripe** on the
   Customer payments card first, and take nothing until the payment shows
-  **Paid**; then **Collected…** says what is left, if anything. BICII
+  **Paid**; then **Collected…** says what is left, if anything. **Tell
+  the customer** leaves the amount out of its message until then. BICII
   does not stop you marking the job collected meanwhile
   ([R-093](RISKS.md#r-093--mark-collected-is-allowed-while-stripe-is-confirming-a-payment)).
   Collected stops any payment link.

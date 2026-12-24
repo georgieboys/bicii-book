@@ -6,10 +6,7 @@ import type { Database } from "@/lib/database.types";
 import { DbError, constraintOf, unwrap } from "@/lib/db-errors";
 import { isValidQrBase, parseShortId } from "@/lib/ids";
 import { afterKeyset, decodeKeyset, encodeKeyset, type KeysetCursor } from "@/lib/keyset";
-import {
-  labelUnavailable,
-  type LabelUnavailableReason,
-} from "@/lib/printing/availability";
+import { labelUnavailable, type LabelUnavailableReason } from "@/lib/printing/availability";
 import { maxLabelQuantity } from "@/lib/printing/job";
 import {
   PUBLIC_SITE_URL_PROBLEM,
@@ -62,7 +59,8 @@ const profileSnapshotSchema = z.object({
   config: printerConfigSchema,
 });
 
-const nameOf = (names: ReadonlyMap<string, string>, id: string) => names.get(id) ?? "A former colleague";
+const nameOf = (names: ReadonlyMap<string, string>, id: string) =>
+  names.get(id) ?? "A former colleague";
 
 // ---------------------------------------------------------------------------
 // Print jobs
@@ -221,10 +219,7 @@ export type PrintJobListRow = Pick<
   | "created_at"
 >;
 
-function toListItem(
-  row: PrintJobListRow,
-  names: ReadonlyMap<string, string>,
-): PrintJobListItem {
+function toListItem(row: PrintJobListRow, names: ReadonlyMap<string, string>): PrintJobListItem {
   const content: LabelContent = labelContentSchema.parse(row.content);
   const profile = profileSnapshotSchema.parse(row.profile_snapshot);
   return {

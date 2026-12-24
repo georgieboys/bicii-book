@@ -143,6 +143,14 @@ const unitPage = (tx: Connection, id: string) =>
 const labelsOf = (tx: Connection, kind: "product" | "unit" | "bike", id: string) =>
   scalar<Labels>(tx, "select public.record_labels($1, $2)", [kind, id]);
 const ids = (rows: Json[]) => rows.map((r) => r.id);
+/** Where the document holds a cost, a yield, a share or an amount owed. */
+function costsIn(value: unknown, path = ""): string[] {
+  if (Array.isArray(value)) return [...new Set(value.flatMap((v) => costsIn(v, path)))];
+  if (value === null || typeof value !== "object") {
+    return value !== null && /cost|yield|commons|owed|payout/.test(path) ? [path] : [];
+  }
+  return Object.entries(value).flatMap(([k, v]) => costsIn(v, path ? `${path}.${k}` : k));
+}
 
 async function build(tx: Connection): Promise<World> {
   const buyer = await staffWith(tx, ["manage_purchasing"]);
@@ -370,7 +378,7 @@ describe.skipIf(!isolatedDatabase())("the product and unit pages in one read (AD
             tx,
             `select p.id, p.short_id, p.sku, p.name, p.brand, p.tracking_type, p.ownership_type,
                     p.publication_status, p.public_slug, p.default_sale_price, p.reorder_point,
-                    p.option_value, p.updated_at, s.sale_price as selling_price
+                    p.option_value, p.updated_at, s.selling_price
                from public.products p
                join public.selling_prices s on s.product_id = p.id and s.inventory_unit_id is null
               where p.id = $1`,
@@ -489,14 +497,17 @@ describe.skipIf(!isolatedDatabase())("the product and unit pages in one read (AD
       });
     });
 
-    it("hides every cost from the whole document without view_costs", async () => {
+    it("holds no cost anywhere in the document without view_costs", async () => {
       await asUser(conn, MECHANIC2, async (tx) => {
         for (const id of [w.quantityProductId, w.shopProductId, w.consignedProductId]) {
-          const text = JSON.stringify({ ...(await productPage(tx, id))!, frame_grades: [] });
-          for (const cost of [...w.costs, "18.50"]) {
-            expect(text).not.toMatch(new RegExp(`[":]${Number(cost)}(\\.0+)?[",}]`));
-          }
+          expect(costsIn(await productPage(tx, id)), id).toEqual([]);
         }
+        expect(costsIn(await unitPage(tx, w.shopUnitId))).toEqual([]);
+      });
+      // The same look finds them for someone who may see them.
+      await asUser(conn, MECHANIC1, async (tx) => {
+        const found = costsIn(await productPage(tx, w.quantityProductId));
+        expect(found).toEqual(expect.arrayContaining(["costs.cost", "movements.unit_cost"]));
       });
     });
 
@@ -617,13 +628,16 @@ describe.skipIf(!isolatedDatabase())("the product and unit pages in one read (AD
     it("is exactly the product's row of reporting.public_items, or nothing", async () => {
       await inTransaction(conn, async (tx) => {
         await ownerMode(tx);
-        // Every publication status, live and archived, among the seeded products too.
+        // Every publication status, live and archived, among the seeded products too
+        // (past the rule that a new product starts unpublished).
+        await tx.query("set local session_replication_role = replica");
         await tx.query(
           `insert into public.products (name, tracking_type, publication_status, public_slug, archived_at)
            select 'Listing ' || s || a, 'quantity', s, case when s in ('public', 'sold') then 'listing-' || s || a end,
                   case when a = 1 then now() end
              from unnest(enum_range(null::public.publication_status)) s, generate_series(0, 1) a`,
         );
+        await tx.query("set local session_replication_role = origin");
         await actAs(tx, MECHANIC2);
         const { rows } = await tx.query<{ short_id: string; page: Json | null; view: Json | null }>(
           `select p.short_id, public.product_page(p.id) -> 'listing' as page,

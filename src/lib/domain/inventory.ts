@@ -602,10 +602,7 @@ export type ListingRow = {
   photo_count: number;
 };
 
-const toPublicPreview = (
-  kind: "product" | "unit",
-  row: ListingRow | null,
-): PublicPreview | null =>
+const toPublicPreview = (kind: "product" | "unit", row: ListingRow | null): PublicPreview | null =>
   row && {
     kind,
     shortId: row.short_id,

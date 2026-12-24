@@ -91,8 +91,8 @@ async function build(tx: Connection): Promise<World> {
   await tx.query("set local session_replication_role = replica");
   for (let i = 0; i < 9; i++) {
     await tx.query(
-      `insert into public.appointments (id, customer_id, appointment_type_id, starts_at, ends_at, status)
-       select $1, $2, $3, t, t + interval '30 minutes', $4::public.appointment_status
+      `insert into public.appointments (id, customer_id, appointment_type_id, starts_at, ends_at, capacity_units, source, status)
+       select $1, $2, $3, t, t + interval '30 minutes', 1, 'staff', $4::public.appointment_status
          from (select ((now() at time zone 'Asia/Singapore')::date + time '09:00') at time zone 'Asia/Singapore'
                       + (8 - $5::int) * interval '10 minutes' as t) s`,
       [

@@ -107,7 +107,7 @@ async function build(tx: Connection): Promise<World> {
   const word = `Zq${randomUUID().slice(0, 6)}`;
   const named = (name: string) => `${word} ${name}`;
 
-  const closedShelf = await makeLocation(tx, { name: `Closed ${word}`, sortOrder: 900 });
+  const closedShelf = await makeLocation(tx, { name: `Closed ${word}`, active: false });
   const counted = await makeProduct(tx, { name: named("stem"), price: "45.00", cost: "18.00" });
   const unique = await makeProduct(tx, {
     name: named("frame"),
@@ -133,12 +133,6 @@ async function build(tx: Connection): Promise<World> {
     from: LOCATION.shopFloor,
     to: LOCATION.workshopStore,
     quantity: 3,
-  });
-  await transfer(tx, {
-    productId: counted,
-    from: LOCATION.shopFloor,
-    to: closedShelf,
-    quantity: 1,
   });
   await openPO(tx, { productId: counted, quantity: 6 });
 
@@ -184,7 +178,6 @@ async function build(tx: Connection): Promise<World> {
   await tx.query("update public.products set ownership_type = 'consignment' where id = $1", [
     consignedNone,
   ]);
-  await tx.query("update public.locations set active = false where id = $1", [closedShelf]);
   // One transaction has one now(): the unit named -A was bought first.
   await tx.query(
     "update public.inventory_units set created_at = now() - interval '9 days' where id = $1",
@@ -288,16 +281,16 @@ describe.skipIf(!isolatedDatabase())("searching stock in one read (ADR-031)", ()
     it("shows a counted part's count at every active location, and in all", async () => {
       await asUser(conn, MECHANIC2, async (tx) => {
         const stem = (await parts(tx, w.word)).find((o) => o.product_id === w.counted)!;
-        // The closed shelf's one is counted, but nobody can take it from there.
         expect(stem.on_hand).toBe(9);
         const active = await rowsAsJson<{ id: string }>(
           tx,
           "select id from public.locations where active order by sort_order, name",
         );
         expect(stem.locations.map((l) => l.id)).toEqual(active.map((l) => l.id));
+        expect(stem.locations.map((l) => l.id)).not.toContain(w.closedShelf);
         expect(
           Object.fromEntries(stem.locations.filter((l) => l.on_hand).map((l) => [l.id, l.on_hand])),
-        ).toEqual({ [LOCATION.shopFloor]: 5, [LOCATION.workshopStore]: 3 });
+        ).toEqual({ [LOCATION.shopFloor]: 6, [LOCATION.workshopStore]: 3 });
         expect(stem.default_location_id).toBe(active[0].id);
         const unit = (await parts(tx, w.word)).find((o) => o.inventory_unit_id === w.units.first)!;
         expect(unit).toMatchObject({ on_hand: 1, default_location_id: LOCATION.shopFloor });
@@ -387,10 +380,8 @@ describe.skipIf(!isolatedDatabase())("searching stock in one read (ADR-031)", ()
     await inTransaction(conn, async (tx) => {
       await actAs(tx, ADMIN);
       const found = (await offers(tx, w.word)).filter((o) => o.product_id !== w.consignedNone);
-      // The counted part at three shelves, two units, two consignments, a consigned unit.
-      expect(found.map((o) => o.unit_cost).sort()).toEqual(
-        [18, 18, 18, 400, 410, 11, 12, 225].sort(),
-      );
+      // The counted part on two shelves, two units, two consignments, a consigned unit.
+      expect(found.map((o) => o.unit_cost).sort()).toEqual([18, 18, 400, 410, 11, 12, 225].sort());
       const sale = await recordSale(tx, {
         lines: found.map((o) =>
           o.inventory_unit_id

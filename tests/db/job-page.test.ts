@@ -110,6 +110,7 @@ type World = {
   quietJob: string;
 };
 
+const ORDER = "gid://shopify/Order/9900001";
 const read = (tx: Connection, id: string, rows?: number) =>
   rows === undefined
     ? scalar<JobPage | null>(tx, "select public.job_page($1)", [id])
@@ -214,8 +215,8 @@ async function build(tx: Connection): Promise<World> {
   const saleId = randomUUID();
   await tx.query(
     `insert into public.sales (id, source, shopify_order_id, recognized_at, currency)
-     values ($1, 'online_shopify', '9900001', now(), 'SGD')`,
-    [saleId],
+     values ($1, 'online_shopify', $2, now(), 'SGD')`,
+    [saleId, ORDER],
   );
   for (const [i, [id, customerId, jobId]] of (
     [
@@ -229,7 +230,7 @@ async function build(tx: Connection): Promise<World> {
       `insert into public.build_orders
          (id, sale_id, shopify_order_id, shopify_order_name, shopify_line_item_id, build_package_id,
           amount, currency, customer_id, work_order_id, linked_at, created_at)
-       values ($1, $2, '9900001', '#1001', $3, $4, 390, 'SGD', $5, $6,
+       values ($1, $2, '${ORDER}', '#1001', $3, $4, 390, 'SGD', $5, $6,
                case when $6::uuid is not null then now() end,
                now() - interval '1 day' + $7 * interval '1 minute')`,
       [id, saleId, `li-${i}`, packageId, customerId, jobId, i],

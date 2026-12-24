@@ -2782,6 +2782,10 @@ fine).
   mail catcher up in both workflows; `ci.yml`'s "Devstack logs" step prints
   `mail.log` with the others.
 
+`watch-main.yml` runs after CI or E2E finishes on `main` and opens an issue,
+or comments on the open one, when a push CI run or a nightly E2E run ended
+in anything but success ([RUNBOOK "CI"](RUNBOOK.md#ci)).
+
 Secrets in CI: none. E2E runs against the devstack (real Supabase Auth,
 PostgREST and Storage with the local demo keys), not staging, so it works
 on forks and needs no staging credentials. Stripe likewise never gets a

@@ -53,8 +53,8 @@ exercised, per section (as of 2026-10-12):
 - CI: the `e2e` label exists, and PRs #2–#7 carry it, each with a
   successful `e2e` workflow run (e.g.
   [PR #7 e2e](https://github.com/abhishekcheriangeorge-ops/bicii-book/actions/runs/37276834195/job/111655595521));
-  branch protection is unverified
-  ([R-010](RISKS.md#r-010--e2e-is-not-a-required-check-and-branch-protection-is-unverified)).
+  `main` has no branch protection (read 2026-12-24;
+  [R-010](RISKS.md#r-010--e2e-is-not-a-required-check-and-branch-protection-is-unverified)).
 
 Environment overview, administration and recovery: [OPERATIONS.md](OPERATIONS.md).
 
@@ -346,11 +346,12 @@ from GitHub, so nobody needs the database password on their machine. Since
 2026-11-13 it runs only **after CI (`check`, `test (unit + db)`, `build`)
 succeeds for a push to `main`**, on the commit CI tested, and on manual
 dispatch from `main` (Actions → "Migrate hosted database" → Run workflow);
-a red or cancelled CI run applies nothing, and a dispatch from any other
-branch is skipped. One run at a time. Each run prints the migration
-history, a `--dry-run`, applies the pending files (a no-op when none are
-pending) and prints the history again. Expect it about 4 minutes after the
-merge, once CI has finished.
+a red or cancelled CI run applies nothing and opens a GitHub issue
+([what to do](#ci)), and a dispatch from any other branch is skipped. One
+run at a time. Each run prints the migration history, a `--dry-run`,
+applies the pending files (a no-op when none are pending) and prints the
+history again. Expect it about 4 minutes after the merge, once CI has
+finished.
 
 - The job runs in the GitHub Environment **`production-db`**. Owner setup,
   once: Settings → Environments → `production-db` → Deployment branches:
@@ -552,7 +553,9 @@ One Vercel project for the Admin, connected to this repository.
    few minutes against the previous schema: keep every app change tolerant
    of it, or require the **db push** check in Vercel's Deployment Checks.
    A red migrate run opens a GitHub issue; see
-   [A migration failed half way](#a-migration-failed-half-way).
+   [A migration failed half way](#a-migration-failed-half-way). So does a
+   red CI run on `main`, which leaves the new files waiting: re-run it
+   ([CI](#ci)).
 6. After every deploy and every change to a server-only variable: from a
    fresh private browser window, sign in with an email code. Every sign-in
    counts its attempt with `SUPABASE_SERVICE_ROLE_KEY` first (PLAN D72), so
@@ -1850,6 +1853,31 @@ needs secrets: every job runs against a Postgres 16 service container and
 the devstack with its local demo keys. See TESTING.md "CI" for what each
 job checks.
 
+- **CI is red on `main`: re-run it, because migrations are waiting.**
+  `migrate.yml` applies nothing until a CI run for a push to `main` is
+  green, while Vercel has already deployed the new Admin. Open the newest
+  red run (Actions → CI) and press **Re-run failed jobs** (**Re-run all
+  jobs** if it was cancelled); once it is green the migrations follow by
+  themselves. If it fails again it is not chance: merge a fix, and the
+  fix's own run applies everything that waits. A new CI run started by hand
+  (**Run workflow**) does not start the migrations. If a later run on
+  `main` is already green, nothing is waiting.
+- **The nightly E2E run is red.** It holds nothing back, but something
+  staff or customers do may be broken on the live system. The run's
+  artifact has the Playwright report, screenshots and traces. Compare the
+  screen with what USER-GUIDE.md promises before changing a spec: of the
+  four specs that were red for a month in 2026, three were out of date and
+  one had found a real fault
+  ([R-010](RISKS.md#r-010--e2e-is-not-a-required-check-and-branch-protection-is-unverified)).
+  Then prove the fix with a run by hand (Actions → E2E → Run workflow, on
+  the branch).
+- `.github/workflows/watch-main.yml` opens a GitHub issue for either
+  ([R-139](RISKS.md#r-139--a-red-ci-run-on-main-holds-back-the-database-migrations)):
+  "CI on main did not pass: new database migrations wait for a green run"
+  and "The nightly E2E run on main did not pass". While an issue is open,
+  the next such run is a comment on it. Close it when `main` is green again;
+  nothing closes it by itself. A CI run that a newer push replaced ends
+  `cancelled` and is reported too: then the newer run is the one to look at.
 - Create the label once: `gh label create e2e --description "Run Playwright in CI"`.
 - Branch protection on `main`: require `check`, `test (unit + db)` and
   `build`. They live in `ci.yml`, which never runs on `labeled`: a

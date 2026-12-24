@@ -4,7 +4,9 @@ Maintainer: the build agent, with the owner (Abhishek Cherian George).
 Review trigger: the end of each phase, and before any hosted deployment.
 
 The most consequential unresolved items come first. There is no issue
-tracker in use (0 GitHub issues on 2026-10-05): the backlog is the phases in
+tracker in use (GitHub issues are only the alerts that workflows open,
+[R-139](#r-139--a-red-ci-run-on-main-holds-back-the-database-migrations);
+none by 2026-12-24): the backlog is the phases in
 [PLAN §2](PLAN.md#2-phases) plus the next actions below, and [NOW.md](../NOW.md) names
 the next action. Decisions referred to as Dn are in
 [PLAN §6](PLAN.md#6-open-decisions-for-the-owner), with their records in
@@ -90,11 +92,14 @@ URLs, or customer data in this file.
   they do not include Storage objects.
 - Workaround or containment: until real records are entered, the owner's
   test data can be lost without harm; keep it that way until a restore has
-  been exercised. One alert exists: a failed `migrate.yml` run opens a
-  GitHub issue naming the commit and the pending files, and new migrations
-  start with `set local lock_timeout` / `statement_timeout` so a blocked
-  one fails fast ([RUNBOOK "A migration failed half way"](RUNBOOK.md#a-migration-failed-half-way)).
-  Not exercised on a real failure yet.
+  been exercised. Two alerts exist, both GitHub issues: a failed
+  `migrate.yml` run opens one naming the commit and the pending files, and
+  a CI run or nightly E2E run on `main` that is not green opens one naming
+  the run ([R-139](#r-139--a-red-ci-run-on-main-holds-back-the-database-migrations)).
+  New migrations start with `set local lock_timeout` / `statement_timeout`
+  so a blocked one fails fast
+  ([RUNBOOK "A migration failed half way"](RUNBOOK.md#a-migration-failed-half-way)).
+  Neither has been exercised on a real failure yet.
 - Next action: before staff enter real records, confirm the daily backups
   in the Supabase dashboard, decide how Storage is copied, exercise a
   restore into a separate project, and name an alert recipient.
@@ -326,30 +331,30 @@ URLs, or customer data in this file.
 
 ## R-010 — E2E is not a required check, and branch protection is unverified
 
-- Category: validation gap / unverified assumption.
-- Status and owner: open; owner (repository settings).
+- Category: validation gap.
+- Status and owner: open; owner (repository settings), build agent (one
+  green E2E run, below).
 - Trigger: a pull request merged without the `e2e` label.
 - Impact: `.github/workflows/e2e.yml` runs Playwright only on pull requests
   labelled `e2e`, nightly and on manual dispatch, so a PR can pass `check`,
-  `test (unit + db)` and `build` with a broken journey. RUNBOOK "CI" asks
-  for branch protection on `main` requiring those three checks, but the
-  protection settings could not be read (REST `branches/main/protection`
-  returned 403), so whether it is configured is unknown. The nightly e2e
-  schedule and the push-to-`main` CI trigger run from the default branch,
-  which is still the initial commit without workflows, so neither has
-  ever run.
+  `test (unit + db)` and `build` with a broken journey, and the nightly run
+  is the first to see it, after it is live. RUNBOOK "CI" asks for branch
+  protection on `main` requiring those three checks; it is not set (updates
+  below).
 - Evidence and confidence: CI check runs on 2026-10-05: PR #1 (7f04f99) has
   none (it predates CI); PRs #2–#7 heads (9106a01, 74fff3e, 8763e6b,
   9922441, d3e2101, b34bbcd) all show `check`, `test (unit + db)`, `build`
   and `e2e (Playwright)` = success (PR #7:
   https://github.com/abhishekcheriangeorge-ops/bicii-book/actions/runs/37276834195/job/111655595521).
   GitHub REST on 2026-10-05: 0 workflow runs with event `schedule` and 0
-  with event `push`; `main` is 1594c78 (four files, no `.github/`).
+  with event `push`; `main` was 1594c78 (four files, no `.github/`). Both
+  have run since the workflows reached `main` later that day.
 - Workaround or containment: the `e2e` label was applied on PRs #2–#7 (their
   successful e2e runs were `pull_request` events).
-- Next action: owner confirms or sets branch protection on `main` (see
+- Next action: owner sets branch protection on `main` (see
   [RUNBOOK "CI"](RUNBOOK.md#ci)) and decides whether `e2e` should gate
-  merges.
+  merges; build agent sees one full E2E run green with the changes of
+  2026-12-24.
 - Update (2026-11-13): branch protection is verified ABSENT (`gh api
   repos/georgieboys/bicii-book/branches/main/protection` → 404 "Branch not
   protected"; no rulesets). Since `migrate.yml` went live this also meant a
@@ -359,8 +364,21 @@ URLs, or customer data in this file.
   protect `main` (require a pull request and `check`, `test (unit + db)`,
   `build`; block force pushes), restrict `production-db` to `main` and move
   `SUPABASE_DB_URL` into it, optionally gate Vercel production on `db push`.
-- Revisit trigger: before merging PR #1.
-- Last checked: 2026-10-05, GitHub REST API.
+- Update (2026-12-24): the nightly run works, and nobody was told when it
+  was red. Of the 80 nightly runs since 2026-10-06, 47 were green, the last
+  on 2026-11-21; then 31 failed and one stopped at its time limit, through
+  28 merges. Three specs had not followed screens that changed on 23
+  November; the fourth had found a real fault (the Fit sheet's lost warning
+  against recording a second purchase, D160). All four are corrected from
+  reading the source: their later steps have not run since 23 November, so
+  one full green run is still to be seen. `watch-main.yml` now opens an
+  issue when a nightly run ends in anything but success. Not corrected:
+  twice (2026-11-22 and 2026-12-14) `roles.spec.ts` found a staff page a
+  few pixels wider than a phone, because the spec's random one-word name
+  was that wide; a real one-word name that long would do the same. Branch
+  protection is still absent (404 "Branch not protected", no rulesets).
+- Revisit trigger: the first nightly run with these changes.
+- Last checked: 2026-12-24, GitHub REST API and the nightly runs' logs.
 
 ## R-011 — Shopify is not built and will be fixture-tested only
 
@@ -4053,3 +4071,34 @@ URLs, or customer data in this file.
   10-in-24-hours limit, the field limits and the review roles are build
   defaults (PLAN D127); a login can make several accounts with several
   email addresses, which the per-login limit does not stop.
+
+## R-139 — A red CI run on `main` holds back the database migrations
+
+- Category: operational gap.
+- Status and owner: mitigated by `watch-main.yml` (built 2026-12-24); the
+  build agent, and the owner for the setting named last.
+- Trigger: the CI run for a push to `main` ends in anything but success: a
+  failure, a test over its time limit, a cancelled run.
+- Impact: Vercel deploys the merged Admin on its own, while `migrate.yml`
+  waits for a green CI run and otherwise shows only as "skipped". The live
+  Admin then runs without its newest migrations until a later CI run on
+  `main` is green. Nothing told anybody before the watcher.
+- Evidence (GitHub, read 2026-12-24): of 138 CI runs for a push to `main`,
+  127 succeeded, 6 were cancelled and 5 failed, from 2026-11-21 to
+  2026-11-23, each because one unit test went over its 5 s limit
+  (`tests/unit/paging.test.ts`, which has had 20 s since d9c25c1). All five
+  migration runs were skipped and no issue existed. One of the five merges
+  (bcc8305) carried two migrations: its production deployment was created
+  at 00:42 UTC on 2026-11-22 and they were applied at 00:50, after the next
+  merge's CI run. Without that merge they would have gone on waiting.
+- Workaround or containment: `.github/workflows/watch-main.yml` opens an
+  issue naming the run, or comments on the open one, when a CI run for a
+  push to `main` or a nightly E2E run ends in anything but success, and
+  [RUNBOOK "CI"](RUNBOOK.md#ci) says to re-run it. Every app change is
+  meant to tolerate the previous schema (the default rule); that is meant
+  for minutes, not for a wait nobody knows about.
+- Still open: the watcher's conditions and script were checked outside
+  GitHub only; it runs from `main`, so its first real run comes after the
+  merge. The owner can make Vercel wait for the migrations instead, by
+  requiring the `db push` check in its Deployment Checks
+  ([RUNBOOK](RUNBOOK.md#from-github-actions-the-hosted-project)).

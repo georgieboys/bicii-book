@@ -638,9 +638,9 @@ review, on `feat/staff-roles` in the second worktree, database
   `adjust-stock-sheet.test.tsx` (action mocked): the count starts at the
   chosen location's, one number is enough, an overtaken count stays and is
   sent again with the new number and a new request id, a page refreshed
-  under the sheet does not change what it is compared with, a lost answer is
-  sent again with the same id, Type and Unit cost only where they belong,
-  never below zero.
+  under the sheet does not change what a typed count is compared with, a
+  lost answer is sent again with the same id, Type and Unit cost only where
+  they belong, never below zero.
 - Phase 4 Step 4: `hrefForRecord` (`ids.test.ts`: B/J/P/U to their pages,
   C, PO and S null until Phases 6 and 7, every kind covered);
   `interpretScan` (`scan.test.ts`: bare IDs in any case, the public QR URL

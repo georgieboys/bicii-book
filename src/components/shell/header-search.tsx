@@ -12,15 +12,15 @@ import { shortIdJump } from "@/lib/search";
 const iconClasses = "pointer-events-none absolute top-1/2 left-4 size-5 -translate-y-1/2 text-ink";
 
 /**
- * The global search field in the header (SPEC §20): customers and bikes by
- * name, phone, email, serial number or B- number, jobs by J- number, and
- * stock by P-/U- number, SKU, name, brand or serial. Enter opens /search
- * with the results (a GET form, so it works before hydration too); a query
- * that is exactly a short ID ("p-000123") opens the record straight away
- * through /q (shortIdJump), still remembered in recent searches; the icon
- * is a spinner until the record is there. "/" focuses the field from
- * anywhere on a keyboard (iPad, desktop). On /search itself the page has
- * its own, larger field, so this one steps aside.
+ * The global search field in the header (SPEC §20): customers, bikes and
+ * the jobs still in the shop by name, phone, email, serial number or B-
+ * number, any job by J- number, and stock by P-/U- number, SKU, name, brand
+ * or serial. Enter opens /search with the results (a GET form, so it works
+ * before hydration too); a query that is exactly a short ID ("p-000123")
+ * opens the record straight away through /q (shortIdJump), still remembered
+ * in recent searches; the icon is a spinner until the record is there. "/"
+ * focuses the field from anywhere on a keyboard (iPad, desktop). On /search
+ * itself the page has its own, larger field, so this one steps aside.
  */
 export function HeaderSearch() {
   const pathname = usePathname();

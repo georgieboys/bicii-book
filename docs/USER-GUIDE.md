@@ -129,6 +129,20 @@ managers.
   else. Transfer it to this customer first." "That customer is archived.
   Unarchive them before checking in a bike."
 
+### Find a customer, a bike or a job
+
+- Before you start: nothing.
+- Steps: type in the search at the top of the screen and press Return: part
+  of a name, a phone number or its last digits, an email address, a brand or
+  model, or a serial number.
+- Success looks like: the matches by kind. **Jobs** comes first when the
+  customer or the bike has one that is still in the shop, Completed and
+  Ready for collection included. A collected or cancelled job is found by its
+  J- number, or on the customer's or the bike's page.
+- If it fails: "Nothing matches “…”" means check the spelling, or type fewer
+  words. "Showing the 30 best matches; there are more." means add more of the
+  name or the phone number.
+
 ### Move a job through its statuses
 
 - Before you start: open the job (Jobs, search, or scan its label).

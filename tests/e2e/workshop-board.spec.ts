@@ -153,7 +153,7 @@ test("a mechanic with cost access sees the job's Cult Commons", async ({ page })
   await expect(page.getByRole("button", { name: "Schedule a new rate" })).toHaveCount(0);
 });
 
-test("search finds a job by number; a bike lists its jobs", async ({ page }) => {
+test("search finds a job by number and by its bike; a bike lists its jobs", async ({ page }) => {
   await signIn(page, "admin");
   await page.goto("/");
   // An exact J- number in the header opens the job straight away (via /q).
@@ -172,6 +172,14 @@ test("search finds a job by number; a bike lists its jobs", async ({ page }) => 
   await jobs.getByRole("link").first().click();
   await expect(page).toHaveURL(new RegExp(`/jobs/${WORK_ORDER.chloeGiantInProgress}$`));
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("J-000004");
+
+  // And for its bike and its customer's name, above the bike.
+  await page.goto("/search?q=giant+chloe");
+  await expect(page.getByRole("main").getByRole("heading", { level: 2 }).first()).toHaveText(
+    /^Jobs/,
+  );
+  await expect(jobs.getByRole("link").filter({ hasText: "J-000004" })).toContainText("Chloe Lim");
+  await expect(page.getByRole("list", { name: "Bikes" })).toContainText("Giant TCR Advanced Pro");
 
   await page.goto(`/bikes/${BIKE.chloeGiant}`);
   const history = page.getByRole("list", { name: "Service history" });

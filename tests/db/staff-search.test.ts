@@ -5,7 +5,8 @@
  *   * finds bikes by short ID and serial number (ignoring case, spaces and
  *     dashes), by brand/model and by owner; customers by name in any word
  *     order, email and phone (with or without spaces or +65); jobs by job
- *     number (Phase 3), never in the archived lists; products by short ID,
+ *     number (Phase 3) and, until they are collected or cancelled, by their
+ *     customer and bike, never in the archived lists; products by short ID,
  *     SKU (ignoring case, spaces and punctuation) and name/brand words, and
  *     units by short ID, serial number and product name (Phase 4);
  *     consignors by name, email and phone, consignment items by C- ID and
@@ -33,11 +34,13 @@ import {
   BIKE_SERIAL,
   BIKE_SHORT_ID,
   CUSTOMER,
+  INVENTORY_JOB,
   JOB_NUMBER,
   PO_NUMBER,
   PRODUCT,
   PRODUCT_SHORT_ID,
   PURCHASE_ORDER,
+  REPORT_JOB_NUMBER,
   SALE,
   SALE_NUMBER,
   STAFF,
@@ -84,6 +87,9 @@ const find = (q: string | null, kinds: string[] | null = null, max = 20) =>
   asStaff(conn, STAFF.mechanic2, (tx) => search(tx, q, kinds, max));
 
 const ids = (hits: Hit[]) => hits.map((h) => h.id);
+
+/** The job numbers among the hits, in their order. */
+const jobs = (hits: Hit[]) => hits.filter((h) => h.kind === "work_order").map((h) => h.short_id);
 
 describe("bikes by short ID and serial number", () => {
   it("an exact serial number finds the bike first, ignoring case, spaces and dashes", async () => {
@@ -177,8 +183,9 @@ describe("customers by name, email and phone", () => {
       id: CUSTOMER.priya,
       rank: 0.95,
     });
-    // Part of an address: the customer first, then her bikes (by owner).
-    const partial = await find("priya.rama");
+    // Part of an address: the customer first, then her bikes (by owner). Her
+    // jobs are in "jobs by their customer and bike" below.
+    const partial = (await find("priya.rama")).filter((h) => h.kind !== "work_order");
     expect(partial[0]).toMatchObject({ kind: "customer", id: CUSTOMER.priya });
     expect(ids(partial.slice(1)).sort()).toEqual(
       [BIKE.priyaDomane, BIKE.priyaTern, BIKE.priyaCervelo].sort(),
@@ -192,11 +199,12 @@ describe("bikes by brand, model and owner", () => {
     expect(ids(await find("brompton", ["bike"])).sort()).toEqual(
       [BIKE.tanBrompton, BIKE.hafizBrompton, BIKE.shopBrompton].sort(),
     );
-    expect(ids(await find("long haul"))).toEqual([BIKE.chloeSurly]);
+    expect(ids(await find("long haul", ["bike"]))).toEqual([BIKE.chloeSurly]);
   });
 
-  it("across all kinds, a brand also finds its products and units (Phase 4)", async () => {
-    expect(ids(await find("brompton")).sort()).toEqual(
+  it("across all kinds, a brand also finds its products, units (Phase 4) and open jobs", async () => {
+    const hits = await find("brompton");
+    expect(ids(hits.filter((h) => h.kind !== "work_order")).sort()).toEqual(
       [
         BIKE.tanBrompton,
         BIKE.hafizBrompton,
@@ -206,20 +214,25 @@ describe("bikes by brand, model and owner", () => {
         UNIT.brompton,
       ].sort(),
     );
+    expect(jobs(hits)).toEqual([
+      INVENTORY_JOB.jobNumber,
+      REPORT_JOB_NUMBER.rounding,
+      JOB_NUMBER.hafizBromptonCompleted,
+    ]);
   });
 
   it("finds an owner's bikes by the owner's name, alone or with the brand", async () => {
-    const hits = await find("tan");
+    const hits = await find("tan", ["customer", "bike"]);
     expect(hits[0]).toMatchObject({ kind: "customer", id: CUSTOMER.tan });
     expect(ids(hits.filter((h) => h.kind === "bike")).sort()).toEqual(
       [BIKE.tanTarmac, BIKE.tanBrompton].sort(),
     );
-    expect(ids(await find("brompton hafiz"))).toEqual([BIKE.hafizBrompton]);
-    expect(ids(await find("rahman brompton"))).toEqual([BIKE.hafizBrompton]);
+    expect(ids(await find("brompton hafiz", ["bike"]))).toEqual([BIKE.hafizBrompton]);
+    expect(ids(await find("rahman brompton", ["bike"]))).toEqual([BIKE.hafizBrompton]);
   });
 
   it("labels a bike without an owner as a shop bike", async () => {
-    expect((await find("cervelo"))[0]).toMatchObject({
+    expect((await find("cervelo", ["bike"]))[0]).toMatchObject({
       kind: "bike",
       id: BIKE.shopCervelo,
       title: "Cervelo Caledonia-5",
@@ -286,14 +299,147 @@ describe("jobs by job number (Phase 3)", () => {
   });
 
   it("jobs are never archived, so the archived lists never show one", async () => {
-    await asStaff(conn, STAFF.mechanic2, async (tx) => {
-      for (const kinds of [null, ["work_order"]]) {
-        const { rows } = await tx.query<Hit>(
-          "select * from public.staff_search($1, $2, 20, true)",
-          [JOB_NUMBER.chloeGiantInProgress, kinds],
-        );
-        expect(rows.filter((h) => h.kind === "work_order")).toEqual([]);
+    await inTransaction(conn, async (tx) => {
+      // Archived, though the app refuses it while they have a job here.
+      await archiveCustomerUnguarded(tx, CUSTOMER.chloe);
+      await actAs(tx, staffClaims(AUTH_USER.mechanic2));
+      for (const q of [JOB_NUMBER.chloeGiantInProgress, "chloe", "tarmac"]) {
+        for (const kinds of [null, ["work_order"]]) {
+          const { rows } = await tx.query<Hit>(
+            "select * from public.staff_search($1, $2, 20, true)",
+            [q, kinds],
+          );
+          expect(jobs(rows)).toEqual([]);
+        }
       }
+    });
+  });
+});
+
+describe("jobs by their customer and bike", () => {
+  // Priya's four, newest check-in first; their bikes' names would sort another way.
+  const PRIYAS = [
+    JOB_NUMBER.priyaTernDiagnosing,
+    JOB_NUMBER.priyaDomaneReady,
+    REPORT_JOB_NUMBER.overdue,
+    REPORT_JOB_NUMBER.uncollected,
+  ];
+
+  it("a customer's name, phone or email finds their jobs, newest check-in first", async () => {
+    for (const q of [
+      "Priya",
+      "ramasamy priya",
+      "8234 5678",
+      "+6582345678",
+      "8234",
+      "priya.rama",
+      "Priya.Ramasamy@example.com",
+    ]) {
+      expect(jobs(await find(q, ["work_order"])), q).toEqual(PRIYAS);
+    }
+    // Among the hits of every kind: above every match by words, in that order.
+    const all = await find("Priya");
+    expect(jobs(all.slice(0, 4))).toEqual(PRIYAS);
+    expect(all[0]).toMatchObject({
+      id: WORK_ORDER.priyaTernDiagnosing,
+      title: "Tern Verge D9",
+      subtitle: "Priya Ramasamy · Bottom bracket creak.",
+      rank: 0.92,
+    });
+    // An exact phone number or address stays first.
+    expect((await find("8234 5678"))[0]).toMatchObject({ id: CUSTOMER.priya, rank: 0.95 });
+  });
+
+  it("a name that more customers have than the page shows still finds the job", async () => {
+    await inTransaction(conn, async (tx) => {
+      await tx.query(
+        "insert into public.customers (first_name, last_name) select 'Aaron ' || n, 'Ramasamy' from generate_series(1, 60) n",
+      );
+      await actAs(tx, staffClaims(AUTH_USER.mechanic2));
+      const hits = await search(tx, "ramasamy", null, 30);
+      expect(hits).toHaveLength(30);
+      expect(jobs(hits)).toEqual(PRIYAS);
+    });
+  });
+
+  it("a bike's name, serial number or B- number finds its jobs, alone or with its owner's name", async () => {
+    for (const q of [
+      "Tern Verge",
+      BIKE_SERIAL.priyaTern,
+      "trn 19 0045821",
+      "0045821",
+      BIKE_SHORT_ID.priyaTern,
+      "verge ramasamy",
+    ]) {
+      expect(jobs(await find(q, ["work_order"])), q).toEqual([
+        JOB_NUMBER.priyaTernDiagnosing,
+        REPORT_JOB_NUMBER.uncollected,
+      ]);
+    }
+    expect(jobs(await find("long haul"))).toEqual([JOB_NUMBER.chloeSurlyAwaitingParts]);
+  });
+
+  it("Completed and Ready for collection are found; collected and cancelled only by number", async () => {
+    // Hafiz: one received, one completed, and a cancelled one for his Dahon.
+    expect(jobs(await find("hafiz", ["work_order"]))).toEqual([
+      INVENTORY_JOB.jobNumber,
+      JOB_NUMBER.hafizBromptonCompleted,
+    ]);
+    expect(await find("dahon", ["work_order"])).toEqual([]);
+    // Tan: three collected and one cancelled besides the one that is ready.
+    expect(jobs(await find("tan wei ming", ["work_order"]))).toEqual([REPORT_JOB_NUMBER.rounding]);
+    expect(await find(BIKE_SERIAL.tanTarmac, ["work_order"])).toEqual([]);
+  });
+
+  it("a job found by its number and by name is one row, at the better rank", async () => {
+    await inTransaction(conn, async (tx) => {
+      // "000009" is in J-000009 (hers) and now in her phone number; J-000010 is not hers.
+      await tx.query("update public.customers set phone = '+65 8000 0091' where id = $1", [
+        CUSTOMER.priya,
+      ]);
+      await actAs(tx, staffClaims(AUTH_USER.mechanic2));
+      const both = await search(tx, "000009", ["work_order"]);
+      expect(jobs(both)).toEqual(PRIYAS);
+      expect(both[0].rank).toBe(0.92);
+      // Part of somebody else's job number: below hers, at 0.6 as before.
+      const other = await search(tx, "00000", ["work_order"], 100);
+      expect(jobs(other).slice(0, 4)).toEqual(PRIYAS);
+      expect(new Set(other.slice(4).map((h) => h.rank))).toEqual(new Set([0.6]));
+      expect(other).toHaveLength(Object.keys(JOB_NUMBER).length + 2);
+    });
+  });
+
+  it("part of a B- number brings the bike, not its jobs", async () => {
+    // B-000004 is Priya's Tern, with two jobs here.
+    const hits = await find("000004");
+    expect(ids(hits)).toContain(BIKE.priyaTern);
+    expect(jobs(hits)).toEqual([JOB_NUMBER.chloeGiantInProgress]);
+  });
+
+  it("a name without Latin letters or digits finds the jobs too", async () => {
+    await inTransaction(conn, async (tx) => {
+      await tx.query("update public.customers set display_name = '陈伟明' where id = $1", [
+        CUSTOMER.nurul,
+      ]);
+      await actAs(tx, staffClaims(AUTH_USER.mechanic2));
+      expect(jobs(await search(tx, "陈伟"))).toEqual([JOB_NUMBER.nurulBianchiReceived]);
+    });
+  });
+
+  it("lists the newest when there are more than fit, all above a match by words", async () => {
+    await inTransaction(conn, async (tx) => {
+      await tx.query(
+        `insert into public.work_orders (bike_id, customer_id, requested_work, checked_in_at)
+         select $1, $2, 'Job ' || n, now() - n * interval '1 minute' from generate_series(1, 120) n`,
+        [BIKE.nurulBianchi, CUSTOMER.nurul],
+      );
+      await actAs(tx, staffClaims(AUTH_USER.mechanic2));
+      const hits = await search(tx, "nurul", ["work_order"], 100);
+      expect(hits).toHaveLength(100);
+      expect(Math.min(...hits.map((h) => h.rank))).toBeGreaterThan(0.9);
+      const work = hits.map((h) => h.subtitle);
+      expect(work).toContain("Nurul Huda Ismail · Job 1");
+      expect(work).not.toContain("Nurul Huda Ismail · Job 120");
     });
   });
 });
@@ -782,7 +928,7 @@ describe("suppliers and purchase orders (Phase 7)", () => {
 
   it("every kind that existed before still returns its seeded hits", async () => {
     const cases: [string, string, string][] = [
-      ["customer", "tan wei ming", CUSTOMER.tan],
+      ["customer", "weiming.tan@example.com", CUSTOMER.tan],
       ["bike", BIKE_SHORT_ID.priyaDomane, BIKE.priyaDomane],
       ["work_order", JOB_NUMBER.chloeGiantInProgress, WORK_ORDER.chloeGiantInProgress],
       ["product", PRODUCT_SHORT_ID.gp5000Tyre, PRODUCT.gp5000Tyre],

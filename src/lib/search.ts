@@ -84,12 +84,16 @@ export function shortIdJump(q: string): string | null {
 
 export type SearchGroup = { kind: SearchKind; label: string; hits: SearchHit[] };
 
+/** What staff_search gives a job for part of its number; a job above it was found by name. */
+const JOB_NUMBER_PART = 0.6;
+
 /**
  * Hits grouped by kind, keeping the database's order inside each group.
- * The group holding the best hit comes first (an exact short ID or serial
- * number puts Bikes above Customers, an exact J- number puts Jobs first,
- * an exact P- number or SKU puts Products first);
- * ties keep SEARCH_KINDS order.
+ * Jobs come first when one was found by its exact number, or by its customer
+ * or bike: those are still in the shop, and what a name or a phone number is
+ * looked up for. Otherwise the group holding the best hit comes first (an
+ * exact short ID or serial number puts Bikes above Customers, an exact
+ * P- number or SKU puts Products first); ties keep SEARCH_KINDS order.
  */
 export function groupHits(hits: readonly SearchHit[]): SearchGroup[] {
   const groups = SEARCH_KINDS.map((kind) => ({
@@ -97,7 +101,10 @@ export function groupHits(hits: readonly SearchHit[]): SearchGroup[] {
     label: SEARCH_KIND_LABELS[kind],
     hits: hits.filter((h) => h.kind === kind),
   })).filter((g) => g.hits.length > 0);
-  const best = (g: SearchGroup) => Math.max(...g.hits.map((h) => h.rank));
+  const best = (g: SearchGroup) => {
+    const rank = Math.max(...g.hits.map((h) => h.rank));
+    return g.kind === "work_order" && rank > JOB_NUMBER_PART ? Infinity : rank;
+  };
   return groups
     .map((g, i) => ({ g, i }))
     .sort((a, b) => best(b.g) - best(a.g) || a.i - b.i)

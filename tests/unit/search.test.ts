@@ -46,6 +46,28 @@ describe("groupHits", () => {
     expect(groups.map((g) => g.label)).toEqual(["Jobs", "Customers", "Bikes"]);
   });
 
+  it("puts Jobs first when a job was found by its customer or bike, whatever else matched", () => {
+    for (const rank of [0.9, 0.95, 1]) {
+      const groups = groupHits([
+        hit("customer", "c1", rank),
+        hit("bike", "b1", 0.85),
+        hit("work_order", "j1", 0.92),
+        hit("work_order", "j2", 0.9199),
+      ]);
+      expect(groups.map((g) => g.label)).toEqual(["Jobs", "Customers", "Bikes"]);
+      expect(groups[0].hits.map((h) => h.id)).toEqual(["j1", "j2"]);
+    }
+  });
+
+  it("part of a job number leaves Jobs in its place", () => {
+    const groups = groupHits([
+      hit("customer", "c1", 0.6),
+      hit("bike", "b1", 0.7),
+      hit("work_order", "j1", 0.6),
+    ]);
+    expect(groups.map((g) => g.label)).toEqual(["Bikes", "Customers", "Jobs"]);
+  });
+
   it("puts Products first for an exact P- number or SKU", () => {
     const groups = groupHits([
       hit("customer", "c1", 0.6),

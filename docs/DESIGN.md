@@ -1162,9 +1162,13 @@ unit numbers, serials, Stripe ids or other jobs, ever (D156f).
   a query shows `staff_search` hits (exact B- numbers and serial numbers
   first; serials ignore case, spaces and dashes).
 - `/search` groups hits by kind (Customers, Bikes, Jobs, Products,
-  Units), the group with the best hit first: an exact J- number
-  ("j-000004", "J000004") puts Jobs first, an exact P- number or SKU puts
-  Products first. The search fields are labelled "Search customers, bikes,
+  Units). A name, a phone number or a bike also finds the jobs that are not
+  collected or cancelled, newest check-in first, and Jobs then comes first,
+  as for an exact J- number ("j-000004", "J000004"): the job is what
+  somebody is asking about. Otherwise the group with the best hit comes
+  first: an exact P- number or SKU puts Products first. At most 30 hits show
+  ("there are more"), those jobs never cut off by the customers and bikes of
+  a common name. The search fields are labelled "Search customers, bikes,
   jobs and stock". Product hits show the RPC's subtitle ("SKU · brand · 34
   in stock"), unit hits their status first ("Available · Shop floor ·
   S/N …"). An exact short ID typed in the header skips the results and

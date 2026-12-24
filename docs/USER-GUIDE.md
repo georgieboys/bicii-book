@@ -1181,8 +1181,9 @@ while an approved or ordered item is neither fitted nor cancelled:
 - Each row shows the selling price, how many there are and where: "9 at Shop
   floor", or "12 at Shop floor · 20 total" when another location has some
   too. The search at the top of the screen shows the same for what it finds
-  in stock. Where units of one item have different prices, its row shows
-  none: open it. Costs are never in these lists, so a customer may look along.
+  in stock. Where units of one item have different prices, its row shows the
+  lowest and the highest. Costs are never in these lists, so a customer may
+  look along.
 - **Movements**, under the title, lists every change to stock, newest first:
   all of them, or one location's, or only **Jobs**, **Sales** (and what came
   back), **Deliveries**, **Adjustments** or **Transfers**. The J-, S- or PO-

@@ -45,8 +45,8 @@ describe("listProducts", () => {
     }));
     const { items } = await listProducts(db.client, { q: "" });
     expect(items).toMatchObject([
-      { id: "p1", onHand: 54, salePrice: "28.00" },
-      { id: "p2", onHand: 0, salePrice: null },
+      { id: "p1", onHand: 54, salePrices: ["28.00"] },
+      { id: "p2", onHand: 0, salePrices: [] },
     ]);
     expect(items.map((p) => [...p.onHandAt])).toEqual([
       [
@@ -59,7 +59,7 @@ describe("listProducts", () => {
     expect(JSON.stringify(db.asked)).not.toMatch(/cost/);
   });
 
-  it("gives a unique product the price of its units, and none where they differ", async () => {
+  it("gives a unique product the prices of its units, those available first of all", async () => {
     const unique = (id: string, ...units: string[]) => ({
       ...PADS,
       id,
@@ -88,6 +88,6 @@ describe("listProducts", () => {
       }[name],
     }));
     const { items } = await listProducts(db.client, { q: "" });
-    expect(items.map((p) => p.salePrice)).toEqual(["900.00", undefined, "1200.00"]);
+    expect(items.map((p) => p.salePrices)).toEqual([["900.00"], ["300.00", "250.00"], ["1200.00"]]);
   });
 });

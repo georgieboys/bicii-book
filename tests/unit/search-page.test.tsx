@@ -91,9 +91,11 @@ describe("Search: products and units", () => {
     ]);
   });
 
-  it("names no price for a product whose units have different ones", async () => {
+  it("says from what to what the units of one product sell", async () => {
     const parts = [unit("U-000004", "1250.00"), unit("U-000007", "990.00")];
-    expect(await results([CRANK], parts)).toEqual(["Dura-Ace cranksetP-0000262 availableShimano"]);
+    expect(await results([CRANK], parts)).toEqual([
+      "Dura-Ace crankset$990.00 to $1,250.00P-0000262 availableShimano",
+    ]);
   });
 
   it("keeps the search's words for what part_options leaves out or was not asked about", async () => {

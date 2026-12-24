@@ -269,10 +269,10 @@ export type ProductListItem = {
   low: boolean;
   publicationStatus: PublicationStatus;
   /**
-   * public.selling_prices; null when none is set. A unique product's is the
-   * price of its units, undefined when they differ.
+   * public.selling_prices, null where none is set: a counted product's one, a
+   * unique product's one for each unit available (all units once none is left).
    */
-  salePrice: Money | null | undefined;
+  salePrices: (Money | null)[];
   currency: string;
   active: boolean;
   archived: boolean;
@@ -339,11 +339,6 @@ async function productItems(
     const available = r.units.filter((u) => u.status === "available");
     const units = available.length > 0 ? available : r.units;
     const priced: (string | null)[] = units.length > 0 ? units.map((u) => u.id) : [null];
-    const [price = null, ...others] = new Set(
-      prices
-        .filter((p) => p.product_id === id && priced.includes(p.inventory_unit_id))
-        .map((p) => money(p.selling_price)),
-    );
     return [
       {
         id: r.id,
@@ -365,7 +360,9 @@ async function productItems(
           r.tracking_type === "quantity" &&
           (s?.below_reorder === true || onHand < 0 || negativeLocations > 0),
         publicationStatus: r.publication_status,
-        salePrice: others.length > 0 ? undefined : price,
+        salePrices: prices
+          .filter((p) => p.product_id === id && priced.includes(p.inventory_unit_id))
+          .map((p) => money(p.selling_price)),
         currency: r.currency,
         active: r.active,
         archived: r.archived_at !== null,

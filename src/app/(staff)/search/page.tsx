@@ -128,8 +128,7 @@ function StockRow({ hit, parts }: { hit: SearchHit; parts: readonly PartOption[]
       href={hrefForHit(hit)}
       name={hit.title}
       shortId={hit.shortId}
-      // Units of one product may each have a price: then only their own rows say it.
-      price={found.every((p) => p.salePrice === first?.salePrice) ? first : undefined}
+      price={first && { salePrices: found.map((p) => p.salePrice), currency: first.currency }}
     >
       {product && first ? (
         <>

@@ -6,7 +6,7 @@ import { ChevronRightIcon } from "@/components/ui/icons";
 import { RowLink } from "@/components/ui/row-list";
 import { cn } from "@/lib/cn";
 import { signedQuantity } from "@/lib/inventory";
-import { formatMoney } from "@/lib/money";
+import { priceRange } from "@/lib/money";
 
 /**
  * A product or a unit as a row of Inventory and Search: what it is and what
@@ -24,23 +24,25 @@ export function ProductRow({
   href: string;
   name: string;
   shortId: string | null;
-  /** The selling price; null when none is set. Left out where it was not read or units differ. */
-  price?: { salePrice: string | null | undefined; currency: string };
+  /** What it sells for, one price for each unit of a unique product. Left out where not read. */
+  price?: { salePrices: readonly (string | null)[]; currency: string };
   children: ReactNode;
 }) {
+  const amount = price ? priceRange(price.salePrices, price.currency) : null;
   return (
     <RowLink href={href}>
       <span className="flex min-w-0 flex-1 flex-col gap-1">
         <span className="flex items-start justify-between gap-3">
           <span className="min-w-0 font-medium break-words">{name}</span>
-          {price?.salePrice !== undefined ? (
+          {price ? (
+            // "$900.00 to $1,200.00" takes two lines rather than the name's room.
             <span
               className={cn(
-                "shrink-0 tabular-nums",
-                price.salePrice === null ? "text-dust-500" : "font-semibold",
+                "max-w-[45%] shrink-0 text-right tabular-nums",
+                amount ? "font-semibold" : "text-dust-500",
               )}
             >
-              {price.salePrice === null ? "No price" : formatMoney(price.salePrice, price.currency)}
+              {amount ?? "No price"}
             </span>
           ) : null}
         </span>

@@ -92,7 +92,7 @@ describe("ProductRow", () => {
     );
 
   it("is one link that reads name, price, number, count", () => {
-    row({ salePrice: "28.00", currency: "SGD" });
+    row({ salePrices: ["28.00"], currency: "SGD" });
     const link = screen.getByRole("link");
     expect(link).toHaveAttribute("href", "/products/p1");
     expect(link).toHaveTextContent(
@@ -100,13 +100,15 @@ describe("ProductRow", () => {
     );
   });
 
-  it("says when there is no price, and nothing where it was not read or units differ", () => {
-    row({ salePrice: null, currency: "SGD" });
-    expect(screen.getByRole("link")).toHaveTextContent("No price");
+  it("says from what to what its units sell, when there is no price, and nothing unread", () => {
+    row({ salePrices: ["1200.00", "900.00", null], currency: "SGD" });
+    row({ salePrices: [null], currency: "SGD" });
+    row({ salePrices: [], currency: "SGD" });
     row();
-    row({ salePrice: undefined, currency: "SGD" });
-    const [, notRead, differ] = screen.getAllByRole("link");
+    const [differ, none, noRow, notRead] = screen.getAllByRole("link");
+    expect(differ).toHaveTextContent("(pair)$900.00 to $1,200.00P-000001");
+    expect(none).toHaveTextContent("(pair)No priceP-000001");
+    expect(noRow).toHaveTextContent("(pair)No priceP-000001");
     expect(notRead).not.toHaveTextContent(/price|\$/);
-    expect(differ).not.toHaveTextContent(/price|\$/);
   });
 });

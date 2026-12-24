@@ -462,9 +462,11 @@ sale or a part used on a job nothing but the quantity has changed.
    all once. It queues nothing: each product's next sync sends it whole, as
    every stock change did before.
 4. **What a person can notice.** An edit made by hand in Shopify to a
-   product BICII put there (a tag, a title, the Online Store switched off)
-   used to be undone by the next sale. It now stays until the product
-   itself changes in BICII, or someone presses Sync now.
+   product BICII put there (its price, its title, a tag, its status, the
+   Online Store switched off), or to the price of a variant BICII is linked
+   to, used to be undone by the next sale. It now stays until the product
+   itself changes in BICII, or someone presses Sync now. So a price typed
+   in Shopify is what customers pay online until then.
 
 Considered: storing the quantity outside the hash (a new column and a
 changed result function for the same answer); comparing hashes without ever

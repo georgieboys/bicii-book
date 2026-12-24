@@ -10,6 +10,7 @@ import {
   adjustStock as adjust,
   createProduct as createOneProduct,
   createUniqueItem as createUnique,
+  recordOpeningCount,
   searchParts as findParts,
   searchShopBikes as findShopBikes,
   setProductArchived as setArchived,
@@ -81,18 +82,24 @@ const productInput = (input: Omit<z.output<typeof updateProductSchema>, "expecte
   frameGrade: input.frameGrade,
 });
 
-/** A new counted (quantity) or unique product; the form's id is the idempotency key. */
+/**
+ * A new counted (quantity) or unique product (the form's id is the
+ * idempotency key), then, for adjust_stock holders, how many are on the shelf
+ * already. If the count is refused the product still exists; `countError`
+ * says why, and its page offers Adjust stock.
+ */
 export const createProduct = staffAction(
   createProductSchema,
   { name: "inventory.create_product", permission: "manage_inventory" },
-  async ({ id, trackingType, ...input }, { supabase, staff }) => {
+  async ({ id, trackingType, opening, ...input }, { supabase, staff, log }) => {
     requireCost(staff, { cost: input.cost });
     const result = await createOneProduct(supabase, id, {
       ...productInput({ id, ...input }),
       trackingType,
     });
+    const countError = opening && (await recordOpeningCount(supabase, id, opening, log));
     refresh();
-    return result;
+    return { ...result, countError };
   },
 );
 
@@ -212,14 +219,15 @@ export const transferStock = staffAction(
 
 /**
  * A manual stock change with a reason (never below zero, D23); a unit cost
- * for stock added needs view_costs. Replay-safe by request id.
+ * for stock added needs view_costs. Replay-safe by request id. A count that
+ * was overtaken is refused, and the page refreshed under the open sheet.
  */
 export const adjustStock = staffAction(
   adjustStockSchema,
   { name: "inventory.adjust_stock", permission: "adjust_stock" },
   async (input, { supabase, staff }) => {
     requireCost(staff, { unitCost: input.unitCost });
-    const result = await adjust(supabase, input);
+    const result = await refreshWhenStale(() => adjust(supabase, input));
     refresh();
     return result;
   },

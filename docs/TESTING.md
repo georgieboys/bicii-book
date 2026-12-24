@@ -568,7 +568,12 @@ review, on `feat/staff-roles` in the second worktree, database
   to `onCreated` instead of navigating, and navigate as before without it
   (`record-sheets.test.tsx`, actions mocked); the product sheet's frame
   grade (D260) offered only for frames, its base price put in with **Use
-  it**, and the chosen grade kept and sent again after a failed save
+  it**, and the chosen grade kept and sent again after a failed save, and
+  a new product: it starts in the name, is counted with the same save
+  (asked of adjust_stock holders with an active location), sends the same
+  fields and ids again after a lost answer, opens when only its count was
+  refused, asks a unique one for one price and one cost, and unfolds More
+  details for an error in it
   (`product-sheet.test.tsx`, actions mocked); stale edit sheets (audit
   A-11, `stale-edit.test.ts`, a fake client): `updateProduct`,
   `updateUnit` and `updateCustomer` filter the update on the
@@ -622,9 +627,10 @@ review, on `feat/staff-roles` in the second worktree, database
   `defaultLocation` = active, sort order, then name, like
   `add_inventory_line`; `adjustmentPreview`; the D23 `overdrawWarning`);
   the action schemas and history wording (`inventory-forms.test.ts`:
-  part quantities 1..999, adjustments never 0 and within ±100,000,
-  Damaged only removing, a cost only on stock added, money parsed to
-  fixed-point strings, required and capped reasons, transfers between two
+  part quantities 1..999, adjustments never 0 and within ±100,000, a count
+  as its difference from what the sheet showed, a new product's count only
+  with a location, Damaged only removing, a cost only on stock added, money
+  parsed to fixed-point strings, required and capped reasons, transfers between two
   locations, blank optional fields to null; product and unit events read
   without ever a cost, "Sold when J-… was completed" / "Back on hold: J-…
   was reopened"; the D25 reopen note); products and units in search
@@ -636,6 +642,19 @@ review, on `feat/staff-roles` in the second worktree, database
   Shop floor", "Returned … to Shop floor", no cost). No product or unit
   subtitle is rebuilt in TypeScript, so `display-parity.test.ts` is
   unchanged.
+- Counting stock: `adjust-stock.test.ts` (a fake client): a count is
+  recorded while the location still says what the sheet showed, refused
+  with `stale_edit` and no RPC once it says something else, and changes
+  nothing when they agree, or when it was saved already and only its answer
+  was lost; Add and Remove read nothing first; a new product's first count
+  goes by a request id of its own, and refused it is logged and its reason
+  returned.
+  `adjust-stock-sheet.test.tsx` (action mocked): the count starts at the
+  chosen location's, one number is enough, an overtaken count stays and is
+  sent again with the new number and a new request id, a page refreshed
+  under the sheet does not change what it is compared with, a lost answer is
+  sent again with the same id, Type and Unit cost only where they belong,
+  never below zero.
 - Phase 4 Step 4: `hrefForRecord` (`ids.test.ts`: B/J/P/U to their pages,
   C, PO and S null until Phases 6 and 7, every kind covered);
   `typedShortId` (a typed number without its dash and zeros; a bare one only
@@ -687,9 +706,9 @@ review, on `feat/staff-roles` in the second worktree, database
   picker's search text and a control that saves at once do not count; a sheet
   with something shown only then is guarded from the start; a field is
   scrolled back into view when a stand-in keyboard covers the sheet; Return
-  goes from field to field and then to the button that saves, and never
-  saves; the focus is back after a refused save; a save of 8 seconds says
-  so; on a touch screen a filled-in first field is not entered.
+  goes from field to field, past what is folded away, and then to the
+  button that saves, and never saves; the focus is back after a refused
+  save; a save of 8 seconds says so; on a touch screen a filled-in first field is not entered.
   `number-input.test.tsx`: entering a number selects it.
   `keyboard-away.test.ts`: a choice puts an on-screen keyboard away and
   leaves a real one alone. `toast-action.test.tsx`: a confirmation leaves
@@ -871,7 +890,12 @@ review, on `feat/staff-roles` in the second worktree, database
   (R-095) passes Edit terms, a charge and a return, and "C-000002" does
   not. `change-owner.test.ts`: the stock Change owner
   moves is every location whose count is not zero, a location below zero
-  included. `attachments.test.ts`:
+  included. `consignment-item-page.test.tsx`: an item for sale keeps what
+  the consignor gets and what the shop keeps folded away, the amounts in
+  Charges and History too; a sold one says "$455.00 owed" in the open.
+  `consignment-intake-sheet.test.tsx`: Receive item asks for the money
+  straight after the name, numbers its steps in the order they stand, and
+  keeps what the shop earns folded away. `attachments.test.ts`:
   `consignment_item` holds photos and offers Internal with Customer and
   Public blocked by D52's sentence. `ids.test.ts` / `search.test.ts`: `C-`
   opens `/consignment/items/{id}`; the `consignor` and `consignment_item`
@@ -2202,9 +2226,9 @@ but no cost, yield or Cult Commons, and the page's data holds no cost key.
 Phase 4 (`inventory.spec.ts`, phone and iPad, every record tagged and
 stock asserted on the test's own product): journey 3 without receiving
 (the label step was added by Phase 8 step 4, below): the admin creates a counted product (tag in name and SKU,
-$12.00, cost $5.00, reorder point 3), records 10 opening stock at the Shop
-floor with the "Opening stock count" chip (preview "Shop floor: 0 → 10"),
-finds it by SKU on /inventory with "10 in stock", adds 1 to a walk-in job
+$12.00, cost $5.00, reorder point 3), counts 10 on the Shop floor's shelf
+with the "Opening stock count" chip (preview "Shop floor: 0 → 10"), counts
+again ("Shop floor already says 10"), finds it by SKU on /inventory with "10 in stock", adds 1 to a walk-in job
 from Add part (the option reads "10 at Shop floor · 10 total"; toast
 "Added 1 × …. 9 left at Shop floor."), the line shows the P- number and
 "9 left at Shop floor", the product 9, the movements list "Used on job"
@@ -2212,7 +2236,13 @@ with the J- link; voiding the line (the confirmation says it returns 1 to
 the Shop floor) toasts "Returned to stock", the timeline shows "Used 1 × …
 (P-…) from Shop floor" and "Returned 1 × … to Shop floor", stock is 10
 again and "Returned from job" links "Reverses #n" to the original's
-"Reversed by #m"; adding it again gives 9. A tagged unique item with its
+"Reversed by #m"; adding it again gives 9. One count of 24 against 26,
+while a second page removes one, is not recorded: the sheet keeps it, says
+"it went from 26 to 25" and saves it as 25 → 24. "Chain lube <tag>" is
+counted on New product itself (In stock now 6, Kept at the Shop floor); a
+SKU that is taken unfolds More details with the focus on it; its page then
+says "6 in stock", lists the "Opening stock count" and offers Sell. A
+tagged unique item (asked for no Unit sale price or Unit cost) with its
 first unit goes on job A ("It is on hold for this job"), the unit page
 says "On job J-…" and job B's picker offers nothing. mechanic2 sees the
 road tube's stock with no Adjust stock, Transfer, Edit details, Add unit,
@@ -2440,17 +2470,19 @@ chip) in `tests/e2e/helpers.ts`.
 
 Phase 6 step 3 (`consignment.spec.ts`, phone and tablet, every record
 tagged): an admin creates "Consignor <tag>" with a phone; receives one item
-"Colnago Master <tag>" (serial, owed 500, asking 1000) → the item page
-shows a `C-` number, a `U-` link and "For sale"; an agreement photo is
-uploaded and its viewer has Internal checked with Customer and Public
-`aria-disabled` and D52's sentence; a 120.00 charge cannot be added until
+"Colnago Master <tag>" (serial, owed 500, asking 1000; what the shop keeps
+folded away) → the item page shows a `C-` number, a `U-` link and "For
+sale", and its Money only once "What we pay and keep" is opened; an
+agreement photo is uploaded and its viewer has Internal checked with
+Customer and Public `aria-disabled` and D52's sentence; a 120.00 charge cannot be added until
 "Shop pays" is chosen (D4), then is voided with a reason, and the
 "Timeline" shows Received, Charge added and Charge voided; a job made
 through `createJobViaIntake` (lead Marcus Tan) takes the consigned bike
 from Add part (the option reads "Consigned · Consignor <tag>" and
 $1,000.00) and is started and completed → the item reads "Sold, awaiting
-payment" with "Job J-…" and "Sold on J-…", and the consignor's Balance
-reads Outstanding $500.00 with the item under Awaiting payment (D44);
+payment", "$500.00 owed" above the closed fold, "Job J-…" and "Sold on
+J-…", and the consignor's Balance reads Outstanding $500.00 with the item
+under Awaiting payment (D44);
 mechanic2, in a second context, sees the consignor's item under Sold but
 no "Outstanding", "Owed", "Paid", "$500.00", Record payment, Show payout
 details or Receive item, and on the item page the asking price but no

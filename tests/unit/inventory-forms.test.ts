@@ -120,6 +120,42 @@ describe("inventory action schemas", () => {
     ).toEqual(["reason"]);
   });
 
+  it("takes a count as its difference from what the sheet showed, 0 included", () => {
+    const base = {
+      requestId: ID,
+      productId: ID2,
+      locationId: LOC,
+      reason: "Stock count correction",
+      direction: "counted",
+    };
+    const count = (quantity: string, recorded: string) =>
+      adjustStockSchema.parse({ ...base, quantity, recorded });
+    expect(count("24", "26")).toMatchObject({ delta: -2, recorded: 26, type: "stock_adjustment" });
+    expect(count("26", "26")).toMatchObject({ delta: 0, recorded: 26 });
+    expect(count("0", "-3")).toMatchObject({ delta: 3, recorded: -3 });
+    // Only a count is compared with anything.
+    expect(
+      adjustStockSchema.parse({ ...base, direction: "add", quantity: "2", recorded: "26" }),
+    ).toMatchObject({ delta: 2, recorded: null });
+    for (const quantity of ["", "-1", "1.5", "100001"]) {
+      expect(errorsOf(adjustStockSchema.safeParse({ ...base, quantity, recorded: "26" }))).toEqual([
+        "quantity",
+      ]);
+    }
+    // Damaged stock and a unit cost belong to Remove and Add.
+    expect(
+      errorsOf(
+        adjustStockSchema.safeParse({
+          ...base,
+          quantity: "24",
+          recorded: "26",
+          type: "damaged",
+          unitCost: "2",
+        }),
+      ),
+    ).toEqual(["type", "unitCost"]);
+  });
+
   it("transfers between two different locations; a unit moves alone", () => {
     const ok = transferStockSchema.parse({
       requestId: ID,
@@ -163,9 +199,10 @@ describe("inventory action schemas", () => {
       active: true,
       categoryId: null,
     });
-    expect(createProductSchema.parse({ id: ID, trackingType: "unique", name: "X" }).active).toBe(
-      false,
-    );
+    expect(createProductSchema.parse({ id: ID, trackingType: "unique", name: "X" })).toMatchObject({
+      active: false,
+      opening: null,
+    });
     expect(
       errorsOf(
         createProductSchema.safeParse({
@@ -188,6 +225,30 @@ describe("inventory action schemas", () => {
     expect(errorsOf(createUniqueItemSchema.safeParse({ id: ID, unitId: ID2, name: "F" }))).toEqual([
       "locationId",
     ]);
+  });
+
+  it("takes what is in stock already with a new product, by a request id of its own", () => {
+    const counted = (fields: Record<string, string>) =>
+      createProductSchema.safeParse({
+        id: ID,
+        trackingType: "quantity",
+        name: "Tube",
+        countId: ID2,
+        ...fields,
+      });
+    expect(counted({ inStock: "6", locationId: LOC }).data?.opening).toEqual({
+      requestId: ID2,
+      locationId: LOC,
+      quantity: 6,
+    });
+    // Left at 0 or emptied: nothing to count.
+    expect(counted({ inStock: "0" }).data?.opening).toBeNull();
+    expect(counted({ inStock: "" }).data?.opening).toBeNull();
+    for (const inStock of ["1.5", "-1", "100001", "six"]) {
+      expect(errorsOf(counted({ inStock, locationId: LOC }))).toEqual(["inStock"]);
+    }
+    // Never dropped in silence.
+    expect(errorsOf(counted({ inStock: "6" }))).toEqual(["inStock"]);
   });
 
   it("edits units and writes them off with a required reason", () => {

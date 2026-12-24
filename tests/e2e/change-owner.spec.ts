@@ -41,7 +41,7 @@ test("an admin makes shop stock a consignor's on the same product", async ({
   const stock = section(page, "Stock");
   await stock.getByRole("button", { name: "Adjust stock" }).click();
   const adjust = page.getByRole("dialog", { name: "Adjust stock" });
-  await adjust.getByLabel("Quantity").fill("5");
+  await adjust.getByLabel("On the shelf now").fill("5");
   await adjust.getByRole("button", { name: "Opening stock count" }).click();
   await adjust.getByRole("button", { name: "Save adjustment" }).click();
   await expect(toast(page, "Stock saved. Shop floor: 5")).toBeVisible();

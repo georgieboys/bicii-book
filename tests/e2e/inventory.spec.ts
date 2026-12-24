@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { PDFDocument } from "pdf-lib";
 
 import { PRODUCT, PRODUCT_SHORT_ID } from "../fixtures/ids";
@@ -63,13 +63,19 @@ test("journey 3: a product is stocked, used on a job, returned to stock and used
     "aria-checked",
     "true",
   );
-  await adjust.getByLabel("Quantity").fill("10");
+  await adjust.getByLabel("On the shelf now").fill("10");
   await adjust.getByRole("button", { name: "Opening stock count" }).click();
   await expect(adjust.getByRole("textbox", { name: /^Reason/ })).toHaveValue("Opening stock count");
   await expect(adjust.locator("output")).toHaveText("Shop floor: 0 → 10");
   await adjust.getByRole("button", { name: "Save adjustment" }).click();
   await expect(toast(page, "Stock saved. Shop floor: 10")).toBeVisible();
   await expect(stock.getByText("10 in stock")).toBeVisible();
+
+  // Counted again with nothing off: it says so and records nothing.
+  await stock.getByRole("button", { name: "Adjust stock" }).click();
+  await expect(adjust.getByLabel("On the shelf now")).toHaveValue("10");
+  await adjust.getByRole("button", { name: "Save adjustment" }).click();
+  await expect(toast(page, "Shop floor already says 10")).toBeVisible();
 
   // The list finds it by SKU, with its badge.
   await page.goto(`/inventory?q=${encodeURIComponent(sku)}`);
@@ -218,6 +224,91 @@ test("journey 3: a product is stocked, used on a job, returned to stock and used
   await expect(section(page, "Stock").getByText("7 in stock")).toBeVisible();
 });
 
+test("a count that something overtook is kept, and saved against the new number", async ({
+  page,
+}, testInfo) => {
+  test.setTimeout(90_000);
+  const tag = tagFor(testInfo);
+  await signIn(page, "admin");
+  await createProduct(page, {
+    name: `Valve cap ${tag}`,
+    sku: `VC-${tag}`,
+    price: "2.00",
+    cost: "0.50",
+  });
+  const open = async (on: Page) => {
+    await section(on, "Stock").getByRole("button", { name: "Adjust stock" }).click();
+    return on.getByRole("dialog", { name: "Adjust stock" });
+  };
+  const shelf = (sheet: Locator) => sheet.getByLabel("On the shelf now");
+  const save = (sheet: Locator) => sheet.getByRole("button", { name: "Save adjustment" }).click();
+
+  let sheet = await open(page);
+  await shelf(sheet).fill("26");
+  await save(sheet);
+  await expect(toast(page, "Stock saved. Shop floor: 26")).toBeVisible();
+
+  // One person counts 24 while a colleague takes one out.
+  sheet = await open(page);
+  await shelf(sheet).fill("24");
+  const colleague = await page.context().newPage();
+  await colleague.goto(page.url());
+  const other = await open(colleague);
+  await other.getByRole("radio", { name: "Remove" }).click();
+  await other.getByRole("button", { name: "Damaged in workshop" }).click();
+  await save(other);
+  await expect(toast(colleague, "Stock saved. Shop floor: 25")).toBeVisible();
+  await colleague.close();
+
+  // Not recorded as two fewer: the count stays, beside the number of now.
+  await save(sheet);
+  await expect(sheet.getByRole("alert")).toContainText("it went from 26 to 25");
+  await expect(shelf(sheet)).toHaveValue("24");
+  await expect(sheet.locator("output")).toHaveText("Shop floor: 25 → 24");
+  await save(sheet);
+  await expect(toast(page, "Stock saved. Shop floor: 24")).toBeVisible();
+});
+
+test("a new product is counted on the same form, and can be sold at once", async ({
+  page,
+}, testInfo) => {
+  const tag = tagFor(testInfo);
+  await signIn(page, "admin");
+  await page.goto("/inventory");
+  await page.getByRole("button", { name: "New product" }).first().click();
+  const sheet = page.getByRole("dialog", { name: "New product" });
+  await expect(sheet.getByLabel("Name")).toBeFocused();
+  await sheet.getByLabel("Name").fill(`Chain lube ${tag}`);
+  await sheet.getByLabel("Sale price", { exact: true }).fill("9.50");
+  await expect(sheet.getByRole("radiogroup", { name: "Kept at" })).toHaveCount(0);
+  await sheet.getByLabel("In stock now").fill("6");
+  await expect(
+    sheet
+      .getByRole("radiogroup", { name: "Kept at" })
+      .getByRole("radio", { name: "Shop floor", exact: true }),
+  ).toHaveAttribute("aria-checked", "true");
+
+  // A SKU the seeded tube has is refused: its fold opens again on it.
+  const more = sheet.getByText("More details");
+  const skuField = sheet.getByLabel("SKU");
+  await expect(skuField).toBeHidden();
+  await more.click();
+  await skuField.fill("SCH-SV20-60");
+  await more.click();
+  await expect(skuField).toBeHidden();
+  await sheet.getByRole("button", { name: "Add product" }).click();
+  await expect(sheet.getByText("Another product already uses that SKU.").first()).toBeVisible();
+  await expect(skuField).toBeFocused();
+  await skuField.fill(`CL-${tag}`);
+  await sheet.getByRole("button", { name: "Add product" }).click();
+
+  await expect(toast(page, "Product added")).toBeVisible();
+  await expect(page).toHaveURL(/\/products\/[0-9a-f-]{36}$/);
+  await expect(section(page, "Stock").getByText("6 in stock")).toBeVisible();
+  await expect(section(page, "Recent movements")).toContainText("Opening stock count");
+  await expect(page.getByRole("button", { name: "Sell", exact: true })).toBeVisible();
+});
+
 test("a unique item goes on one job only, and is held for it", async ({ page }, testInfo) => {
   test.setTimeout(150_000);
   const tag = tagFor(testInfo);
@@ -232,6 +323,8 @@ test("a unique item goes on one job only, and is held for it", async ({ page }, 
   await sheet.getByLabel("Sale price", { exact: true }).fill("900.00");
   await sheet.getByLabel("Cost", { exact: true }).fill("400.00");
   await expect(sheet.getByLabel("Reorder point")).toHaveCount(0);
+  // One price and one cost for one thing: the product's.
+  await expect(sheet.getByLabel(/^Unit (sale price|cost)/)).toHaveCount(0);
   const firstUnit = sheet.getByRole("region", { name: "First unit" });
   await expect(firstUnit.getByRole("radio", { name: "Shop floor" })).toHaveAttribute(
     "aria-checked",

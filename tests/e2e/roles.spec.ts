@@ -24,20 +24,15 @@ async function stockedProduct(page: Page, name: string, sku: string, stock: numb
   await page.getByRole("button", { name: "New product" }).first().click();
   const sheet = page.getByRole("dialog", { name: "New product" });
   await sheet.getByLabel("Name").fill(name);
-  await sheet.getByLabel("SKU").fill(sku);
   await sheet.getByLabel("Sale price", { exact: true }).fill("20.00");
+  await sheet.getByLabel("In stock now").fill(String(stock));
   await sheet.getByLabel("Cost", { exact: true }).fill("8.00");
+  await sheet.getByText("More details").click();
+  await sheet.getByLabel("SKU").fill(sku);
   await sheet.getByRole("button", { name: "Add product" }).click();
   await expect(page).toHaveURL(/\/products\/[0-9a-f-]{36}$/);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(name);
-
-  const stockCard = section(page, "Stock");
-  await stockCard.getByRole("button", { name: "Adjust stock" }).click();
-  const adjust = page.getByRole("dialog", { name: "Adjust stock" });
-  await adjust.getByLabel("Quantity").fill(String(stock));
-  await adjust.getByRole("button", { name: "Opening stock count" }).click();
-  await adjust.getByRole("button", { name: "Save adjustment" }).click();
-  await expect(toast(page, `Stock saved. Shop floor: ${stock}`)).toBeVisible();
+  await expect(section(page, "Stock").getByText(`${stock} in stock`)).toBeVisible();
 }
 
 test("a manager sees costs and financial screens and records a refund but cannot manage staff", async ({

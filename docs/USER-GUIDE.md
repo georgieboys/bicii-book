@@ -935,13 +935,14 @@ while an approved or ordered item is neither fitted nor cancelled:
     in stock are offered. If the bike is registered to the consignor,
     first open the bike and **Transfer** it to the shop with a reason such
     as "Consigned by Daniel Ong" (D51).
-  - **Name**, **Brand**, **Description**, **Category**; for one item the
-    **Serial number** and **Condition** (public once published); for
-    several, the **Quantity**; **Kept at**.
+  - **Name**; for several, the **Quantity**.
   - **Amount owed to the consignor when it sells** (per item; 0 is
     allowed) and the **Asking price** (the public, label and sale price).
-    With View costs you see "If it sells at the asking price: yield … ·
-    Cult Commons … · BICII keeps …".
+    With View costs, **Cost and yield** opens "If it sells at the asking
+    price: yield … · Cult Commons … · BICII keeps …"; closed, the
+    consignor beside you does not see it.
+  - **Brand**, **Description**, **Category**; for one item the **Serial
+    number** and **Condition** (public once published); **Kept at**.
   - **Received** (today unless you change it), **Agreement notes**,
     **Internal notes**. Press **Receive item**.
 - Success looks like: "C-000123 received" and the item's page, where you
@@ -949,6 +950,12 @@ while an approved or ordered item is neither fitted nor cancelled:
   customers** under them, and they are public once it is published) and
   **Agreement photos** (the signed agreement; always internal: "Agreement
   photos show the consignor's terms, so they stay internal.").
+- The buyer often reads the item's page with you, so under **Money** what
+  the consignor gets and what the shop keeps show only after you open
+  **What we pay and keep**, and with them the amounts under **Charges** and
+  **History**. It stays as you leave it on that device, together with
+  **Cost and yield** elsewhere. Once everything is sold, what is still
+  owed ("$455.00 owed") stands above it.
 - If it fails: "That consignor is archived. Unarchive them first."; "The
   intake date can't be in the future."; "That bike belongs to a customer
   …" (transfer it to the shop first). Change terms later with **Edit
@@ -969,10 +976,10 @@ while an approved or ordered item is neither fitted nor cancelled:
   be sold or added to a job until stock comes in.
 - Steps: open the product → **Consignments** → **Receive consigned
   stock**. The sheet shows the product's name and how it is counted (both
-  fixed). Choose the **Consignor**, the **Quantity** (several identical)
-  or the **Serial number** and **Condition** (one item), **Kept at**, the
-  **Amount owed to the consignor when it sells**, the **Asking price**,
-  **Received** and notes. Press **Receive stock**.
+  fixed). Choose the **Consignor**, the **Quantity** (several identical),
+  the **Amount owed to the consignor when it sells**, the **Asking
+  price**, for one item the **Serial number** and **Condition**, **Kept
+  at**, **Received** and notes. Press **Receive stock**.
 - Success looks like: "C-000124 received" and the new consignment's page;
   the product's stock goes up and it can be sold or added to a job.
 - If it fails: "That product is archived. Unarchive it first.", "That
@@ -1169,20 +1176,28 @@ while an approved or ordered item is neither fitted nor cancelled:
 - Steps: **Inventory** → **New product**. Choose **How it is counted**
   (fixed once the product exists):
   - **Quantity** for identical items counted together (tubes, pads,
-    chains): **Name**, and if you like **SKU**, **Brand**, **Category**,
-    **Description**, **Sale price**, **Cost** and **Reorder point**
-    ("Listed under Low stock at or below this count"). Press **Add
-    product**, then record what is on the shelf: **Stock** → **Adjust
-    stock**, **Add**, the **Quantity**, the quick reason **Opening stock
-    count**, **Save adjustment** (the next task).
+    chains): **Name**, and if you like **Category**, **Sale price**, how
+    many are **In stock now** and, above 0, where they are **Kept at**
+    (both need Adjust stock), and **Cost**. Press **Add product**: with a
+    price and some in stock, **Sell** is there at once, and the count is
+    in the stock history as "Opening stock count".
   - **Unique** for one-of-a-kind items (a complete bike, a used frame):
-    the same fields, then **First unit**: **Location**, **Serial
-    number**, **Condition (shown publicly when published)**, **Unit sale
-    price** and **Unit cost** (both optional: the product's when empty)
-    and **This is a complete bike**. Press **Add product**. More of the
-    same model: **Add unit** on the product.
+    **Name**, **Category**, **Sale price** and **Cost**, then **First
+    unit**: **Location**, **Serial number**, **Condition (shown publicly
+    when published)** and **This is a complete bike**. Press **Add
+    product**. More of the same model: **Add unit** on the product, where
+    a unit can have a price and a cost of its own.
+  - What can wait is under **More details** at the end: **SKU**, **Brand**,
+    **Description** and, for counted stock, **Reorder point** ("Listed
+    under Low stock at or below this count"). **Edit details** has them
+    all later.
 - Success looks like: toast "Product added" and the product's page with
   its P- number (a unique item's unit gets its own U- number).
+- If it fails: the sheet names the field to fix beside it. "Added. The
+  count wasn't saved: use Adjust stock." means the product is there, and
+  only its stock is to be counted again
+  ([below](#adjust-stock-or-move-it-between-locations)). If the unit is
+  refused, the product still exists and its page offers **Add unit**.
 - A frame's grade: in a frames category, choose **Frame grade** (C to
   S++, S best) on **New product** or **Edit details**. Grade the frame
   itself, before any work done to it. Its base price shows under **Sale
@@ -1238,8 +1253,6 @@ while an approved or ordered item is neither fitted nor cancelled:
   instead); "This stock is at more than one location." (transfer it to
   one first). It cannot be changed back: a wrong amount owed is fixed with
   **Edit terms** on the item before it sells.
-- If it fails: the sheet names the field to fix beside it. If the unit is
-  refused, the product still exists and its page offers **Add unit**.
 
 ### Add product categories
 
@@ -1280,16 +1293,29 @@ while an approved or ordered item is neither fitted nor cancelled:
 - Before you start: Adjust stock needs the Adjust stock permission;
   Transfer needs Manage inventory. Open the product (Inventory, search, or
   scan).
-- Steps (adjust): **Stock** → **Adjust stock**. Choose the **Location**,
-  **Add or remove**, the **Quantity**, the **Type** (Adjustment, or
-  Damaged for stock removed) and a **Reason** (or a quick reason such as
-  "Opening stock count" or "Stock count correction"). Check "After saving"
-  ("Shop floor: 0 → 10") and press **Save adjustment**.
+- Steps (you counted the shelf): **Stock** → **Adjust stock**. Choose the
+  **Location**, type how many are **On the shelf now**, check "After
+  saving" ("Shop floor: 26 → 24") and press **Save adjustment**. The Admin
+  works out the difference, and the reason is "Stock count correction"
+  unless you choose **Opening stock count** or type another.
+- Steps (you know how many came or went): the same sheet, **Add** or
+  **Remove**, the **Quantity** and a **Reason** (or a quick reason such as
+  "Found stock"). Remove also asks for the **Type**: Adjustment, or
+  Damaged.
 - Steps (transfer): **Stock** → **Transfer**. Choose **From**, **To** and
   **Quantity**, optionally a **Reason**, then **Move stock**.
 - Success looks like: "Stock saved. Shop floor: 10", or "Moved 2 to
   <location>"; the movement appears under Recent movements and **All
   movements**, with the reason. (Transfer is not covered by an E2E spec.)
+  "Shop floor already says 26" means your count was right and nothing
+  changed.
+- If it says "Stock moved while you were counting: it went from 26 to
+  25": somebody sold or used one, or counted too, while the sheet was
+  open, and your count is not saved yet. It is still there. Look at the
+  shelf once more, change the number if it is different now, and press
+  **Save adjustment** again. "Stock saved. Shop floor: 23" with "this
+  isn't the 24 you counted" means one went in the very moment you saved:
+  count again.
 - Consigned stock moves one consignor's stock at a time: the oldest
   consignment with that many at **From** (D54). "No single consignor has
   that many of this item at that location." means move fewer, in two

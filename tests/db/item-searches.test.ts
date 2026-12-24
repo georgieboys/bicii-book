@@ -249,11 +249,13 @@ describe.skipIf(!isolatedDatabase())("searching stock in one read (ADR-031)", ()
 
     it("keeps the order the search found them in, a product's units oldest first", async () => {
       await asUser(conn, MECHANIC2, async (tx) => {
-        const hits = await rowsAsJson<{ kind: string; id: string }>(
-          tx,
-          "select * from public.staff_search($1, array['product', 'inventory_unit'], 20)",
-          [w.word],
-        );
+        const search = (q: string) =>
+          rowsAsJson<{ kind: string; id: string }>(
+            tx,
+            "select * from public.staff_search($1, array['product', 'inventory_unit'], 20)",
+            [q],
+          );
+        const hits = await search(w.word);
         const place = (o: Option) =>
           Math.min(
             ...[o.product_id, o.inventory_unit_id]
@@ -262,10 +264,18 @@ describe.skipIf(!isolatedDatabase())("searching stock in one read (ADR-031)", ()
           );
         const found = await parts(tx, w.word);
         expect(found.map(place)).toEqual(found.map(place).sort((a, b) => a - b));
-        const units = found
-          .filter((o) => o.product_id === w.unique)
-          .map((o) => o.inventory_unit_id);
-        expect(units).toEqual([w.units.first, w.units.second]);
+
+        // By its own number only the product is found, and its units follow.
+        const number = await scalar<string>(
+          tx,
+          "select short_id from public.products where id = $1",
+          [w.unique],
+        );
+        expect((await search(number)).map((h) => h.id)).toEqual([w.unique]);
+        expect((await parts(tx, number)).map((o) => o.inventory_unit_id)).toEqual([
+          w.units.first,
+          w.units.second,
+        ]);
       });
     });
 

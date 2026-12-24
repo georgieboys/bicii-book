@@ -259,7 +259,7 @@ URLs, or customer data in this file.
   winner); all pass in `npm test` on 2026-10-05.
 - Workaround or containment: none needed. Since Phase 6 step 3 the Add
   part sheet offers consigned stock ("Consigned · <consignor>",
-  `searchParts` in `src/lib/domain/inventory.ts`), proven end to end by
+  `public.part_options`, read by `searchParts`), proven end to end by
   `tests/e2e/consignment.spec.ts` (a consigned bike added to a job and
   sold at completion).
 - Next action: none.
@@ -1096,8 +1096,8 @@ URLs, or customer data in this file.
   effect learn the unit cost of every orderable product. They still see no
   yield, margin, Cult Commons or report figure and no Phase 3/4/5 cost
   surface: the product page's "Suppliers & orders" card shows supplier
-  last costs to `view_costs` holders only (`canSeeProductPageSupplierCosts`
-  in `src/lib/purchasing.ts`, since the integration review; before it the
+  last costs to `view_costs` holders only (decided in `product_page`, whose
+  answer leaves them out otherwise; since the integration review, before it the
   card used the purchasing rule and showed them to the exception holder
   too). Since the staff roles (D90–D94; in the database on
   `feat/staff-roles`, `private.role_implies`), a manager holds

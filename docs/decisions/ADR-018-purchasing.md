@@ -70,8 +70,8 @@ Rationale:
   the rule matters only for a mechanic given the single permission. The
   product page is a Phase 4 screen, so its "Suppliers & orders" card
   shows each supplier's last cost to `view_costs` holders only
-  (`canSeeProductPageSupplierCosts`; found at the integration review,
-  where the card had used the purchasing rule).
+  (found at the integration review, where the card had used the purchasing
+  rule; since ADR-031 `product_page` leaves them out in the database).
 - D61: a supplier that cannot deliver is a normal event; what arrived is
   a fact of the ledger and stays.
 - D62: purchased stock is the shop's; consigned stock belongs to its

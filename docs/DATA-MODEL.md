@@ -3601,10 +3601,10 @@ Archived records keep their jobs readable (SPEC §23).
   jsonb parsed; `entityArchived` from the record and, for a unit, its
   product), `listPrintJobs` (all, open = queued + rendered, failed; a short
   ID matched exactly, else part of `content->>name`; newest first with a
-  `(created_at, id)` cursor), `listJobsFor`, `getLabelContext` (never
-  throws for the four unavailable codes, nor for `label_preview`'s P0002 on
-  a record that does not exist, reason `not_found`; a unique product's P- label is
-  refused without calling `label_preview`), `getReprintPreset`,
+  `(created_at, id)` cursor), `toLabelContext` and `getBikeLabels`
+  (`record_labels`, which answers with the reason, never an error, for the
+  four unavailable codes and for a record that does not exist,
+  `not_found`), `getReprintPreset`,
   `createPrintJob`, `setPrintJobStatus`, and the admin writes
   (`saveTemplate` / `saveProfile` with the client id, `setDefaultTemplate`,
   `setDefaultProfile`, `setPublicSiteUrl` through `update_shop_settings`).

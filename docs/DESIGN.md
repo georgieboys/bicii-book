@@ -343,8 +343,9 @@ upload itself, below).
 | `BoardFiltersButton` / `BoardFilterSheet` | "Filters (n)": a Sheet with statuses as checkboxes under their board group (several at once, e.g. only "Waiting on parts", which the Waiting group otherwise merges with the customer and paused), mechanic chips ("Anyone" first; jobs they are on as lead or additional), customer and bike `SearchPicker`s (the intake search action), checked in (Any, Today, Last 7 days, Last 30 days; Singapore time), age (Any, Over 3 days, Overdue) and one job by its number however typed ("Type all six digits, like J-000123." for half of one; the search at the top opens a job directly). "Show jobs" writes them to the URL (`boardQuery`); Reset clears the sheet. |
 | `AssignmentsCard`, `JobLead` | The job's "People": the lead and "Also on the job", each with Remove (toast "… removed from the job"), and "Assign": a Sheet with active staff as radio chips ("Me" first, their current role noted) and Lead / Additional; choosing Lead says "Replaces <lead> as lead; they leave the job." (D22), moving the lead to Additional says the job will have no lead. Read-only on collected and cancelled jobs. `JobLead` is the line under the customer at the top of the job: "Lead: Marcus Tan", or "No lead" (waiting tone) with "Take this job", which makes the signed-in person the lead (toast "You lead J-…"). Only that press assigns them, never Start work: service pay follows the lead (D276). |
 | `ApprovalSwitch` | "Customer approved extra work": a `Switch` applied at once (`useOptimistic`, toast; it snaps back if refused) that keeps the stored note, with an optional approval note saved by its own button (shown only when changed); the note follows the stored one when the page brings a newer one. Hidden on collected and cancelled jobs, where the flag shows as a badge. |
-| `NoteButtons` / `NoteSheet`, `LatestNotes` (server, `job-latest-notes.tsx`) | "Add note" and "Add diagnosis" (any status): a Sheet with one textarea (1–5,000 characters) that keeps what was typed when refused; the note is append-only, in the timeline, and the sheet's `newId()` note key makes a retry add one note. `LatestNotes`, under the requested work, is the newest two notes or diagnoses (three lines of each at most, who wrote it and when; "Told the customer the bike is ready…" is one too) and "Add note" again, since the Notes card and the timeline are several screens down a phone. |
+| `NoteButtons` / `NoteSheet` | "Add note" and "Add diagnosis" (any status): a Sheet with one textarea (1–5,000 characters) that keeps what was typed when refused; the note is append-only, in the timeline, and the sheet's `newId()` note key makes a retry add one note. |
 | `EditDetailsButton` / `DetailsSheet` | "Edit" on Requested work: requested work (required), condition on arrival, internal notes and completion notes; only the fields changed since the sheet opened are sent (a colleague's newer text elsewhere is kept); an emptied note is cleared; a failed save shows what was typed (`values`). One "… updated" timeline entry names what changed. |
+| `LatestNotes` (server, `job-latest-notes.tsx`) | Under the requested work: the newest two notes or diagnoses (three lines of each at most, who wrote it and when; "Told the customer the bike is ready…" is one too) and "Add note" (`NoteButtons` with that kind alone), since the Notes card and the timeline are several screens down a phone. |
 | `JobHistoryList` (server) | A bike's service history and a customer's jobs, newest first: J- number, status, the first line of the requested work (with the bike on a customer's page), checked-in / completed / collected dates and the lead; each row opens the job. |
 | `ServiceSheet`, `NewServiceButton`, `EditServiceButton` | manage_inventory: name, category (`Select`, "No category (Other)"), price, the cost only with view_costs (on edit, empty keeps the current cost), description, Active and Public switches; `newId()` key; values kept on failure (controlled state); the snapshot note; editing also offers `ArchiveControl` (kind `service`). |
 | `CategoriesEditor` (`categories-card.tsx`) | manage_inventory: service categories with Rename (in place) and Archive, "New category", and archived ones with Unarchive. Written through the RLS client; never deleted. |
@@ -733,8 +734,7 @@ consignor liability" (view_financial_reports and view_costs, D30) to
   with who set them and when, cancelled ones marked "Cancelled". It has a
   `loading.tsx` (no permission gate below it).
 - **Job page order** (phone): header (J- number, status, Change, overdue
-  badge, bike, customer with tap-to-call, lead or "Take this job",
-  check-in date and age), the next
+  badge, bike, customer with tap-to-call, check-in date and age), the next
   steps as large buttons,
   intake photos (intake only), requested work and condition, lines with
   totals, the indent parts and quote card (not on a closed job where nothing
@@ -743,7 +743,8 @@ consignor liability" (view_financial_reports and view_costs, D30) to
   Customer payments card (when `showsPaymentsCard`
   holds: a deposit, a Stripe or counter payment, Send payment link applies,
   or an admin on a job that is not cancelled; hidden if its read fails),
-  photos; then people (`AssignmentsCard`), dates (each stamp its
+  photos; then people (`AssignmentsCard`; the lead, or "Take this job", also
+  stands under the customer, `JobLead`), dates (each stamp its
   own row: completed and collected never merge), notes (always shown:
   `ApprovalSwitch`, internal and completion notes, Add note / Add
   diagnosis; the newest two and Add note also stand under the requested

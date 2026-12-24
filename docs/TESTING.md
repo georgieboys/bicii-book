@@ -2114,7 +2114,8 @@ Phase 3 step 4 (`workshop-board.spec.ts`, read-only on the seeded jobs so
 the phone and iPad runs share one database): as mechanic2 (Nur Aisyah, no
 view_costs) My jobs lists J-000002, J-000003 (as additional), J-000005 and
 J-000009 and not Marcus's J-000004, with group counts and no money on the
-board; Unassigned lists J-000007 with its work, "Squeaky brakes."; the Overdue age filter lists J-000006
+board; Unassigned lists J-000007 with its work, "Squeaky brakes."; the
+Overdue age filter lists J-000006
 with its Overdue badge (D20) and not J-000002 (ready for collection, so
 never overdue however old the seed is, as with `E2E_RESET=0`); the status filter "Waiting on parts" lists
 J-000005 and not J-000006 and its chip removes it; "j000004" in the job

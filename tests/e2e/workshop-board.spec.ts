@@ -2,6 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 import { BIKE, WORK_ORDER } from "../fixtures/ids";
 import { createJobViaIntake, section, signIn, tagFor, toast } from "./helpers";
+import { expectNoSideScroll } from "./purchasing-helpers";
 
 /**
  * M1.3 workshop, on a phone and an iPad: the board and My Jobs with their
@@ -27,6 +28,9 @@ test("the board: My jobs, Unassigned, the Overdue age and a single status", asyn
   await signIn(page, "mechanic2");
   await page.goto("/jobs");
   const views = page.getByRole("navigation", { name: "Show jobs" });
+  // However long the names and the work on the rows are.
+  await expect(job(page, "J-000004")).toBeVisible();
+  await expectNoSideScroll(page);
 
   // My jobs: Nur leads J2, J5, J9 and helps on J3; Marcus's J4 is not hers.
   await views.getByRole("link", { name: "My jobs" }).click();
@@ -45,10 +49,13 @@ test("the board: My jobs, Unassigned, the Overdue age and a single status", asyn
   ).toBeVisible();
   await expect(page.getByRole("main")).not.toContainText("$");
 
-  // Unassigned: J7 has no lead.
+  // Unassigned: J7 has no lead; its row says what is to be done.
   await views.getByRole("link", { name: "Unassigned" }).click();
   await expect(page).toHaveURL(/view=unassigned/);
   await expect(job(page, "J-000007")).toBeVisible();
+  await expect(page.getByRole("link").filter({ hasText: "J-000007" })).toContainText(
+    "Squeaky brakes.",
+  );
   await expect(job(page, "J-000002")).toHaveCount(0);
 
   // Overdue (D20): J6, checked in 8 days ago and still open.
@@ -280,9 +287,9 @@ test("a new service reaches a new job; the lead is reassigned and a note added",
     ),
   ).toBeVisible();
 
-  // On the board, the job now shows Nur as its lead.
+  // On the board, the job now shows the new work and Nur as its lead.
   await page.goto(`/jobs?q=${jobNumber}`);
-  await expect(page.getByRole("link", { name: new RegExp(`^${jobNumber}`) })).toContainText(
-    "Nur Aisyah",
-  );
+  const row = page.getByRole("link", { name: new RegExp(`^${jobNumber}`) });
+  await expect(row).toContainText("Gears slipping, index both derailleurs");
+  await expect(row).toContainText("Nur Aisyah");
 });

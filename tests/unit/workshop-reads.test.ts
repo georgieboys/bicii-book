@@ -1,16 +1,22 @@
 // @vitest-environment node
 /**
- * Workshop reads and the status change (src/lib/domain/workshop.ts): which
- * requests intake and a status button make, and what the staff member is
- * told when the database refuses. The rules are the database's
- * (tests/db/work-orders.test.ts).
+ * Workshop reads and the status change (src/lib/domain/workshop.ts): what a
+ * row of the board holds, which requests intake and a status button make,
+ * and what the staff member is told when the database refuses. The rules
+ * are the database's (tests/db/work-orders.test.ts).
  */
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
 
 import { DomainError } from "@/lib/domain/errors";
-import { customerBikesForIntake, intakePreset, setWorkOrderStatus } from "@/lib/domain/workshop";
+import {
+  customerBikesForIntake,
+  intakePreset,
+  listWorkOrders,
+  setWorkOrderStatus,
+} from "@/lib/domain/workshop";
+import { DEFAULT_BOARD_FILTERS } from "@/lib/workshop";
 
 import { fakeDatabase, type Answer, type Asked } from "./fake-database";
 
@@ -125,6 +131,52 @@ describe("intakePreset", () => {
     expect(result).toMatchObject({ customer: null, bike: null });
     expect(result.notice).toContain("B-000001");
     expect(result.notice).toContain("Wei Tan");
+  });
+});
+
+describe("listWorkOrders", () => {
+  const LEAD = "11111111-7777-4888-9999-000000000000";
+  const ROW = {
+    id: JOB,
+    job_number: "J-000123",
+    status: "received",
+    checked_in_at: "2026-12-21T04:00:00Z",
+    status_changed_at: "2026-12-21T04:00:00Z",
+    requested_work: "Full service",
+    lead_mechanic_id: LEAD,
+    customer: WEI,
+    bike: YUKON,
+  };
+  const board = async (row: object) => {
+    const db = fakeDatabase(({ name, calls }) => ({
+      data:
+        name === "staff_directory"
+          ? [{ id: LEAD, display_name: "Nur Aisyah", active: true }]
+          : // The open jobs; the closed ones are only counted.
+            calls.some(([method]) => method === "not")
+            ? [row]
+            : [],
+    }));
+    const { sections } = await listWorkOrders(db.client, DEFAULT_BOARD_FILTERS, {
+      me: async () => LEAD,
+    });
+    return sections.flatMap((s) => s.jobs);
+  };
+
+  it("says what is to be done: the first line of the requested work, cut to a row's length", async () => {
+    await expect(board({ ...ROW, requested_work: "Full service \nRing first" })).resolves.toEqual([
+      expect.objectContaining({
+        jobNumber: "J-000123",
+        customerLabel: "Wei Tan",
+        bikeTitle: "Giant Yukon",
+        leadName: "Nur Aisyah",
+        work: "Full service",
+      }),
+    ]);
+    const [exact] = await board({ ...ROW, requested_work: "x".repeat(80) });
+    expect(exact.work).toBe("x".repeat(80));
+    const [long] = await board({ ...ROW, requested_work: "x".repeat(81) });
+    expect(long.work).toBe(`${"x".repeat(79)}…`);
   });
 });
 

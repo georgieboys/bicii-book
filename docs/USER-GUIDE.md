@@ -129,6 +129,26 @@ managers.
   else. Transfer it to this customer first." "That customer is archived.
   Unarchive them before checking in a bike."
 
+### See what is in the workshop
+
+- Before you start: nothing; every staff member sees every job.
+- Steps: open **Jobs**. The jobs stand in groups (Received, Waiting, Ready,
+  In progress, Completed, Ready for collection), the longest waiting first.
+  A row says the job's number and status, the bike and its customer, how
+  long ago it came in, what is to be done (the first line of the requested
+  work) and who leads it, or **Unassigned**; **Overdue** marks a job open
+  for more than 7 days. Press a row to open the job.
+  - **My jobs** shows the ones you lead or help on, **Unassigned** the ones
+    without a lead.
+  - A group's button shows that group alone; **Closed** has the jobs
+    collected or cancelled in the last 30 days.
+  - **Filters** narrows the list by status, mechanic, customer, bike,
+    check-in date, age or job number; **Clear** drops them all.
+- Success looks like: the next job is chosen without opening one after the
+  other.
+- If it fails: "No jobs match these filters" means that a filter is on:
+  press **Clear**.
+
 ### Put people on a job
 
 - Before you start: open the job. Any staff member can do this until the

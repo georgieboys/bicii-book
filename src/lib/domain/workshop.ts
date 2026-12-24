@@ -566,6 +566,8 @@ export type BoardJob = {
   customerLabel: string;
   bikeTitle: string;
   bikeShortId: string;
+  /** The first line of the requested work, at most 80 characters. */
+  work: string;
   /** Null when the job has no lead. */
   leadName: string | null;
 };
@@ -587,7 +589,7 @@ export type Board = {
 export const BOARD_OPEN_CAP = 300;
 
 const BOARD_COLUMNS =
-  "id, job_number, status, checked_in_at, status_changed_at, lead_mechanic_id, customer:customers(first_name, last_name, display_name, email, phone), bike:bikes(short_id, brand, model, variant)";
+  "id, job_number, status, checked_in_at, status_changed_at, requested_work, lead_mechanic_id, customer:customers(first_name, last_name, display_name, email, phone), bike:bikes(short_id, brand, model, variant)";
 
 const OPEN_STATUSES = WORK_ORDER_STATUSES.filter((s) => !isClosedStatus(s));
 const CLOSED_STATUSES = WORK_ORDER_STATUSES.filter(isClosedStatus);
@@ -651,12 +653,15 @@ type BoardRow = {
   status: WorkOrderStatus;
   checked_in_at: string;
   status_changed_at: string;
+  requested_work: string;
   lead_mechanic_id: string | null;
   customer: NameColumns | null;
   bike: { short_id: string; brand: string; model: string; variant: string | null } | null;
 };
 
 function toBoardJob(r: BoardRow, names: Map<string, string>): BoardJob {
+  // A row shows no more, so the page does not carry whole texts.
+  const work = r.requested_work.split("\n")[0].trim();
   return {
     id: r.id,
     jobNumber: r.job_number,
@@ -666,6 +671,7 @@ function toBoardJob(r: BoardRow, names: Map<string, string>): BoardJob {
     customerLabel: r.customer ? labelOf(r.customer) : "Customer",
     bikeTitle: r.bike ? bikeTitle(r.bike) : "Bike",
     bikeShortId: r.bike?.short_id ?? "",
+    work: work.length > 80 ? `${work.slice(0, 79)}…` : work,
     leadName: r.lead_mechanic_id ? (names.get(r.lead_mechanic_id) ?? "A former colleague") : null,
   };
 }

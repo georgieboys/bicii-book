@@ -641,7 +641,9 @@ review, on `feat/staff-roles` in the second worktree, database
   the schedule once and the week's appointments once for both the week and
   the day (counts, warnings, windows, and a closed day's next open day past
   the end of the week); one appointment reads the schedule only while it is
-  live. `workshop-reads.test.ts`: intake reads a customer's bikes with the
+  live. `workshop-reads.test.ts`: a row of the board holds the first line of
+  the requested work, cut to a row's length (`workshop-board.test.tsx`: what
+  the row then says); intake reads a customer's bikes with the
   newest open job of each in one request, a preset bike's owner wins over
   another customer, an archived owner leaves the bike out and says why; a
   status change is one call, a missing reason lands on the note in the words
@@ -2107,7 +2109,7 @@ Phase 3 step 4 (`workshop-board.spec.ts`, read-only on the seeded jobs so
 the phone and iPad runs share one database): as mechanic2 (Nur Aisyah, no
 view_costs) My jobs lists J-000002, J-000003 (as additional), J-000005 and
 J-000009 and not Marcus's J-000004, with group counts and no money on the
-board; Unassigned lists J-000007; the Overdue age filter lists J-000006
+board; Unassigned lists J-000007 with its work, "Squeaky brakes."; the Overdue age filter lists J-000006
 with its Overdue badge (D20) and not J-000002 (ready for collection, so
 never overdue however old the seed is, as with `E2E_RESET=0`); the status filter "Waiting on parts" lists
 J-000005 and not J-000006 and its chip removes it; "j000004" in the job
@@ -2128,7 +2130,7 @@ work), the approval switch and a details edit
 (a blank requested work refused with the typed internal note kept); the
 timeline shows both lead assignments, "Marcus Tan removed from the job",
 the note, "Marked customer-approved" and the details change; the board
-finds the job by number with Nur as lead.
+finds the job by number with the new work and Nur as lead.
 
 Phase 5 (`today.spec.ts`, phone and iPad; today's values asserted as
 deltas read just before acting, past days only from `seedAnchor()` /

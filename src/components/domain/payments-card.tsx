@@ -356,6 +356,7 @@ export function PaymentsCard({
           jobOpen={job.open}
           checkedInAt={job.checkedInAt}
           deposits={deposits}
+          counterPayments={counterPayments}
           balanceDue={totals.balanceDue}
           jobTotal={totals.jobTotal}
           currency={currency}

@@ -2207,12 +2207,14 @@ trackers and handovers needs **Manage adventures**.
   or PayNow reference) and a **Note** if useful. Press **Record $… cash…**
   (or "by card…", "by PayNow…"), check the question that repeats the
   amount and method, then **Record $…**.
-- Warnings, which never stop you: "The customer's quote page still asks
-  the full $… deposit online. Record the deposit instead if this money is
-  for it."; "The deposit stays 'due' on this card, and is asked online
-  again if the job is reopened, unless you record it as the deposit.";
-  "This is $… more than still to pay; it will show as paid above the
-  bill."
+- Warnings, which never stop you: "$10.00 by PayNow was already recorded
+  on this job at 10:08 pm by Marcus Tan." (the same amount, paid the same
+  way, in the last 15 minutes: check that it is not the same money); "The
+  customer's quote page still asks the full $… deposit online. Record the
+  deposit instead if this money is for it."; "The deposit stays 'due' on
+  this card, and is asked online again if the job is reopened, unless you
+  record it as the deposit."; "This is $… more than still to pay; it will
+  show as paid above the bill."
 - Success looks like: a toast "Recorded $… at the counter on J-…", the
   row under **At the counter** ("Deposit · PayNow", the amount, "Paid …
   · Ref … · recorded by …"), **Paid at the counter** in the totals and the

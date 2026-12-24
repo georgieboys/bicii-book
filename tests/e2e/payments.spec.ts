@@ -935,6 +935,15 @@ test("an admin records a deposit taken at the counter, the part can be ordered, 
   );
   const timeline = section(page, "Timeline");
   await expect(timeline).toContainText("Deposit of $120.00 taken at the counter (PayNow)");
+  // The same amount the same way again, minutes later: the sheet says so, and nothing is recorded.
+  await payments.getByRole("button", { name: "Record counter payment" }).click();
+  await sheet.getByRole("textbox", { name: /^Amount/ }).fill("120");
+  await sheet.getByRole("radio", { name: "PayNow" }).click();
+  await expect(sheet.getByRole("list", { name: "Before you record it" })).toContainText(
+    "$120.00 by PayNow was already recorded on this job at",
+  );
+  await sheet.getByRole("button", { name: "Cancel" }).click();
+  await expect(sheet).toBeHidden();
 
   // 4. The order sheet no longer holds the part back, and the customer's page says it is paid.
   const indent = section(page, "Indent parts and quote");

@@ -1,5 +1,5 @@
 import type { Database } from "@/lib/database.types";
-import { formatDate, shiftShopDay, shopDateKey, shopDayToDate } from "@/lib/dates";
+import { formatDate, formatTime, shiftShopDay, shopDateKey, shopDayToDate } from "@/lib/dates";
 import { escapeHtml } from "@/lib/indent";
 import { formatMoney, parseMoney, toDecimal } from "@/lib/money";
 import type { StatusTone, WorkOrderStatus } from "@/lib/workshop";
@@ -504,15 +504,18 @@ export function counterPrefill(balanceDue: string | null): string {
   return balanceDue !== null && Number(balanceDue) > 0 ? balanceDue : "";
 }
 
+/** How soon the same amount paid the same way looks like one payment recorded twice. */
+const TWICE_WITHIN_MS = 15 * 60_000;
+
 /** A job status that is not open: completed or ready for collection (the bill is final). */
 const BILL_FINAL: ReadonlySet<WorkOrderStatus> = new Set(["completed", "ready_for_collection"]);
 
 /**
  * The counter payment sheet's warnings (step3-critique C19). They never
- * refuse: the database decides. `amount` is what the admin typed (any
- * text), `balanceDue` and `jobTotal` Postgres's figures; the comparison is
- * a Decimal one on display only, and the difference shown is formatted
- * from it (nothing is stored or sent from it).
+ * refuse: the database decides. `amount` is what would be recorded (any
+ * text while it is typed), `balanceDue` and `jobTotal` Postgres's figures;
+ * the comparison is a Decimal one on display only, and the difference shown
+ * is formatted from it (nothing is stored or sent from it).
  */
 export function counterWarnings(input: {
   choice: "deposit" | "bill";
@@ -525,9 +528,34 @@ export function counterWarnings(input: {
   dueDeposit: { amount: string; currency: string } | null;
   balanceDue: string | null;
   jobTotal: string | null;
+  method: CounterMethod;
+  /** What was recorded on this job before, oldest first. */
+  recorded: readonly {
+    amount: string;
+    method: CounterMethod;
+    createdAt: string;
+    recordedBy: string;
+    voided: unknown;
+  }[];
+  /** When the sheet opened (ms). */
+  now: number;
 }): { warnings: string[]; info: string | null } {
   const warnings: string[] = [];
   let info: string | null = null;
+  const amount = parseMoney(input.amount, { currency: input.currency });
+  // By createdAt: "Paid on" (receivedAt) is only a day.
+  const twin = input.recorded.findLast(
+    (p) =>
+      amount?.equals(p.amount) &&
+      p.method === input.method &&
+      !p.voided &&
+      input.now - Date.parse(p.createdAt) < TWICE_WITHIN_MS,
+  );
+  if (twin) {
+    warnings.push(
+      `${formatMoney(twin.amount, input.currency)} ${COUNTER_METHOD_PHRASES[twin.method]} was already recorded on this job at ${formatTime(twin.createdAt)} by ${twin.recordedBy}.`,
+    );
+  }
   const final = BILL_FINAL.has(input.jobStatus);
   if (input.dueDeposit && input.choice === "bill" && input.jobOpen) {
     warnings.push(
@@ -539,8 +567,7 @@ export function counterWarnings(input: {
       "The deposit stays 'due' on this card, and is asked online again if the job is reopened, unless you record it as the deposit.",
     );
   }
-  const typed =
-    input.choice === "bill" ? parseMoney(input.amount, { currency: input.currency }) : null;
+  const typed = input.choice === "bill" ? amount : null;
   if (typed && typed.greaterThan(0) && input.balanceDue !== null) {
     const due = toDecimal(input.balanceDue);
     if (final && typed.greaterThan(due)) {

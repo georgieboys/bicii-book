@@ -577,7 +577,7 @@ review, on `feat/staff-roles` in the second worktree, database
   (`job-status-actions.test.tsx`, action mocked); the timeline saying when
   earlier events were left out (`job-timeline.test.tsx`); decimal
   quantities and fraction-keeping steppers (`number-input.test.tsx`);
-  `ChipRadioGroup`'s single Tab stop and Arrow / Home / End
+  `ChipRadioGroup`'s single Tab stop, Arrow / Home / End and `disabled`
   (`chip.test.tsx`).
   Step 4: the board's filters from the URL (`workshop.test.ts`: defaults,
   every filter read, unknown views, groups, statuses, dates, ages and limits
@@ -1413,11 +1413,13 @@ and none with nothing open, the two notes; void: admin only,
 nothing expired); `payment-sheets.test.tsx` (`SendBalanceLinkSheet`'s
 channels and replaces line, live or already expired,
 `BalanceLinkSentSheet`'s alerts, `CounterPaymentSheet`'s choices, fixed
-deposit amount, prefill, warnings, two-step commit and dates, the cap
+deposit amount, prefill, warnings, a payment that looks recorded twice
+named in the form and in the question, two-step commit and dates, the cap
 before the confirm step and focus on the first invalid field after a
-refusal); `payment-step3.test.ts` (labels, warnings,
-notes, `linkLine`, `payPath`, `canSendLink`, the message and email,
-`counterReceivedAt`, `depositBadge`); `balance-email.test.ts` (the key
+refusal); `payment-step3.test.ts` (labels, warnings, the same amount the
+same way within 15 minutes among them, notes, `linkLine`, `payPath`,
+`canSendLink`, the message and email, `counterReceivedAt`,
+`depositBadge`); `balance-email.test.ts` (the key
 `balance-<link id>`, off sends nothing, the failure log holds no token,
 address or amount); `payment-reports.test.ts` (labels, copy,
 `movementCount`, `heldGroups`' order and exact display totals, the cursor);
@@ -2704,7 +2706,8 @@ $120.00 by PayNow…**, then the group "Record $120.00 by PayNow?" (focus
 on Back, "as the deposit on J-…?") and **Record $120.00**; the toast;
 Deposit paid, the "At the counter" row "Deposit $120.00, PayNow" with
 "Ref …" and "recorded by", Paid at the counter $120.00, the timeline
-"Deposit of $120.00 taken at the counter (PayNow)"; the part no longer
+"Deposit of $120.00 taken at the counter (PayNow)"; the sheet opened again
+for $120.00 by PayNow says it was already recorded (cancelled); the part no longer
 "Deposit due" and the order sheet lists it ticked with **Add to order**
 enabled and no callout (cancelled without ordering); the customer's page
 "Deposit of $120.00 paid. Thank you." with no Pay. **Given back…** hides

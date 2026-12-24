@@ -526,7 +526,7 @@ type MovementRow = {
   unit: { id: string; short_id: string } | null;
   location: { id: string; name: string };
   job: { id: string; job_number: string } | null;
-  /** Both missing until 20261224001800_movement_sources is applied. */
+  /** Both missing until 20261225000200_movement_sources is applied. */
   sale?: { id: string; sale_number: string } | null;
   purchase_order?: { id: string; po_number: string } | null;
 };

@@ -1368,7 +1368,9 @@ while an approved or ordered item is neither fitted nor cancelled:
   of the list, adds them without leaving the booking), the **Type**, a **Date** (or **Or pick a date**), a free
   **Time**, optionally the **Bike** and an **Internal note**, then
   **Book**.
-- Steps (on the day): open the appointment from Appointments or Today.
+- Steps (on the day): the day's list in **Appointments** prints what each
+  customer wants done (their note in quotation marks, yours after "Staff
+  note:"). Open the appointment from there or from Today.
   - **Arrived** when they arrive ("Marked as arrived"); **Confirm** marks
     a booking confirmed. Before the booking's day **Confirm** is the main
     button, so that nobody is marked as arrived days early by a tap.

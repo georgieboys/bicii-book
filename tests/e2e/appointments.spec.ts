@@ -147,6 +147,7 @@ test("Journey 2: a customer's booking is arrived, checked in and becomes a linke
   const row = page.locator(`a[href="/appointments/${id}"]`);
   await expect(row).toContainText("Booked online");
   await expect(row).toContainText("Chloe Lim");
+  await expect(row).toContainText(`“${note}”`); // what she wants done, without opening it
   await row.click();
   await expect(page).toHaveURL(new RegExp(`/appointments/${id}$`));
   await expect(statusPill(page, "Booked")).toBeVisible();

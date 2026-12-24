@@ -636,9 +636,11 @@ review, on `feat/staff-roles` in the second worktree, database
   request and keeps what was asked, so a test can say which requests a
   screen makes. `appointments-schedule.test.ts`: the Appointments page reads
   the schedule once and the week's appointments once for both the week and
-  the day (counts, warnings, windows, and a closed day's next open day past
+  the day (counts, warnings, windows, the notes' words, and a closed day's
+  next open day past
   the end of the week); one appointment reads the schedule only while it is
-  live. `workshop-reads.test.ts`: intake reads a customer's bikes with the
+  live. `appointment-list.test.tsx`: a day's row prints the customer's note
+  and the staff note, the week's columns only a "Note" badge. `workshop-reads.test.ts`: intake reads a customer's bikes with the
   newest open job of each in one request, a preset bike's owner wins over
   another customer, an archived owner leaves the bike out and says why; a
   status change is one call, a missing reason lands on the note in the words
@@ -2203,7 +2205,7 @@ a tagged note; if no slot is left (the last half hour of the Singapore
 day) the test is skipped with that reason, the only allowed skip;
 `my_appointments()` lists it without internal fields. The admin opens
 today's list and clicks the row by its href (Chloe has a seeded booking
-today too), sees "Booked online", taps Arrived (pill and toast), Check
+today too), which prints her note, sees "Booked online", taps Arrived (pill and toast), Check
 in: the Giant preselected, the note as requested work, Marcus Tan as lead,
 "Check in and open job" lands on the new job with a J- number (and the
 toast); the job's timeline shows "Checked in as J-…" and the link

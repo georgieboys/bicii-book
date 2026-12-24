@@ -873,10 +873,12 @@ slot functions exactly, `status.ts`, `history.ts`, `time.ts`,
 - **The day view** groups rows by start time; each row links to
   `/appointments/<id>` (the href is the E2E locator) and shows the time
   range, `StatusPill`, "Booked online", a solid "Late" (15 minutes past a
-  booked or confirmed start), a "Note" badge, and a solid waiting badge
+  booked or confirmed start), and a solid waiting badge
   "Outside opening hours" / "Shop closed" for an active booking a
   settings change left behind (D38: settings never move bookings, so
-  screens flag them; closure first, the grid is not a reason to warn).
+  screens flag them; closure first, the grid is not a reason to warn),
+  then the customer, the type, the bike and the notes in two lines at
+  most: the customer's in quotation marks, then "Staff note: …".
   Cancelled ones fold under "N cancelled". A closed day is an EmptyState
   "Closed: <reason>" with the next open day, still listing its bookings;
   custom hours are a banner "Short day 12:00–16:00: <reason>" ("Different
@@ -885,7 +887,8 @@ slot functions exactly, `status.ts`, `history.ts`, `time.ts`,
   list from lg. The week view is an agenda whose columns follow its own
   width (a container query, so the side rail counts): stacked on phones,
   two to four columns on tablets, seven only from 72rem; each row has the
-  time, `StatusPill` and the day view's badges, which wrap inside a narrow
+  time, `StatusPill`, the day view's badges and, for the notes it has no
+  room to print, a "Note" badge; they wrap inside a narrow
   column rather than run into the next day.
 - **Booking** (`BookAppointmentSheet`, props `open`, `onOpenChange`,
   `presetCustomer`, `lockCustomer`, `presetDate` (a past date falls back

@@ -968,9 +968,10 @@ cron, `/api/cron/work`, D87: a bad bearer is 401 before anything runs;
 without `CRON_SECRET` only the booking emails; only the due steps run, a
 quiet minute asks once and logs nothing; fees every five minutes and
 clean-ups at minute 7, by the minute the run began; no answer → every step
-of that minute, logged once; a failing step stops no other and the answer
-is 500 naming it; emails start first, ride files last; how late each step
-may start something; the real steps' limits); `shopify-after-commit.test.ts`
+of that minute, logged once; a failing step stops no other, the answer is
+500 naming it and the log has its class and code, also when Postgres
+refuses an email or feed claim; emails start first, ride files last; how
+late each step may start something; the real steps' limits); `shopify-after-commit.test.ts`
 (Publish online, Sync now and Retry whose follow-up run throws after the
 committed write: ok with the committed state and "Saved. The sync runs
 from the queue in a moment.", `refresh()` called, the error logged; a

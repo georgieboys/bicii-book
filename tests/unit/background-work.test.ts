@@ -336,6 +336,38 @@ describe("the real steps", () => {
     ]);
   });
 
+  it("an email or feed claim that the database refuses is logged with its code", async () => {
+    Object.assign(env, { RESEND_API_KEY: "re_test", EMAIL_FROM: "shop@example.test" });
+    const claims = ["booking_emails", "adventure_emails", "feeds"];
+    const refused = { code: "57014", message: "canceling statement for rider@example.com" };
+    rpc.mockImplementation(async (name: string) =>
+      name === "background_work_due"
+        ? { data: claims, error: null }
+        : { data: null, error: refused },
+    );
+    const error = vi.fn();
+    // The steps themselves read the clock too.
+    vi.useFakeTimers({ toFake: ["Date"], now: at(11) });
+    try {
+      const res = await handleBackgroundWork(get(), {
+        secret: SECRET,
+        log: { info: vi.fn(), warn: vi.fn(), error } as unknown as Deps["log"],
+      });
+      expect(res.status).toBe(500);
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(error.mock.calls).toHaveLength(claims.length);
+    expect(error.mock.calls).toEqual(
+      expect.arrayContaining(
+        claims.map((step) => [
+          { step, error: "Error", code: "57014" },
+          "background work step failed",
+        ]),
+      ),
+    );
+  });
+
   it("a refusal, and an answer that is not a list, count as no answer", async () => {
     for (const answer of [
       { data: null, error: { code: "PGRST202", message: "Could not find the function" } },

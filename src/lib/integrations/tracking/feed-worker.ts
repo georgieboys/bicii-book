@@ -72,7 +72,7 @@ export async function runTrackingFeeds(
   const summary: FeedSummary = { feeds: 0, stored: 0, failed: 0 };
   for (let i = 0; i < options.maxFeeds && deps.now() < options.deadlineMs; i++) {
     const { data, error } = await deps.supabase.rpc("claim_tracking_feed");
-    if (error) throw new Error(`claim_tracking_feed failed: ${error.code}`);
+    if (error) throw Object.assign(new Error("claim_tracking_feed failed"), { code: error.code });
     const feed = (Array.isArray(data) ? data[0] : data) as
       | {
           feed_id: string;

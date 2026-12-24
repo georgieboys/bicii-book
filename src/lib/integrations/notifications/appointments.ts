@@ -38,7 +38,8 @@ export async function sendDueAppointmentNotices(
     {
       claim: async (max) => {
         const { data, error } = await supabase.rpc("claim_appointment_notices", { max_count: max });
-        if (error) throw new Error(`claim_appointment_notices failed: ${error.code}`);
+        if (error)
+          throw Object.assign(new Error("claim_appointment_notices failed"), { code: error.code });
         return ((data ?? []) as AppointmentNoticeRow[]).map(noticeFromRow);
       },
       finish: async (notice, result, message) => {

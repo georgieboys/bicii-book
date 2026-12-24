@@ -250,7 +250,10 @@ function FinancialSection({
         description={`${range} on the ${basisLabel} basis.`}
       >
         <BasisControl basis={report.basis} />
-        <Suspense fallback={<SectionSkeleton rows={3} />}>
+        {/* As high as the tiles on an iPad: what is below stays put when they arrive. */}
+        <Suspense
+          fallback={<SectionSkeleton rows={showCosts && report.basis === "sale" ? 16 : 7} />}
+        >
           <SectionLoader name="report-summary" load={() => reads.summary}>
             {(summary) => (
               <>
@@ -271,7 +274,7 @@ function FinancialSection({
           title="Over the period"
           actions={<ExportLink href={exportHref("series", params)} name="the period by bucket" />}
         >
-          <Suspense fallback={<SectionSkeleton rows={5} />}>
+          <Suspense fallback={<SectionSkeleton rows={8} />}>
             <SectionLoader name="report-series" load={() => series.buckets}>
               {(buckets) => (
                 <SeriesList

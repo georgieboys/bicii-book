@@ -7,7 +7,7 @@ import {
   webhookHeaders,
   type OrderLineInput,
 } from "../fixtures/shopify";
-import { section, signIn, toast } from "./helpers";
+import { openAttention, section, signIn, toast } from "./helpers";
 
 /**
  * Phase 10 on a phone and an iPad (SPEC §27.3 journey 5; PLAN D80–D89).
@@ -294,8 +294,7 @@ test("an order for an unknown variant waits on Today and in the queue until it i
 
   // Today's exceptions list it for an admin and open the queue on it.
   await page.goto("/");
-  const attention = section(page, "Needs attention").getByRole("list", { name: "Needs attention" });
-  const exception = attention.getByRole("link").filter({ hasText: orderName });
+  const exception = (await openAttention(page)).getByRole("link").filter({ hasText: orderName });
   await expect(exception).toContainText("Shopify needs attention");
   await expect(exception).toContainText("Fix it in the Shopify queue");
   await exception.click();

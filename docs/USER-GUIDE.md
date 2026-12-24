@@ -1583,10 +1583,10 @@ website's account pages go live when the owner switches them on,
 ### Read Today
 
 - Steps: **Today**. Right now (Received, Waiting, Ready to start, In
-  progress, Awaiting collection, Overdue), the day's flow (Checked in,
-  Started, Completed, Ready for collection, Collected, Cancelled),
-  Appointments (arrivals, still expected, arrived), Stock (parts used, low
-  stock, significant adjustments), Needs attention, Activity and the Last 7
+  progress, Awaiting collection, Overdue), Appointments (arrivals, still
+  expected, arrived), Needs attention, the day's flow (Checked in,
+  Started, Completed, Ready for collection, Collected, Cancelled), Stock
+  (parts used, low stock, significant adjustments), Activity and the Last 7
   days. The arrows and the date field open an earlier day; **Today**,
   between the arrows, comes back.
 - **To pay this month: $…** (admins, today only): the **Total to
@@ -1635,9 +1635,12 @@ website's account pages go live when the owner switches them on,
   another currency (job lines and, since Phase 9, sale lines) and units
   whose status disagrees with the stock ledger; consignor money unpaid more
   than 30 days after the sale (D107) only with Manage consignments or View
-  costs (admins and managers by role); failed integrations only admins.
+  costs (admins and managers by role), the amount only on the full list,
+  because customers can read the top of Today; failed integrations only
+  admins.
   Each row opens its record (a job, product, item, consignment item or
-  sale). **See all** beside the count, or the "Showing the 20 most urgent
+  sale). The five most urgent show; **Show N more** opens the others in
+  place. **See all** beside the count, or the "Showing the 20 most urgent
   of …" line, opens the full list on Reports → Exceptions.
 - Admins also see **Shopify needs attention** rows under Needs attention:
   an online order or product sync BICII could not finish, with the reason;
@@ -2024,7 +2027,7 @@ trackers and handovers needs **Manage adventures**.
   Shopify Payments fees (D274) work the same way: a **Shopify fees** tile,
   a **Shopify fees** group in the Breakdown, "Shopify fees (less GST) $…"
   on the lines list and `shopify_fee` in the lines export.
-  Below: the period day by day (or week by week), the
+  Below: the period so far, day by day (or week by week), the
   **Breakdown** by job or sale, product, category, service, mechanic,
   ownership or channel (tap a row for the job, the sale or its lines),
   **Stock at cost now** (stock at this moment, whatever period you chose)
@@ -2155,9 +2158,9 @@ trackers and handovers needs **Manage adventures**.
 
 ### Check what needs attention (Exceptions)
 
-- Steps: **Reports** → **Exceptions** (or **See all** under Needs
-  attention on Today). The count on the Exceptions link is how many you
-  can see.
+- Steps: **Reports** → **Exceptions**, right under the period (or **See
+  all** under Needs attention on Today). The count on the Exceptions link
+  is how many you can see.
 - Success looks like: the exceptions grouped by what is wrong, the most
   serious first: Stock below zero, Items in an impossible state, Lines in
   another currency, Unsettled consignments (Manage consignments or View

@@ -1,13 +1,14 @@
 /**
- * The Reports period tiles (SummaryTiles) with D273 Stripe fees: the fee
- * tile, the Cult Commons hint and the BICII label say the fees came off,
- * the provisional note shows while a fee is unread, and none of it shows
- * without View costs.
+ * The Reports period tiles (SummaryTiles): one size for every amount; with
+ * D273 Stripe fees the fee tile, the Cult Commons hint and the BICII label
+ * say the fees came off, the provisional note shows while a fee is unread,
+ * and none of it shows without View costs.
  */
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { SummaryTiles } from "@/components/domain/reports/report-sections";
+import { moneySizeClass } from "@/components/domain/today/stat-tile";
 import type { PeriodSummary } from "@/lib/period-reports";
 
 const summary = (patch: Partial<PeriodSummary> = {}): PeriodSummary => ({
@@ -44,6 +45,27 @@ const summary = (patch: Partial<PeriodSummary> = {}): PeriodSummary => ({
 });
 
 const figures = () => screen.getByRole("group", { name: "Period figures" });
+
+describe("SummaryTiles' amounts", () => {
+  it("all have the size the longest one needs", () => {
+    render(
+      <SummaryTiles
+        summary={summary({
+          saleTotal: "13884.04",
+          costTotal: "9120.00",
+          yieldTotal: "4764.04",
+          cultCommons: "1429.21",
+          stripeFees: "9.10",
+          afterCc: "3325.73",
+        })}
+        showCosts
+      />,
+    );
+    const amounts = screen.getAllByText(/^\$[\d,.]+$/);
+    expect(amounts).toHaveLength(6);
+    for (const amount of amounts) expect(amount).toHaveClass(moneySizeClass("$13,884.04".length));
+  });
+});
 
 describe("SummaryTiles (D273 Stripe fees)", () => {
   it("without fees keeps the plain tiles", () => {

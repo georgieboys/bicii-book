@@ -55,7 +55,8 @@ site. Something drawn smaller (a chip, a segment, a link in a line of text)
 carries the `tap-area` utility (`globals.css`): an invisible 44px target
 around it that moves nothing. Two stacked links that both carry it need
 about 32px between their centres, or the lower one takes the upper one's
-taps.
+taps. It positions the link, so a sticky table head above such links takes
+`z-10`, or they slide over it.
 
 All ratios come from `npm run tokens:contrast` (`scripts/contrast.mjs`), which
 fails if a documented text pair drops under 4.5:1 or a UI pair under 3:1.
@@ -130,6 +131,10 @@ came for starts as high on the screen as it can:
   where they are, so stepping five times is one thumb in one place.
 - **A row says a thing once**: name first, then one line of facts; the
   number of lines is the length of the list.
+- **No word widens the page.** A grid that has columns only from an iPad up
+  may not grow with its longest word on a phone: `globals.css` gives every
+  `.grid` `grid-auto-columns: minmax(0, 1fr)`, so a long name inside it ends
+  in dots as its `truncate` says. A code without spaces breaks (`break-all`).
 
 `tests/e2e` runs every flow at 390px (iPhone 13) and on an iPad.
 
@@ -811,6 +816,12 @@ consignor liability" (view_financial_reports and view_costs, D30) to
   `min`; Previous day is disabled on it). `parseShopDay` reads years
   0001-9999 as themselves and `shiftShopDay` only returns days that parse
   back, so no derived day (the week strip's) can throw while rendering.
+- **Order.** Right now, Appointments, Needs attention, Counter payments to
+  review, the day's flows, Money, Stock, To pay, My pay, Pay owners,
+  Activity, Last 7 days. What someone must do stands before what the day
+  adds up to; the arrivals stand before that, since the counter looks at
+  them all day. A past day has only its own: the appointments' counts, the
+  flows, Money, Stock, Activity and Last 7 days.
 - **Flows vs snapshot** (D31). "Today" / "On Sat, 3 Oct": Checked in,
   Started, Completed, Ready for collection, Collected (Cancelled when > 0),
   the jobs whose current stamp falls on the day; each links to its list in
@@ -856,16 +867,16 @@ consignor liability" (view_financial_reports and view_costs, D30) to
   section's count, "See all" (named "See all exceptions" for screen
   readers, the low-stock "See all" pattern) opens `/reports/exceptions`,
   and the capped-list note ("Showing the 20 most urgent of 45") is a link
-  there too. Nothing else on Today changed: the same `ExceptionList`, the
-  same 20 rows, no second tile. The Activity and Stock grids are
-  `grid-cols-1` on phones (with `min-w-0` items), so a long customer or
-  bike name truncates instead of widening the page (found in Phase 9 step
-  4's E2E run).
+  there too. Five of the 20 rows show; the others are in place behind
+  "Show N more". A quiet day is one line, "Nothing needs attention."
+- **Long names.** A customer's or a bike's name ends in dots in every list
+  and never widens the page ([Phones](#phones)).
 - **Streaming.** Two reads, sent together (ADR-031): the dashboard row
   (`today_dashboard`), which shows first, and every list with the day's
   figures (`today_lists`). Each list is a `SectionPart` (async) over its
   part of that second read, in its own `<Suspense>` with a
-  `SectionSkeleton`; a list that could not be read is logged and says
+  `SectionSkeleton` (as high as three rows for Needs attention, which
+  stands near the top); a list that could not be read is logged and says
   "Couldn't load this. Refresh the page to try again." in its place, and
   the others still show. When the read runs out of time, the list it was at
   and the ones after it say so (R-141); when it fails as a whole, all of them
@@ -891,12 +902,12 @@ consignor liability" (view_financial_reports and view_costs, D30) to
 | `DayNavigator` (client) | A `StepNav` "Days" (‹ Previous day, Today, Next day ›; Today is solid and `aria-current` on today, an outline on another day) and a GET form (`<input type="date" name="day">` with `min` and `max`, "Go"); works before hydration; once hydrated the router opens the day, the form dimmed meanwhile ([Loading](#loading)), and a picked date submits after a 600 ms pause (typing a year passes through "0002"), or at once with Enter or Go. |
 | `RefreshButton` (client) | "Updated 10:42 am" with a Refresh icon button, beside the date above the greeting: `router.refresh()` in a transition with a spinner; returning to the tab refreshes once the figures are a minute old, and waits for a connection if there is none. |
 | `ActivityList` | One flow's jobs from `work_order_activity_on`: J- number, status pill, Overdue badge, customer, bike, sale total; the heading's id is the flow tile's anchor. Checked in, Completed and Collected always; Started, Ready for collection and Cancelled when not empty; "Nothing happened on this day" for a quiet day. |
-| `AdjustmentList` | The day's adjustments and damaged stock: signed delta, P- link, reason, type · location · actor · time, a "Significant" badge (D33) and the value at cost when present. Significant ones first, then newest first; the first `ADJUSTMENT_ROWS` (5) listed and the rest behind a `<details>` "Show N more" (no JavaScript), so an opening stock count does not push "Needs attention" screens down. |
+| `AdjustmentList` | The day's adjustments and damaged stock: signed delta, P- link, reason, type · location · actor · time, a "Significant" badge (D33) and the value at cost when present. Significant ones first, then newest first; the first `ADJUSTMENT_ROWS` (5) listed and the rest behind a `<details>` "Show N more" (no JavaScript), so an opening stock count does not push Activity screens down. |
 | `LowStockList` | The first 5 of P4's `reporting.low_stock` (largest shortfall first) with `StockBadge`; "See all" opens `/inventory?filter=low`. |
-| `CounterReviewList` (`today/counter-review-list.tsx`; the server renders it, only `ReviewCounterPaymentButton` in `review-counter-payment-button.tsx` is client) | D270, admins and managers (D272), on Today (today only, above Needs attention): "Counter payments to review (N)" in an info-soft panel, the explanation "Recorded by a mechanic, and already counted on the job. …", then one card row per payment oldest first (the amount, "Deposit" or "Towards the bill", the method; the job number linking to `/jobs/<id>#customer-payments`, "paid <day>", the reference, "recorded by …") with an outline small **Looks right** (`reviewCounterPaymentAction`; "Not saved" toast on failure). At most 50 (`today_lists`), then "N more after these, oldest first." Renders nothing when the list is empty. |
-| `ExceptionList` | D34 exceptions, danger first: pill (tone and words; Overdue is danger, as on the Overdue tile and the board's badge, while Not collected and other warnings are waiting), short ID, subject (one truncated line, except `payment_attention` and `stripe_attention`, Phase 14, whose subject is the actionable sentence and wraps in full, `exceptionSubjectIsSentence`, on Today and `/reports/exceptions`), `exceptionCopy` sentence; rows link through `exceptionHref` (a line opens its job via `/q/J-…`; an `integration_failed` row, admins only (D86), shows "Shopify needs attention", the order or product, the human message as its subject line and "Fix it in the Shopify queue", and opens `/shopify/queue?job=<id>` with that job's sheet open); unknown kinds render a generic sentence; keyed by `exceptionKeys` (a product below zero at two locations is two rows); Today lists the 20 most urgent and, when there are more, says "Showing the 20 most urgent of 45" under them (Phase 9 makes it a link to `/reports/exceptions`); EmptyState "Nothing needs attention".; rows link through `exceptionHref` (a line opens its job via `/q/J-…`); unknown kinds render a generic sentence; keyed by `exceptionKeys` (a product below zero at two locations is two rows); Today lists the 20 most urgent and, when there are more, says "Showing the 20 most urgent of 45" under them (with `moreHref`, a link to `/reports/exceptions`); EmptyState "Nothing needs attention". Phase 9 adds optional props only (`detailed`, `action`, `label`, `empty`, `moreHref`): without them a row renders exactly as before (a unit test compares the markup). |
+| `CounterReviewList` (`today/counter-review-list.tsx`; the server renders it, only `ReviewCounterPaymentButton` in `review-counter-payment-button.tsx` is client) | D270, admins and managers (D272), on Today (today only, under Needs attention): "Counter payments to review (N)" in an info-soft panel, the explanation "Recorded by a mechanic, and already counted on the job. …", then one card row per payment oldest first (the amount, "Deposit" or "Towards the bill", the method; the job number linking to `/jobs/<id>#customer-payments`, "paid <day>", the reference, "recorded by …") with an outline small **Looks right** (`reviewCounterPaymentAction`; "Not saved" toast on failure). At most 50 (`today_lists`), then "N more after these, oldest first." Renders nothing when the list is empty. |
+| `ExceptionList` | D34 exceptions, danger first: pill (tone and words; Overdue is danger, as on the Overdue tile and the board's badge, while Not collected and other warnings are waiting), short ID, subject (one truncated line, except `payment_attention`, `stripe_attention` and `integration_failed`, whose subject is the actionable sentence and wraps in full, `exceptionSubjectIsSentence`, on Today and `/reports/exceptions`), `exceptionCopy` sentence; rows link through `exceptionHref` (a line opens its job via `/q/J-…`; an `integration_failed` row, admins only (D86), shows "Shopify needs attention", the order or product, the human message as its subject line and "Fix it in the Shopify queue", and opens `/shopify/queue?job=<id>` with that job's sheet open); unknown kinds render a generic sentence; keyed by `exceptionKeys` (a product below zero at two locations is two rows); Today lists the 20 most urgent, those after the fifth behind a `<details>` "Show N more" (`first`; no JavaScript), and, when there are more, says "Showing the 20 most urgent of 45" under them (with `moreHref`, a link to `/reports/exceptions`); no rows at all are one line, "Nothing needs attention." Phase 9 adds optional props only (`detailed`, `action`, `label`, `moreHref`): without them a row renders exactly as before (a unit test compares the markup), except that what a consignor is owed shows with `detailed` only, because customers can read the top of Today at the counter. |
 | `FinancialEntries` | `<details id="financial-entries">` "What makes up these figures" (open with `?entries=open`): the day's `financial_lines` grouped by job (J- link), description, quantity, sale, and yield and Cult Commons when visible; "Sold at a loss" and "Cost pending" badges. It adds nothing up. |
-| `WeekStrip` | "Last 7 days" ending at the day shown: completed, collected, and gross sales, yield and Cult Commons when visible; each day links to `/?day=`; the day shown has `aria-current="date"` and a bold row. A table from md, stacked cards on a phone; on an iPad an admin's six columns (~600px) are wider than the column (~520px), so the table scrolls inside its card, never the page. |
+| `WeekStrip` | "Last 7 days" ending at the day shown: completed, collected, and gross sales, yield and Cult Commons when visible; each day links to `/?day=`; the day shown has `aria-current="date"` and a bold row. A table from md, its headings "Gross" and "CC" (read out in full) and its cells close enough together that an admin's six columns fit an iPad held upright, where the day wraps if the amounts need the room; stacked cards on a phone. |
 | `SectionPart`, `SectionLoader`, `SectionSkeleton`, `SectionError` (`section-loader.tsx`) | The streaming pattern above; `SectionLoader` is for a section with a read of its own (Reports); `SectionError` also stands on the job page when its payments could not be read. |
 
 ### Appointments
@@ -1364,7 +1375,9 @@ table in `src/lib/report-exports.ts`.
   changes only `basis`; changing it keeps the period and `by`.
 - **Tiles and cost gating.** The figures are `dl/dt/dd` tiles (Today's
   `StatTile` and `MoneyTile`), two columns on a phone, three beside an
-  iPad's sidebar and six across at `2xl`: Gross sales and "Jobs · sales · lines" always; Direct costs,
+  iPad's sidebar and six across at `2xl`, every amount in the size the
+  longest one needs (`chars`), so that the largest sum is not the smallest
+  print: Gross sales and "Jobs · sales · lines" always; Direct costs,
   Yield (danger and the word "Loss" when negative), Cult Commons ("Sum of
   30% of each line's positive yield") and BICII after Cult Commons with
   View costs only. A withheld figure (NULL from the database, D30) is
@@ -1376,21 +1389,38 @@ table in `src/lib/report-exports.ts`.
   linking to `/reports/exceptions` (D104). Without View financial reports
   the financial part is one sentence and there is no basis control.
 - **Buckets.** Not for a single day: one row per day, ISO week or month
-  (`autoGrain`: days up to 31, weeks up to 184, else months), partial
-  buckets marked, with a thin `aria-hidden` bar whose width is the
+  (`autoGrain`: days up to 31, weeks up to 184, else months) up to the one
+  today is in; those still to come would only say $0.00 (the CSV has
+  them). More than 14 rows stand in two columns from `lg`. Partial
+  buckets are marked, with a thin `aria-hidden` bar whose width is the
   bucket's gross over the largest gross (two database strings divided
   with `toDecimal` for presentation only; the value is in text).
+- **A table shows all its columns.** An iPad shows no scroll bar, so a
+  column that needs a sideways scroll is a column nobody sees. The report
+  tables count the room of their own box (`@container`), not the window's:
+  two facts share a cell (the date under the number, the detail under the
+  name), "CC" stands for Cult Commons (`CultCommonsHeading`, read out in
+  full), and what does not fit goes or becomes rows. The box still scrolls
+  should amounts ever outgrow it. `expectTablesFit` checks it.
 - **Breakdown rows versus the table.** A link strip of the dimensions
   (`aria-current` on the chosen one; it changes only `by`). Phones get
   `RowList` rows (label, detail, gross on the right; with View costs
   "Yield $x · CC $y", a loss in danger-deep); from `md` a dense table
-  (caption, `th scope`, sticky header, tabular numbers; Qty for products;
-  Cost, Yield, Cult Commons and After CC with View costs) scrolling inside
-  its own box. 25 groups a page, "Showing the top 25" and "Show more"
+  (caption, `th scope`, sticky header, tabular numbers): Name, Lines, Qty
+  for products, Gross and, with View costs, Cost, Yield, CC and After CC.
+  With View costs, Lines, Qty and After CC show only in a box of 42rem or
+  more (`@2xl`: an iPad held sideways, or a 13-inch one).
+  25 groups a page, "Showing the top 25" and "Show more"
   with the keyset cursor. A job or sale group opens its page; every other
   group opens `/reports/lines`. An empty period says "Nothing recorded for
   this period on the <basis> basis." and, on Sale date and Completed,
   "Jobs not completed yet only show on the Check-in basis."
+- **`/reports/lines`.** In a box of 42rem or more a table: Sale or job
+  (the date under it, `formatDateTimeShort`: the year only when it is
+  another one), Description ("2 × $95.00" under it), Gross and, with View
+  costs, Cost, Yield and CC. Below that, phones and an iPad held upright,
+  a row per line: description and gross; the document and its date;
+  "2 × $95.00 · Cost $x · Yield $y · CC $z".
 - **Now versus the period.** "Stock at cost now" (D105) is a figure for
   this moment whatever period is chosen, and says so: quantity on hand and
   units per ownership, shop-owned items without a cost ("n items have no
@@ -1459,18 +1489,19 @@ table in `src/lib/report-exports.ts`.
   the day the money moved", h1 "Customer payments", the five figures and
   the movement count as a compact `dl`, and the two notes. Then "Payments"
   with Export CSV, newest first, 100 a page ("Back to newest", "Next
-  100"): phones and tablets a row per movement (movement and signed
-  amount; job link · customer · date; kind · method; "Recorded <when> by
-  <who>" on counter rows only, so back-dating shows); from `lg` a dense
-  table (Date, Job, Movement, Amount, Customer, Kind, Method, Recorded;
-  "—" for Stripe rows, which are Stripe's word), `lg` rather than `md`
-  because eight columns beside the sidebar would scroll the amount out of
-  sight on an iPad. A refund or a give-back is negative with a
+  100"): phones and an iPad held upright a row per movement (movement and
+  signed amount; job link · customer · date; kind · method; "Recorded
+  <when> by <who>" on counter rows only, so back-dating shows); from `lg`,
+  where they fit, a dense table of six columns: Date
+  (`formatDateTimeShort`), Job, Movement with kind · method under it,
+  Amount, Customer and Recorded by ("—" for Stripe rows, which are
+  Stripe's word) with the recording's own date under the name only when
+  it is another one. A refund or a give-back is negative with a
   real minus, in dust-700; "Other currency" is a waiting Badge. A counter
   balance reads "Towards the bill", a Stripe one "Balance", as on the job
   card. An empty period: EmptyState "No customer money moved in this
   period."
-- **More reports.** The links at the bottom of `/reports` open
+- **More reports.** The links under the period of `/reports` open
   Exceptions (with the caller's count as a Badge, waiting tone when above
   zero, from `report_exception_counts`; nothing while it loads) and Stock
   reconciliation.
@@ -1538,7 +1569,10 @@ URL state in `src/lib/reconciliation.ts`, reads in
   product, status, location versus "ledger says <location>", the
   disposition with its S-/J- reference, ledger on hand versus expected,
   the issue sentence with the database's detail, last movement date).
-  Rows on phones, a dense table from md up (as the breakdown). Clear:
+  Rows on phones, a dense table of four columns from md up: the issue
+  sentence and "Fix with a stock adjustment", or "Reconciles", stand under
+  the name, an item's location under its status, and its last movement
+  under what the ledger says, so nothing is cut off on an iPad. Clear:
   EmptyState (done tone) "Every product reconciles with the ledger" /
   "Every item reconciles with the ledger". At the RPC cap of 1,000 rows a
   line says "Showing the first 1,000. Choose a product to see the rest."

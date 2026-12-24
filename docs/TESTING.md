@@ -740,14 +740,19 @@ review, on `feat/staff-roles` in the second worktree, database
   `NOT_TRACKED`; MoneyTile keeps the amount on one line with the code
   free to wrap, sized by `moneySizeClass` smaller for longer amounts and
   never below 1rem; ExceptionList renders two negative_stock rows for one
-  product without a duplicate key and says "Showing the N most urgent of
-  M" only when capped; AdjustmentList puts significant ones first, lists
-  `ADJUSTMENT_ROWS` and puts the rest behind "Show N more"). E2E
-  (`today.spec.ts`) also checks that every visible box in each Money tile
-  stays inside the tile's padding at the project's size, 1024 × 1366 and
-  390 × 844 (the page never scrolls sideways, so nothing else catches a
-  figure running into the next card), that "Right now" says "Awaiting
+  product without a duplicate key, says "Showing the N most urgent of
+  M" only when capped, keeps the rows after `first` behind "Show N more",
+  says what a consignor is owed with `detailed` only and is one line on a
+  quiet day; AdjustmentList puts significant ones
+  first, lists `ADJUSTMENT_ROWS` and puts the rest behind "Show N more").
+  E2E (`today.spec.ts`) also checks that every label and amount of the
+  Money tiles stays inside its tile's padding (`tileOverflow`) at the
+  project's size, 1024 × 1366 and 390 × 844 (the page never scrolls
+  sideways, so nothing else catches a figure running into the next card),
+  that "Right now" says "Awaiting
   collection", and that a `?day=` before `EARLIEST_SHOP_DAY` shows today.
+  It also books an arrival for today for a customer with a name of 31
+  letters, and the page must not scroll sideways.
 - OTP phase, the devstack mail catcher: `mail-parse.test.ts` (pure:
   folded headers, RFC 2047 B and Q words, quoted-printable with soft
   breaks, nested multipart with base64 and iso-8859-1 parts, attachments
@@ -816,8 +821,9 @@ review, on `feat/staff-roles` in the second worktree, database
   `refundSchema` inputs. `ids.test.ts`, `search.test.ts` and
   `reports.test.ts` cover `S-` → `/sales/[id]` and the sale search group;
   `reports.test.ts` reads Today's consignment figures as numbers (a
-  missing value is 0); `auth-helpers.test.ts` lists Sales after
-  Consignment in More.
+  missing value is 0); `auth-helpers.test.ts` lists Sales in More, whose
+  order it pins: what the counter opens all day, then Reports, Payouts and
+  My pay, then the rest.
 
 - Phase 6 step 3 (consignment screens): `consignment.test.ts` mirrors D48
   and D49 (`canViewConsignmentMoney`, `canViewSaleCosts`, `canRecordRefund`
@@ -889,7 +895,9 @@ review, on `feat/staff-roles` in the second worktree, database
   the view derives has a label, and covers the reconciliation URL
   (`all=1`, a valid `product` only), the exception sections' order and
   grouping (unknown kinds under "Other"), the counts' total, the capped
-  note and the threshold sentence. `exception-kinds.test.ts`: a pill
+  note and the threshold sentence. `reconciliation-sections.test.tsx`: in
+  the tables the problem, its detail and the fix stand under the name, the
+  fix only for staff who may adjust stock. `exception-kinds.test.ts`: a pill
   label for every kind the view emits (Phase 5's five and Phase 9's
   three; integration_failed "Shopify needs attention", Phase 10's
   wording), an unknown kind still renders, the impossible-state and
@@ -1099,8 +1107,7 @@ in the Shopify queue" in danger, `/shopify/queue?job=<id>`; every kind the
 view emits has its own label; an unknown later kind still renders);
 `today-components.test.tsx` (an `integration_failed` row in
 `ExceptionList` with the order, the message and the queue link);
-`auth-helpers.test.ts` (Shopify in More, after Sales; ten More
-destinations for admins, nine for everyone else: Shopify is admin-only);
+`auth-helpers.test.ts` (Shopify in More for admins only);
 `shopify-screens.test.tsx` also covers the Online card's offline reason
 (null when listed, a sold-out unique product included; archived,
 inactive, customer-owned, not public) and the queue titles (a refund's
@@ -1396,8 +1403,9 @@ sentence, so the row never repeats it, and its tone, `stripe_attention`
 "Stripe needs attention" always danger with "Check Stripe deliveries in
 Settings → Customer payments", a
 `stripe_event` row linking to Settings → Customer payments' deliveries,
-`exceptionSubjectIsSentence`: true for those two kinds only, whose
-subject is the actionable sentence and wraps in full, while every other
+`exceptionSubjectIsSentence`: true for those two kinds and
+`integration_failed`, whose subject is the actionable sentence and wraps in
+full, while every other
 kind's subject stays one truncated line, and the "Customer payments"
 section after Shopify's in `groupExceptions`), `reconciliation.test.ts` (the section order and
 kinds), `workshop-timeline.test.ts` (`part_ordered` with
@@ -1953,6 +1961,15 @@ reversed range in place (values kept), then 2020-01-01 to 2020-01-07 on
 Completed shows both empty-state sentences. **The drill-down**: the
 J-000013 row opens `/jobs/<id>`; Product then the wheelset row opens
 `/reports/lines` with a J-000013 line and a back link keeping the basis.
+**An iPad shows every column** (`expectTablesFit` in
+`purchasing-helpers.ts`: no table wider than its box, which
+`expectNoSideScroll` leaves out): at 768 and 1024 px the breakdown by
+product, category and job, and J-000013's lines, rows at 768 and a table
+at 1024. `today.spec.ts` checks the Last 7 days at 768 px the same way, and
+`report-sections.test.tsx` which columns of the breakdown stay (and that
+the period's rows end with today, in two columns for a month). **No label
+or amount leaves its tile** (`tileOverflow`, on both devices);
+`report-summary-tiles.test.tsx`: all amounts have one size.
 **The export**: the breakdown's Export CSV link has `target=_blank` and
 `rel=noopener`; `page.request.get` returns 200, `text/csv`,
 `attachment; filename="bicii-breakdown-completion-<day>_<day>.csv"` and
@@ -1989,8 +2006,9 @@ jobs' groups and statuses); **See each payment** opens
 `/reports/payments` with h1 "Customer payments", the open job's three
 rows in the list (the table is hidden below 1024 px; both projects are
 below it), the give-back as −$10.00 and "Recorded …", no horizontal
-scroll, and the back link returns to `#reports-payments`. Passes with
-`E2E_RESET=0` too.
+scroll, and the back link returns to `#reports-payments`; the iPad then
+turns 1024 px wide, where the table starts, and shows all its columns.
+Passes with `E2E_RESET=0` too.
 
 Exceptions and reconciliation spec (`exceptions.spec.ts`, Phase 9 step 4,
 D106–D108; phone and iPad). Setup in `beforeAll`, as the admin through
@@ -2018,7 +2036,8 @@ stock"; under Problems only Unique items says "Every item reconciles
 with the ledger" (after every earlier spec's RPCs in the serial run, so
 a drift is a bug to fix); Everything (`all=1`) lists U-000001 with the
 ledger on hand and expected values `report_unit_reconciliation` returns
-(phone rows, iPad table); the products-by-location Export CSV has
+(phone rows, iPad table, every column of both tables in view); the
+products-by-location Export CSV has
 `target=_blank`, `rel=noopener` and the header line. **Signed out**, a
 fresh request context's `GET /reports/export?kind=exceptions` is
 redirected to `/login?next=…` by the proxy; **mechanic2**'s is a 200 CSV
@@ -2259,10 +2278,12 @@ collected, gross, yield and Cult Commons, the shown day `aria-current`;
 `?day=garbage` is today. "Low stock and the day's significant adjustment":
 P-000009, P-000008 and P-000012 listed and linking to their pages, "See
 all" → `/inventory?filter=low`; A2 (P-000021 −6, "Water damage in
-storage", Significant, Damaged) on anchorDay(1). "What needs attention"
+storage", Significant, Damaged) on anchorDay(1). "What needs attention":
+the section is Today's third, after Right now and Appointments; then
 (skipped with a message unless the seed's anchor is the live day, since
-exceptions are relative to it): J-000017 overdue and J-000016 waiting for
-collection, each opening its job.
+exceptions are relative to it) J-000017 overdue and J-000016 waiting for
+collection, each opening its job. `openAttention` in `helpers.ts` opens
+"Show N more" first, since a shared database may hold more than five rows.
 
 Phase 2 spec (`appointments.spec.ts`, step 3; API helpers in
 `tests/e2e/api.ts`: `signInApi(email)` signs in with an email code

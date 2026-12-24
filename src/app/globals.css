@@ -357,6 +357,11 @@
     text-wrap: pretty;
   }
 
+  /* A grid without columns on a phone may not grow with its longest word. */
+  .grid {
+    grid-auto-columns: minmax(0, 1fr);
+  }
+
   /* iOS zooms the page when a focused input's text is under 16px. Inputs stay
      at 16px on touch screens; dense tables use text-dense for display only. */
   input,

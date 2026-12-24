@@ -241,6 +241,52 @@ async function TodayContent({
         ) : null}
       </AppointmentsSection>
 
+      {/* What someone must do stands before what the day adds up to. */}
+      {dash.now ? (
+        <TodaySection
+          id="today-attention"
+          title="Needs attention"
+          actions={
+            <>
+              <Suspense fallback={null}>
+                <SectionPart part={list("exceptions")} failed={null}>
+                  {({ total }) => (
+                    <span className="text-sm text-dust-500 tabular-nums">
+                      {plural(total, "item", "items")}
+                    </span>
+                  )}
+                </SectionPart>
+              </Suspense>
+              {/* Phase 9: the full list, grouped, on /reports/exceptions. */}
+              <TapLink
+                href="/reports/exceptions"
+                className="inline-flex min-h-tap items-center text-sm font-semibold underline"
+              >
+                See all<span className="sr-only"> exceptions</span>
+              </TapLink>
+            </>
+          }
+        >
+          {/* As high as three rows, a usual day: the page stays put when they arrive. */}
+          <Suspense fallback={<SectionSkeleton rows={11} />}>
+            <SectionPart part={list("exceptions")}>
+              {({ rows, total }) => (
+                <ExceptionList rows={rows} total={total} first={5} moreHref="/reports/exceptions" />
+              )}
+            </SectionPart>
+          </Suspense>
+        </TodaySection>
+      ) : null}
+
+      {/* D270, D272: counter payments a mechanic recorded, for an admin or manager. */}
+      {isToday && canVoidCounterPayment(staff) ? (
+        <Suspense fallback={<SectionSkeleton rows={1} />}>
+          <SectionPart part={list("counterReview")}>
+            {(review) => <CounterReviewList rows={review.rows} total={review.total} />}
+          </SectionPart>
+        </Suspense>
+      ) : null}
+
       <TodaySection
         id="today-flows"
         title={flowsTitle}
@@ -387,15 +433,6 @@ async function TodayContent({
         </div>
       </TodaySection>
 
-      {/* D270, D272: counter payments a mechanic recorded, for an admin or manager. */}
-      {isToday && canVoidCounterPayment(staff) ? (
-        <Suspense fallback={<SectionSkeleton rows={1} />}>
-          <SectionPart part={list("counterReview")}>
-            {(review) => <CounterReviewList rows={review.rows} total={review.total} />}
-          </SectionPart>
-        </Suspense>
-      ) : null}
-
       {/* D276: what the owner transfers at month end (admins only). A failed
           read only hides the card (Payouts shows the error). */}
       {isToday && staff.role === "admin" ? (
@@ -422,41 +459,6 @@ async function TodayContent({
             {(owed) => (owed.consignors.length > 0 ? <PayOwners owed={owed} /> : null)}
           </SectionPart>
         </Suspense>
-      ) : null}
-
-      {dash.now ? (
-        <TodaySection
-          id="today-attention"
-          title="Needs attention"
-          actions={
-            <>
-              <Suspense fallback={null}>
-                <SectionPart part={list("exceptions")} failed={null}>
-                  {({ total }) => (
-                    <span className="text-sm text-dust-500 tabular-nums">
-                      {plural(total, "item", "items")}
-                    </span>
-                  )}
-                </SectionPart>
-              </Suspense>
-              {/* Phase 9: the full list, grouped, on /reports/exceptions. */}
-              <TapLink
-                href="/reports/exceptions"
-                className="inline-flex min-h-tap items-center text-sm font-semibold underline"
-              >
-                See all<span className="sr-only"> exceptions</span>
-              </TapLink>
-            </>
-          }
-        >
-          <Suspense fallback={<SectionSkeleton rows={3} />}>
-            <SectionPart part={list("exceptions")}>
-              {({ rows, total }) => (
-                <ExceptionList rows={rows} total={total} moreHref="/reports/exceptions" />
-              )}
-            </SectionPart>
-          </Suspense>
-        </TodaySection>
       ) : null}
 
       <TodaySection id="today-activity" title="Activity">

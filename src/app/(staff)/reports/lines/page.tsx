@@ -2,13 +2,14 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
-import { ExportLink, lineDate } from "@/components/domain/reports/report-sections";
+import { ExportLink, MoneyCell, lineDate } from "@/components/domain/reports/report-sections";
 import { SectionLoader, SectionSkeleton } from "@/components/domain/today/section-loader";
+import { CultCommonsHeading } from "@/components/domain/today/stat-tile";
 import { TapLink } from "@/components/ui/tap-link";
 import { PageHeader } from "@/components/ui/page-header";
 import { hasPermission } from "@/lib/auth/permissions";
 import { early, requireStaff, requireStaffWith } from "@/lib/auth/session";
-import { shopToday } from "@/lib/dates";
+import { formatDateTimeShort, shopToday } from "@/lib/dates";
 import { getBreakdownRow, getLineItems } from "@/lib/domain/period-reports";
 import { cn } from "@/lib/cn";
 import { formatQuantity, toDecimal } from "@/lib/money";
@@ -124,12 +125,14 @@ export default async function ReportLinesPage({ searchParams }: PageProps<"/repo
           <SectionLoader name="report-lines" load={() => lines}>
             {({ items, nextCursor }) => (
               <>
-                <LineList lines={items} showCosts={showCosts} />
-                <LineTable
-                  lines={items}
-                  showCosts={showCosts}
-                  caption={`Lines of ${group.label}`}
-                />
+                <div className="@container">
+                  <LineList lines={items} showCosts={showCosts} />
+                  <LineTable
+                    lines={items}
+                    showCosts={showCosts}
+                    caption={`Lines of ${group.label}`}
+                  />
+                </div>
                 <div className="flex flex-wrap gap-4 text-sm">
                   {cursor ? (
                     <TapLink
@@ -163,7 +166,10 @@ export default async function ReportLinesPage({ searchParams }: PageProps<"/repo
 /** The document number, linked to its job or sale. */
 function DocumentLink({ line }: { line: ReportLine }) {
   return line.documentHref ? (
-    <TapLink href={line.documentHref} className="font-semibold underline-offset-2 hover:underline">
+    <TapLink
+      href={line.documentHref}
+      className="tap-area font-semibold underline-offset-2 hover:underline"
+    >
       {line.documentNumber}
     </TapLink>
   ) : (
@@ -195,12 +201,12 @@ function feeText(l: ReportLine): string {
     .join(", ");
 }
 
-/** Phones: one card row per line. */
+/** One card row per line, where the table's columns do not fit: phones and an iPad held upright. */
 function LineList({ lines, showCosts }: { lines: readonly ReportLine[]; showCosts: boolean }) {
   return (
     <ul
       aria-label="Lines"
-      className="divide-y divide-hairline rounded-2xl border border-hairline bg-card md:hidden"
+      className="divide-y divide-hairline rounded-2xl border border-hairline bg-card @2xl:hidden"
     >
       {lines.map((l) =>
         isFee(l) ? (
@@ -223,6 +229,9 @@ function LineList({ lines, showCosts }: { lines: readonly ReportLine[]; showCost
             </div>
             <div className="text-sm text-dust-700 tabular-nums">
               {formatQuantity(l.quantity)} × {formatSignedMoney(l.unitSalePrice, l.currency)}
+              {showCosts && l.costTotal !== null
+                ? ` · Cost ${formatSignedMoney(l.costTotal, l.currency)}`
+                : null}
               {showCosts && l.yieldTotal !== null && l.cultCommons !== null ? (
                 <span className={isNegative(l.yieldTotal) ? "text-danger-deep" : undefined}>
                   {" "}
@@ -239,7 +248,7 @@ function LineList({ lines, showCosts }: { lines: readonly ReportLine[]; showCost
   );
 }
 
-/** md and up: a dense table. */
+/** A dense table: the date under the document, how many at what price under the description. */
 function LineTable({
   lines,
   showCosts,
@@ -249,41 +258,33 @@ function LineTable({
   showCosts: boolean;
   caption: string;
 }) {
-  const th = "px-3 py-2 font-semibold";
+  const right = "px-2 py-2 text-right";
   return (
-    <div className="hidden max-h-[75dvh] overflow-auto rounded-2xl border border-hairline bg-card md:block">
-      <table className="w-full text-sm tabular-nums [&_thead_th]:whitespace-nowrap">
+    <div className="hidden max-h-[75dvh] overflow-auto rounded-2xl border border-hairline bg-card @2xl:block">
+      <table className="w-full text-sm tabular-nums [&_thead_th]:font-semibold [&_thead_th]:whitespace-nowrap">
         <caption className="sr-only">{caption}</caption>
-        <thead className="sticky top-0 bg-card text-left">
+        {/* Above the links, which are positioned for their tap area. */}
+        <thead className="sticky top-0 z-10 bg-card text-left">
           <tr className="border-b border-hairline">
-            <th scope="col" className={th}>
-              Date
+            <th scope="col" className="px-2 py-2">
+              Sale or job
             </th>
-            <th scope="col" className={th}>
-              Document
-            </th>
-            <th scope="col" className={th}>
+            <th scope="col" className="px-2 py-2">
               Description
             </th>
-            <th scope="col" className={cn(th, "text-right")}>
-              Qty
-            </th>
-            <th scope="col" className={cn(th, "text-right")}>
-              Unit price
-            </th>
-            <th scope="col" className={cn(th, "text-right")}>
+            <th scope="col" className={right}>
               Gross
             </th>
             {showCosts ? (
               <>
-                <th scope="col" className={cn(th, "text-right")}>
+                <th scope="col" className={right}>
                   Cost
                 </th>
-                <th scope="col" className={cn(th, "text-right")}>
+                <th scope="col" className={right}>
                   Yield
                 </th>
-                <th scope="col" className={cn(th, "text-right")}>
-                  Cult Commons
+                <th scope="col" className={right}>
+                  <CultCommonsHeading />
                 </th>
               </>
             ) : null}
@@ -292,37 +293,25 @@ function LineTable({
         <tbody className="divide-y divide-hairline">
           {lines.map((l) => (
             <tr key={l.sourceLineId}>
-              <td className="px-3 py-2 whitespace-nowrap">{lineDate(l)}</td>
-              <td className="px-3 py-2 whitespace-nowrap">
+              <td className="px-2 py-2 whitespace-nowrap">
                 <DocumentLink line={l} />
+                <span className="block text-dust-500">{formatDateTimeShort(l.basisAt)}</span>
               </td>
-              <td className="min-w-56 px-3 py-2">
+              <td className="px-2 py-2 wrap-anywhere">
                 {isFee(l) ? feeText(l) : l.description}
                 {l.costPending ? <span className="text-waiting-deep"> · cost pending</span> : null}
+                {isFee(l) ? null : (
+                  <span className="block text-dust-500">
+                    {formatQuantity(l.quantity)} × {formatSignedMoney(l.unitSalePrice, l.currency)}
+                  </span>
+                )}
               </td>
-              <td className="px-3 py-2 text-right">
-                {isFee(l) ? "—" : formatQuantity(l.quantity)}
-              </td>
-              <td className="px-3 py-2 text-right">
-                {isFee(l) ? "—" : formatSignedMoney(l.unitSalePrice, l.currency)}
-              </td>
-              <td className="px-3 py-2 text-right">{formatSignedMoney(l.saleTotal, l.currency)}</td>
+              <MoneyCell value={l.saleTotal} currency={l.currency} />
               {showCosts ? (
                 <>
-                  <td className="px-3 py-2 text-right">
-                    {l.costTotal === null ? "—" : formatSignedMoney(l.costTotal, l.currency)}
-                  </td>
-                  <td
-                    className={cn(
-                      "px-3 py-2 text-right",
-                      isNegative(l.yieldTotal) && "text-danger-deep",
-                    )}
-                  >
-                    {l.yieldTotal === null ? "—" : formatSignedMoney(l.yieldTotal, l.currency)}
-                  </td>
-                  <td className="px-3 py-2 text-right">
-                    {l.cultCommons === null ? "—" : formatSignedMoney(l.cultCommons, l.currency)}
-                  </td>
+                  <MoneyCell value={l.costTotal} currency={l.currency} />
+                  <MoneyCell value={l.yieldTotal} currency={l.currency} signed />
+                  <MoneyCell value={l.cultCommons} currency={l.currency} />
                 </>
               ) : null}
             </tr>

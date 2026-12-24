@@ -626,25 +626,21 @@ export function exceptionCopy(
 
 /**
  * Kinds whose subject line is the actionable sentence itself (Phase 14,
- * D159b): public.payment_issues' words for a customer payment and what a
- * Stripe delivery could not do. ExceptionList wraps it in full instead of
- * truncating it, so a phone shows the whole sentence; every other kind's
- * subject is a name or a place and keeps its single truncated line.
+ * D159b): public.payment_issues' words for a customer payment, what a Stripe
+ * delivery could not do, and what Shopify could not and what to do about it.
+ * ExceptionList wraps it in full instead of truncating it, so a phone shows
+ * the whole sentence; every other kind's subject is a name or a place and
+ * keeps its single truncated line.
  */
 const SENTENCE_SUBJECT_KINDS: ReadonlySet<string> = new Set([
   "payment_attention",
   "stripe_attention",
+  "integration_failed",
 ]);
 
-/**
- * Whether an exception's subject line is a sentence to show in full
- * (wrapping) rather than truncate. D274: an integration_failed row about a
- * sale (its Shopify fee not read) is one too: the subject says what to do.
- */
-export function exceptionSubjectIsSentence(kind: string, entityType?: string | null): boolean {
-  return (
-    SENTENCE_SUBJECT_KINDS.has(kind) || (kind === "integration_failed" && entityType === "sale")
-  );
+/** Whether an exception's subject line is a sentence to show in full (wrapping). */
+export function exceptionSubjectIsSentence(kind: string): boolean {
+  return SENTENCE_SUBJECT_KINDS.has(kind);
 }
 
 /**

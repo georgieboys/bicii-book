@@ -92,7 +92,8 @@ describe("ExceptionList", () => {
     expect(row).toHaveAttribute("href", "/shopify/queue?job=e3000000-0000-4000-8000-000000000001");
     expect(row).toHaveTextContent("Shopify needs attention");
     expect(row).toHaveTextContent("#1002");
-    expect(row).toHaveTextContent("is not linked to a BICII product");
+    // In full: the sentence ends with what to do.
+    expect(screen.getByText(/is not linked to a BICII product/)).not.toHaveClass("truncate");
     expect(row).toHaveTextContent("Fix it in the Shopify queue");
   });
 
@@ -143,6 +144,50 @@ describe("ExceptionList", () => {
       "href",
       "/reports/exceptions",
     );
+  });
+
+  it("with `first`, keeps the rows after that many in place behind 'Show N more'", () => {
+    const rows = ["A", "B", "C", "D", "E", "F", "G"].map((shelf) => negative(`Shelf ${shelf}`));
+    const { rerender } = render(<ExceptionList rows={rows} first={5} moreHref="/x" />);
+    const shown = screen.getByRole("list", { name: "Needs attention" });
+    expect(within(shown).getAllByRole("listitem")).toHaveLength(5);
+    expect(screen.getByText("Show 2 more")).toBeInTheDocument();
+    const more = screen.getByRole("list", { name: "Needs attention, continued", hidden: true });
+    expect(more.querySelectorAll("li")).toHaveLength(2);
+    expect(more).toHaveTextContent("Below zero at Shelf G: −2");
+    // Every row is here, so no line under them (nor an empty link to the full list).
+    expect(document.querySelector('a[href="/x"]')).toBeNull();
+    rerender(<ExceptionList rows={rows} total={45} first={5} moreHref="/x" />);
+    expect(screen.getByRole("link", { name: "Showing the 7 most urgent of 45" })).toBeVisible();
+    rerender(<ExceptionList rows={rows.slice(0, 5)} first={5} />);
+    expect(screen.queryByText(/Show \d+ more/)).toBeNull();
+  });
+
+  it("says what a consignor is owed on the exceptions page, not on Today", () => {
+    const rows: OperationalException[] = [
+      {
+        ...negative("Shop floor"),
+        kind: "unsettled_consignment",
+        severity: "warning",
+        subjectLabel: "Lee Wen · Brompton C Line",
+        days: 45,
+        issue: "unsettled_consignment",
+        amount: "2000.00",
+        currency: "SGD",
+      },
+    ];
+    const { container, rerender } = render(<ExceptionList rows={rows} />);
+    expect(container).toHaveTextContent("Sold 45 days ago and not fully paid to the consignor.");
+    expect(container).not.toHaveTextContent("$");
+    rerender(<ExceptionList rows={rows} detailed />);
+    expect(container).toHaveTextContent("Sold 45 days ago; $2,000.00 outstanding to Lee Wen");
+  });
+
+  it("is one line on a quiet day", () => {
+    const { container } = render(<ExceptionList rows={[]} total={0} first={5} moreHref="/x" />);
+    expect(container.children).toHaveLength(1);
+    expect(container.firstElementChild).toHaveTextContent(/^Nothing needs attention\.$/);
+    expect(screen.queryByRole("heading")).toBeNull();
   });
 
   it("on the exceptions page: severity, age, the database's detail and a secondary link", () => {

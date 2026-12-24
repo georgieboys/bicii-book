@@ -124,6 +124,16 @@ export function section(page: Page, title: string): Locator {
     .filter({ has: page.getByRole("heading", { name: title, exact: true }) });
 }
 
+/** Today's "Needs attention" with every row in view, those behind "Show N more" too. */
+export async function openAttention(page: Page): Promise<Locator> {
+  const attention = section(page, "Needs attention");
+  // The rows arrive after the figures.
+  await expect(attention.getByRole("listitem").first()).toBeVisible();
+  const more = attention.locator("details:not([open]) > summary");
+  if ((await more.count()) > 0) await more.click();
+  return attention;
+}
+
 /** Presses the intake wizard's Next and waits until its step label reads `expectStep`. */
 export async function nextIntakeStep(page: Page, expectStep: string): Promise<void> {
   await page.getByRole("button", { name: "Next", exact: true }).click();

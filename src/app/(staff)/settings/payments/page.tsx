@@ -81,7 +81,7 @@ export default async function CustomerPaymentsPage() {
                 <dd className="font-mono">{stripe.apiVersion}</dd>
                 <dt className="text-dust-700">Events to send</dt>
                 <dd>
-                  <ul className="flex flex-col font-mono">
+                  <ul className="flex flex-col font-mono break-all">
                     {HANDLED_EVENT_TYPES.map((t) => (
                       <li key={t}>{t}</li>
                     ))}

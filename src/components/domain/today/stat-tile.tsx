@@ -118,6 +118,7 @@ export function MoneyTile({
   hint,
   href,
   large = false,
+  chars = 0,
   tone = "neutral",
   className,
 }: {
@@ -129,6 +130,8 @@ export function MoneyTile({
   /** The whole tile links here, named "Label: amount". */
   href?: string | null;
   large?: boolean;
+  /** The length of the longest amount in its block, so that all get one size. */
+  chars?: number;
   tone?: TileTone;
   className?: string;
 }) {
@@ -144,13 +147,25 @@ export function MoneyTile({
       className={className}
       value={
         <span className="flex flex-wrap items-baseline gap-x-1.5 gap-y-1">
-          <span className={cn("whitespace-nowrap", moneySizeClass(text.length, large))}>
+          <span
+            className={cn("whitespace-nowrap", moneySizeClass(Math.max(text.length, chars), large))}
+          >
             {text}
           </span>
           <span className="font-sans text-sm font-semibold text-dust-500">{currency}</span>
         </span>
       }
     />
+  );
+}
+
+/** "CC" over a narrow column, read out in full. */
+export function CultCommonsHeading() {
+  return (
+    <>
+      <span aria-hidden="true">CC</span>
+      <span className="sr-only">Cult Commons</span>
+    </>
   );
 }
 

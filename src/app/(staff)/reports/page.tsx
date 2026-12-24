@@ -140,10 +140,27 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reports"
         error={report.error}
       />
 
+      <nav aria-label="More reports">
+        <RowList>
+          <RowLink href="/reports/exceptions" prefetch={false}>
+            <span className="flex-1 font-semibold">Exceptions</span>
+            <Suspense fallback={null}>
+              <ExceptionCountBadge counts={reads.exceptions} />
+            </Suspense>
+            <ChevronRightIcon className="size-5 text-dust-500" />
+          </RowLink>
+          <RowLink href="/reports/reconciliation" prefetch={false}>
+            <span className="flex-1 font-semibold">Stock reconciliation</span>
+            <ChevronRightIcon className="size-5 text-dust-500" />
+          </RowLink>
+        </RowList>
+      </nav>
+
       {financial ? (
         <FinancialSection
           reads={reads}
           report={report}
+          today={today}
           params={params}
           cursor={cursor}
           showCosts={showCosts}
@@ -160,6 +177,7 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reports"
         id="reports-activity"
         title="Activity"
         description={`Jobs, appointments and stock movements in ${range}.`}
+        className="pb-4"
       >
         <Suspense fallback={<SectionSkeleton rows={4} />}>
           <SectionLoader name="report-activity" load={() => reads.activity}>
@@ -176,22 +194,6 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reports"
           </SectionLoader>
         </Suspense>
       </ReportSection>
-
-      <nav aria-label="More reports" className="mb-4">
-        <RowList>
-          <RowLink href="/reports/exceptions">
-            <span className="flex-1 font-semibold">Exceptions</span>
-            <Suspense fallback={null}>
-              <ExceptionCountBadge counts={reads.exceptions} />
-            </Suspense>
-            <ChevronRightIcon className="size-5 text-dust-500" />
-          </RowLink>
-          <RowLink href="/reports/reconciliation">
-            <span className="flex-1 font-semibold">Stock reconciliation</span>
-            <ChevronRightIcon className="size-5 text-dust-500" />
-          </RowLink>
-        </RowList>
-      </nav>
     </>
   );
 }
@@ -223,6 +225,7 @@ async function ExceptionCountBadge({ counts }: { counts: Promise<ExceptionCount[
 function FinancialSection({
   reads,
   report,
+  today,
   params,
   cursor,
   showCosts,
@@ -230,6 +233,7 @@ function FinancialSection({
 }: {
   reads: ReturnType<typeof startReads>;
   report: ReportParams;
+  today: string;
   params: Record<string, string>;
   cursor: BreakdownCursor | null;
   showCosts: boolean;
@@ -261,7 +265,7 @@ function FinancialSection({
         </Suspense>
       </ReportSection>
 
-      {series ? (
+      {series && report.from <= today ? (
         <ReportSection
           id="reports-series"
           title="Over the period"
@@ -270,7 +274,12 @@ function FinancialSection({
           <Suspense fallback={<SectionSkeleton rows={5} />}>
             <SectionLoader name="report-series" load={() => series.buckets}>
               {(buckets) => (
-                <SeriesList buckets={buckets} grain={series.grain} showCosts={showCosts} />
+                <SeriesList
+                  buckets={buckets}
+                  grain={series.grain}
+                  today={today}
+                  showCosts={showCosts}
+                />
               )}
             </SectionLoader>
           </Suspense>

@@ -227,11 +227,7 @@ export default async function CustomerPage({ params }: PageProps<"/customers/[id
       <Card
         title="Bikes"
         actions={
-          <NewBikeButton
-            owner={{ id: customer.id, label: customer.label }}
-            disabled={archived}
-            variant="outline"
-          />
+          <NewBikeButton owner={{ id: customer.id, label: customer.label }} disabled={archived} />
         }
       >
         {archived ? (

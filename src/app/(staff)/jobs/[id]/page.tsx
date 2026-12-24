@@ -606,17 +606,23 @@ export default async function JobPage({ params, searchParams }: PageProps<"/jobs
           />
 
           <Card title="Dates">
-            <dl aria-label="Dates" className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
-              {stampRows(job).map((r) => (
-                <div key={r.label} className="contents">
-                  <dt className="text-sm text-dust-500">{r.label}</dt>
-                  <dd className="text-sm">
-                    <time dateTime={r.at}>{formatDateTime(r.at)}</time>
-                    {r.note ? <span className="block text-dust-700">“{r.note}”</span> : null}
-                  </dd>
-                </div>
-              ))}
-            </dl>
+            {/* In an iPad's narrow second column each date stands under its name. */}
+            <div className="@container">
+              <dl
+                aria-label="Dates"
+                className="grid gap-x-4 gap-y-2 text-sm @min-[18.5rem]:grid-cols-[auto_1fr] @min-[18.5rem]:gap-y-1"
+              >
+                {stampRows(job).map((r) => (
+                  <div key={r.label} className="@min-[18.5rem]:contents">
+                    <dt className="text-dust-500">{r.label}</dt>
+                    <dd>
+                      <time dateTime={r.at}>{formatDateTime(r.at)}</time>
+                      {r.note ? <span className="block text-dust-700">“{r.note}”</span> : null}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            </div>
           </Card>
 
           <Card title="Notes" eyebrow="Staff only">

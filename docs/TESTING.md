@@ -778,8 +778,9 @@ review, on `feat/staff-roles` in the second worktree, database
   `refundSchema` inputs. `ids.test.ts`, `search.test.ts` and
   `reports.test.ts` cover `S-` → `/sales/[id]` and the sale search group;
   `reports.test.ts` reads Today's consignment figures as numbers (a
-  missing value is 0); `auth-helpers.test.ts` lists Sales after
-  Consignment in More.
+  missing value is 0); `auth-helpers.test.ts` lists Sales in More, whose
+  order it pins: what the counter opens all day, then Reports, Payouts and
+  My pay, then the rest.
 
 - Phase 6 step 3 (consignment screens): `consignment.test.ts` mirrors D48
   and D49 (`canViewConsignmentMoney`, `canViewSaleCosts`, `canRecordRefund`
@@ -1063,8 +1064,7 @@ in the Shopify queue" in danger, `/shopify/queue?job=<id>`; every kind the
 view emits has its own label; an unknown later kind still renders);
 `today-components.test.tsx` (an `integration_failed` row in
 `ExceptionList` with the order, the message and the queue link);
-`auth-helpers.test.ts` (Shopify in More, after Sales; ten More
-destinations for admins, nine for everyone else: Shopify is admin-only);
+`auth-helpers.test.ts` (Shopify in More for admins only);
 `shopify-screens.test.tsx` also covers the Online card's offline reason
 (null when listed, a sold-out unique product included; archived,
 inactive, customer-owned, not public) and the queue titles (a refund's

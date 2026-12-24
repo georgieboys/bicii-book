@@ -126,21 +126,21 @@ describe("navigation", () => {
     expect(TABS.map((t) => t.label)).toEqual(["Today", "Jobs", "Scan", "Inventory", "More"]);
   });
 
-  it("lists the fourteen More destinations, Adventures before Consignment, Sales and Shopify right after it, Shop suggestions before Reports, Payouts after Reports, then My pay", () => {
+  it("lists the fourteen More destinations: the counter's first, then Reports and pay, then the rest", () => {
     expect(MORE_ITEMS.map((i) => i.label)).toEqual([
       "Customers",
       "Bikes",
       "Appointments",
-      "Adventures",
-      "Consignment",
       "Sales",
-      "Shopify",
+      "Consignment",
       "Purchasing",
-      "Labels",
-      "Shop suggestions",
       "Reports",
       "Payouts",
       "My pay",
+      "Labels",
+      "Shopify",
+      "Adventures",
+      "Shop suggestions",
       "Settings",
     ]);
   });
@@ -161,8 +161,8 @@ describe("navigation", () => {
     expect(others).not.toContain("Shopify");
     expect(others).not.toContain("Payouts");
     expect(MORE_ITEMS.filter((i) => i.adminOnly).map((i) => i.href)).toEqual([
-      "/shopify",
       "/payouts",
+      "/shopify",
     ]);
     // The More tab still lights up on an admin-only section.
     expect(isMoreActive("/shopify/queue")).toBe(true);

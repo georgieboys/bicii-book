@@ -20,7 +20,7 @@ export default async function ScanPage() {
     <>
       <PageHeader
         title="Scan"
-        description="Point the camera at a BICII QR label to open the bike, job, product or unit."
+        about="Point the camera at a BICII QR label to open the bike, job, product or unit."
       />
       <Scanner publicBases={bases} />
     </>

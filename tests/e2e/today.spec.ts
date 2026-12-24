@@ -269,6 +269,10 @@ test.describe.serial("Milestone M1.5", () => {
   });
 });
 
+/** "Today" between the arrows that step through the days. */
+const todayLink = (page: Page) =>
+  page.getByRole("navigation", { name: "Days" }).getByRole("link", { name: "Today" });
+
 /** The values of one Last-7-days row: completed, collected, then money columns. */
 async function weekRow(page: Page, day: string): Promise<string[]> {
   const row = section(page, "Last 7 days").locator(`[data-day="${day}"]`).filter({ visible: true });
@@ -282,7 +286,7 @@ test("Several days of history reconcile on Today", async ({ page }) => {
   // Day 3: the SPEC §10 combined job, exactly.
   const d3 = SEED_DAYS[3];
   await page.goto(`/?day=${anchorDay(3)}`);
-  await expect(page.getByRole("link", { name: "Back to today" })).toBeVisible();
+  await expect(todayLink(page)).not.toHaveAttribute("aria-current", "page");
   const onDay = section(page, `On ${formatShopDayShort(anchorDay(3))}`);
   expect(await readCount(onDay, "Checked in")).toBe(d3.jobs_checked_in);
   expect(await readCount(onDay, "Started")).toBe(d3.jobs_started);
@@ -350,11 +354,11 @@ test("Several days of history reconcile on Today", async ({ page }) => {
   for (const bad of ["garbage", "0100-01-03", "1999-12-31"]) {
     await page.goto(`/?day=${bad}`);
     await expect(page.getByRole("heading", { name: "Right now", exact: true })).toBeVisible();
-    await expect(page.getByRole("link", { name: "Back to today" })).toHaveCount(0);
+    await expect(todayLink(page)).toHaveAttribute("aria-current", "page");
   }
   // The earliest day renders, with nothing before it to go to.
   await page.goto(`/?day=${EARLIEST_SHOP_DAY}`);
-  await expect(page.getByRole("link", { name: "Back to today" })).toBeVisible();
+  await expect(todayLink(page)).not.toHaveAttribute("aria-current", "page");
   await expect(section(page, "Last 7 days")).toBeVisible();
   await expect(page.getByRole("link", { name: "Previous day" })).toHaveAttribute(
     "aria-disabled",

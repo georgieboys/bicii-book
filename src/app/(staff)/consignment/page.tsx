@@ -6,10 +6,10 @@ import { ConsignmentItemRow } from "@/components/domain/consignment-item-row";
 import { ReceivedOnUseList } from "@/components/domain/received-on-use";
 import { ArchivedFilter } from "@/components/domain/list-filter";
 import { SearchField } from "@/components/domain/search-field";
-import { LinkSegments } from "@/components/domain/workshop-board";
 import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ChevronRightIcon, TagIcon } from "@/components/ui/icons";
+import { LinkSegments } from "@/components/ui/link-segments";
 import { PageHeader } from "@/components/ui/page-header";
 import { RowLink, RowList } from "@/components/ui/row-list";
 import { StatusPill } from "@/components/ui/status-pill";
@@ -119,11 +119,7 @@ function ConsignorsView({
   return (
     <>
       <div className="flex flex-col gap-3">
-        <SearchField
-          label="Search consignors"
-          hint="Name, phone digits or email"
-          placeholder="Search consignors"
-        />
+        <SearchField label="Search consignors" placeholder="Name, phone digits or email" />
         <ArchivedFilter
           basePath="/consignment"
           q={q}
@@ -223,8 +219,7 @@ function ItemsView({
       <div className="flex flex-col gap-3">
         <SearchField
           label="Search consignment items"
-          hint="C- number, item name or consignor"
-          placeholder="Search items"
+          placeholder="C- number, item name or consignor"
         />
         <LinkSegments
           label="Item status"

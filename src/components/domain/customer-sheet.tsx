@@ -208,7 +208,7 @@ export function NewCustomerButton() {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Button icon={<PlusIcon className="size-5" />} onClick={() => setOpen(true)}>
+      <Button size="header" icon={<PlusIcon className="size-5" />} onClick={() => setOpen(true)}>
         New customer
       </Button>
       <CustomerSheet open={open} onOpenChange={setOpen} />
@@ -220,7 +220,7 @@ export function EditCustomerButton({ customer }: { customer: CustomerFields }) {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Button variant="outline" onClick={() => setOpen(true)}>
+      <Button size="header" variant="outline" onClick={() => setOpen(true)}>
         Edit
       </Button>
       <CustomerSheet open={open} onOpenChange={setOpen} customer={customer} />

@@ -50,7 +50,7 @@ export default async function AdventureBookingsPage({
 
   return (
     <>
-      <PageHeader title="Adventures" description="Certified ride bookings." />
+      <PageHeader title="Adventures" about="Certified ride bookings." />
       <AdventuresSectionNav current="/adventures/bookings" />
       <nav aria-label="Show bookings" className="mb-4 flex flex-wrap gap-2">
         {FILTERS.map((f) => (

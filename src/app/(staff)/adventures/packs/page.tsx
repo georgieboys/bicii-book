@@ -37,7 +37,7 @@ export default async function AdventurePacksPage({ searchParams }: PageProps<"/a
 
   return (
     <>
-      <PageHeader title="Adventures" description="Finisher packs for certified riders." />
+      <PageHeader title="Adventures" about="Finisher packs for certified riders." />
       <AdventuresSectionNav current="/adventures/packs" />
       <nav aria-label="Show packs" className="mb-4 flex flex-wrap gap-2">
         <PillLink href="/adventures/packs" active={!collected}>

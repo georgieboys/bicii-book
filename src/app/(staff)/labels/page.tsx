@@ -2,10 +2,10 @@ import type { Metadata } from "next";
 
 import { SearchField } from "@/components/domain/search-field";
 import { ShortId } from "@/components/domain/short-id";
-import { LinkSegments } from "@/components/domain/workshop-board";
 import { ButtonLink } from "@/components/ui/button-link";
 import { EmptyState } from "@/components/ui/empty-state";
 import { BikeIcon, BoxIcon, ChevronRightIcon, PrinterIcon, TagIcon } from "@/components/ui/icons";
+import { LinkSegments } from "@/components/ui/link-segments";
 import { PageHeader } from "@/components/ui/page-header";
 import { RowLink, RowList } from "@/components/ui/row-list";
 import { StatusPill } from "@/components/ui/status-pill";
@@ -60,9 +60,9 @@ export default async function LabelsPage({ searchParams }: PageProps<"/labels">)
 
   return (
     <>
-      <PageHeader title="Labels" description="Every label print, newest first." />
+      <PageHeader title="Labels" about="Every label print, newest first." />
       <div className="flex flex-col gap-3">
-        <SearchField label="Search labels" hint="Short ID or name" placeholder="Short ID or name" />
+        <SearchField label="Search labels" placeholder="Short ID or name" />
         <LinkSegments
           label="Show print jobs"
           options={FILTERS.map((f) => ({

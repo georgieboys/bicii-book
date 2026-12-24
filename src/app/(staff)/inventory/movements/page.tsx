@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 
 import { MovementList } from "@/components/domain/movement-list";
-import { ActiveFilterChips, GroupChips, LinkSegments } from "@/components/domain/workshop-board";
+import { ActiveFilterChips } from "@/components/domain/workshop-board";
 import { ButtonLink } from "@/components/ui/button-link";
 import { EmptyState } from "@/components/ui/empty-state";
 import { BoxIcon } from "@/components/ui/icons";
+import { GroupChips, LinkSegments } from "@/components/ui/link-segments";
 import { PageHeader } from "@/components/ui/page-header";
 import { hasPermission } from "@/lib/auth/permissions";
 import { requireStaff, requireStaffWith } from "@/lib/auth/session";
@@ -68,7 +69,7 @@ export default async function MovementsPage({ searchParams }: PageProps<"/invent
     <>
       <PageHeader
         title="Stock movements"
-        description="Every change to stock, newest first. Nothing is edited or deleted: a correction is a reversal linked to the original."
+        about="Every change to stock, newest first. Nothing is edited or deleted: a correction is a reversal linked to the original."
         actions={
           <ButtonLink href="/inventory" variant="outline">
             Inventory

@@ -1,5 +1,4 @@
-import { TapLink } from "@/components/ui/tap-link";
-import { cn } from "@/lib/cn";
+import { LinkSegments } from "@/components/ui/link-segments";
 import { withParam } from "@/lib/search-params";
 
 /**
@@ -32,27 +31,5 @@ export function ArchivedFilter({
       current: archived,
     },
   ];
-  return (
-    <nav aria-label={label}>
-      <ul className="inline-flex gap-1 rounded-full border-2 border-ink bg-card p-1">
-        {options.map((o) => (
-          <li key={o.key}>
-            <TapLink
-              href={o.href}
-              prefetch={false}
-              replace
-              scroll={false}
-              aria-current={o.current ? "page" : undefined}
-              className={cn(
-                "inline-flex min-h-tap items-center rounded-full px-4 font-display text-xs font-bold tracking-wide uppercase focus-inset transition-colors",
-                o.current ? "bg-ink text-paper" : "text-ink hover:bg-dust-100",
-              )}
-            >
-              {o.text}
-            </TapLink>
-          </li>
-        ))}
-      </ul>
-    </nav>
-  );
+  return <LinkSegments label={label} options={options} />;
 }

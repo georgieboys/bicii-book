@@ -61,7 +61,7 @@ export default async function ExceptionsPage() {
     <>
       <PageHeader
         title="Exceptions"
-        description="Things the records say cannot be right, or that need someone's attention. They clear themselves when the cause is fixed."
+        about="Things the records say cannot be right, or that need someone's attention. They clear themselves when the cause is fixed."
         actions={<ExportLink href={exportHref("exceptions", {})} name="exceptions" />}
       />
       <Suspense fallback={<SectionSkeleton rows={1} />}>

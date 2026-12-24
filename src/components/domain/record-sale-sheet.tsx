@@ -96,7 +96,7 @@ export function RecordSaleButton({
   preset,
   label = "New sale",
   variant = "solid",
-  size = "md",
+  size = "header",
 }: {
   viewCosts: boolean;
   preset?: SalePreset;

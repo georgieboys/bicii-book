@@ -189,7 +189,7 @@ export function NewPurchaseOrderButton({
   supplier,
   label = "New order",
   variant = "solid",
-  size = "md",
+  size = "header",
   disabled = false,
   wrap = false,
   className,

@@ -45,7 +45,7 @@ export default async function LiveRidesPage() {
 
   return (
     <>
-      <PageHeader title="Adventures" description="Rides in progress with a hired tracker." />
+      <PageHeader title="Adventures" about="Rides in progress with a hired tracker." />
       <CappedNote count={rides.length} cap={50} what="rides" />
       <AdventuresSectionNav current="/adventures/live" />
       {rides.length === 0 ? (

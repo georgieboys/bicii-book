@@ -38,7 +38,7 @@ export default async function TrackersPage() {
     <>
       <PageHeader
         title="Adventures"
-        description="GPS trackers riders can hire."
+        about="GPS trackers riders can hire."
         actions={manage ? <RegisterTrackerButton /> : null}
       />
       <AdventuresSectionNav current="/adventures/trackers" />

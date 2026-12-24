@@ -93,7 +93,12 @@ export function CreateDepartureButton({ routes }: { routes: Array<{ id: string; 
   const { open, show, close } = useOpen();
   return (
     <>
-      <Button icon={<PlusIcon className="size-5" />} onClick={show} disabled={routes.length === 0}>
+      <Button
+        size="header"
+        icon={<PlusIcon className="size-5" />}
+        onClick={show}
+        disabled={routes.length === 0}
+      >
         Add date
       </Button>
       {open ? (
@@ -140,7 +145,7 @@ export function EditDepartureButton({ departure }: { departure: DepartureFields 
   const { open, show, close } = useOpen();
   return (
     <>
-      <Button variant="outline" onClick={show}>
+      <Button size="header" variant="outline" onClick={show}>
         Change
       </Button>
       {open ? (
@@ -165,7 +170,7 @@ export function CancelDepartureButton({ departureId }: { departureId: string }) 
   const { open, show, close } = useOpen();
   return (
     <>
-      <Button variant="outline" onClick={show}>
+      <Button size="header" variant="outline" onClick={show}>
         Cancel date
       </Button>
       {open ? (

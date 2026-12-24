@@ -226,6 +226,7 @@ export function NewBikeButton({
   return (
     <>
       <Button
+        size="header"
         variant={variant}
         icon={<PlusIcon className="size-5" />}
         onClick={() => setOpen(true)}

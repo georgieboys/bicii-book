@@ -50,17 +50,13 @@ import { BreakdownView, DimensionStrip } from "@/components/domain/reports/repor
 import { DayNavigator } from "@/components/domain/today/day-navigator";
 import { StatTile } from "@/components/domain/today/stat-tile";
 import { WeekStrip } from "@/components/domain/today/week-strip";
-import {
-  ActiveFilterChips,
-  GroupChips,
-  LinkSegments,
-  type LinkOption,
-} from "@/components/domain/workshop-board";
+import { ActiveFilterChips } from "@/components/domain/workshop-board";
 import { HeaderSearch } from "@/components/shell/header-search";
 import { SideRail } from "@/components/shell/side-rail";
 import { StatusLink } from "@/components/shell/status-link";
 import { TabBar } from "@/components/shell/tab-bar";
 import { ButtonLink } from "@/components/ui/button-link";
+import { GroupChips, LinkSegments, type LinkOption } from "@/components/ui/link-segments";
 import { RowLink } from "@/components/ui/row-list";
 import { TapLink } from "@/components/ui/tap-link";
 import type { WeekDay } from "@/lib/domain/appointments";

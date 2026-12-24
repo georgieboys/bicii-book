@@ -275,6 +275,7 @@ export function ClaimReviewButton({ submissionId }: { submissionId: string }) {
   const [pending, start] = useTransition();
   return (
     <Button
+      size="header"
       pending={pending}
       pendingLabel="Starting…"
       onClick={() =>
@@ -468,7 +469,7 @@ export function CancelBookingButton({ bookingId }: { bookingId: string }) {
   const { open, show, close } = useOpen();
   return (
     <>
-      <Button variant="outline" size="sm" onClick={show}>
+      <Button variant="outline" size="header" onClick={show}>
         Cancel booking
       </Button>
       {open ? (

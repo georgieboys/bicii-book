@@ -82,9 +82,15 @@ test("the board: My jobs, Unassigned, the Overdue age and a single status", asyn
   await page.getByRole("link", { name: "Remove filter: Waiting on parts" }).click();
   await expect(job(page, "J-000006")).toBeVisible();
 
-  // A job number, typed loosely.
-  await page.getByRole("searchbox", { name: "Job number" }).fill("j000004");
-  await expect(page).toHaveURL(/q=j000004/);
+  // A job number, typed loosely; half of one is refused in place.
+  sheet = await openFilters(page);
+  await sheet.getByLabel("Job number").fill("j0004");
+  await sheet.getByRole("button", { name: "Show jobs" }).click();
+  await expect(sheet.getByText("Type all six digits, like J-000123.")).toBeVisible();
+  await sheet.getByLabel("Job number").fill("j000004");
+  await sheet.getByRole("button", { name: "Show jobs" }).click();
+  await expect(page).toHaveURL(/q=J-000004/);
+  await expect(page.getByRole("list", { name: "Active filters" })).toContainText("Job: J-000004");
   await expect(job(page, "J-000004")).toBeVisible();
   await expect(job(page, "J-000006")).toHaveCount(0);
 });

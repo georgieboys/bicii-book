@@ -84,7 +84,7 @@ export default async function HandoversPage() {
 
   return (
     <>
-      <PageHeader title="Adventures" description="Trackers to give out and take back." />
+      <PageHeader title="Adventures" about="Trackers to give out and take back." />
       <AdventuresSectionNav current="/adventures/handovers" />
       <div className="flex flex-col gap-6">
         <Card title="To collect">

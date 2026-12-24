@@ -4,10 +4,10 @@ import { RecordSaleButton } from "@/components/domain/record-sale-sheet";
 import { saleShopifyFeeLine } from "@/components/domain/sale-shopify-fees";
 import { SearchField } from "@/components/domain/search-field";
 import { ShortId } from "@/components/domain/short-id";
-import { LinkSegments } from "@/components/domain/workshop-board";
 import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ChevronRightIcon, ReceiptIcon } from "@/components/ui/icons";
+import { LinkSegments } from "@/components/ui/link-segments";
 import { PageHeader } from "@/components/ui/page-header";
 import { RowLink, RowList } from "@/components/ui/row-list";
 import { StatusPill } from "@/components/ui/status-pill";
@@ -54,11 +54,7 @@ export default async function SalesPage({ searchParams }: PageProps<"/sales">) {
     <>
       <PageHeader title="Sales" actions={<RecordSaleButton viewCosts={costs} />} />
       <div className="flex flex-col gap-3">
-        <SearchField
-          label="Search sales"
-          hint="S- number, customer or item"
-          placeholder="Search sales"
-        />
+        <SearchField label="Search sales" placeholder="S- number, customer or item" />
         <LinkSegments
           label="Sales period"
           options={SALE_RANGES.map((r) => ({

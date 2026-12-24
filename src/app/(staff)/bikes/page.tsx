@@ -42,11 +42,7 @@ export default async function BikesPage({ searchParams }: PageProps<"/bikes">) {
     <>
       <PageHeader title="Bikes" actions={<NewBikeButton />} />
       <div className="flex flex-col gap-3">
-        <SearchField
-          label="Search bikes"
-          hint="B- number, serial number, brand, model or owner"
-          placeholder="Search bikes"
-        />
+        <SearchField label="Search bikes" placeholder="B- number, serial, brand or owner" />
         <ArchivedFilter basePath="/bikes" q={q} archived={archived} label="Which bikes" />
       </div>
       <section aria-labelledby="bike-results" className="flex flex-col gap-2">

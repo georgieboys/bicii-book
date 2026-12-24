@@ -42,11 +42,7 @@ export default async function CustomersPage({ searchParams }: PageProps<"/custom
     <>
       <PageHeader title="Customers" actions={<NewCustomerButton />} />
       <div className="flex flex-col gap-3">
-        <SearchField
-          label="Search customers"
-          hint="Name, phone digits or email"
-          placeholder="Search customers"
-        />
+        <SearchField label="Search customers" placeholder="Name, phone digits or email" />
         <ArchivedFilter basePath="/customers" q={q} archived={archived} label="Which customers" />
       </div>
       <section aria-labelledby="customer-results" className="flex flex-col gap-2">

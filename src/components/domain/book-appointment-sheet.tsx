@@ -612,7 +612,7 @@ export function BookAppointmentButton({
   variant = "button",
   label = "Book appointment",
   buttonVariant = "solid",
-  size = "md",
+  size = "header",
   disabled = false,
 }: {
   presetDate?: string;

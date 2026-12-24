@@ -48,7 +48,7 @@ export function NewAdventureButton() {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Button icon={<PlusIcon className="size-5" />} onClick={() => setOpen(true)}>
+      <Button size="header" icon={<PlusIcon className="size-5" />} onClick={() => setOpen(true)}>
         New adventure
       </Button>
       {open ? <NewAdventureSheet onOpenChange={setOpen} /> : null}
@@ -152,6 +152,7 @@ export function StartDraftButton({ adventureId }: { adventureId: string }) {
   const [pending, start] = useTransition();
   return (
     <Button
+      size="header"
       pending={pending}
       pendingLabel="Starting…"
       onClick={() =>
@@ -396,7 +397,7 @@ export function PublishButton({
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Button variant="accent" onClick={() => setOpen(true)}>
+      <Button size="header" variant="accent" onClick={() => setOpen(true)}>
         Publish
       </Button>
       {open ? (
@@ -496,7 +497,7 @@ export function ArchiveAdventureButton({ adventureId }: { adventureId: string })
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Button variant="outline" onClick={() => setOpen(true)}>
+      <Button size="header" variant="outline" onClick={() => setOpen(true)}>
         Archive
       </Button>
       {open ? <ArchiveSheet adventureId={adventureId} onOpenChange={setOpen} /> : null}
@@ -576,6 +577,7 @@ export function UnarchiveAdventureButton({ adventureId }: { adventureId: string 
   const [pending, start] = useTransition();
   return (
     <Button
+      size="header"
       variant="outline"
       pending={pending}
       pendingLabel="Unarchiving…"

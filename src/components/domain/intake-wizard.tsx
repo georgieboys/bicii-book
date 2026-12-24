@@ -828,7 +828,7 @@ function ServicesStep({
             type="search"
             value={filter}
             onChange={(e) => setFilter(e.target.value)}
-            prefix={<SearchIcon className="size-5" />}
+            icon={<SearchIcon className="size-5" />}
             autoComplete="off"
           />
         </Field>

@@ -28,7 +28,7 @@ export default async function AdventuresPage() {
     <>
       <PageHeader
         title="Adventures"
-        description="Routes anyone can ride free, and the certified rides BICII sells from 125 km."
+        about="Routes anyone can ride free, and the certified rides BICII sells from 125 km."
         actions={manage ? <NewAdventureButton /> : null}
       />
       <AdventuresSectionNav current="/adventures" />

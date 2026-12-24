@@ -26,7 +26,7 @@ export default async function AdventureReviewsPage() {
 
   return (
     <>
-      <PageHeader title="Adventures" description="Rides waiting for certification." />
+      <PageHeader title="Adventures" about="Rides waiting for certification." />
       <CappedNote count={queue.length} cap={200} what="rides" />
       <AdventuresSectionNav current="/adventures/reviews" />
       {!verify ? (

@@ -69,7 +69,7 @@ export function NewBuildPackageButton({ services }: { services: ServiceChoice[] 
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Button icon={<PlusIcon className="size-5" />} onClick={() => setOpen(true)}>
+      <Button size="header" icon={<PlusIcon className="size-5" />} onClick={() => setOpen(true)}>
         New package
       </Button>
       {open ? <PackageSheet pkg={null} services={services} onClose={() => setOpen(false)} /> : null}

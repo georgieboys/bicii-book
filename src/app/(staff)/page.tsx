@@ -130,9 +130,11 @@ function TodayLoading({ asked, firstName }: { asked: string | null; firstName: s
   const today = asked === null || asked >= shopToday();
   return (
     <>
-      <header className="flex flex-col gap-3 pt-6">
-        <p className="eyebrow text-dust-500">{today ? formatShopDay(shopToday()) : "Past day"}</p>
-        <h1 className="text-4xl sm:text-5xl">
+      <header className="flex flex-col gap-2 pt-4 sm:pt-6">
+        <p className="flex min-h-8 items-center text-dust-500">
+          <span className="eyebrow">{today ? formatShopDay(shopToday()) : "Past day"}</span>
+        </p>
+        <h1 className="text-3xl sm:text-5xl">
           {today ? `${greetingFor(new Date())}, ${firstName}` : formatShopDayLong(asked)}
         </h1>
       </header>
@@ -175,40 +177,22 @@ async function TodayContent({
 
   return (
     <>
-      <header className="flex flex-col gap-3 pt-6">
-        {isToday ? (
-          <>
-            <p className="eyebrow text-dust-500">{formatShopDay(day)}</p>
-            <h1 className="text-4xl sm:text-5xl">
-              {greetingFor(generated)}, {firstName}
-            </h1>
-          </>
-        ) : (
-          <>
-            <p className="eyebrow text-dust-500">Past day</p>
-            <h1 className="text-4xl sm:text-5xl">{formatShopDayLong(day)}</h1>
-            <p>
-              <TapLink
-                href="/"
-                prefetch={false}
-                className="inline-flex min-h-tap items-center font-semibold underline"
-              >
-                Back to today
-              </TapLink>
-            </p>
-          </>
-        )}
-        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-          <DayNavigator
-            day={day}
-            isToday={isToday}
-            min={EARLIEST_SHOP_DAY}
-            max={isToday ? day : shopToday()}
-            previousHref={day > EARLIEST_SHOP_DAY ? `/?day=${shiftShopDay(day, -1)}` : null}
-            nextHref={isToday ? null : nextDay >= shopToday() ? "/" : `/?day=${nextDay}`}
-          />
+      <header className="flex flex-col gap-2 pt-4 sm:pt-6">
+        <div className="flex min-h-8 items-center justify-between gap-3">
+          <p className="eyebrow text-dust-500">{isToday ? formatShopDay(day) : "Past day"}</p>
           <RefreshButton generatedAt={dash.generatedAt} label={formatTime(generated)} />
         </div>
+        <h1 className="text-3xl sm:text-5xl">
+          {isToday ? `${greetingFor(generated)}, ${firstName}` : formatShopDayLong(day)}
+        </h1>
+        <DayNavigator
+          day={day}
+          isToday={isToday}
+          min={EARLIEST_SHOP_DAY}
+          max={isToday ? day : shopToday()}
+          previousHref={day > EARLIEST_SHOP_DAY ? `/?day=${shiftShopDay(day, -1)}` : null}
+          nextHref={isToday ? null : nextDay >= shopToday() ? "/" : `/?day=${nextDay}`}
+        />
       </header>
 
       {dash.now ? (

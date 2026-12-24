@@ -36,7 +36,7 @@ export default async function ReorderPage({ searchParams }: PageProps<"/purchasi
       <PurchasingNav canReorder />
       <PageHeader
         title="Reorder"
-        description="Products at or below their reorder point. Tick what to order and make a draft order; change quantities and costs on the draft before submitting it."
+        about="Products at or below their reorder point. Tick what to order and make a draft order; change quantities and costs on the draft before submitting it."
       />
       <ReorderList
         key={supplier?.id ?? "none"}

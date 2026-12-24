@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 
-import { LinkSegments } from "@/components/domain/workshop-board";
 import { NewPurchaseOrderButton } from "@/components/domain/purchasing/purchase-order-sheet";
 import { PurchaseOrderStatusPill } from "@/components/domain/purchasing/purchase-order-status-pill";
 import { SearchField } from "@/components/domain/search-field";
@@ -8,6 +7,7 @@ import { ShortId } from "@/components/domain/short-id";
 import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ChevronRightIcon, TruckIcon } from "@/components/ui/icons";
+import { LinkSegments } from "@/components/ui/link-segments";
 import { PageHeader } from "@/components/ui/page-header";
 import { RowLink, RowList } from "@/components/ui/row-list";
 import { requireStaffWith } from "@/lib/auth/session";
@@ -84,8 +84,7 @@ export default async function PurchasingPage({ searchParams }: PageProps<"/purch
       <div className="flex flex-col gap-3">
         <SearchField
           label="Search purchase orders"
-          hint="PO number, supplier or the supplier's reference"
-          placeholder="Search orders"
+          placeholder="PO number, supplier or its reference"
         />
         <LinkSegments label="Which orders" options={filters} />
       </div>

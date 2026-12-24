@@ -933,7 +933,8 @@ while an approved or ordered item is neither fitted nor cancelled:
 
 - Before you start: anyone signed in can sell (D48). The item is in stock
   (a unique item is Available; it is not on a job).
-- Steps: **More → Sales → New sale**, or **Sell** on a consignment item, a
+- Steps: **More → Sales → New sale**, **New sale** on the sale you just
+  recorded for the next customer, or **Sell** on a consignment item, a
   unit or a counted product (it starts with that item). Search the name,
   SKU or U-/P-/C- number under **Add item** and choose a result (each
   shows where it is, how many and the price; consigned ones show

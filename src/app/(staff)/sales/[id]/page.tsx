@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { CostDetails } from "@/components/domain/cost-details";
+import { RecordSaleButton } from "@/components/domain/record-sale-sheet";
 import { RecordRefundButton, RestockControl } from "@/components/domain/sale-controls";
 import { SaleShopifyFeeRows, saleShopifyFeeNotes } from "@/components/domain/sale-shopify-fees";
 import { ShortId } from "@/components/domain/short-id";
@@ -58,11 +59,11 @@ function lineHref(line: SaleLine): string {
  * ownership is not transferred automatically). This page opens by itself
  * after a sale, with the customer still there, so the cost, yield and Cult
  * Commons (View costs) and what a consignor is owed (consignment money
- * users) stand in one fold under the total, closed (CostDetails).
- * Refunds are listed for everyone; Record refund is for admins and
- * managers (D94). Restock is per unit line still sold on this sale, for
- * adjust_stock holders (a consigned unit also needs manage_consignments,
- * D46).
+ * users) stand in one fold under the total, closed (CostDetails), and New
+ * sale starts the next customer's (any staff, D48). Refunds are listed for
+ * everyone; Record refund is for admins and managers (D94). Restock is per
+ * unit line still sold on this sale, for adjust_stock holders (a consigned
+ * unit also needs manage_consignments, D46).
  */
 export default async function SalePage({ params }: PageProps<"/sales/[id]">) {
   const [{ id }, supabase] = await Promise.all([params, createClient()]);
@@ -135,15 +136,18 @@ export default async function SalePage({ params }: PageProps<"/sales/[id]">) {
           </>
         }
         actions={
-          canRecordRefund(staff) && toDecimal(refundable).greaterThan(0) ? (
-            <RecordRefundButton
-              saleId={sale.id}
-              saleNumber={sale.saleNumber}
-              refundable={refundable}
-              currency={c}
-              stockNote={refundStockNote(sale.lines)}
-            />
-          ) : null
+          <>
+            <RecordSaleButton viewCosts={costs} />
+            {canRecordRefund(staff) && toDecimal(refundable).greaterThan(0) ? (
+              <RecordRefundButton
+                saleId={sale.id}
+                saleNumber={sale.saleNumber}
+                refundable={refundable}
+                currency={c}
+                stockNote={refundStockNote(sale.lines)}
+              />
+            ) : null}
+          </>
         }
       >
         <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-dust-700">

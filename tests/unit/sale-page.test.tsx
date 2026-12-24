@@ -132,6 +132,12 @@ const fold = (label: string) => screen.getByText(label).closest("details")!;
 
 afterEach(() => window.localStorage.clear());
 
+it("starts the next customer's sale, for everyone", async () => {
+  await open(SALE, "mechanic");
+  expect(screen.getByRole("button", { name: "New sale" })).toBeVisible();
+  expect(screen.queryByRole("button", { name: "Record refund" })).toBeNull();
+});
+
 describe("costs on a sale the customer may still be looking at", () => {
   it("stand in one closed fold under the total, each item's too", async () => {
     await open(SALE, "manager");

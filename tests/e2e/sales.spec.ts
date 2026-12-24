@@ -195,6 +195,9 @@ test("a member without cost access sells, and sees no cost, yield, Cult Commons 
   }
   await expect(page.getByText("$26.00")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Record refund" })).toHaveCount(0);
+  // The next customer's sale starts from here.
+  await page.getByRole("button", { name: "New sale" }).click();
+  await expect(sheet.getByLabel("Add item")).toBeVisible();
 
   expect(await stockOf(page, PRODUCT.barTape)).toBe(before - 1);
 });

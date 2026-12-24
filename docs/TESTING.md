@@ -2356,7 +2356,8 @@ records nothing), the unit reads "Sold on S-…", and Restock… with a reason
 from the sale line → "Restocked" and the unit Available again (D46);
 mechanic2 sells one "DSP 3.2mm bar tape" (only "Below the asking price"
 warns; no Preview, cost, yield or Cult Commons in the sheet or on the
-sale, no "$26.00", no Record refund) and the stock drops by one.
+sale, no "$26.00", no Record refund; New sale opens the next one) and the
+stock drops by one.
 
 Phase 7 (`purchasing.spec.ts`, phone and iPad; suppliers, products and
 orders tagged with `tagFor`, the seeded orders `PURCHASE_ORDER` only read;

@@ -196,9 +196,10 @@ managers.
   its J- number, or further down on those pages (the latest five, the rest
   under **Show … more**).
 - If it fails: "Nothing matches “…”" means check the spelling, or type fewer
-  words. "Showing the 30 best matches; there are more." means add more of the
-  name or the phone number. "No record with J-000022" (in Jobs, "No job
-  J-000022") means nothing has that number.
+  words; a number typed on the results page itself needs its zeros, like
+  `B-000007` (a J- number does not). "Showing the 30 best matches; there are
+  more." means add more of the name or the phone number. "No record with
+  J-000022" (in Jobs, "No job J-000022") means nothing has that number.
 
 ### Move a job through its statuses
 

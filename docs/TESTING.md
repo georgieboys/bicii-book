@@ -1572,8 +1572,8 @@ every page would then load twice), and `tap-feedback.test.tsx` (every
 shared control made of links carries the pending mark, with no box and no
 words; the filters, days and tabs of the open page fetch nothing ahead;
 the date form, a short ID in the header and Go to Today wait in a
-transition and show it; a picked date opens once, after its pause or at
-once with Enter or Go).
+transition and show it; a number typed short there is remembered in full;
+a picked date opens once, after its pause or at once with Enter or Go).
 `nav-prefetch.test.tsx` holds what the menus fetch ahead against the
 `loading.tsx` files: a page without one is never fetched, every other is;
 nor is a page's link to itself for another month or search.

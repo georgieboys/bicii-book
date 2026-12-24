@@ -209,7 +209,7 @@ test("an admin changes a role and the change shows in history", async ({
   await page.getByRole("button", { name: "Change role…" }).click();
   const sheet = page.getByRole("dialog", { name: `Change ${name} to Manager?` });
   await expect(sheet).toContainText(
-    "Managers have every permission except Manage staff, and can record refunds.",
+    "Managers have every permission except Manage staff, and can record refunds and void counter payments.",
   );
   await expect(sheet).toContainText(
     "Their extra access to Manage purchasing is included in the new role and will be removed.",

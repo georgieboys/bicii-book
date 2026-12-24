@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * Zone helpers for the appointment grid (src/lib/appointments/time.ts; PLAN
  * D35, D38): Singapore wall times, a zone with daylight saving, "24:00".

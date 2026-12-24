@@ -1,12 +1,13 @@
 # Apply supabase/migrations to the hosted Supabase project (docs/RUNBOOK.md
 # "Applying migrations to a hosted project").
 #
-# Runs after the CI workflow (check, test, build) finishes GREEN for a push to
-# `main`, and on manual dispatch from `main` only. A red or cancelled CI run
-# applies nothing. Every run prints the migration history, shows what a push
-# would apply (--dry-run), applies it and prints the history again; with no
-# pending file the push is a no-op, so it runs on every green `main` commit
-# (workflow_run cannot filter by path).
+# Runs after the CI workflow (check, unit, db, build) finishes GREEN for a
+# push to `main`, and on manual dispatch from `main` only. A red or cancelled
+# CI run applies nothing, and watch-main.yml opens an issue saying so. Every
+# run prints the migration history, shows what a push would apply (--dry-run),
+# applies it and prints the history again; with no pending file the push is a
+# no-op, so it runs on every green `main` commit (workflow_run cannot filter
+# by path).
 #
 # - workflow_run always uses this file as it is on `main`, so a branch cannot
 #   change what runs here; the job also refuses any ref but `main`.

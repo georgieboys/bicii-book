@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * The SQL/TypeScript parity proof SPEC §27.1 asks for ("Appointment capacity
  * calculation"; PLAN D2, D37, D38): every case in

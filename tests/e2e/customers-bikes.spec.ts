@@ -154,7 +154,8 @@ test("staff register a customer's bike with a photo, share it, find it, hand it 
   await page.getByRole("button", { name: "Transfer ownership" }).click();
   const transfer = page.getByRole("dialog", { name: "Transfer ownership" });
   await transfer.getByRole("combobox", { name: "Customer" }).fill(`Buyer ${tag}`);
-  await page.getByRole("option", { name: new RegExp(`Buyer ${tag}`) }).click();
+  // From the start of the name: the list ends with New customer “Buyer …”.
+  await page.getByRole("option", { name: new RegExp(`^Buyer ${tag}`) }).click();
   await transfer.getByLabel("Reason").fill(`Sold privately (${tag})`);
   await transfer.getByRole("button", { name: "Transfer", exact: true }).click();
   await expect(toast(page, `Bike transferred to Buyer ${tag}`)).toBeVisible();

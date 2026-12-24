@@ -214,7 +214,7 @@ async function build(tx: Connection): Promise<World> {
   const saleId = randomUUID();
   await tx.query(
     `insert into public.sales (id, source, shopify_order_id, recognized_at, currency)
-     values ($1, 'shopify', '9900001', now(), 'SGD')`,
+     values ($1, 'online_shopify', '9900001', now(), 'SGD')`,
     [saleId],
   );
   for (const [i, [id, customerId, jobId]] of (

@@ -210,7 +210,7 @@ describe("Phase 5 exceptions are unchanged (D34)", () => {
         expect(r.currency).toBeNull();
       }
 
-      // The RPC keeps Phase 5's nine columns first, then the six appended.
+      // The RPC keeps Phase 5's nine columns first, then the appended ones.
       await actAs(tx, ADMIN);
       const res = await tx.query("select * from public.operational_exceptions(1)");
       expect(res.fields.map((f) => f.name)).toEqual([...OPERATIONAL_EXCEPTIONS_COLUMNS]);

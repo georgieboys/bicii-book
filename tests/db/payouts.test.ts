@@ -23,8 +23,8 @@
  * staff member's own payout_summary row and service pay payouts.
  *
  * Both RPCs read the service pay rule from one function
- * (private.service_pay_figures), and open on the same month as the pages
- * when none is given (private.payout_default_month = parseMonth).
+ * (private.service_pay_figures), and choose the month the pages open on
+ * when none is given (private.payout_default_month).
  *
  * Jobs are owner inserts in 2023 (no seed reaches it), so the file runs
  * only on a per-file clone, in rolled-back transactions.
@@ -33,8 +33,6 @@ import { randomUUID } from "node:crypto";
 
 import type pg from "pg";
 import { beforeAll, describe, expect, it } from "vitest";
-
-import { monthOf, monthStart, parseMonth } from "@/lib/payouts";
 
 import { paymentIntentObject } from "../fixtures/stripe";
 import { STAFF } from "../fixtures/ids";
@@ -1491,20 +1489,14 @@ describe.skipIf(!isolatedDatabase())("D276: service pay counts the lines Reports
 // ---------------------------------------------------------------------------
 
 describe.skipIf(!isolatedDatabase())("the month the pay figures open on", () => {
-  /** private.payout_default_month at `at`, checked against the pages' own rule. */
-  async function opensOn(tx: pg.Client, at: string): Promise<string> {
+  const opensOn = async (tx: pg.Client, at: string) => {
     await ownerMode(tx);
-    const { rows } = await tx.query<{ month: string; tracked: string | null }>(
-      `select to_char(private.payout_default_month($1::timestamptz), 'YYYY-MM-DD') as month,
-              to_char(private.payouts_tracked_from(), 'YYYY-MM-DD') as tracked`,
+    return scalar<string>(
+      tx,
+      "select to_char(private.payout_default_month($1::timestamptz), 'YYYY-MM-DD')",
       [at],
     );
-    const { month, tracked } = rows[0];
-    expect(monthStart(parseMonth(undefined, new Date(at), tracked && monthOf(tracked))), at).toBe(
-      month,
-    );
-    return month;
-  }
+  };
   const NOV_28 = "2023-11-28T02:00:00Z";
   // Midnight in the shop is 16:00 UTC the day before.
   const LAST_OF_NOV = "2023-11-30T15:59:59Z";

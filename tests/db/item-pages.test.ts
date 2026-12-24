@@ -248,7 +248,8 @@ async function build(tx: Connection): Promise<World> {
     prints.push(print.id);
   }
   await ownerMode(tx);
-  // One transaction has one now(): give the prints an order.
+  // One transaction has one now(): give the prints an order (they never change otherwise).
+  await tx.query("set local session_replication_role = replica");
   for (const [i, id] of prints.entries()) {
     await tx.query(
       `update public.print_jobs set created_at = now() - interval '1 hour' + $2 * interval '1 minute',
@@ -257,6 +258,7 @@ async function build(tx: Connection): Promise<World> {
       [id, i],
     );
   }
+  await tx.query("set local session_replication_role = origin");
   await addPublicPhoto(tx, "product", f.quantityProductId, {
     visibility: "internal",
     caption: "Box",

@@ -483,8 +483,9 @@ describe.skipIf(!isolatedDatabase())("the job page in one read (ADR-031)", () =>
         for (const [i, row] of rows.entries()) expect(page.requests[i], who).toMatchObject(row);
         const purchases = await rowsAsJson(
           tx,
-          `select id, expected_unit_cost, supplier_id, supplier_name
-             from public.job_part_requests_staff where work_order_id = $1 order by created_at, id`,
+          `select s.id, s.expected_unit_cost, s.supplier_id, s.supplier_name
+             from public.job_part_requests_staff s join public.job_part_requests r on r.id = s.id
+            where s.work_order_id = $1 order by r.created_at, r.id`,
           [id],
         );
         expect(
@@ -756,15 +757,21 @@ describe.skipIf(!isolatedDatabase())("the job page in one read (ADR-031)", () =>
         expect(await offered()).toEqual({ id: zoe, label: "Zoe" });
         const amy = await add("Amy", 9);
         expect(await offered()).toEqual({ id: amy, label: "Amy" });
-        await ownerMode(tx);
-        await tx.query("update public.consignors set archived_at = now() where id = $1", [amy]);
-        await actAs(tx, ADMIN);
+        // Past the rule that nobody with items here is archived.
+        const archive = async (ids: string[] | null) => {
+          await ownerMode(tx);
+          await tx.query("set local session_replication_role = replica");
+          await tx.query(
+            `update public.consignors set archived_at = now()
+              where archived_at is null and ($1::uuid[] is null or id = any ($1))`,
+            [ids],
+          );
+          await tx.query("set local session_replication_role = origin");
+          await actAs(tx, ADMIN);
+        };
+        await archive([amy]);
         expect(await offered()).toEqual({ id: zoe, label: "Zoe" });
-        await ownerMode(tx);
-        await tx.query(
-          "update public.consignors set archived_at = now() where archived_at is null",
-        );
-        await actAs(tx, ADMIN);
+        await archive(null);
         expect(await offered()).toBeNull();
       });
     });

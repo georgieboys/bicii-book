@@ -629,11 +629,13 @@ describe.skipIf(!isolatedDatabase())("the product and unit pages in one read (AD
       await inTransaction(conn, async (tx) => {
         await ownerMode(tx);
         // Every publication status, live and archived, among the seeded products too
-        // (past the rule that a new product starts unpublished).
+        // (past the rule that a new product starts unpublished, so past its short ID too).
         await tx.query("set local session_replication_role = replica");
         await tx.query(
-          `insert into public.products (name, tracking_type, publication_status, public_slug, archived_at)
-           select 'Listing ' || s || a, 'quantity', s, case when s in ('public', 'sold') then 'listing-' || s || a end,
+          `insert into public.products
+             (short_id, name, tracking_type, publication_status, public_slug, archived_at)
+           select private.next_short_id('P'), 'Listing ' || s || a, 'quantity', s,
+                  case when s in ('public', 'sold') then 'listing-' || s || a end,
                   case when a = 1 then now() end
              from unnest(enum_range(null::public.publication_status)) s, generate_series(0, 1) a`,
         );

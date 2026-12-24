@@ -88,20 +88,26 @@ async function build(tx: Connection): Promise<World> {
     tx,
     "select id from public.appointment_types order by sort_order, name limit 1",
   );
+  const statuses = ["booked", "confirmed", "booked", "confirmed", "booked", "confirmed", "booked"];
+  const visitors: [string, string][] = [];
+  for (const status of [...statuses, "arrived", "cancelled"]) {
+    visitors.push([await makeCustomer(tx), status]);
+  }
+  // Past the shop's hours and capacity, which this test is not about.
   await tx.query("set local session_replication_role = replica");
-  for (let i = 0; i < 9; i++) {
+  for (const [i, [customerId, status]] of visitors.entries()) {
     await tx.query(
-      `insert into public.appointments (id, customer_id, appointment_type_id, starts_at, ends_at, capacity_units, source, status)
-       select $1, $2, $3, t, t + interval '30 minutes', 1, 'staff', $4::public.appointment_status
-         from (select ((now() at time zone 'Asia/Singapore')::date + time '09:00') at time zone 'Asia/Singapore'
-                      + (8 - $5::int) * interval '10 minutes' as t) s`,
-      [
-        randomUUID(),
-        await makeCustomer(tx),
-        type,
-        i === 7 ? "arrived" : i === 8 ? "cancelled" : i % 2 ? "confirmed" : "booked",
-        i,
-      ],
+      `insert into public.appointments
+         (id, customer_id, appointment_type_id, starts_at, ends_at, capacity_units, source, status,
+          cancelled_at, cancellation_reason, cancelled_via)
+       select $1, $2, $3, t, t + interval '30 minutes', 1, 'staff', $4::public.appointment_status,
+              case when $4 = 'cancelled' then now() end,
+              case when $4 = 'cancelled' then 'Rain' end,
+              case when $4 = 'cancelled' then 'staff'::public.appointment_source end
+         from (select ((now() at time zone 'Asia/Singapore')::date + time '09:00')
+                        at time zone 'Asia/Singapore' + $5::int * interval '10 minutes' as t) s`,
+      // The last made comes first, so the order is not the order they were made in.
+      [randomUUID(), customerId, type, status, visitors.length - i],
     );
   }
   await tx.query("set local session_replication_role = origin");

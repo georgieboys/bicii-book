@@ -983,11 +983,11 @@ slot functions exactly, `status.ts`, `history.ts`, `time.ts`,
   only, each submits through `onSubmit` with controlled state and stays
   open on a refusal). The cards stand by how often they change: Closures
   and short days, Weekly hours, Booking capacity, Booking emails. In them:
-  Booking capacity (`NumberInput`s: slot length,
-  bikes per slot, minimum notice, how far ahead, online bookings per
-  customer, online cancellation cutoff; read-only it shows the D2 sentence
-  "Up to 2 bikes can be booked in for each 30-minute slot.", "Customers
-  can cancel online until 2 hours before." and "Singapore time");
+  Booking capacity (`NumberInput`s: slot length, bikes per slot, minimum
+  notice, how far ahead, online bookings per customer, online cancellation
+  cutoff; read-only it shows the D2 sentence "Up to 2 bikes can be booked
+  in for each 30-minute slot.", "Customers can cancel online until 2 hours
+  before." and "Singapore time");
   `WeeklyHoursList` (Monday first, "10:00–19:00" / "09:00–12:30,
   13:30–18:00" / "Closed"; for admins each row is a button opening the
   day's sheet: "Open on <weekday>" `Switch`, up to four interval rows of

@@ -1996,9 +1996,9 @@ trackers and handovers needs **Manage adventures**.
     which), whatever day you paid.
 - Success looks like: "Payment of $3,000.00 recorded for Bobby". The
   payment appears under **Payments recorded**, and Outstanding shows
-  "Paid" ("Nothing owed" when the month had nothing to pay). The card's
-  black button is an outline once nothing is left to pay; it still records
-  a payment. A month you didn't finish paying shows on the next month as
+  "Paid" ("Nothing owed" when the month had nothing to pay). **Record
+  payment** is an outline once nothing is left to pay; it still records
+  one. A month you didn't finish paying shows on the next month as
   "Still owed from earlier months", with a **Pay** link to the earliest
   month still owed. **Record payment** fills in only the month on screen,
   so pay an earlier month from its own page; **Total to transfer** counts

@@ -637,12 +637,13 @@ review, on `feat/staff-roles` in the second worktree, database
   screen makes. `appointments-schedule.test.ts`: the Appointments page reads
   the schedule once and the week's appointments once for both the week and
   the day (counts, warnings, windows, the notes' words, and a closed day's
-  next open day past
-  the end of the week); one appointment reads the schedule only while it is
-  live. `appointment-list.test.tsx`: a day's row prints the customer's note
-  and the staff note, the week's columns only a "Note" badge. `workshop-reads.test.ts`: intake reads a customer's bikes with the
-  newest open job of each in one request, a preset bike's owner wins over
-  another customer, an archived owner leaves the bike out and says why; a
+  next open day past the end of the week); one appointment reads the
+  schedule only while it is live. `appointment-list.test.tsx`: a day's row
+  prints the customer's note and the staff note, the week's columns only a
+  "Note" badge. `workshop-reads.test.ts`: intake reads a customer's bikes
+  with the newest open job of each in one request, a preset bike's owner
+  wins over another customer, an archived owner leaves the bike out and
+  says why; a
   status change is one call, a missing reason lands on the note in the words
   for the move, and a job that is gone says so. `search-picker.test.tsx`:
   one search at a time (an answer to older text is dropped, text typed over

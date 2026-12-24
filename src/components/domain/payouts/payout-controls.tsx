@@ -31,7 +31,7 @@ type StaffOption = { id: string; name: string };
 /**
  * "Record payment" on /payouts (admins; D276): opens PayoutSheet for one
  * payee. `amount` is the month's outstanding; blank when nothing is left,
- * and the button is then an outline: a payment is never refused.
+ * and the button is then an outline: paying more is still allowed.
  */
 export function RecordPayoutButton({
   kind,

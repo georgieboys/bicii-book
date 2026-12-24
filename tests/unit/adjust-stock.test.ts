@@ -2,14 +2,15 @@
 /**
  * A count (adjustStock in src/lib/domain/inventory.ts): recorded as its
  * difference from what the sheet showed, so never once that is no longer
- * what is recorded. What the database does with a difference is
- * tests/db/inventory-ledger.test.ts.
+ * what is recorded. And the first count of a new product, which stands even
+ * if its count fails. What the database does with a difference, and with a
+ * request that comes twice, is tests/db/inventory-ledger.test.ts.
  */
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
 
-import { adjustStock, type AdjustmentInput } from "@/lib/domain/inventory";
+import { adjustStock, recordOpeningCount, type AdjustmentInput } from "@/lib/domain/inventory";
 import { DomainError, isStaleEdit } from "@/lib/domain/errors";
 
 import { fakeDatabase } from "./fake-database";
@@ -79,5 +80,59 @@ describe("adjustStock", () => {
     const db = shop(25, 28);
     await expect(adjustStock(db.client, input(3))).resolves.toMatchObject({ onHand: 28 });
     expect(db.names()).toEqual(["adjust_stock"]);
+  });
+});
+
+describe("recordOpeningCount", () => {
+  const PRODUCT = "9a000000-0000-4000-8000-000000000010";
+  const opening = {
+    requestId: "0f0e0d0c-0b0a-4908-8706-050403020100",
+    locationId: "1c000000-0000-4000-8000-000000000001",
+    quantity: 6,
+  };
+  const logger = () => ({ warn: vi.fn(), error: vi.fn() });
+
+  it("adds what is there by its own request id", async () => {
+    const db = shop(null, 6);
+    const log = logger();
+    await expect(recordOpeningCount(db.client, PRODUCT, opening, log)).resolves.toBeNull();
+    expect(db.asked.map((a) => a.calls[0])).toEqual([
+      [
+        "rpc",
+        expect.objectContaining({
+          request_id: opening.requestId,
+          product_id: PRODUCT,
+          location_id: opening.locationId,
+          quantity_delta: 6,
+          movement_type: "stock_adjustment",
+          reason: "Opening stock count",
+          unit_cost: undefined,
+        }),
+      ],
+    ]);
+    expect(log.warn).not.toHaveBeenCalled();
+  });
+
+  it("says why it was refused, and logs it, since the product was saved", async () => {
+    const refused = fakeDatabase(() => ({
+      error: { code: "P0001", message: "location_inactive" },
+    }));
+    const log = logger();
+    await expect(recordOpeningCount(refused.client, PRODUCT, opening, log)).resolves.toMatch(
+      /^That location is inactive\./,
+    );
+    expect(log.warn).toHaveBeenCalledWith(
+      expect.objectContaining({ outcome: "count_rejected", productId: PRODUCT }),
+      expect.any(String),
+    );
+
+    const down = fakeDatabase(() => ({ error: { code: "XX000", message: "internal error" } }));
+    await expect(recordOpeningCount(down.client, PRODUCT, opening, log)).resolves.toEqual(
+      expect.any(String),
+    );
+    expect(log.error).toHaveBeenCalledWith(
+      expect.objectContaining({ outcome: "count_failed", productId: PRODUCT, code: "XX000" }),
+      expect.any(String),
+    );
   });
 });

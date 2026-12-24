@@ -47,14 +47,13 @@ export const money = (what: string) =>
     })
     .transform((v) => toMoneyString(parseMoney(v)!));
 
+/** A field left blank is one that was not sent. */
+const blankIsNone = (v: unknown) =>
+  v === null || (typeof v === "string" && v.trim() === "") ? undefined : v;
+
 /** An optional amount: blank (or missing) is null. */
 export const optionalMoney = (what: string) =>
-  z
-    .preprocess(
-      (v) => (v === null || (typeof v === "string" && v.trim() === "") ? undefined : v),
-      money(what).optional(),
-    )
-    .transform((v) => v ?? null);
+  z.preprocess(blankIsNone, money(what).optional()).transform((v) => v ?? null);
 
 /** Optional text: trimmed, at most `max` characters, blank is null. */
 const text = (max: number, what: string) =>
@@ -121,7 +120,7 @@ const toggle = z
 
 const reorderPoint = z
   .preprocess(
-    (v) => (v === null || (typeof v === "string" && v.trim() === "") ? undefined : v),
+    blankIsNone,
     wholeNumber(0, 1_000_000, {
       invalid: "Enter the reorder point as a whole number, like 5.",
       range: "The reorder point can't be negative.",
@@ -166,12 +165,26 @@ export const unitFields = {
   bikeId: optionalId("Choose the bike from the list."),
 };
 
-export const createProductSchema = z.object({
-  /** The form's idempotency key. */
-  id: z.guid({ error: "Open New product again." }),
-  trackingType: z.enum(["quantity", "unique"], { error: "Choose Quantity or Unique." }),
-  ...productFields,
-});
+export const createProductSchema = z
+  .object({
+    /** The form's idempotency key. */
+    id: z.guid({ error: "Open New product again." }),
+    trackingType: z.enum(["quantity", "unique"], { error: "Choose Quantity or Unique." }),
+    ...productFields,
+    /** Counted stock that is on the shelf already (adjust_stock); blank or 0: none. */
+    inStock: z.preprocess(blankIsNone, adjustmentQuantity.default(0)),
+    locationId: optionalId("Choose where it is kept."),
+    /** The count's own request id, so a retry never counts twice. */
+    countId: optionalId("Open New product again."),
+  })
+  .transform(({ inStock, locationId, countId, ...product }, ctx) => {
+    if (inStock === 0) return { ...product, opening: null };
+    if (locationId && countId) {
+      return { ...product, opening: { requestId: countId, locationId, quantity: inStock } };
+    }
+    ctx.addIssue({ code: "custom", path: ["inStock"], message: "Choose where it is kept." });
+    return z.NEVER;
+  });
 
 export const createUniqueItemSchema = z.object({
   id: z.guid({ error: "Open New product again." }),

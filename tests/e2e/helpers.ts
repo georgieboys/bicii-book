@@ -268,9 +268,10 @@ export async function createProduct(
     "true",
   );
   await sheet.getByLabel("Name").fill(name);
-  await sheet.getByLabel("SKU").fill(sku);
   await sheet.getByLabel("Sale price", { exact: true }).fill(price);
   await sheet.getByLabel("Cost", { exact: true }).fill(cost);
+  await sheet.getByText("More details").click();
+  await sheet.getByLabel("SKU").fill(sku);
   if (reorderPoint !== undefined) await sheet.getByLabel("Reorder point").fill(reorderPoint);
   await sheet.getByRole("button", { name: "Add product" }).click();
   await expect(page).toHaveURL(/\/products\/[0-9a-f-]{36}$/);

@@ -1039,21 +1039,28 @@ while an approved or ordered item is neither fitted nor cancelled:
 - Steps: **Inventory** → **New product**. Choose **How it is counted**
   (fixed once the product exists):
   - **Quantity** for identical items counted together (tubes, pads,
-    chains): **Name**, and if you like **SKU**, **Brand**, **Category**,
-    **Description**, **Sale price**, **Cost** and **Reorder point**
-    ("Listed under Low stock at or below this count"). Press **Add
-    product**, then record what is on the shelf: **Stock** → **Adjust
-    stock**, how many are **On the shelf now**, the quick reason **Opening
-    stock count**, **Save adjustment**
-    ([below](#adjust-stock-or-move-it-between-locations)).
+    chains): **Name**, and if you like **Category**, **Sale price**, how
+    many are **In stock now** and, above 0, where they are **Kept at**
+    (both need Adjust stock), and **Cost**. Press **Add product**: with a
+    price and some in stock, **Sell** is there at once, and the count is
+    in the stock history as "Opening stock count".
   - **Unique** for one-of-a-kind items (a complete bike, a used frame):
-    the same fields, then **First unit**: **Location**, **Serial
-    number**, **Condition (shown publicly when published)**, **Unit sale
-    price** and **Unit cost** (both optional: the product's when empty)
-    and **This is a complete bike**. Press **Add product**. More of the
-    same model: **Add unit** on the product.
+    **Name**, **Category**, **Sale price** and **Cost**, then **First
+    unit**: **Location**, **Serial number**, **Condition (shown publicly
+    when published)** and **This is a complete bike**. Press **Add
+    product**. More of the same model: **Add unit** on the product, where
+    a unit can have a price and a cost of its own.
+  - What can wait is under **More details** at the end: **SKU**, **Brand**,
+    **Description** and, for counted stock, **Reorder point** ("Listed
+    under Low stock at or below this count"). **Edit details** has them
+    all later.
 - Success looks like: toast "Product added" and the product's page with
   its P- number (a unique item's unit gets its own U- number).
+- If it fails: the sheet names the field to fix beside it. "Added. The
+  count wasn't saved: use Adjust stock." means the product is there, and
+  only its stock is to be counted again
+  ([below](#adjust-stock-or-move-it-between-locations)). If the unit is
+  refused, the product still exists and its page offers **Add unit**.
 - A frame's grade: in a frames category, choose **Frame grade** (C to
   S++, S best) on **New product** or **Edit details**. Grade the frame
   itself, before any work done to it. Its base price shows under **Sale
@@ -1109,8 +1116,6 @@ while an approved or ordered item is neither fitted nor cancelled:
   instead); "This stock is at more than one location." (transfer it to
   one first). It cannot be changed back: a wrong amount owed is fixed with
   **Edit terms** on the item before it sells.
-- If it fails: the sheet names the field to fix beside it. If the unit is
-  refused, the product still exists and its page offers **Add unit**.
 
 ### Add product categories
 

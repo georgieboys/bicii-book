@@ -108,6 +108,7 @@ export default async function InventoryPage({ searchParams }: PageProps<"/invent
         locations={locations.locations}
         defaultLocationId={locations.defaultLocationId}
         viewCosts={viewCosts}
+        adjustStock={hasPermission(staff, "adjust_stock")}
       />
     ) : null;
 
@@ -200,7 +201,7 @@ export default async function InventoryPage({ searchParams }: PageProps<"/invent
                   : filter === "archived"
                     ? "Products you archive appear here, with their history intact."
                     : manage
-                      ? "Add the first product with New product: counted stock like tubes and pads, or a unique item like a complete bike. Then record its opening stock with Adjust stock."
+                      ? "Add the first product with New product: counted stock like tubes and pads, or a unique item like a complete bike."
                       : "Someone with inventory access adds products; they appear here."
             }
             action={

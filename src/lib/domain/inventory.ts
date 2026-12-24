@@ -1196,13 +1196,43 @@ export async function addUnit(
 }
 
 /**
+ * A new product's second step (its unit, its count) failed. The action still
+ * succeeds (the product was saved), so the swallowed failure is logged here
+ * with its kind, code and error, at error level for infrastructure failures
+ * (unknown, unavailable) and warn for refusals, as staffAction would have
+ * logged it (ADR-001 A2). Returns the words for staff.
+ */
+function secondStepFailed(
+  err: unknown,
+  step: "unit" | "count",
+  productId: string,
+  log: Pick<Logger, "warn" | "error">,
+): string {
+  const what = `product saved without its ${step}`;
+  if (err instanceof DomainError) {
+    log.warn({ outcome: `${step}_rejected`, productId, reason: err.message }, what);
+    return err.message;
+  }
+  const mapped = mapDbError(err);
+  log[mapped.kind === "unknown" || mapped.kind === "unavailable" ? "error" : "warn"](
+    {
+      outcome: `${step}_failed`,
+      productId,
+      kind: mapped.kind,
+      code: mapped.code,
+      reason: mapped.reason,
+      err,
+    },
+    what,
+  );
+  return mapped.message;
+}
+
+/**
  * A unique item in one go: the product (its form id, idempotent), then its
  * first unit (create_unique_unit, idempotent by the unit id). If the second
  * step fails the product exists, and its page offers "Add unit"; the
- * returned `unitError` says why. The action still succeeds (the product was
- * saved), so the swallowed failure is logged here with its kind, code and
- * error, at error level for infrastructure failures (unknown, unavailable)
- * and warn for refusals, as staffAction would have logged it (ADR-001 A2).
+ * returned `unitError` says why.
  */
 export async function createUniqueItem(
   supabase: ServerSupabase,
@@ -1222,26 +1252,35 @@ export async function createUniqueItem(
     });
     return { productId: input.productId, unit, unitError: null };
   } catch (err) {
-    if (err instanceof DomainError) {
-      log.warn(
-        { outcome: "unit_rejected", productId: input.productId, reason: err.message },
-        "unique item saved without its unit",
-      );
-      return { productId: input.productId, unit: null, unitError: err.message };
-    }
-    const mapped = mapDbError(err);
-    log[mapped.kind === "unknown" || mapped.kind === "unavailable" ? "error" : "warn"](
-      {
-        outcome: "unit_failed",
-        productId: input.productId,
-        kind: mapped.kind,
-        code: mapped.code,
-        reason: mapped.reason,
-        err,
-      },
-      "unique item saved without its unit",
-    );
-    return { productId: input.productId, unit: null, unitError: mapped.message };
+    const unitError = secondStepFailed(err, "unit", input.productId, log);
+    return { productId: input.productId, unit: null, unitError };
+  }
+}
+
+/**
+ * What is on the shelf already of a product made a moment ago (adjust_stock,
+ * by a request id of its own, so a retry never counts twice). If it fails the
+ * product exists, and its page offers "Adjust stock"; the returned text says
+ * why.
+ */
+export async function recordOpeningCount(
+  supabase: ServerSupabase,
+  productId: string,
+  { quantity, ...opening }: { requestId: string; locationId: string; quantity: number },
+  log: Pick<Logger, "warn" | "error">,
+): Promise<string | null> {
+  try {
+    await adjustStock(supabase, {
+      ...opening,
+      productId,
+      delta: quantity,
+      type: "stock_adjustment",
+      reason: "Opening stock count",
+      unitCost: null,
+    });
+    return null;
+  } catch (err) {
+    return secondStepFailed(err, "count", productId, log);
   }
 }
 

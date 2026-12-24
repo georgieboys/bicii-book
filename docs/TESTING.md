@@ -562,7 +562,12 @@ review, on `feat/staff-roles` in the second worktree, database
   to `onCreated` instead of navigating, and navigate as before without it
   (`record-sheets.test.tsx`, actions mocked); the product sheet's frame
   grade (D260) offered only for frames, its base price put in with **Use
-  it**, and the chosen grade kept and sent again after a failed save
+  it**, and the chosen grade kept and sent again after a failed save, and
+  a new product: it starts in the name, is counted with the same save
+  (asked of adjust_stock holders with an active location), sends the same
+  fields and ids again after a lost answer, opens when only its count was
+  refused, asks a unique one for one price and one cost, and unfolds More
+  details for an error in it
   (`product-sheet.test.tsx`, actions mocked); stale edit sheets (audit
   A-11, `stale-edit.test.ts`, a fake client): `updateProduct`,
   `updateUnit` and `updateCustomer` filter the update on the
@@ -609,8 +614,9 @@ review, on `feat/staff-roles` in the second worktree, database
   `add_inventory_line`; `adjustmentPreview`; the D23 `overdrawWarning`);
   the action schemas and history wording (`inventory-forms.test.ts`:
   part quantities 1..999, adjustments never 0 and within ±100,000, a count
-  as its difference from what the sheet showed, Damaged only removing, a cost only on stock added, money parsed to
-  fixed-point strings, required and capped reasons, transfers between two
+  as its difference from what the sheet showed, a new product's count only
+  with a location, Damaged only removing, a cost only on stock added, money
+  parsed to fixed-point strings, required and capped reasons, transfers between two
   locations, blank optional fields to null; product and unit events read
   without ever a cost, "Sold when J-… was completed" / "Back on hold: J-…
   was reopened"; the D25 reopen note); products and units in search
@@ -625,7 +631,9 @@ review, on `feat/staff-roles` in the second worktree, database
 - Counting stock: `adjust-stock.test.ts` (a fake client): a count is
   recorded while the location still says what the sheet showed, refused
   with `stale_edit` and no RPC once it says something else, and changes
-  nothing when they agree; Add and Remove read nothing first.
+  nothing when they agree; Add and Remove read nothing first; a new
+  product's first count goes by a request id of its own, and refused it is
+  logged and its reason returned.
   `adjust-stock-sheet.test.tsx` (action mocked): the count starts at the
   chosen location's, one number is enough, an overtaken count stays and is
   sent again with the new number and a new request id, a lost answer with
@@ -672,9 +680,9 @@ review, on `feat/staff-roles` in the second worktree, database
   picker's search text and a control that saves at once do not count; a sheet
   with something shown only then is guarded from the start; a field is
   scrolled back into view when a stand-in keyboard covers the sheet; Return
-  goes from field to field and then to the button that saves, and never
-  saves; the focus is back after a refused save; a save of 8 seconds says
-  so; on a touch screen a filled-in first field is not entered.
+  goes from field to field, past what is folded away, and then to the
+  button that saves, and never saves; the focus is back after a refused
+  save; a save of 8 seconds says so; on a touch screen a filled-in first field is not entered.
   `number-input.test.tsx`: entering a number selects it.
   `keyboard-away.test.ts`: a choice puts an on-screen keyboard away and
   leaves a real one alone. `toast-action.test.tsx`: a confirmation leaves
@@ -2080,7 +2088,11 @@ the Shop floor) toasts "Returned to stock", the timeline shows "Used 1 × …
 again and "Returned from job" links "Reverses #n" to the original's
 "Reversed by #m"; adding it again gives 9. One count of 24 against 26,
 while a second page removes one, is not recorded: the sheet keeps it, says
-"it went from 26 to 25" and saves it as 25 → 24. A tagged unique item with its
+"it went from 26 to 25" and saves it as 25 → 24. "Chain lube <tag>" is
+counted on New product itself (In stock now 6, Kept at the Shop floor); a
+SKU that is taken unfolds More details with the focus on it; its page then
+says "6 in stock", lists the "Opening stock count" and offers Sell. A
+tagged unique item (asked for no Unit sale price or Unit cost) with its
 first unit goes on job A ("It is on hold for this job"), the unit page
 says "On job J-…" and job B's picker offers nothing. mechanic2 sees the
 road tube's stock with no Adjust stock, Transfer, Edit details, Add unit,

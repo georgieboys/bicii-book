@@ -31,11 +31,14 @@ export const isTyped = (el: Element) =>
     ? !el.disabled && !el.readOnly
     : el instanceof HTMLInputElement && !NOT_TYPED.has(el.type) && !el.disabled && !el.readOnly;
 
+/** Out of sight, where no field can take the focus. */
+const FOLDED = "[hidden], details:not([open])";
+
 /** The next field to type in after `from`: in its own form, or else in `scope`. */
 function nextField(from: HTMLInputElement, scope: HTMLElement): HTMLElement | null {
   const all = [...(from.form?.elements ?? scope.querySelectorAll("input, textarea"))];
   const rest = all.slice(all.indexOf(from) + 1);
-  return (rest.find((el) => isTyped(el) && !el.closest("[hidden]")) as HTMLElement) ?? null;
+  return (rest.find((el) => isTyped(el) && !el.closest(FOLDED)) as HTMLElement) ?? null;
 }
 
 const hintOf = (field: HTMLElement) => field.getAttribute("enterkeyhint") ?? "";

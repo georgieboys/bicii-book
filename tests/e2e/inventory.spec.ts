@@ -242,6 +242,46 @@ test("a count that something overtook is kept, and saved against the new number"
   await expect(toast(page, "Stock saved. Shop floor: 24")).toBeVisible();
 });
 
+test("a new product is counted on the same form, and can be sold at once", async ({
+  page,
+}, testInfo) => {
+  const tag = tagFor(testInfo);
+  await signIn(page, "admin");
+  await page.goto("/inventory");
+  await page.getByRole("button", { name: "New product" }).first().click();
+  const sheet = page.getByRole("dialog", { name: "New product" });
+  await expect(sheet.getByLabel("Name")).toBeFocused();
+  await sheet.getByLabel("Name").fill(`Chain lube ${tag}`);
+  await sheet.getByLabel("Sale price", { exact: true }).fill("9.50");
+  await expect(sheet.getByRole("radiogroup", { name: "Kept at" })).toHaveCount(0);
+  await sheet.getByLabel("In stock now").fill("6");
+  await expect(
+    sheet
+      .getByRole("radiogroup", { name: "Kept at" })
+      .getByRole("radio", { name: "Shop floor", exact: true }),
+  ).toHaveAttribute("aria-checked", "true");
+
+  // A SKU the seeded tube has is refused: its fold opens again on it.
+  const more = sheet.getByText("More details");
+  const skuField = sheet.getByLabel("SKU");
+  await expect(skuField).toBeHidden();
+  await more.click();
+  await skuField.fill("SCH-SV20-60");
+  await more.click();
+  await expect(skuField).toBeHidden();
+  await sheet.getByRole("button", { name: "Add product" }).click();
+  await expect(sheet.getByText("Another product already uses that SKU.").first()).toBeVisible();
+  await expect(skuField).toBeFocused();
+  await skuField.fill(`CL-${tag}`);
+  await sheet.getByRole("button", { name: "Add product" }).click();
+
+  await expect(toast(page, "Product added")).toBeVisible();
+  await expect(page).toHaveURL(/\/products\/[0-9a-f-]{36}$/);
+  await expect(section(page, "Stock").getByText("6 in stock")).toBeVisible();
+  await expect(section(page, "Recent movements")).toContainText("Opening stock count");
+  await expect(page.getByRole("button", { name: "Sell", exact: true })).toBeVisible();
+});
+
 test("a unique item goes on one job only, and is held for it", async ({ page }, testInfo) => {
   test.setTimeout(150_000);
   const tag = tagFor(testInfo);
@@ -256,6 +296,8 @@ test("a unique item goes on one job only, and is held for it", async ({ page }, 
   await sheet.getByLabel("Sale price", { exact: true }).fill("900.00");
   await sheet.getByLabel("Cost", { exact: true }).fill("400.00");
   await expect(sheet.getByLabel("Reorder point")).toHaveCount(0);
+  // One price and one cost for one thing: the product's.
+  await expect(sheet.getByLabel(/^Unit (sale price|cost)/)).toHaveCount(0);
   const firstUnit = sheet.getByRole("region", { name: "First unit" });
   await expect(firstUnit.getByRole("radio", { name: "Shop floor" })).toHaveAttribute(
     "aria-checked",

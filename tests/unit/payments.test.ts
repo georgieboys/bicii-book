@@ -160,7 +160,6 @@ describe("the card's totals (D161: a totals row for every job)", () => {
       showsPaymentTotals({ payments: [], totals: { ...totals, processingOnline: "10.00" } }),
     ).toBe(true);
     expect(showsPaymentTotals({ payments: [], link: {}, totals })).toBe(true);
-    expect(showsPaymentTotals({ payments: [{}], totals: null })).toBe(false);
   });
 });
 

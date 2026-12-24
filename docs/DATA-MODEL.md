@@ -2342,14 +2342,10 @@ changes.
   `add_work_order_note(note_id, work_order_id, 'note', body)`, one
   `note_id` per channel per opening of the sheet, so a second tap replays.
   No message is sent by BICII.
-- **Today → Pay owners** (manage_consignments) reads `list_consignors`
-  twice, active and archived (an archived consignor can still be owed;
-  `include_archived` returns archived ones only), 199 rows each with one
-  more to detect a cut-off list (the RPC caps `max_rows` at 200);
-  `outstanding` and `awaiting_settlement_items` are visible to consignment
-  money users (D48). It sums the positive `outstanding` figures for display
-  only, as the consignor page sums its statement, and says "at least" when
-  either list was cut off.
+- **Today → Pay owners** (manage_consignments) reads `today_lists`'
+  `owners`: every consignor with something outstanding, archived ones too
+  (an archived consignor can still be owed), most owed first. It sums their `outstanding` for display only, as the consignor page
+  sums its statement.
 
 ### One-off parts (D264)
 
@@ -3282,12 +3278,13 @@ jerseys.
   - The app side (Phase 8 step 2, `src/lib/qr.ts`, server only): the app
     never builds a payload for printing (the job carries the database's
     `qr_payload`). What it DISPLAYS comes from the same column:
-    `getQrBase()` reads `shop_settings.public_site_url` (row 1) with the
-    request's RLS client once per render and returns it without trailing
-    slashes when `isValidQrBase`, else null, with no environment fallback;
-    `qrUrl(shortId)` is `{base}/q/{shortId}` or null, shown as "QR address
-    not set" (`QrLabelUrl`, `src/components/domain/qr-label-url.tsx`) on
-    the product and unit pages. `NEXT_PUBLIC_PUBLIC_SITE_URL` is read only
+    `qrUrl(base, shortId)` is `{base}/q/{shortId}` without the base's
+    trailing slashes when `isValidQrBase`, else null, with no environment
+    fallback; null shows as "QR address not set" (`QrLabelUrl`,
+    `src/components/domain/qr-label-url.tsx`) on the product and unit pages,
+    whose own read carries the column (`public_site_url`, ADR-031).
+    `getQrBase()` reads it for the label settings and the scanner, once per
+    render. `NEXT_PUBLIC_PUBLIC_SITE_URL` is read only
     in `src/lib/env.ts` and `src/lib/qr.ts` (`tests/unit/qr-base-sources.test.ts`)
     and is only an extra accepted scan base: `scanBases()` =
     `mergeScanBases(database base, environment base, RETIRED_QR_BASES)`
@@ -3297,9 +3294,9 @@ jerseys.
     label is its U- ID, and `reporting.public_items` has a row per
     published unit (D57). A bike tag (B-) resolves to "not found"
     publicly. The staff panel "What the public sees" (`PublicPreviewPanel`
-    in `src/components/domain/public-preview.tsx`, read by
-    `publicPreview()` in `src/lib/domain/inventory.ts`) reads the same
-    view, which returns identical rows to anon and to staff for the same
+    in `src/components/domain/public-preview.tsx`, over the `listing` of
+    `product_page` and `unit_page`, `toPublicPreview` in
+    `src/lib/domain/inventory.ts`) reads the same view, which returns identical rows to anon and to staff for the same
     short ID (tested in `tests/db/labels.test.ts`), so it is exactly what
     an anonymous scan gets. Phase 8 adds no anonymous function, no
     `public.public_item` (Phase 11 creates it) and no anon client.
@@ -3601,10 +3598,10 @@ Archived records keep their jobs readable (SPEC §23).
   jsonb parsed; `entityArchived` from the record and, for a unit, its
   product), `listPrintJobs` (all, open = queued + rendered, failed; a short
   ID matched exactly, else part of `content->>name`; newest first with a
-  `(created_at, id)` cursor), `listJobsFor`, `getLabelContext` (never
-  throws for the four unavailable codes, nor for `label_preview`'s P0002 on
-  a record that does not exist, reason `not_found`; a unique product's P- label is
-  refused without calling `label_preview`), `getReprintPreset`,
+  `(created_at, id)` cursor), `toLabelContext` and `getBikeLabels`
+  (`record_labels`, which answers with the reason, never an error, for the
+  four unavailable codes and for a record that does not exist,
+  `not_found`), `getReprintPreset`,
   `createPrintJob`, `setPrintJobStatus`, and the admin writes
   (`saveTemplate` / `saveProfile` with the client id, `setDefaultTemplate`,
   `setDefaultProfile`, `setPublicSiteUrl` through `update_shop_settings`).
@@ -4135,9 +4132,24 @@ Step 4's re-run (2026-10-06, 3,008 units): stock reconciliation 48
 (issues) and 59 (all, 629 rows), unit reconciliation 62 and 90 (all, the
 1,000-row cap of 3,008), `operational_exceptions(200)` 402,
 `report_exception_counts()` 259 (still missed), `today_dashboard(null)`
-9,512 (still missed, R-059). The Exceptions screen calls the list and the
-counts in parallel; the `/reports` count Badge calls the counts in its own
-Suspense boundary.
+9,512 (still missed, R-059). The Exceptions screen reads the list, which
+carries its total, and the counts per kind only when the list is cut; the
+`/reports` count Badge calls the counts in its own Suspense boundary.
+
+Day figures since `20261224000100_day_figures`
+([ADR-031](decisions/ADR-031-one-read-per-screen.md)): the same volume on a
+heavily loaded laptop, 2026-12-24, old and new side by side, elapsed ms (the
+old figures are three to four times those above, so compare the columns):
+
+| Call | Before | After |
+|---|---|---|
+| `daily_summary(d, d)` | 28,881 | 79 |
+| `daily_summary` of seven days | 80,343 | 191 |
+| `today_dashboard(null)` | 38,248 | 1,182 to 2,070, most of it the exceptions count |
+
+`operational_exceptions` carries its own total (`total_count`) since
+`20261224001300_today_lists`, so Today and the Exceptions screen do not work
+the exceptions out a second time to count them.
 
 Day figures since `20261224000100_day_figures`
 ([ADR-031](decisions/ADR-031-one-read-per-screen.md)): the same volume on a

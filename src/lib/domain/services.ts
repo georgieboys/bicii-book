@@ -96,26 +96,6 @@ export async function listActiveServices(
 }
 
 /**
- * Active services whose name or category contains every word of `q`
- * (case-insensitive), at most `limit`. The catalog is small, so it is
- * filtered here rather than with a pattern in the query.
- */
-export async function searchServices(
-  supabase: ServerSupabase,
-  q: string,
-  { viewCosts, limit = 12 }: { viewCosts: boolean; limit?: number },
-): Promise<ServiceOption[]> {
-  const words = q.toLowerCase().split(/\s+/).filter(Boolean);
-  const all = await listActiveServices(supabase, { viewCosts });
-  return all
-    .filter((s) => {
-      const haystack = `${s.name} ${s.categoryName}`.toLowerCase();
-      return words.every((w) => haystack.includes(w));
-    })
-    .slice(0, limit);
-}
-
-/**
  * The Cult Commons rate in force now (fraction, "0.3000"), for previews
  * only: each line snapshots the rate when the database adds it. Only
  * view_costs holders can read rates; null for anyone else or when none is set.

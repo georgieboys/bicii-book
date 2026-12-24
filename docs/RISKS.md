@@ -259,7 +259,7 @@ URLs, or customer data in this file.
   winner); all pass in `npm test` on 2026-10-05.
 - Workaround or containment: none needed. Since Phase 6 step 3 the Add
   part sheet offers consigned stock ("Consigned · <consignor>",
-  `searchParts` in `src/lib/domain/inventory.ts`), proven end to end by
+  `public.part_options`, read by `searchParts`), proven end to end by
   `tests/e2e/consignment.spec.ts` (a consigned bike added to a job and
   sold at completion).
 - Next action: none.
@@ -755,9 +755,9 @@ URLs, or customer data in this file.
   every active staff member read internal photos. A signed agreement
   shows the amount owed to the consignor, which D48 otherwise reveals only
   to Manage consignments or View costs. The item page loads and shows
-  agreement photos only to those staff (`getConsignmentItem` in
-  `src/lib/domain/consignment.ts` with `canSeeMoney`); the database does
-  not enforce it.
+  agreement photos only to those staff (`consignment_item_page` leaves
+  them out of its document for everyone else, ADR-031); the `attachments`
+  policies do not enforce it.
 - Evidence and confidence: high; `src/app/(staff)/consignment/items/[id]/page.tsx`
   ("Agreement photos" card), the attachments policies in
   `supabase/migrations/20261004000900_attachments.sql`;
@@ -798,8 +798,9 @@ URLs, or customer data in this file.
   part's cost (D4) …".
 - Workaround or containment: read the consignment item's Money card. The
   sale sheet's "Below cost" warning and preview (Phase 6 step 4) also use
-  agreed amount plus shop-paid charges (`searchSaleable` reads
-  `consignor_statement`), so only the unit page's Phase 4 card is affected.
+  agreed amount plus shop-paid charges (`saleable_stock`'s `unit_cost`, from
+  `private.consigned_unit_cost`), so only the unit page's Phase 4 card is
+  affected.
 - Next action: a later migration adds shop-paid charges to
   `inventory_unit_costs` for consigned units (same columns).
 - Revisit trigger: the next migration touching `inventory_unit_costs`, or
@@ -1096,8 +1097,8 @@ URLs, or customer data in this file.
   effect learn the unit cost of every orderable product. They still see no
   yield, margin, Cult Commons or report figure and no Phase 3/4/5 cost
   surface: the product page's "Suppliers & orders" card shows supplier
-  last costs to `view_costs` holders only (`canSeeProductPageSupplierCosts`
-  in `src/lib/purchasing.ts`, since the integration review; before it the
+  last costs to `view_costs` holders only (decided in `product_page`, whose
+  answer leaves them out otherwise; since the integration review, before it the
   card used the purchasing rule and showed them to the exception holder
   too). Since the staff roles (D90–D94; in the database on
   `feat/staff-roles`, `private.role_implies`), a manager holds
@@ -1107,11 +1108,10 @@ URLs, or customer data in this file.
 - Evidence and confidence: high; `private.can_view_purchase_costs()` in
   `20261005000100_suppliers.sql`; `tests/db/purchasing-access.test.ts`
   ("manage_purchasing alone runs purchasing and sees purchase costs, but no
-  Phase 3/4/5 cost surface" and the prefill test); `tests/unit/purchasing.test.ts`
-  ("shows supplier last costs on the product page to view_costs holders
-  and admins only", and since the staff roles a manager seeing purchase
-  costs through View costs while a mechanic with the exception sees them on
-  purchasing screens only); `tests/db/staff-roles.test.ts` (an exception the
+  Phase 3/4/5 cost surface" and the prefill test); `tests/db/item-pages.test.ts`
+  (supplier costs in `product_page` for each kind of staff, and none for a
+  mechanic who holds only the purchasing exception) and `order-pages.test.ts`
+  (the order's costs, totals and history); `tests/db/staff-roles.test.ts` (an exception the
   role implies is refused).
 - Workaround or containment: grant the exception only to people trusted
   with unit costs, or make a buyer who needs costs a manager; Settings →
@@ -1930,7 +1930,7 @@ URLs, or customer data in this file.
 - Phase 9 step 4's snapshot exports have their own limits, also refused
   rather than written short: `exceptions` lists at most 200 rows
   (`public.operational_exceptions` clamps to 200) and answers 413 when
-  `report_exception_counts` says there are more; `stock` and `units` stop
+  the list's own `total_count` says there are more; `stock` and `units` stop
   at the reconciliation RPCs' 1,000-row clamp and answer 413 at 1,000 rows
   (one row short of certain: exactly 1,000 is also refused). The screens
   show the same caps: "Showing the N most urgent of M" on Exceptions and

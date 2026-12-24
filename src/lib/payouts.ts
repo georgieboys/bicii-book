@@ -52,26 +52,18 @@ export function shiftMonth(month: string, n: number): string {
 export const thisMonth = (now: Date = new Date()) => monthOf(shopToday(now));
 
 /**
- * The month the page shows: `?month=YYYY-MM` when it is valid and not in
- * the future, else last month (it is month-end when the owner pays). When
- * last month is before tracking starts (`trackedFrom`, the first pay rule's
- * month, "YYYY-MM"), it would only say "settled", so the default is the
- * tracking month instead (this month at the latest).
+ * The month asked for with `?month=YYYY-MM`: null when it is missing, not a
+ * month, or in the future. Then the database picks the month to open on
+ * (private.payout_default_month): last month, since it is month-end when
+ * the owner pays, or the month tracking starts when that is later.
  */
-export function parseMonth(
-  value: unknown,
-  now: Date = new Date(),
-  trackedFrom: string | null = null,
-): string {
-  const current = thisMonth(now);
-  if (typeof value === "string" && MONTH.test(value)) {
-    if (value >= EARLIEST_PAYOUT_MONTH && value <= current) return value;
-  }
-  const last = shiftMonth(current, -1);
-  if (trackedFrom && MONTH.test(trackedFrom) && last < trackedFrom) {
-    return trackedFrom < current ? trackedFrom : current;
-  }
-  return last;
+export function parseMonth(value: unknown, now: Date = new Date()): string | null {
+  const valid =
+    typeof value === "string" &&
+    MONTH.test(value) &&
+    value >= EARLIEST_PAYOUT_MONTH &&
+    value <= thisMonth(now);
+  return valid ? value : null;
 }
 
 /** "YYYY-MM" → "YYYY-MM-01", what the RPCs take. */

@@ -40,6 +40,7 @@ import {
   type IntakeDraftService,
 } from "@/lib/intake-draft";
 import { formatMoney, lineTotal, sumMoney } from "@/lib/money";
+import { matchServices } from "@/lib/services";
 import { newId } from "@/lib/uuid";
 import { archivedOwnerMessage } from "@/lib/workshop";
 import { callAction } from "@/lib/call-action";
@@ -807,10 +808,7 @@ function ServicesStep({
   ccPreview: string | null;
 }) {
   const [filter, setFilter] = useState("");
-  const words = filter.toLowerCase().split(/\s+/).filter(Boolean);
-  const shown = services.filter((s) =>
-    words.every((w) => `${s.name} ${s.categoryName}`.toLowerCase().includes(w)),
-  );
+  const shown = matchServices(services, filter);
   const groups = [...new Set(shown.map((s) => s.categoryName))].map((name) => ({
     name,
     items: shown.filter((s) => s.categoryName === name),

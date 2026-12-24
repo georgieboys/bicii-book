@@ -106,7 +106,7 @@ export class StorageFailure extends Error {
 const COLUMNS =
   "id, entity_type, entity_id, storage_bucket, storage_path, visibility, caption, media_type, width, height, byte_size, created_at";
 
-type Row = {
+type PhotoRow = {
   id: string;
   entity_type: string;
   entity_id: string;
@@ -124,7 +124,7 @@ type Row = {
 const asBucket = (b: string): PhotoBucket =>
   b === PUBLIC_BUCKET ? PUBLIC_BUCKET : INTERNAL_BUCKET;
 
-function toPhoto(row: Row, urls: PhotoUrls | undefined): Photo {
+function toPhoto(row: PhotoRow, urls: PhotoUrls | undefined): Photo {
   return {
     id: row.id,
     entityType: row.entity_type as PhotoEntity,
@@ -166,7 +166,10 @@ function storageResizes(): boolean {
  * alongside the batch; a thumbnail that cannot be signed falls back to the
  * original.
  */
-async function urlsFor(supabase: ServerSupabase, rows: Row[]): Promise<Map<string, PhotoUrls>> {
+async function urlsFor(
+  supabase: ServerSupabase,
+  rows: PhotoRow[],
+): Promise<Map<string, PhotoUrls>> {
   const urls = new Map<string, PhotoUrls>();
   const resize = storageResizes();
   const privatePaths = rows
@@ -208,24 +211,18 @@ async function urlsFor(supabase: ServerSupabase, rows: Row[]): Promise<Map<strin
   return urls;
 }
 
+/** An object no attachment points at any more, safe to remove (attachment_stray_objects). */
+type StrayObject = { bucket: string; path: string };
+
 /**
- * Removes the objects under a record that no attachment points at any more
- * and that are safe to remove (attachment_stray_objects): what a failed
- * Storage cleanup or an interrupted change left behind. Best effort: what
- * cannot be removed now is found again next time. Returns how many went.
+ * Removes what a failed Storage cleanup or an interrupted change left
+ * behind. Best effort: what cannot be removed now is found again next time.
+ * Returns how many went.
  */
-export async function sweepStrayPhotos(
-  supabase: ServerSupabase,
-  target: PhotoTarget,
-): Promise<number> {
-  const { data, error } = await supabase.rpc("attachment_stray_objects", {
-    entity_type: target.entityType,
-    entity_id: target.entityId,
-  });
-  if (error || !data || data.length === 0) return 0;
+async function removeStrays(supabase: ServerSupabase, strays: StrayObject[]): Promise<number> {
   let removed = 0;
   for (const bucket of [INTERNAL_BUCKET, PUBLIC_BUCKET] as const) {
-    const paths = data.filter((o) => o.bucket === bucket).map((o) => o.path);
+    const paths = strays.filter((o) => o.bucket === bucket).map((o) => o.path);
     if (paths.length === 0) continue;
     const { data: gone } = await supabase.storage.from(bucket).remove(paths);
     removed += gone?.length ?? 0;
@@ -233,24 +230,34 @@ export async function sweepStrayPhotos(
   return removed;
 }
 
+/** What record_photos returns: a record's photo rows, oldest first, and its stray objects. */
+export type RecordPhotos = { photos: PhotoRow[]; stray_objects: StrayObject[] };
+
+/** A record's photos as a page read them, with URLs to show them; clears its stray objects. */
+export async function toPhotos(
+  supabase: ServerSupabase,
+  { photos, stray_objects }: RecordPhotos,
+): Promise<Photo[]> {
+  const [urls] = await Promise.all([
+    urlsFor(supabase, photos),
+    removeStrays(supabase, stray_objects),
+  ]);
+  return photos.map((r) => toPhoto(r, urls.get(r.storage_path)));
+}
+
 /**
  * A record's photos, oldest first, with URLs to show them. Also clears the
- * record's stray objects (sweepStrayPhotos), so a cleanup that failed
- * finishes the next time anyone looks at the record.
+ * record's stray objects (record_photos lists them), so a cleanup that
+ * failed finishes the next time anyone looks at the record.
  */
 export async function listPhotos(supabase: ServerSupabase, target: PhotoTarget): Promise<Photo[]> {
-  const [result] = await Promise.all([
-    supabase
-      .from("attachments")
-      .select(COLUMNS)
-      .eq("entity_type", target.entityType)
-      .eq("entity_id", target.entityId)
-      .order("created_at", { ascending: true }),
-    sweepStrayPhotos(supabase, target),
-  ]);
-  const rows = unwrap(result) as Row[];
-  const urls = await urlsFor(supabase, rows);
-  return rows.map((r) => toPhoto(r, urls.get(r.storage_path)));
+  const rows = unwrap(
+    await supabase.rpc("record_photos", {
+      entity_type: target.entityType,
+      entity_id: target.entityId,
+    }),
+  );
+  return toPhotos(supabase, rows as RecordPhotos);
 }
 
 /** The table holding each kind of record a photo can belong to. */
@@ -336,15 +343,15 @@ export async function recordPhoto(supabase: ServerSupabase, input: RecordInput):
       height: input.height ?? undefined,
       visibility: "internal",
     }),
-  ) as Row;
+  ) as PhotoRow;
   const urls = await urlsFor(supabase, [row]);
   return toPhoto(row, urls.get(row.storage_path));
 }
 
-async function readRow(supabase: ServerSupabase, id: string): Promise<Row | null> {
+async function readRow(supabase: ServerSupabase, id: string): Promise<PhotoRow | null> {
   return unwrap(
     await supabase.from("attachments").select(COLUMNS).eq("id", id).maybeSingle(),
-  ) as Row | null;
+  ) as PhotoRow | null;
 }
 
 /** Edit a caption (blank removes it). Recorded as `caption_changed` by trigger. */
@@ -495,7 +502,7 @@ export async function deletePhoto(
   // A set: the deleted row, or none on a replay.
   const deleted = (unwrap(
     await supabase.rpc("delete_attachment", { attachment_id: id, reason: cleaned }),
-  ) ?? []) as Row[];
+  ) ?? []) as PhotoRow[];
 
   let path: string | null = deleted[0]?.storage_path ?? null;
   if (!path) {

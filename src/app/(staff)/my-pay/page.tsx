@@ -6,7 +6,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { requireStaff } from "@/lib/auth/session";
 import { cn } from "@/lib/cn";
 import { formatDate } from "@/lib/dates";
-import { getMyServicePayFor } from "@/lib/domain/payouts";
+import { getMyServicePay } from "@/lib/domain/payouts";
 import { formatMoney } from "@/lib/money";
 import {
   EARLIEST_PAYOUT_MONTH,
@@ -14,6 +14,7 @@ import {
   carryOverWords,
   formatMonth,
   outstandingWords,
+  parseMonth,
   shiftMonth,
   thisMonth,
 } from "@/lib/payouts";
@@ -37,7 +38,7 @@ export default async function MyPayPage({ searchParams }: PageProps<"/my-pay">) 
   await requireStaff();
   const { month: asked } = await searchParams;
   const supabase = await createClient();
-  const mine = await getMyServicePayFor(supabase, Array.isArray(asked) ? asked[0] : asked);
+  const mine = await getMyServicePay(supabase, parseMonth(Array.isArray(asked) ? asked[0] : asked));
 
   if (!mine) {
     return (

@@ -74,6 +74,17 @@ export async function readStaffProfile(supabase: ServerSupabase): Promise<StaffD
 }
 
 /**
+ * The staff record a Server Action was authorised with, for the page the
+ * same request renders after it (refresh()): React cache() does not reach
+ * from an action into that render, so every tap would read it twice. Keyed
+ * by the request's headers object, of which Next keeps one per request, so
+ * a record never outlives its request or reaches another. The render still
+ * verifies the session itself. No action can make the record stale: nobody
+ * may change their own role, access or permissions (D90, D92).
+ */
+const authorised = new WeakMap<object, StaffDTO>();
+
+/**
  * The verified signed-in user, or null.
  *
  * Memoised with React cache(), which deduplicates only while a Server
@@ -90,8 +101,10 @@ export const getSession = cache(async (): Promise<Session | null> => {
  * Memoised per render like getSession().
  */
 export const getStaff = cache(async (): Promise<StaffDTO | null> => {
-  if (!(await getSession())) return null;
-  return readStaff(await createClient());
+  const session = await getSession();
+  if (!session) return null;
+  const known = authorised.get(await headers());
+  return known?.userId === session.userId ? known : readStaff(await createClient());
 });
 
 export type StaffRequirement = {
@@ -134,6 +147,20 @@ export async function requireStaff(permission?: PermissionKey): Promise<StaffDTO
   return guard(await getSession(), await getStaff(), { permission });
 }
 
+/**
+ * requireStaff() for a page whose read has already started. A read goes to
+ * the database as the caller, where RLS and the functions check the same
+ * rules, so it need not wait for the guard (ADR-031). The guard still
+ * answers first: whoever may not see the page gets the sign-in or the 403
+ * screen, and nothing that was read, nor its failure, is used.
+ */
+export async function requireStaffWith<T>(reading: Promise<T>): Promise<[StaffDTO, T]> {
+  // Nobody awaits it when the guard leaves first.
+  reading.catch(() => {});
+  const staff = await requireStaff();
+  return [staff, await reading];
+}
+
 /** requireStaff() plus role admin. */
 export async function requireAdmin(): Promise<StaffDTO> {
   return guard(await getSession(), await getStaff(), { admin: true });
@@ -148,15 +175,16 @@ export async function requireRole(roles: readonly StaffRole[]): Promise<StaffDTO
  * The same guard for Server Actions, on the client the action will use:
  * one session check (getClaims) and one my_staff_profile call per action,
  * where requireStaff() would repeat both because cache() does not memoise
- * outside a render.
+ * outside a render. The page rendered after the action reuses the record.
  */
 export async function authorizeStaff(
   supabase: ServerSupabase,
   requirement: StaffRequirement = {},
 ): Promise<{ session: Session; staff: StaffDTO }> {
   const session = await readSession(supabase);
-  const staff = session ? await readStaff(supabase) : null;
-  return { session: session as Session, staff: guard(session, staff, requirement) };
+  const staff = guard(session, session ? await readStaff(supabase) : null, requirement);
+  authorised.set(await headers(), staff);
+  return { session: session as Session, staff };
 }
 
 /**

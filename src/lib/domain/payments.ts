@@ -2,7 +2,6 @@ import "server-only";
 
 import { unwrap } from "@/lib/db-errors";
 import { DomainError } from "@/lib/domain/errors";
-import { logger } from "@/lib/logger";
 import { toMoneyString } from "@/lib/money";
 import {
   COUNTER_METHODS,
@@ -17,7 +16,6 @@ import {
 } from "@/lib/payments";
 import type { Database } from "@/lib/database.types";
 import type { ServerSupabase } from "@/lib/supabase/server";
-import { staffDirectory } from "@/lib/domain/staff-directory";
 
 /**
  * Customer payments for staff screens (Phase 14 step 2; D151, D157,
@@ -229,7 +227,7 @@ export type JobPayments = {
   /** The live payment link, or null (none sent, or withdrawn). */
   link: BalanceLink | null;
   issues: PaymentIssue[];
-  totals: PaymentTotals | null;
+  totals: PaymentTotals;
 };
 
 const moneyOrNull = (v: number | string | null) => (v === null ? null : toMoneyString(v));
@@ -245,103 +243,109 @@ const voidKind = (v: string): CounterVoidKind =>
     ? (v as CounterVoidKind)
     : "recorded_in_error";
 
+const FORMER_COLLEAGUE = "A former colleague";
 /** A staff id's display name; someone no longer listed reads as a former colleague. */
 const nameOf = (names: ReadonlyMap<string, string>, id: string) =>
-  names.get(id) ?? "A former colleague";
+  names.get(id) ?? FORMER_COLLEAGUE;
+
+type Tables = Database["public"]["Tables"];
+type Views = Database["public"]["Views"];
+
+/** job_page's `payments`, when it could be read. */
+export type PaymentRows = {
+  deposits: (Pick<
+    Views["quote_deposits"]["Row"],
+    "sent_at" | "answered_at" | "deposit_percent" | "currency" | "state" | "part_request_ids"
+  > & { quote_id: string; deposit_amount: number })[];
+  payments: (Pick<
+    Tables["payments"]["Row"],
+    | "id"
+    | "kind"
+    | "quote_id"
+    | "amount"
+    | "amount_received"
+    | "refunded_amount"
+    | "currency"
+    | "status"
+    | "checkout_completed_at"
+    | "created_at"
+    | "paid_at"
+    | "checked_at"
+    | "stripe_session_expires_at"
+    | "stripe_payment_intent_id"
+    | "livemode"
+  > & { refund_pending: boolean })[];
+  counter_payments: (Pick<
+    Tables["counter_payments"]["Row"],
+    | "id"
+    | "kind"
+    | "quote_id"
+    | "amount"
+    | "currency"
+    | "method"
+    | "received_at"
+    | "reference"
+    | "note"
+    | "recorded_by"
+    | "created_at"
+    | "needs_review"
+    | "reviewed_at"
+  > & {
+    voided: Pick<
+      Tables["counter_payment_voids"]["Row"],
+      "kind" | "reason" | "voided_by" | "voided_at"
+    > | null;
+  })[];
+  link: Pick<
+    Tables["balance_links"]["Row"],
+    "id" | "channel" | "created_at" | "expires_at" | "valid_days" | "amount_at_send" | "sent_by"
+  > | null;
+  issues: {
+    payment_id: string | null;
+    counter_payment_id: string | null;
+    issue: string;
+    severity: string;
+    message: string;
+    since: string | null;
+  }[];
+  totals: {
+    currency: string;
+    paid_online: number;
+    refunded_online: number;
+    net_paid_online: number;
+    job_total: number;
+    balance_due: number | null;
+    paid_ahead: number | null;
+    held_over_total: number | null;
+    paid_at_counter: number;
+    net_paid: number;
+    processing_online: number;
+  };
+};
 
 /**
- * Everything the job's Customer payments card and the order sheet need,
- * through RLS with the staff client (any active staff member, D154): the
- * deposits, the Stripe payments, the counter payments with their voids
- * (D161), the live payment link (D156; never its token hash), the issues
- * (keyed by a Stripe payment or a counter payment) and the totals with
- * the counter money in the net. Names come from staff_directory. Money
- * leaves as Postgres computed it, formatted, never summed here. A database
- * error (for example while migrate.yml is still applying step 3) is logged
- * and gives null: the job page never breaks, and the SQL gate still
- * enforces D152 whatever the screen shows.
+ * Everything the job's Customer payments card and the order sheet need, as
+ * job_page read it (any active staff member, D154): the deposits, the
+ * Stripe payments, the counter payments with their voids (D161), the live
+ * payment link (D156; never its token hash), the issues (keyed by a Stripe
+ * payment or a counter payment) and the totals with the counter money in
+ * the net. Money leaves as Postgres computed it, formatted, never summed
+ * here.
  */
-export async function getJobPayments(
-  supabase: ServerSupabase,
-  workOrderId: string,
-): Promise<JobPayments | null> {
-  const [deposits, payments, refunds, issues, totals, counter, link, directory] = await Promise.all(
-    [
-      supabase
-        .from("quote_deposits")
-        .select(
-          "quote_id, sent_at, answered_at, deposit_percent, deposit_amount, currency, state, part_request_ids",
-        )
-        .eq("work_order_id", workOrderId)
-        .order("sent_at", { ascending: true }),
-      supabase
-        .from("payments")
-        .select(
-          "id, kind, quote_id, amount, amount_received, refunded_amount, currency, status, checkout_completed_at, created_at, paid_at, checked_at, stripe_session_expires_at, stripe_payment_intent_id, livemode",
-        )
-        .eq("work_order_id", workOrderId)
-        .order("created_at", { ascending: true }),
-      supabase
-        .from("payment_refunds")
-        .select("payment_id, status, payments!inner(work_order_id)")
-        .eq("payments.work_order_id", workOrderId)
-        .in("status", ["pending", "requires_action"]),
-      supabase
-        .from("payment_issues")
-        .select("payment_id, counter_payment_id, issue, severity, message, since")
-        .eq("work_order_id", workOrderId)
-        .order("since", { ascending: true }),
-      supabase
-        .from("work_order_payment_totals")
-        .select(
-          "currency, paid_online, refunded_online, net_paid_online, job_total, balance_due, paid_ahead, held_over_total, paid_at_counter, net_paid, processing_online",
-        )
-        .eq("work_order_id", workOrderId)
-        .maybeSingle(),
-      supabase
-        .from("counter_payments")
-        .select(
-          "id, kind, quote_id, amount, currency, method, received_at, reference, note, recorded_by, created_at, needs_review, reviewed_at, counter_payment_voids(kind, reason, voided_by, voided_at)",
-        )
-        .eq("work_order_id", workOrderId)
-        .order("received_at", { ascending: true })
-        .order("created_at", { ascending: true }),
-      // The live link (one per job, balance_links_one_live); never token_hash.
-      supabase
-        .from("balance_links")
-        .select("id, channel, created_at, expires_at, valid_days, amount_at_send, sent_by")
-        .eq("work_order_id", workOrderId)
-        .is("withdrawn_at", null)
-        .maybeSingle(),
-      staffDirectory(supabase),
-    ],
-  );
-  const failed = [deposits, payments, refunds, issues, totals, counter, link, directory].find(
-    (r) => r.error,
-  );
-  if (failed?.error) {
-    logger.error({ workOrderId, code: failed.error.code }, "job payments read failed");
-    return null;
-  }
-
-  const refundPending = new Set((refunds.data ?? []).map((r) => r.payment_id));
-  const names = new Map((directory.data ?? []).map((d) => [d.id, d.display_name]));
-  const t = totals.data;
-  const l = link.data;
+export function toJobPayments(rows: PaymentRows, names: ReadonlyMap<string, string>): JobPayments {
+  const { link: l, totals: t } = rows;
   return {
-    deposits: (deposits.data ?? [])
-      .filter((d) => d.quote_id !== null && d.deposit_amount !== null)
-      .map((d) => ({
-        quoteId: d.quote_id!,
-        sentAt: d.sent_at,
-        answeredAt: d.answered_at,
-        percent: d.deposit_percent,
-        amount: toMoneyString(d.deposit_amount!),
-        currency: d.currency ?? "SGD",
-        state: depositState(d.state),
-        partRequestIds: d.part_request_ids ?? [],
-      })),
-    payments: (payments.data ?? []).map((p) => ({
+    deposits: rows.deposits.map((d) => ({
+      quoteId: d.quote_id,
+      sentAt: d.sent_at,
+      answeredAt: d.answered_at,
+      percent: d.deposit_percent,
+      amount: toMoneyString(d.deposit_amount),
+      currency: d.currency ?? "SGD",
+      state: depositState(d.state),
+      partRequestIds: d.part_request_ids ?? [],
+    })),
+    payments: rows.payments.map((p) => ({
       id: p.id,
       kind: p.kind,
       quoteId: p.quote_id,
@@ -357,33 +361,30 @@ export async function getJobPayments(
       sessionExpiresAt: p.stripe_session_expires_at,
       paymentIntentId: p.stripe_payment_intent_id,
       livemode: p.livemode,
-      refundPending: refundPending.has(p.id),
+      refundPending: p.refund_pending,
     })),
-    counterPayments: (counter.data ?? []).map((c) => {
-      const v = c.counter_payment_voids;
-      return {
-        id: c.id,
-        kind: c.kind,
-        quoteId: c.quote_id,
-        amount: toMoneyString(c.amount),
-        currency: c.currency,
-        method: counterMethod(c.method),
-        receivedAt: c.received_at,
-        reference: c.reference,
-        note: c.note,
-        recordedBy: nameOf(names, c.recorded_by),
-        createdAt: c.created_at,
-        awaitingReview: c.needs_review && c.reviewed_at === null,
-        voided: v
-          ? {
-              kind: voidKind(v.kind),
-              reason: v.reason,
-              voidedBy: nameOf(names, v.voided_by),
-              voidedAt: v.voided_at,
-            }
-          : null,
-      };
-    }),
+    counterPayments: rows.counter_payments.map((c) => ({
+      id: c.id,
+      kind: c.kind,
+      quoteId: c.quote_id,
+      amount: toMoneyString(c.amount),
+      currency: c.currency,
+      method: counterMethod(c.method),
+      receivedAt: c.received_at,
+      reference: c.reference,
+      note: c.note,
+      recordedBy: nameOf(names, c.recorded_by),
+      createdAt: c.created_at,
+      awaitingReview: c.needs_review && c.reviewed_at === null,
+      voided: c.voided
+        ? {
+            kind: voidKind(c.voided.kind),
+            reason: c.voided.reason,
+            voidedBy: nameOf(names, c.voided.voided_by),
+            voidedAt: c.voided.voided_at,
+          }
+        : null,
+    })),
     link: l
       ? {
           id: l.id,
@@ -395,31 +396,27 @@ export async function getJobPayments(
           sentBy: nameOf(names, l.sent_by),
         }
       : null,
-    issues: (issues.data ?? [])
-      .filter((i) => (i.payment_id || i.counter_payment_id) && i.issue && i.message)
-      .map((i) => ({
-        paymentId: i.payment_id ?? null,
-        counterPaymentId: i.counter_payment_id ?? null,
-        issue: i.issue!,
-        severity: i.severity ?? "danger",
-        message: i.message!,
-        since: i.since,
-      })),
-    totals: t
-      ? {
-          currency: t.currency ?? "SGD",
-          paidOnline: toMoneyString(t.paid_online ?? 0),
-          refundedOnline: toMoneyString(t.refunded_online ?? 0),
-          netPaidOnline: toMoneyString(t.net_paid_online ?? 0),
-          jobTotal: toMoneyString(t.job_total ?? 0),
-          balanceDue: moneyOrNull(t.balance_due),
-          paidAhead: moneyOrNull(t.paid_ahead),
-          heldOverTotal: moneyOrNull(t.held_over_total ?? null),
-          paidAtCounter: toMoneyString(t.paid_at_counter ?? 0),
-          netPaid: toMoneyString(t.net_paid ?? 0),
-          processingOnline: toMoneyString(t.processing_online ?? 0),
-        }
-      : null,
+    issues: rows.issues.map((i) => ({
+      paymentId: i.payment_id,
+      counterPaymentId: i.counter_payment_id,
+      issue: i.issue,
+      severity: i.severity,
+      message: i.message,
+      since: i.since,
+    })),
+    totals: {
+      currency: t.currency,
+      paidOnline: toMoneyString(t.paid_online),
+      refundedOnline: toMoneyString(t.refunded_online),
+      netPaidOnline: toMoneyString(t.net_paid_online),
+      jobTotal: toMoneyString(t.job_total),
+      balanceDue: moneyOrNull(t.balance_due),
+      paidAhead: moneyOrNull(t.paid_ahead),
+      heldOverTotal: moneyOrNull(t.held_over_total),
+      paidAtCounter: toMoneyString(t.paid_at_counter),
+      netPaid: toMoneyString(t.net_paid),
+      processingOnline: toMoneyString(t.processing_online),
+    },
   };
 }
 
@@ -562,48 +559,45 @@ export type CounterPaymentToReview = {
   createdAt: string;
 };
 
-/** At most this many on Today; the rest follow as each is reviewed. */
-export const COUNTER_REVIEW_ROWS = 50;
+/** A row of today_lists' counter_review. */
+export type CounterReviewRow = {
+  id: string;
+  work_order_id: string;
+  job_number: string | null;
+  kind: CounterPaymentToReview["kind"];
+  amount: number;
+  currency: string;
+  method: string;
+  received_at: string;
+  reference: string | null;
+  /** The display name; null when that staff record is gone. */
+  recorded_by: string | null;
+  created_at: string;
+};
 
 /**
- * Counter payments recorded by a mechanic, not yet
- * reviewed and not voided (D270), oldest first, with how many wait in all.
- * Read through RLS (any staff member reads counter payments; Today shows
- * the list to admins and managers, who alone can review; D272).
+ * Counter payments recorded by a mechanic, not yet reviewed and not voided
+ * (D270), oldest first, with how many wait in all; Today shows the list to
+ * admins and managers, who alone can review (D272). The rest follow as each
+ * is reviewed.
  */
-export async function listCounterPaymentsToReview(
-  supabase: ServerSupabase,
-): Promise<{ rows: CounterPaymentToReview[]; total: number }> {
-  const [result, directory] = await Promise.all([
-    supabase
-      .from("counter_payments")
-      .select(
-        "id, work_order_id, kind, amount, currency, method, received_at, reference, recorded_by, created_at, work_orders(job_number), counter_payment_voids(counter_payment_id)",
-        { count: "exact" },
-      )
-      .eq("needs_review", true)
-      .is("reviewed_at", null)
-      // Anti-join on the embedded void: a voided payment needs no review.
-      .is("counter_payment_voids", null)
-      .order("created_at", { ascending: true })
-      .limit(COUNTER_REVIEW_ROWS),
-    staffDirectory(supabase),
-  ]);
-  const rows = unwrap(result) ?? [];
-  const names = new Map((unwrap(directory) ?? []).map((d) => [d.id, d.display_name]));
+export function toCounterReview({ rows, total }: { rows: CounterReviewRow[]; total: number }): {
+  rows: CounterPaymentToReview[];
+  total: number;
+} {
   return {
-    total: result.count ?? rows.length,
+    total,
     rows: rows.map((r) => ({
       id: r.id,
       workOrderId: r.work_order_id,
-      jobNumber: r.work_orders?.job_number ?? null,
+      jobNumber: r.job_number,
       kind: r.kind,
       amount: toMoneyString(r.amount),
       currency: r.currency,
       method: counterMethod(r.method),
       receivedAt: r.received_at,
       reference: r.reference,
-      recordedBy: nameOf(names, r.recorded_by),
+      recordedBy: r.recorded_by ?? FORMER_COLLEAGUE,
       createdAt: r.created_at,
     })),
   };

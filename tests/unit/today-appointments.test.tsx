@@ -11,15 +11,12 @@ vi.mock("@/components/domain/book-appointment-sheet", () => ({
 }));
 
 import { AppointmentsSection, TodayArrivals } from "@/components/domain/today/appointments-section";
-import type { TodayAppointmentSummary } from "@/lib/domain/appointments";
+import type { TodayArrivals as Arrivals } from "@/lib/domain/appointments";
 import { NOT_TRACKED } from "@/lib/reports";
 
-const summary = (over: Partial<TodayAppointmentSummary> = {}): TodayAppointmentSummary => ({
+const summary = (over: Partial<Arrivals> = {}): Arrivals => ({
   day: "2026-10-06",
-  booked: 4,
   expected: 2,
-  arrived: 1,
-  noShows: 0,
   arrivals: [
     {
       id: "e2000000-0000-4000-8000-000000000004",

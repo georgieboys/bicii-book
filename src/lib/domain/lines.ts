@@ -12,11 +12,10 @@ import { DomainError } from "./errors";
  * D15). Lines are immutable except voiding; their economics are the
  * database's generated columns, snapshotted when the line is added.
  *
- * Cost visibility: a staff member without view_costs reads lines from the
- * base table with an explicit cost-free column list (their column grant
- * refuses `select *`) and totals from `work_order_totals`; a view_costs
- * holder reads `work_order_line_items_staff` and `work_order_totals_staff`.
- * A DTO for someone without view_costs never has a `costs` key at all.
+ * Cost visibility: lines and totals are read by the job_page RPC as the
+ * caller (src/lib/domain/job-page.ts), so the cost figures of a line and the
+ * job's yield row come from Postgres to a view_costs holder only. A DTO for
+ * someone without view_costs never has a `costs` key at all.
  *
  * Money arrives from PostgREST as JSON numbers and leaves here as
  * fixed-point strings ("70.00"); amounts go to the RPCs as strings too.
@@ -119,281 +118,131 @@ export type Totals = {
   };
 };
 
-/** The sale-side columns every staff member may read (the table's column grant). */
-const SALE_COLUMNS =
-  "id, line_type, source_product_id, source_inventory_unit_id, description_snapshot, quantity, unit_sale_price_snapshot, cost_pending, currency, sale_total, created_by, created_at, voided_at, voided_by, void_reason";
-const COST_COLUMNS =
-  "id, line_type, source_product_id, source_inventory_unit_id, description_snapshot, quantity, unit_sale_price_snapshot, cost_pending, currency, sale_total, created_by, created_at, voided_at, voided_by, void_reason, unit_direct_cost_snapshot, cost_total, yield_total, cult_commons_rate_snapshot, cult_commons_share";
+type LineColumns = Pick<
+  Database["public"]["Tables"]["work_order_line_items"]["Row"],
+  | "id"
+  | "line_type"
+  | "description_snapshot"
+  | "quantity"
+  | "unit_sale_price_snapshot"
+  | "sale_total"
+  | "currency"
+  | "cost_pending"
+  | "created_by"
+  | "created_at"
+  | "voided_at"
+  | "voided_by"
+  | "void_reason"
+>;
 
-type SaleRow = {
-  id: string | null;
-  line_type: LineType | null;
-  source_product_id: string | null;
-  source_inventory_unit_id: string | null;
-  description_snapshot: string | null;
-  quantity: number | null;
-  unit_sale_price_snapshot: number | null;
-  cost_pending: boolean | null;
-  currency: string | null;
-  sale_total: number | null;
-  created_by: string | null;
-  created_at: string | null;
-  voided_at: string | null;
-  voided_by: string | null;
-  void_reason: string | null;
-};
-
-type CostRow = SaleRow & {
-  unit_direct_cost_snapshot: number | null;
-  cost_total: number | null;
-  yield_total: number | null;
-  cult_commons_rate_snapshot: number | null;
-  cult_commons_share: number | null;
+/** One of job_page's `lines`. */
+export type LineRow = LineColumns & {
+  /** Null without view_costs. */
+  costs: {
+    unit_direct_cost: number;
+    cost_total: number;
+    yield_total: number;
+    cult_commons_rate: number;
+    cult_commons_share: number;
+  } | null;
+  /** Inventory lines only. */
+  part: {
+    product_id: string;
+    unit_id: string | null;
+    short_id: string | null;
+    location_id: string | null;
+    location_name: string | null;
+    on_hand: number | null;
+    consigned: { item_id: string; short_id: string; consignor_name: string | null } | null;
+  } | null;
 };
 
 const money = (v: number | string | null | undefined) => toMoneyString(v ?? 0);
 
-/**
- * A job's lines, voided ones included, oldest first. `names` maps staff ids
- * to display names (staff_directory); it may still be loading, so the job
- * page reads the lines alongside it rather than after it.
- */
-export async function listLines(
-  supabase: ServerSupabase,
-  workOrderId: string,
-  {
-    viewCosts,
-    names: namesInput,
-  }: {
-    viewCosts: boolean;
-    names: ReadonlyMap<string, string> | PromiseLike<ReadonlyMap<string, string>>;
-  },
-): Promise<Line[]> {
-  const rows: (SaleRow | CostRow)[] = viewCosts
-    ? (unwrap(
-        await supabase
-          .from("work_order_line_items_staff")
-          .select(COST_COLUMNS)
-          .eq("work_order_id", workOrderId)
-          .order("created_at", { ascending: true })
-          .order("id", { ascending: true }),
-      ) ?? [])
-    : (unwrap(
-        await supabase
-          .from("work_order_line_items")
-          .select(SALE_COLUMNS)
-          .eq("work_order_id", workOrderId)
-          .order("created_at", { ascending: true })
-          .order("id", { ascending: true }),
-      ) ?? []);
-  const [names, parts] = await Promise.all([namesInput, loadParts(supabase, rows)]);
+/** A job_page line; `names` maps staff ids to display names (staff_directory). */
+export function toLine(r: LineRow, names: ReadonlyMap<string, string>): Line {
   const nameOf = (id: string | null) => (id ? (names.get(id) ?? "A former colleague") : null);
-
-  return rows.map((r) => {
-    const line: Line = {
-      id: r.id ?? "",
-      type: r.line_type ?? "manual",
-      description: r.description_snapshot ?? "",
-      quantity: money(r.quantity),
-      unitSalePrice: money(r.unit_sale_price_snapshot),
-      saleTotal: money(r.sale_total),
-      currency: r.currency ?? "SGD",
-      createdAt: r.created_at ?? "",
-      createdByName: nameOf(r.created_by),
-      voided: r.voided_at
-        ? { at: r.voided_at, byName: nameOf(r.voided_by), reason: r.void_reason }
-        : null,
-      costPending: r.cost_pending === true,
-    };
-    const part = r.id ? parts.get(r.id) : undefined;
-    if (part) line.part = part;
-    if (viewCosts && "cost_total" in r) {
-      line.costs = {
-        unitDirectCost: money(r.unit_direct_cost_snapshot),
-        costTotal: money(r.cost_total),
-        yieldTotal: money(r.yield_total),
-        ccRate: String(r.cult_commons_rate_snapshot ?? 0),
-        ccShare: money(r.cult_commons_share),
-      };
-    }
-    return line;
-  });
-}
-
-/**
- * The part behind each inventory line: its P-/U- short ID, the location
- * its job_consumption movement took stock from, and the ledger on-hand
- * there now (reporting.stock_levels). Reads only cost-free columns.
- */
-async function loadParts(
-  supabase: ServerSupabase,
-  rows: readonly SaleRow[],
-): Promise<Map<string, LinePart>> {
-  const parts = rows.filter((r) => r.line_type === "inventory" && r.id && r.source_product_id);
-  if (parts.length === 0) return new Map();
-  const lineIds = parts.map((r) => r.id!);
-  const productIds = [...new Set(parts.map((r) => r.source_product_id!))];
-  const unitIds = [
-    ...new Set(parts.map((r) => r.source_inventory_unit_id).filter((v): v is string => !!v)),
-  ];
-  const [productsResult, unitsResult, movementsResult, levelsResult, consignedResult] =
-    await Promise.all([
-      supabase.from("products").select("id, short_id").in("id", productIds),
-      unitIds.length > 0
-        ? supabase.from("inventory_units").select("id, short_id").in("id", unitIds)
-        : Promise.resolve({ data: [] as { id: string; short_id: string }[], error: null }),
-      supabase
-        .from("inventory_movements")
-        .select("work_order_line_item_id, location_id, location:locations(name)")
-        .in("work_order_line_item_id", lineIds)
-        .eq("movement_type", "job_consumption"),
-      supabase
-        .schema("reporting")
-        .from("stock_levels")
-        .select("product_id, location_id, on_hand")
-        .in("product_id", productIds),
-      // D44: the consignment a part was drawn from (the column is readable by
-      // all staff; its payout snapshot is not).
-      supabase
-        .from("work_order_line_items")
-        .select(
-          "id, consignment_item_id, item:consignment_items(id, short_id, consignor:consignors(display_name))",
-        )
-        .in("id", lineIds)
-        .not("consignment_item_id", "is", null),
-    ]);
-  const consigned = new Map(
-    (unwrap(consignedResult) ?? []).flatMap((r) =>
-      r.id && r.item
-        ? [
-            [
-              r.id,
-              {
-                itemId: r.item.id,
-                shortId: r.item.short_id,
-                consignorName: r.item.consignor?.display_name ?? "",
-              },
-            ] as const,
-          ]
-        : [],
-    ),
-  );
-  const productShort = new Map((unwrap(productsResult) ?? []).map((p) => [p.id, p.short_id]));
-  const unitShort = new Map((unwrap(unitsResult) ?? []).map((u) => [u.id, u.short_id]));
-  const consumed = new Map(
-    (unwrap(movementsResult) ?? []).map((m) => [
-      m.work_order_line_item_id,
-      { locationId: m.location_id, locationName: m.location?.name ?? null },
-    ]),
-  );
-  const onHand = new Map(
-    (unwrap(levelsResult) ?? []).map((l) => [`${l.product_id}|${l.location_id}`, l.on_hand ?? 0]),
-  );
-  const result = new Map<string, LinePart>();
-  for (const r of parts) {
-    const productId = r.source_product_id!;
-    const unitId = r.source_inventory_unit_id;
-    const where = consumed.get(r.id!);
-    const consignment = consigned.get(r.id!);
-    result.set(r.id!, {
-      ...(consignment ? { consigned: consignment } : {}),
-      productId,
-      unitId,
-      shortId: (unitId ? unitShort.get(unitId) : productShort.get(productId)) ?? "",
-      quantity: Number(r.quantity ?? 0),
-      locationId: where?.locationId ?? null,
-      locationName: where?.locationName ?? null,
-      onHandAtLocation: where ? (onHand.get(`${productId}|${where.locationId}`) ?? 0) : null,
-    });
-  }
-  return result;
-}
-
-const TOTALS_STAFF_COLUMNS =
-  "currency, line_count, sale_total, cost_total, yield_total, cult_commons_share, bicii_yield_after_cc, cost_pending_count, stripe_fees, stripe_fees_borne, cult_commons_after_fees, bicii_yield_after_fees, stripe_fee_pending_count";
-/** D274's columns, read apart so the totals survive a schema without them. */
-const TOTALS_SHOPIFY_COLUMNS = "shopify_fees, shopify_fees_borne, shopify_fee_pending_count";
-
-type TotalsStaffRow = Pick<
-  Database["public"]["Views"]["work_order_totals_staff"]["Row"],
-  | "currency"
-  | "line_count"
-  | "sale_total"
-  | "cost_total"
-  | "yield_total"
-  | "cult_commons_share"
-  | "bicii_yield_after_cc"
-  | "cost_pending_count"
-  | "stripe_fees"
-  | "stripe_fees_borne"
-  | "cult_commons_after_fees"
-  | "bicii_yield_after_fees"
-  | "stripe_fee_pending_count"
-> &
-  Partial<
-    Pick<
-      Database["public"]["Views"]["work_order_totals_staff"]["Row"],
-      "shopify_fees" | "shopify_fees_borne" | "shopify_fee_pending_count"
-    >
-  >;
-
-/**
- * A job's running totals over its live lines (the database's views).
- * `currency` (the job's) is the fallback for a job with no lines; it may
- * still be loading, so the job page reads the totals alongside the job.
- */
-export async function getTotals(
-  supabase: ServerSupabase,
-  workOrderId: string,
-  {
-    viewCosts,
-    currency: currencyInput,
-  }: { viewCosts: boolean; currency: string | PromiseLike<string> },
-): Promise<Totals> {
-  if (viewCosts) {
-    const read = (columns: string) =>
-      supabase
-        .from("work_order_totals_staff")
-        .select(columns)
-        .eq("work_order_id", workOrderId)
-        .maybeSingle<TotalsStaffRow>();
-    let result = await read(`${TOTALS_STAFF_COLUMNS}, ${TOTALS_SHOPIFY_COLUMNS}`);
-    // The app may run before its migration is applied (RUNBOOK §5): without
-    // the D274 columns yet (undefined_column), read the totals without them.
-    if (result.error?.code === "42703") result = await read(TOTALS_STAFF_COLUMNS);
-    const row = unwrap(result);
-    return {
-      currency: row?.currency ?? (await currencyInput),
-      lineCount: row?.line_count ?? 0,
-      saleTotal: money(row?.sale_total),
-      costs: {
-        costTotal: money(row?.cost_total),
-        yieldTotal: money(row?.yield_total),
-        ccShare: money(row?.cult_commons_share),
-        yieldAfterCc: money(row?.bicii_yield_after_cc),
-        costPendingCount: row?.cost_pending_count ?? 0,
-        stripeFees: money(row?.stripe_fees),
-        stripeFeesBorne: money(row?.stripe_fees_borne),
-        ccAfterFees: money(row?.cult_commons_after_fees ?? row?.cult_commons_share),
-        yieldAfterFees: money(row?.bicii_yield_after_fees ?? row?.bicii_yield_after_cc),
-        stripeFeePendingCount: row?.stripe_fee_pending_count ?? 0,
-        shopifyFees: money(row?.shopify_fees),
-        shopifyFeesBorne: money(row?.shopify_fees_borne),
-        shopifyFeePendingCount: row?.shopify_fee_pending_count ?? 0,
-      },
-    };
-  }
-  const row = unwrap(
-    await supabase
-      .from("work_order_totals")
-      .select("currency, line_count, sale_total")
-      .eq("work_order_id", workOrderId)
-      .maybeSingle(),
-  );
+  const { part, costs } = r;
   return {
-    currency: row?.currency ?? (await currencyInput),
-    lineCount: row?.line_count ?? 0,
-    saleTotal: money(row?.sale_total),
+    id: r.id,
+    type: r.line_type,
+    description: r.description_snapshot,
+    quantity: money(r.quantity),
+    unitSalePrice: money(r.unit_sale_price_snapshot),
+    saleTotal: money(r.sale_total),
+    currency: r.currency,
+    createdAt: r.created_at,
+    createdByName: nameOf(r.created_by),
+    voided: r.voided_at
+      ? { at: r.voided_at, byName: nameOf(r.voided_by), reason: r.void_reason }
+      : null,
+    costPending: r.cost_pending,
+    ...(part
+      ? {
+          part: {
+            ...(part.consigned
+              ? {
+                  consigned: {
+                    itemId: part.consigned.item_id,
+                    shortId: part.consigned.short_id,
+                    consignorName: part.consigned.consignor_name ?? "",
+                  },
+                }
+              : {}),
+            productId: part.product_id,
+            unitId: part.unit_id,
+            shortId: part.short_id ?? "",
+            quantity: Number(r.quantity),
+            locationId: part.location_id,
+            locationName: part.location_name,
+            onHandAtLocation: part.on_hand,
+          },
+        }
+      : {}),
+    ...(costs
+      ? {
+          costs: {
+            unitDirectCost: money(costs.unit_direct_cost),
+            costTotal: money(costs.cost_total),
+            yieldTotal: money(costs.yield_total),
+            ccRate: String(costs.cult_commons_rate),
+            ccShare: money(costs.cult_commons_share),
+          },
+        }
+      : {}),
+  };
+}
+
+/** job_page's `totals`: public.work_order_totals. */
+export type TotalsRow = { currency: string; line_count: number; sale_total: number };
+/** job_page's `yield`: the job's public.work_order_yield row. */
+export type YieldRow = Database["public"]["Functions"]["work_order_yield"]["Returns"][number];
+
+/** A job's running totals over its live lines; the costs come from its yield row (view_costs only). */
+export function toTotals(totals: TotalsRow, y: YieldRow | null): Totals {
+  return {
+    currency: totals.currency,
+    lineCount: totals.line_count,
+    saleTotal: money(totals.sale_total),
+    ...(y
+      ? {
+          costs: {
+            costTotal: money(y.cost_total),
+            yieldTotal: money(y.yield_total),
+            ccShare: money(y.cult_commons_share),
+            yieldAfterCc: money(y.bicii_yield_after_cc),
+            costPendingCount: y.cost_pending_count,
+            stripeFees: money(y.stripe_fees),
+            stripeFeesBorne: money(y.stripe_fees_borne),
+            ccAfterFees: money(y.cult_commons_after_fees),
+            yieldAfterFees: money(y.bicii_yield_after_fees),
+            stripeFeePendingCount: y.stripe_fee_pending_count,
+            shopifyFees: money(y.shopify_fees),
+            shopifyFeesBorne: money(y.shopify_fees_borne),
+            shopifyFeePendingCount: y.shopify_fee_pending_count,
+          },
+        }
+      : {}),
   };
 }
 

@@ -14,8 +14,11 @@ import { randomUUID } from "node:crypto";
 
 import { beforeAll, describe, expect, it } from "vitest";
 
+import { getJobPage } from "@/lib/domain/job-page";
+
 import { LOCATION, STAFF } from "../fixtures/ids";
 import { refundObject } from "../fixtures/stripe";
+import { appClient } from "./app-client";
 import { createConsignor, intakeQuantity, staffWith } from "./consignment-fixtures";
 import { attachmentPath, createAuthUser, customerClaims } from "./customer-fixtures";
 import {
@@ -366,6 +369,29 @@ describe.skipIf(!isolatedDatabase())("the job page in one read (ADR-031)", () =>
       expect(page.photos.photos.map((p) => p.caption).sort()).toEqual(["After", "Before"]);
       expect(page.assignments).toMatchObject([{ staff_id: STAFF.mechanic1, role: "lead" }]);
     });
+  });
+
+  it("has every key the app reads from it (app-client.ts)", async () => {
+    for (const [who, claims] of Object.entries(staff())) {
+      await asUser(conn, claims, async (tx) => {
+        for (const id of jobs()) {
+          const page = (await getJobPage(appClient(tx), id))!;
+          expect(page.job.id, who).toBe(id);
+          expect(page.payments, who).not.toBeNull();
+        }
+        // The jobs with the most on them have something in every part.
+        const paid = (await getJobPage(appClient(tx), w.paidJob))!;
+        expect(paid.photos.length, who).toBe(2);
+        expect(paid.indent.requests.length, who).toBeGreaterThan(0);
+        expect(paid.indent.quote, who).not.toBeNull();
+        expect(paid.unfitted, who).not.toBeNull();
+        const built = (await getJobPage(appClient(tx), w.buildJob))!;
+        expect(built.build, who).not.toBeNull();
+        expect(built.packages.length, who).toBeGreaterThan(0);
+        expect(built.linkedOrder?.id, who).toBe(w.orders.own);
+        expect(built.unlinkedOrders.length, who).toBeGreaterThan(0);
+      });
+    }
   });
 
   it("gives the newest events, one more than asked for", async () => {

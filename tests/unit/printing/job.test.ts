@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
 
-import { LABEL_ENTITY_NOT_FOUND, labelUnavailable } from "@/lib/printing/availability";
+import { labelUnavailable } from "@/lib/printing/availability";
 import {
   canTransition,
   isPrintable,
@@ -62,8 +62,8 @@ describe("labelUnavailable", () => {
         "Labels are off until an admin sets the public website address in Labels and printers settings.",
     });
     expect(labelUnavailable("label_template_missing")?.reason).toBe("no_template");
-    // label_preview's P0002, mapped by getLabelContext (never a page error).
-    expect(labelUnavailable(LABEL_ENTITY_NOT_FOUND)).toEqual({
+    // label_preview's P0002, as record_labels passes it on (never a page error).
+    expect(labelUnavailable("label_entity_not_found")).toEqual({
       reason: "not_found",
       message: "That record no longer exists, so it cannot get a label.",
     });

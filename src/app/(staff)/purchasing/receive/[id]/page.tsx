@@ -22,11 +22,11 @@ export const metadata: Metadata = { title: "Receive delivery" };
  * or cancelled order.
  */
 export default async function ReceivePage({ params }: PageProps<"/purchasing/receive/[id]">) {
-  const staff = await requireStaff("manage_purchasing");
+  await requireStaff("manage_purchasing");
   const { id } = await params;
   if (!isUuid(id)) notFound();
   const now = new Date();
-  const form = await getReceiveForm(await createClient(), id, staff, now);
+  const form = await getReceiveForm(await createClient(), id, now);
   if (!form) notFound();
 
   return (

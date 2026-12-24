@@ -18,12 +18,17 @@ import { ShortIdLink } from "@/components/domain/short-id";
 import { Badge } from "@/components/ui/badge";
 import { ButtonLink } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { requireStaff } from "@/lib/auth/session";
+import { requireStaff, requireStaffWith } from "@/lib/auth/session";
 import { formatDateTime } from "@/lib/dates";
 import { getPurchaseOrder } from "@/lib/domain/purchasing";
 import { formatMoney } from "@/lib/money";
 import { printLabelsPath } from "@/lib/printing/links";
-import { canManagePurchasing, formatExpected } from "@/lib/purchasing";
+import {
+  canManagePurchasing,
+  formatExpected,
+  isEditableStatus,
+  isOpenStatus,
+} from "@/lib/purchasing";
 import { createClient } from "@/lib/supabase/server";
 import { isUuid } from "@/lib/uuid";
 
@@ -42,12 +47,17 @@ export const metadata: Metadata = { title: "Purchase order" };
  * receive screen's success state.
  */
 export default async function PurchaseOrderPage({ params }: PageProps<"/purchasing/orders/[id]">) {
-  const staff = await requireStaff();
-  const { id } = await params;
-  if (!isUuid(id)) notFound();
-  const po = await getPurchaseOrder(await createClient(), id, staff);
+  const [{ id }, supabase] = await Promise.all([params, createClient()]);
+  if (!isUuid(id)) {
+    await requireStaff();
+    notFound();
+  }
+  const [staff, po] = await requireStaffWith(getPurchaseOrder(supabase, id));
   if (!po) notFound();
   const manage = canManagePurchasing(staff);
+  const canSubmit = manage && po.status === "draft";
+  const canEdit = manage && isEditableStatus(po.status);
+  const canReceive = manage && isOpenStatus(po.status);
   const money = (v: string) => formatMoney(v, po.currency);
   const lineOrder = {
     id: po.id,
@@ -97,40 +107,38 @@ export default async function PurchaseOrderPage({ params }: PageProps<"/purchasi
             ) : null}
           </dl>
         </div>
-        {manage && (po.flags.canSubmit || po.flags.canEdit || po.flags.canReceive) ? (
+        {canEdit ? (
           <div className="flex flex-wrap items-center gap-2">
-            {po.flags.canSubmit ? (
+            {canSubmit ? (
               <SubmitOrderButton
                 purchaseOrderId={po.id}
                 poNumber={po.poNumber}
                 disabled={po.lines.length === 0}
               />
             ) : null}
-            {po.flags.canReceive ? (
+            {canReceive ? (
               <ButtonLink href={`/purchasing/receive/${po.id}`}>Receive</ButtonLink>
             ) : null}
-            {po.flags.canSubmit ? (
+            {canSubmit ? (
               <p className="w-full text-sm text-dust-500 sm:order-last sm:text-right">
                 Submit the order before receiving
               </p>
             ) : null}
-            {po.flags.canEdit ? (
-              <EditPurchaseOrderButton
-                order={{
-                  id: po.id,
-                  supplier: { id: po.supplier.id, name: po.supplier.name },
-                  supplierEditable: po.status === "draft",
-                  expectedAt: po.expectedAt,
-                  supplierReference: po.supplierReference,
-                  notes: po.notes,
-                }}
-              />
-            ) : null}
+            <EditPurchaseOrderButton
+              order={{
+                id: po.id,
+                supplier: { id: po.supplier.id, name: po.supplier.name },
+                supplierEditable: po.status === "draft",
+                expectedAt: po.expectedAt,
+                supplierReference: po.supplierReference,
+                notes: po.notes,
+              }}
+            />
           </div>
         ) : null}
       </header>
 
-      {po.flags.canSubmit && po.lines.length === 0 ? (
+      {canSubmit && po.lines.length === 0 ? (
         <p className="rounded-xl bg-info-soft p-4 text-info-deep">
           A draft. Add at least one line, then submit it to the supplier.
         </p>
@@ -170,11 +178,11 @@ export default async function PurchaseOrderPage({ params }: PageProps<"/purchasi
 
       <Card
         title="Order lines"
-        actions={po.flags.canEdit ? <AddPurchaseOrderLineButton order={lineOrder} /> : null}
+        actions={canEdit ? <AddPurchaseOrderLineButton order={lineOrder} /> : null}
       >
         {po.lines.length === 0 ? (
           <p className="text-dust-700">
-            No lines yet.{po.flags.canEdit ? " Add the products to order with Add line." : ""}
+            No lines yet.{canEdit ? " Add the products to order with Add line." : ""}
           </p>
         ) : (
           <div className="flex flex-col gap-3">
@@ -185,8 +193,8 @@ export default async function PurchaseOrderPage({ params }: PageProps<"/purchasi
               lines={po.lines}
               order={lineOrder}
               orderExpectedAt={po.expectedAt}
-              editable={po.flags.canEdit}
-              showCosts={po.canSeeCosts}
+              editable={canEdit}
+              showCosts={po.totals !== undefined}
             />
           </div>
         )}
@@ -299,7 +307,7 @@ export default async function PurchaseOrderPage({ params }: PageProps<"/purchasi
         ) : null}
       </div>
 
-      {po.flags.canCancel ? (
+      {canEdit ? (
         <Card title="Cancel order">
           <CancelOrderControl
             purchaseOrderId={po.id}

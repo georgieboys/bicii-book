@@ -107,7 +107,6 @@ const OPEN_JOB: PaymentsCardJob = {
   jobNumber: "J-000123",
   status: "in_progress",
   open: true,
-  currency: "SGD",
   checkedInAt: "2026-10-01T01:00:00Z",
 };
 const READY_JOB: PaymentsCardJob = { ...OPEN_JOB, status: "ready_for_collection", open: false };
@@ -320,11 +319,6 @@ describe("PaymentsCard totals", () => {
     expect(screen.getByLabelText("Payment link")).toHaveTextContent(
       "Payment link sent 17 Oct 2026 by WhatsApp ($145.00 when sent), valid until 24 Oct 2099.",
     );
-  });
-
-  it("stay hidden when the totals row is missing", () => {
-    const { container } = show({ ...DUE, payments: [PAID], totals: null });
-    expect(totalsBlock(container)).toBeNull();
   });
 });
 

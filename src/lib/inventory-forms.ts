@@ -330,7 +330,6 @@ export const oneOffPartSchema = z
 
 export const searchSchema = z.object({
   q: z.string().trim().max(200),
-  locationId: z.guid().optional(),
 });
 
 export const setPublicationSchema = z.object({

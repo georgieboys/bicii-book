@@ -1,23 +1,19 @@
 // @vitest-environment node
 /**
- * getJobPayments (src/lib/domain/payments.ts; Phase 14 steps 2 and 3;
- * D151, D154, D156, D159b, D161): the job's Customer payments card and the
- * order sheet read seven views and tables through RLS, plus the staff
- * directory for names. Money leaves as Postgres computed it, formatted,
- * never summed; a read that fails gives null (logged by code) so the job
- * page never breaks. The views themselves are
- * tests/db/indent-deposits.test.ts and tests/db/counter-payments.test.ts.
+ * toJobPayments (src/lib/domain/payments.ts; Phase 14 steps 2 and 3;
+ * D151, D154, D156, D159b, D161): what the job's Customer payments card and
+ * the order sheet show, from job_page's `payments`. Money leaves as
+ * Postgres computed it, formatted, never summed. What job_page returns is
+ * tests/db/job-page.test.ts; a part that could not be read,
+ * tests/unit/job-page.test.ts.
  */
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
-const error = vi.fn();
-vi.mock("@/lib/logger", () => ({ logger: { error, warn: vi.fn(), info: vi.fn() } }));
 
-const { getJobPayments } = await import("@/lib/domain/payments");
-import type { ServerSupabase } from "@/lib/supabase/server";
+const { toJobPayments } = await import("@/lib/domain/payments");
+import type { PaymentRows } from "@/lib/domain/payments";
 
-const JOB = "66666666-7777-4888-9999-000000000000";
 const QUOTE = "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee";
 const PAY = "11111111-2222-4333-8444-000000000001";
 const COUNTER = "22222222-3333-4444-8555-000000000001";
@@ -26,44 +22,10 @@ const LINK = "33333333-4444-4555-8666-000000000001";
 const ADMIN = "44444444-5555-4666-8777-000000000001";
 const GONE = "44444444-5555-4666-8777-000000000099";
 
-type Result = { data: unknown; error: { code: string; message: string } | null };
+const NAMES = new Map([[ADMIN, "Sam Admin"]]);
 
-/**
- * A query builder per table: every filter returns the builder, which
- * resolves (await, maybeSingle) to that table's result. Records each
- * table's filters so the test can check they name the job.
- */
-function supabaseWith(results: Record<string, Result>) {
-  const filters: Record<string, unknown[][]> = {};
-  const client = {
-    rpc(name: string) {
-      const result = results[`rpc:${name}`];
-      if (!result) throw new Error(`unexpected rpc ${name}`);
-      return Promise.resolve(result);
-    },
-    from(table: string) {
-      const result = results[table];
-      if (!result) throw new Error(`unexpected table ${table}`);
-      filters[table] = [];
-      const builder: Record<string, unknown> = {};
-      for (const m of ["select", "eq", "in", "is", "order"]) {
-        builder[m] = (...args: unknown[]) => {
-          filters[table].push([m, ...args]);
-          return builder;
-        };
-      }
-      builder.maybeSingle = async () => result;
-      builder.then = (resolve: (r: Result) => unknown) => resolve(result);
-      return builder;
-    },
-  };
-  return { supabase: client as unknown as ServerSupabase, filters };
-}
-
-const ok = (data: unknown): Result => ({ data, error: null });
-
-const ROWS: Record<string, Result> = {
-  quote_deposits: ok([
+const ROWS: PaymentRows = {
+  deposits: [
     {
       quote_id: QUOTE,
       sent_at: "2026-10-01T02:00:00Z",
@@ -74,10 +36,8 @@ const ROWS: Record<string, Result> = {
       state: "paid",
       part_request_ids: ["r1"],
     },
-    // A row RLS returned without its snapshot is left out.
-    { quote_id: null, deposit_amount: null, state: "due" },
-  ]),
-  payments: ok([
+  ],
+  payments: [
     {
       id: PAY,
       kind: "deposit",
@@ -94,10 +54,10 @@ const ROWS: Record<string, Result> = {
       stripe_session_expires_at: "2026-10-02T03:01:00Z",
       stripe_payment_intent_id: "pi_1",
       livemode: false,
+      refund_pending: true,
     },
-  ]),
-  payment_refunds: ok([{ payment_id: PAY, status: "pending" }]),
-  payment_issues: ok([
+  ],
+  issues: [
     {
       payment_id: PAY,
       counter_payment_id: null,
@@ -115,16 +75,8 @@ const ROWS: Record<string, Result> = {
       message: "$45.00 taken at the counter is held but this job is cancelled.",
       since: "2026-10-03T02:00:00Z",
     },
-    {
-      payment_id: null,
-      counter_payment_id: null,
-      issue: null,
-      severity: null,
-      message: null,
-      since: null,
-    },
-  ]),
-  counter_payments: ok([
+  ],
+  counter_payments: [
     {
       id: COUNTER,
       kind: "balance",
@@ -137,13 +89,15 @@ const ROWS: Record<string, Result> = {
       note: null,
       recorded_by: ADMIN,
       created_at: "2026-10-03T02:01:00Z",
-      counter_payment_voids: null,
+      needs_review: true,
+      reviewed_at: null,
+      voided: null,
     },
     {
       id: COUNTER_VOIDED,
       kind: "deposit",
       quote_id: QUOTE,
-      amount: "120",
+      amount: 120,
       currency: "SGD",
       method: "paynow",
       received_at: "2026-10-03T03:00:00Z",
@@ -151,15 +105,17 @@ const ROWS: Record<string, Result> = {
       note: "At the desk",
       recorded_by: GONE,
       created_at: "2026-10-03T03:01:00Z",
-      counter_payment_voids: {
+      needs_review: true,
+      reviewed_at: "2026-10-04T01:00:00Z",
+      voided: {
         kind: "given_back",
         reason: "Paid online as well",
         voided_by: ADMIN,
         voided_at: "2026-10-04T02:00:00Z",
       },
     },
-  ]),
-  balance_links: ok({
+  ],
+  link: {
     id: LINK,
     channel: "whatsapp",
     created_at: "2026-10-17T02:00:00Z",
@@ -167,11 +123,8 @@ const ROWS: Record<string, Result> = {
     valid_days: 7,
     amount_at_send: 180,
     sent_by: ADMIN,
-  }),
-  "rpc:staff_directory": ok([
-    { id: ADMIN, display_name: "Sam Admin", role: "admin", active: true },
-  ]),
-  work_order_payment_totals: ok({
+  },
+  totals: {
     currency: "SGD",
     paid_online: 120,
     refunded_online: 20,
@@ -183,14 +136,12 @@ const ROWS: Record<string, Result> = {
     paid_at_counter: 45,
     net_paid: 145,
     processing_online: 0,
-  }),
+  },
 };
 
-describe("getJobPayments", () => {
-  it("maps the five reads, money formatted as Postgres computed it, each filtered by the job", async () => {
-    const { supabase, filters } = supabaseWith(ROWS);
-    const result = await getJobPayments(supabase, JOB);
-    expect(result).toEqual({
+describe("toJobPayments", () => {
+  it("maps every part, money formatted as Postgres computed it", () => {
+    expect(toJobPayments(ROWS, NAMES)).toEqual({
       deposits: [
         {
           quoteId: QUOTE,
@@ -236,6 +187,7 @@ describe("getJobPayments", () => {
           note: null,
           recordedBy: "Sam Admin",
           createdAt: "2026-10-03T02:01:00Z",
+          awaitingReview: true,
           voided: null,
         },
         {
@@ -250,6 +202,7 @@ describe("getJobPayments", () => {
           note: "At the desk",
           recordedBy: "A former colleague",
           createdAt: "2026-10-03T03:01:00Z",
+          awaitingReview: false,
           voided: {
             kind: "given_back",
             reason: "Paid online as well",
@@ -299,104 +252,61 @@ describe("getJobPayments", () => {
         processingOnline: "0.00",
       },
     });
-    for (const table of [
-      "quote_deposits",
-      "payments",
-      "payment_issues",
-      "work_order_payment_totals",
-      "counter_payments",
-      "balance_links",
-    ])
-      expect(filters[table], table).toContainEqual(["eq", "work_order_id", JOB]);
-    expect(filters.payment_refunds).toContainEqual(["eq", "payments.work_order_id", JOB]);
   });
 
-  it("reads only the live link, never its token hash, and the totals' step 3 columns", async () => {
-    const { supabase, filters } = supabaseWith(ROWS);
-    await getJobPayments(supabase, JOB);
-    expect(filters.balance_links).toContainEqual(["is", "withdrawn_at", null]);
-    const linkSelect = filters.balance_links.find((f) => f[0] === "select")![1] as string;
-    expect(linkSelect).not.toContain("token");
-    const totalsSelect = filters.work_order_payment_totals.find(
-      (f) => f[0] === "select",
-    )![1] as string;
-    for (const c of ["paid_at_counter", "net_paid", "processing_online"])
-      expect(totalsSelect).toContain(c);
-    const counterSelect = filters.counter_payments.find((f) => f[0] === "select")![1] as string;
-    expect(counterSelect).toContain("counter_payment_voids(");
-    expect(counterSelect).not.toContain("request_fingerprint");
-  });
-
-  it("no counter payments and no link read as empty and null", async () => {
-    const { supabase } = supabaseWith({
-      ...ROWS,
-      counter_payments: ok([]),
-      balance_links: ok(null),
-    });
-    const result = await getJobPayments(supabase, JOB);
-    expect(result?.counterPayments).toEqual([]);
-    expect(result?.link).toBeNull();
-  });
-
-  it("a pending payment whose Checkout completed is processing; an unknown deposit state reads none", async () => {
-    const { supabase } = supabaseWith({
-      ...ROWS,
-      quote_deposits: ok([
-        {
-          quote_id: QUOTE,
-          sent_at: null,
-          answered_at: null,
-          deposit_percent: 50,
-          deposit_amount: "60.5",
-          currency: null,
-          state: "owed",
-          part_request_ids: null,
-        },
-      ]),
-      payments: ok([
-        {
-          ...(ROWS.payments.data as Record<string, unknown>[])[0],
-          status: "pending",
-          amount_received: null,
-          refunded_amount: 0,
-          paid_at: null,
-        },
-      ]),
-      payment_refunds: ok([]),
-      work_order_payment_totals: ok(null),
-    });
-    const result = await getJobPayments(supabase, JOB);
-    expect(result?.deposits[0]).toMatchObject({
+  it("a pending payment whose Checkout completed is processing; an unknown deposit state reads none", () => {
+    const result = toJobPayments(
+      {
+        ...ROWS,
+        deposits: [
+          {
+            ...ROWS.deposits[0],
+            sent_at: null,
+            answered_at: null,
+            deposit_amount: 60.5,
+            currency: null,
+            state: "owed",
+            part_request_ids: null,
+          },
+        ],
+        payments: [
+          {
+            ...ROWS.payments[0],
+            status: "pending",
+            amount_received: null,
+            refunded_amount: 0,
+            paid_at: null,
+            refund_pending: false,
+          },
+        ],
+        counter_payments: [],
+        link: null,
+      },
+      NAMES,
+    );
+    expect(result.deposits[0]).toMatchObject({
       amount: "60.50",
       currency: "SGD",
       state: "none",
       partRequestIds: [],
     });
-    expect(result?.payments[0]).toMatchObject({
+    expect(result.payments[0]).toMatchObject({
       processing: true,
       amountReceived: null,
       refundPending: false,
     });
-    expect(result?.totals).toBeNull();
+    expect(result.counterPayments).toEqual([]);
+    expect(result.link).toBeNull();
   });
 
-  it("gives null, logged by the error's code only, when any read fails", async () => {
-    for (const failing of [
-      "payment_issues",
-      "counter_payments",
-      "balance_links",
-      "rpc:staff_directory",
-    ]) {
-      error.mockClear();
-      const { supabase } = supabaseWith({
+  it("a figure that does not apply stays null, never 0.00", () => {
+    const { totals } = toJobPayments(
+      {
         ...ROWS,
-        [failing]: { data: null, error: { code: "42P01", message: "relation does not exist" } },
-      });
-      expect(await getJobPayments(supabase, JOB), failing).toBeNull();
-      expect(error).toHaveBeenCalledWith(
-        { workOrderId: JOB, code: "42P01" },
-        "job payments read failed",
-      );
-    }
+        totals: { ...ROWS.totals, balance_due: null, paid_ahead: null, held_over_total: null },
+      },
+      NAMES,
+    );
+    expect(totals).toMatchObject({ balanceDue: null, paidAhead: null, heldOverTotal: null });
   });
 });

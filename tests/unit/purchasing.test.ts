@@ -5,7 +5,6 @@ import type { StaffDTO } from "@/lib/auth/permissions";
 import {
   PURCHASE_ORDER_STATUSES,
   canManagePurchasing,
-  canSeeProductPageSupplierCosts,
   canSeePurchaseCosts,
   costSourceHint,
   describePurchaseOrderEvent,
@@ -139,15 +138,6 @@ describe("purchasing permissions (D60 D-PO-COSTS)", () => {
     expect(canSeePurchaseCosts(staff("mechanic", ["view_costs"], false))).toBe(false);
   });
 
-  it("shows supplier last costs on the product page to view_costs holders and admins only", () => {
-    expect(canSeeProductPageSupplierCosts(staff("admin", []))).toBe(true);
-    expect(canSeeProductPageSupplierCosts(staff("mechanic", ["view_costs"]))).toBe(true);
-    // D60: manage_purchasing alone shows costs on purchasing screens only.
-    expect(canSeeProductPageSupplierCosts(staff("mechanic", ["manage_purchasing"]))).toBe(false);
-    expect(canSeeProductPageSupplierCosts(staff("mechanic", ["manage_inventory"]))).toBe(false);
-    expect(canSeeProductPageSupplierCosts(staff("mechanic", ["view_costs"], false))).toBe(false);
-  });
-
   it("lets only manage_purchasing holders (and admins) write", () => {
     expect(canManagePurchasing(staff("admin", []))).toBe(true);
     expect(canManagePurchasing(staff("mechanic", ["manage_purchasing"]))).toBe(true);
@@ -157,16 +147,13 @@ describe("purchasing permissions (D60 D-PO-COSTS)", () => {
   it("a manager sees purchase costs everywhere through the role's view_costs (D91)", () => {
     const manager = staff("manager", []);
     expect(canSeePurchaseCosts(manager)).toBe(true);
-    expect(canSeeProductPageSupplierCosts(manager)).toBe(true);
     expect(canManagePurchasing(manager)).toBe(true);
     expect(canSeePurchaseCosts(staff("manager", [], false))).toBe(false);
-    expect(canSeeProductPageSupplierCosts(staff("manager", [], false))).toBe(false);
   });
 
   it("a mechanic with manage_purchasing as an exception: the D60 case is unchanged", () => {
     const buyer = staff("mechanic", ["manage_purchasing"]);
     expect(canSeePurchaseCosts(buyer)).toBe(true);
-    expect(canSeeProductPageSupplierCosts(buyer)).toBe(false);
     expect(canManagePurchasing(buyer)).toBe(true);
   });
 });

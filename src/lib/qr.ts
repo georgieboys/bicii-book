@@ -24,6 +24,10 @@ import { createClient } from "@/lib/supabase/server";
  * scanner accepts (scanBases), so labels printed against it keep scanning.
  */
 
+/** shop_settings.public_site_url as a QR base: without trailing slashes, or null when unusable. */
+const qrBaseOf = (publicSiteUrl: string | null | undefined): string | null =>
+  isValidQrBase(publicSiteUrl) ? publicSiteUrl.replace(/\/+$/, "") : null;
+
 /** The database QR base without trailing slashes, or null when unusable. Per render. */
 export const getQrBase = cache(async (): Promise<string | null> => {
   const supabase = await createClient();
@@ -33,13 +37,15 @@ export const getQrBase = cache(async (): Promise<string | null> => {
     .eq("id", 1)
     .maybeSingle();
   if (error) throw new Error(`shop_settings read failed: ${error.code} ${error.message}`);
-  const base = data?.public_site_url ?? null;
-  return isValidQrBase(base) ? base.replace(/\/+$/, "") : null;
+  return qrBaseOf(data?.public_site_url);
 });
 
-/** A record's QR URL, `{base}/q/{shortId}`, or null while the QR address is not set. */
-export async function qrUrl(shortId: string): Promise<string | null> {
-  const base = await getQrBase();
+/**
+ * A record's QR URL, `{base}/q/{shortId}`, from the public_site_url its
+ * page read, or null while the QR address is not set.
+ */
+export function qrUrl(publicSiteUrl: string | null, shortId: string): string | null {
+  const base = qrBaseOf(publicSiteUrl);
   return base === null ? null : qrPayload(base, shortId);
 }
 

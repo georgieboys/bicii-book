@@ -21,7 +21,6 @@ import {
   EXCEPTIONS_MAX_ROWS,
   EXCEPTION_SECTIONS,
   alertDaysLabel,
-  exceptionTotal,
   exceptionsCappedNote,
   groupExceptions,
   reconciliationHref,
@@ -84,29 +83,33 @@ export default async function ExceptionsPage() {
 }
 
 async function loadExceptions(supabase: ServerSupabase) {
-  const [rows, counts] = await Promise.all([
-    getOperationalExceptions(supabase, EXCEPTIONS_MAX_ROWS),
-    getExceptionCounts(supabase),
-  ]);
+  const { rows, total } = await getOperationalExceptions(supabase, EXCEPTIONS_MAX_ROWS);
   const unitIds = rows
     .filter((r) => r.entityType === "inventory_unit" && STOCK_KINDS.has(r.kind))
     .map((r) => r.entityId);
-  const unitProducts = await getUnitProductIds(supabase, unitIds);
-  return { rows, counts, unitProducts, checkedAt: new Date().toISOString() };
+  const [counts, unitProducts] = await Promise.all([
+    // A whole list counts itself; only a cut one needs the counts per kind.
+    total > rows.length ? getExceptionCounts(supabase) : [],
+    getUnitProductIds(supabase, unitIds),
+  ]);
+  return { rows, total, counts, unitProducts, checkedAt: new Date().toISOString() };
 }
 
 function ExceptionSections({
   rows,
+  total,
   counts,
   unitProducts,
   checkedAt,
 }: {
   rows: OperationalException[];
+  /** How many there are; more than `rows` when the list is cut. */
+  total: number;
+  /** Per kind, when the list is cut. */
   counts: ExceptionCount[];
   unitProducts: Map<string, string>;
   checkedAt: string;
 }) {
-  const total = Math.max(exceptionTotal(counts), rows.length);
   if (rows.length === 0) {
     return (
       <EmptyState

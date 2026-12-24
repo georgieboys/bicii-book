@@ -275,8 +275,8 @@ export const splitToUnique = staffAction(
 export const searchParts = staffAction(
   searchSchema,
   { name: "inventory.search_parts" },
-  async ({ q, locationId }, { supabase, staff }) =>
-    q ? findParts(supabase, q, { locationId, viewCosts: hasPermission(staff, "view_costs") }) : [],
+  async ({ q }, { supabase, staff }) =>
+    q ? findParts(supabase, q, { viewCosts: hasPermission(staff, "view_costs") }) : [],
 );
 
 /** Shop bikes that can become a unique item (no owner, not already in stock). */

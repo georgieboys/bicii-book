@@ -265,41 +265,37 @@ export type ProductMembership = {
   optionValue: string;
 };
 
+export type ProductGrouping = { membership: ProductMembership | null; onShopify: boolean };
+
+/** A group as product_page names it. */
+export type ProductGroupRow = { id: string; short_id: string; name: string; option_name: string };
+
 /** The product's group and option value, and whether it is on Shopify (its group then stays, D242). */
-export async function getProductGrouping(
-  supabase: ServerSupabase,
-  productId: string,
-): Promise<{ membership: ProductMembership | null; onShopify: boolean }> {
-  const row = unwrap(
-    await supabase
-      .from("products")
-      .select("product_group_id, option_value, shopify_product_id, shopify_variant_id")
-      .eq("id", productId)
-      .maybeSingle(),
-  ) as {
-    product_group_id: string | null;
-    option_value: string | null;
-    shopify_product_id: string | null;
-    shopify_variant_id: string | null;
-  } | null;
-  const onShopify = Boolean(row?.shopify_product_id || row?.shopify_variant_id);
-  if (!row?.product_group_id) return { membership: null, onShopify };
-  const group = unwrap(
-    await supabase
-      .from("product_groups")
-      .select("id, short_id, name, option_name")
-      .eq("id", row.product_group_id)
-      .maybeSingle(),
-  ) as { id: string; short_id: string; name: string; option_name: string } | null;
-  if (!group) return { membership: null, onShopify };
+export function toProductGrouping(row: {
+  product_group: ProductGroupRow | null;
+  option_value: string | null;
+  shopify_product_id: string | null;
+  shopify_variant_id: string | null;
+}): ProductGrouping {
+  const group = row.product_group;
   return {
-    membership: {
+    membership: group && {
       groupId: group.id,
       shortId: group.short_id,
       name: group.name,
       optionName: group.option_name,
       optionValue: row.option_value ?? "",
     },
-    onShopify,
+    onShopify: Boolean(row.shopify_product_id || row.shopify_variant_id),
   };
 }
+
+/** A group a product could join (the Group card's sheet). */
+export type JoinableGroup = { id: string; shortId: string; name: string; optionName: string };
+
+export const toJoinableGroup = (r: ProductGroupRow): JoinableGroup => ({
+  id: r.id,
+  shortId: r.short_id,
+  name: r.name,
+  optionName: r.option_name,
+});

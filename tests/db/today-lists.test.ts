@@ -10,7 +10,10 @@ import { randomUUID } from "node:crypto";
 
 import { beforeAll, describe, expect, it } from "vitest";
 
+import { getTodayLists } from "@/lib/domain/today";
+
 import { STAFF } from "../fixtures/ids";
+import { appClient } from "./app-client";
 import { createConsignor, intakeUnique, recordSale, staffWith } from "./consignment-fixtures";
 import { createAuthUser, customerClaims } from "./customer-fixtures";
 import {
@@ -262,6 +265,24 @@ describe.skipIf(!isolatedDatabase())("Today in two reads (ADR-031)", () => {
       expect(today.activity.length).toBeGreaterThan(0);
       expect(today.entries!.length).toBeGreaterThan(0);
       expect(today.adjustments.length).toBeGreaterThan(0);
+    });
+  });
+
+  it("have every key the app reads from them (app-client.ts)", async () => {
+    await asUser(conn, ADMIN, async (tx) => {
+      // The admin has every list today but service pay of their own, and none is empty here.
+      const { myPay, ...today } = await getTodayLists(appClient(tx), null);
+      expect(myPay).toBeNull();
+      for (const [name, list] of Object.entries(today)) expect(list, name).not.toBeNull();
+      expect(today.arrivals!.arrivals.length).toBeGreaterThan(0);
+      expect(today.lowStock!.items.length).toBeGreaterThan(0);
+      expect(today.counterReview!.rows.length).toBeGreaterThan(0);
+      expect(today.owners!.consignors.length).toBeGreaterThan(0);
+      expect(today.exceptions!.rows.length).toBeGreaterThan(0);
+    });
+    await each(async (tx, who) => {
+      const { myPay } = await getTodayLists(appClient(tx), null);
+      expect(myPay !== null, who).toBe(who === "mechanic with view_costs");
     });
   });
 

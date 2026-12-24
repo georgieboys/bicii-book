@@ -124,9 +124,10 @@ export function CustomHoursBanner({ hours }: { hours: CustomHours }) {
 }
 
 /**
- * The badges that flag a row: online booking, late, note, a D38 schedule
- * warning. `narrow` (the week agenda's day columns) lets a badge wrap onto
- * a second line instead of running past its column.
+ * The badges that flag a row: online booking, late, a D38 schedule warning.
+ * `narrow` (the week agenda's day columns) lets a badge wrap onto a second
+ * line instead of running past its column, and adds one for a note, which
+ * only a day's row has the room to print.
  */
 function RowBadges({
   appt,
@@ -155,7 +156,7 @@ function RowBadges({
           {SCHEDULE_WARNING_LABELS[appt.scheduleWarning]}
         </Badge>
       ) : null}
-      {appt.hasCustomerNote || appt.hasInternalNote ? (
+      {narrow && (appt.customerNote || appt.internalNote) ? (
         <Badge tone="neutral" className={fit}>
           Note<span className="sr-only">: this appointment has a note</span>
         </Badge>
@@ -167,8 +168,15 @@ function RowBadges({
 /** A badge or pill that may wrap inside a narrow column rather than overflow it. */
 const NARROW_BADGE = "max-w-full min-w-0 rounded-lg whitespace-normal [overflow-wrap:anywhere]";
 
-/** One appointment as a tappable row (whole row links to it). */
+/**
+ * One appointment as a tappable row (whole row links to it), with its notes:
+ * what the customer wants done is what the morning's list is read for.
+ */
 export function AppointmentRow({ appt, now }: { appt: AppointmentListItem; now: Date }) {
+  const notes = [
+    appt.customerNote && `“${appt.customerNote}”`,
+    appt.internalNote && `Staff note: ${appt.internalNote}`,
+  ].filter(Boolean);
   return (
     <RowLink href={`/appointments/${appt.id}`} className="items-start">
       <div className="flex min-w-0 flex-1 flex-col gap-1.5">
@@ -199,6 +207,9 @@ export function AppointmentRow({ appt, now }: { appt: AppointmentListItem; now: 
             </>
           ) : null}
         </p>
+        {notes.length > 0 ? (
+          <p className="line-clamp-2 text-sm break-words">{notes.join(" · ")}</p>
+        ) : null}
       </div>
     </RowLink>
   );

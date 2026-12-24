@@ -379,7 +379,7 @@ from the database's rules; quote it exactly.
 
 Missing administration capabilities (none exists in the code on
 2026-10-06): no customer messaging, no appointment
-reschedule (cancel and rebook;
+reschedule (cancel, then **Book a new time** on the cancelled booking;
 [R-017](RISKS.md#r-017--appointments-mvp-has-no-reschedule-and-no-customer-messages)),
 no customer data deletion
 ([R-016](RISKS.md#r-016--no-retention-or-deletion-policy-for-customer-personal-data)),

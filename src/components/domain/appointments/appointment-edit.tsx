@@ -211,6 +211,8 @@ function BikeSheet({
   const formId = useId();
   const [chosen, setChosen] = useState(bikeId ?? "");
   const [bikes, setBikes] = useState<BikesState>(null);
+  // Bumped by "Try again" to fetch the bikes again.
+  const [attempt, setAttempt] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
@@ -223,7 +225,7 @@ function BikeSheet({
     return () => {
       live = false;
     };
-  }, [customerId]);
+  }, [customerId, attempt]);
 
   const save = () =>
     startTransition(async () => {
@@ -288,9 +290,21 @@ function BikeSheet({
             <Spinner className="size-4" /> Loading bikes…
           </p>
         ) : "error" in bikes ? (
-          <p role="alert" className="text-sm text-danger-deep">
-            {bikes.error}
-          </p>
+          <div className="flex flex-wrap items-center gap-3">
+            <p role="alert" className="text-sm text-danger-deep">
+              {bikes.error}
+            </p>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => {
+                setBikes(null);
+                setAttempt((n) => n + 1);
+              }}
+            >
+              Try again
+            </Button>
+          </div>
         ) : (
           <fieldset className="flex flex-col gap-2">
             <legend className="mb-2 font-display text-xs font-bold tracking-wide uppercase">

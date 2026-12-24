@@ -93,6 +93,16 @@ export default async function AppointmentPage({ params }: PageProps<"/appointmen
         startsAt={appt.startsAt}
         source={appt.source}
         now={now.toISOString()}
+        customer={
+          appt.customer.archived ? null : { id: appt.customer.id, label: appt.customer.label }
+        }
+        again={{
+          typeId: appt.type.id,
+          typeName: appt.type.name,
+          bikeId: appt.bike?.id ?? null,
+          customerNote: appt.customerNote,
+          internalNote: appt.internalNote,
+        }}
       />
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
@@ -165,7 +175,9 @@ export default async function AppointmentPage({ params }: PageProps<"/appointmen
                 {appt.bike.title}
               </Link>
             ) : (
-              <p className="text-dust-500">No bike yet. Pick it now or at check-in.</p>
+              <p className="text-dust-500">
+                {active ? "No bike yet. Pick it now or at check-in." : "No bike."}
+              </p>
             )}
           </Card>
 

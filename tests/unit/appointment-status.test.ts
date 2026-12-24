@@ -83,10 +83,12 @@ describe("availableActions mirrors the database's status machine", () => {
 });
 
 describe("primaryAction", () => {
+  const p = (s: Parameters<typeof availableActions>[0], now = AFTER, starts = STARTS) =>
+    primaryAction(s, availableActions(s, starts, now), starts, now);
+
   it("is Arrived, then Check in, or Reinstate on the day", () => {
-    const p = (s: Parameters<typeof availableActions>[0], now = AFTER) =>
-      primaryAction(s, availableActions(s, STARTS, now));
     expect(p("booked")).toBe("arrive");
+    expect(p("booked", BEFORE)).toBe("arrive");
     expect(p("confirmed")).toBe("arrive");
     expect(p("arrived")).toBe("checkIn");
     expect(p("no_show")).toBe("reinstate");
@@ -94,6 +96,18 @@ describe("primaryAction", () => {
     expect(p("checked_in")).toBeNull();
     expect(p("completed")).toBeNull();
     expect(p("cancelled")).toBeNull();
+  });
+
+  it("is Confirm before the booking's shop day, then nothing until it comes", () => {
+    const dayBefore = new Date("2031-03-03T23:59:00+08:00");
+    expect(p("booked", dayBefore)).toBe("confirm");
+    expect(p("confirmed", dayBefore)).toBeNull();
+    // Somebody who came early and was marked so is checked in next.
+    expect(p("arrived", dayBefore)).toBe("checkIn");
+    // Left open after its day: Arrived again.
+    expect(p("booked", NEXT_DAY)).toBe("arrive");
+    // The shop's day, not UTC's: 00:30 on the 5th is still the 4th in UTC.
+    expect(p("booked", LATE_EVENING, "2031-03-05T00:30:00+08:00")).toBe("confirm");
   });
 });
 

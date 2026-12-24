@@ -117,18 +117,24 @@ export function availableActions(
   };
 }
 
-export type PrimaryAction = "arrive" | "checkIn" | "reinstate";
+export type PrimaryAction = "confirm" | "arrive" | "checkIn" | "reinstate";
 
 /**
- * The step the detail page puts first: Arrived for an expected customer,
- * Check in once they are here, "Reinstate as arrived" for a no-show on its
- * own day; null when nothing comes next.
+ * The step the detail page puts first: Arrived for an expected customer
+ * from the booking's shop day on, Confirm before it (nothing takes back an
+ * Arrived tapped days early), Check in once they are here, "Reinstate as
+ * arrived" for a no-show on its own day; null when nothing comes next.
  */
 export function primaryAction(
   status: AppointmentStatus,
   actions: AppointmentActions,
+  startsAt: string | Date,
+  now: Date,
 ): PrimaryAction | null {
-  if (actions.arrive) return "arrive";
+  if (actions.arrive) {
+    if (localDay(new Date(startsAt)) <= localDay(now)) return "arrive";
+    return actions.confirm ? "confirm" : null;
+  }
   if (status === "arrived" && actions.checkIn) return "checkIn";
   if (actions.reinstate) return "reinstate";
   return null;

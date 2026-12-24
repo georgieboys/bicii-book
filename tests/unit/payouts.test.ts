@@ -44,6 +44,14 @@ describe("payout words (D276)", () => {
     expect(outstandingWords("-500.00", "SGD")).toBe("Over by $500.00");
   });
 
+  it("does not call a month with nothing to pay Paid", () => {
+    const words = (owed: string, paid: string) => outstandingWords("0.00", "SGD", { owed, paid });
+    expect(words("0.00", "0.00")).toBe("Nothing owed");
+    expect(words("3000.00", "3000.00")).toBe("Paid");
+    // A month settled before Payouts counts: a figure, and nothing owed for it.
+    expect(words("3000.00", "0.00")).toBe("Paid");
+  });
+
   it("says when the reserve is overdrawn and what earlier months still owe", () => {
     expect(reserveWords("500.00", "SGD")).toBe("$500.00");
     expect(reserveWords("-100.00", "SGD")).toBe("Reserve overdrawn by $100.00");

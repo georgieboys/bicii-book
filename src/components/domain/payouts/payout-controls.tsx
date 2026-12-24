@@ -7,7 +7,7 @@ import {
   reversePayoutAction,
   setServicePayRuleAction,
 } from "@/app/(staff)/payouts/actions";
-import { Button, type ButtonVariant } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { NumberInput } from "@/components/ui/number-input";
@@ -30,7 +30,8 @@ type StaffOption = { id: string; name: string };
 
 /**
  * "Record payment" on /payouts (admins; D276): opens PayoutSheet for one
- * payee. `amount` is the month's outstanding (blank when nothing is left).
+ * payee. `amount` is the month's outstanding; blank when nothing is left,
+ * and the button is then an outline: paying more is still allowed.
  */
 export function RecordPayoutButton({
   kind,
@@ -41,7 +42,6 @@ export function RecordPayoutButton({
   currency,
   staff = [],
   label = "Record payment",
-  variant = "solid",
 }: {
   kind: PayoutKind;
   /** "YYYY-MM". */
@@ -54,12 +54,11 @@ export function RecordPayoutButton({
   /** Reserve labour: the staff a payment may go to. */
   staff?: StaffOption[];
   label?: string;
-  variant?: ButtonVariant;
 }) {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Button variant={variant} onClick={() => setOpen(true)}>
+      <Button variant={amount ? "solid" : "outline"} onClick={() => setOpen(true)}>
         {label}
       </Button>
       {open ? (

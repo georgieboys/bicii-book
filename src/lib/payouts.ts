@@ -217,11 +217,19 @@ const isNegative = (v: string) => toDecimal(v).isNegative() && !toDecimal(v).isZ
 
 /**
  * What is left to pay, as the page says it: "$1,200.00 to pay", "Paid",
- * or "Over by $50.00" when more was paid than is owed (operator first).
+ * "Nothing owed" when `figures` says there was nothing to pay either, or
+ * "Over by $50.00" when more was paid than is owed (operator first).
  */
-export function outstandingWords(outstanding: string, currency: string): string {
+export function outstandingWords(
+  outstanding: string,
+  currency: string,
+  figures?: { owed: string; paid: string },
+): string {
   const d = toDecimal(outstanding);
-  if (d.isZero()) return "Paid";
+  if (d.isZero()) {
+    const nothing = figures && toDecimal(figures.owed).isZero() && toDecimal(figures.paid).isZero();
+    return nothing ? "Nothing owed" : "Paid";
+  }
   if (isNegative(outstanding)) return `Over by ${formatMoney(d.negated(), currency)}`;
   return `${formatMoney(d, currency)} to pay`;
 }

@@ -154,6 +154,7 @@ export default async function ConsignorPage({ params }: PageProps<"/consignment/
                   consignorId={consignor.id}
                   consignorName={consignor.name}
                   currency={currency}
+                  outstanding={positive(totals.outstanding) ? totals.outstanding : null}
                   items={consignor.items.map((i) => ({
                     id: i.itemId,
                     shortId: i.shortId,

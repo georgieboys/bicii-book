@@ -610,7 +610,7 @@ absent without it.
 | `EditTermsButton` | Amount owed and asking price; a "Why is the amount owed changing?" field appears (required) once the amount owed differs. |
 | `AddChargeButton` / `ChargeSheet`, `VoidChargeControl` | Description, amount (> 0) and "Who pays?" as a `SegmentedControl` with nothing chosen; "Add charge" is disabled until one is (D4), with one explanation line per bearer; Shop pays disabled with the reason for quantity items (D45) and once the unit is on a job or sold. Void is a `ReasonConfirm`. |
 | `ReturnToConsignorControl` | The `ReasonConfirm` pattern with a `newId()` return id made when it opens; quantity items add where from (the locations holding this item's own stock, D54) and How many (by default all of this item's stock there, "N here, M left with the shop"); the confirm button names the effect ("Return 1 to consignor"). |
-| `RecordPaymentButton` / `SettlementSheet` | Amount paid, paid on (today: NULL; else noon Singapore, `paidAtFromDate`), reference, notes; one row per owed item, oldest sale first, with its `outstandingLabel` and an amount; Auto-fill (`autoAllocate`), "Add another item"; a live "Unallocated $x" / "Over by $x" / "Fully allocated" status (the done tone only once an amount is entered and allocated; before that "Enter the amount paid" in the neutral sunken style); a row above what is owed reveals a required "Why pay more than is owed?" (D47). The commit names the amount ("Record payment of $200.00") and is disabled while `allocationProblems` blocks. |
+| `RecordPaymentButton` / `SettlementSheet` | Amount paid, paid on (today: NULL; else noon Singapore, `paidAtFromDate`), reference, notes; one row per owed item, oldest sale first, with its `outstandingLabel` and an amount. It opens on everything that is owed (the Balance card's Outstanding; blank when that is nothing) already spread over the rows (`autoAllocate`); a changed amount is spread again until a row is changed by hand, and Auto-fill goes back to that; "Add another item"; a live "Unallocated $x" / "Over by $x" / "Fully allocated" status (the done tone only once an amount is entered and allocated; before that "Enter the amount paid" in the neutral sunken style); a row above what is owed reveals a required "Why pay more than is owed?" (D47). The commit names the amount ("Record payment of $200.00") and is disabled while `allocationProblems` blocks. |
 | `ReverseSettlementControl` | `ReasonConfirm` on a payment; the reversal id is made when it opens. A reversed payment stays listed, struck through, with "Reversed: <reason> · <who> · <date>". |
 | `PayoutDetailsReveal` | "Show payout details" (manage_consignments) fetches them on demand and shows them inline with Hide; they are never in the page's data. |
 
@@ -931,10 +931,12 @@ slot functions exactly, `status.ts`, `history.ts`, `time.ts`,
 - **The day view** groups rows by start time; each row links to
   `/appointments/<id>` (the href is the E2E locator) and shows the time
   range, `StatusPill`, "Booked online", a solid "Late" (15 minutes past a
-  booked or confirmed start), a "Note" badge, and a solid waiting badge
+  booked or confirmed start), and a solid waiting badge
   "Outside opening hours" / "Shop closed" for an active booking a
   settings change left behind (D38: settings never move bookings, so
-  screens flag them; closure first, the grid is not a reason to warn).
+  screens flag them; closure first, the grid is not a reason to warn),
+  then the customer, the type, the bike and the notes in two lines at
+  most: the customer's in quotation marks, then "Staff note: …".
   Cancelled ones fold under "N cancelled". A closed day is an EmptyState
   "Closed: <reason>" with the next open day, still listing its bookings;
   custom hours are a banner "Short day 12:00–16:00: <reason>" ("Different
@@ -943,11 +945,16 @@ slot functions exactly, `status.ts`, `history.ts`, `time.ts`,
   list from lg. The week view is an agenda whose columns follow its own
   width (a container query, so the side rail counts): stacked on phones,
   two to four columns on tablets, seven only from 72rem; each row has the
-  time, `StatusPill` and the day view's badges, which wrap inside a narrow
+  time, `StatusPill`, the day view's badges and, for the notes it has no
+  room to print, a "Note" badge; they wrap inside a narrow
   column rather than run into the next day.
 - **Booking** (`BookAppointmentSheet`, props `open`, `onOpenChange`,
   `presetCustomer`, `lockCustomer`, `presetDate` (a past date falls back
-  to today); `BookAppointmentButton` with the same presets, `label`,
+  to today), `again` (a booking to make again: its type, bike and notes
+  are the first values; a type that is no longer active leaves none chosen
+  and says "<type> can no longer be booked. Choose a type.", a bike that
+  left the customer becomes "Decide at check-in");
+  `BookAppointmentButton` with the same presets, `label`,
   `buttonVariant`, `size`, `disabled` and `variant` "button" (md+) or "fab", the phones' yellow Book above the tab bar,
   right of Scan): customer (`CustomerPicker`, or a fixed name when locked;
   somebody new is added over the booking), type
@@ -962,16 +969,26 @@ slot functions exactly, `status.ts`, `history.ts`, `time.ts`,
   submits through `onSubmit` with controlled state (nothing typed is ever
   reset); a slot refusal is the Time field's error (focus and scroll go
   there, an error toast says it too), reloads the times and keeps the
-  rest. The free times are computed against the server's clock
+  rest. Times or bikes that could not be loaded say so where they would
+  stand, each with its own "Try again" (the Change bike sheet's too). The
+  free times are computed against the server's clock
   (`ScheduleData.asOf` plus the time since the load), not the device's.
 - **The detail page** wraps its content in `AppointmentStatusScope`
   (`useOptimistic` status shared by `AppointmentStatusPill` in the header
   and `AppointmentActionBar`), so Arrived changes the pill at once. The
   bar sticks above the tab bar on phones and sits under the header from
-  md: the next step first (Arrived, Check in, or Reinstate as arrived on
-  the no-show's own day), then Check in, Confirm, "No-show…" (confirm
+  md: the next step first and solid (`primaryAction`: Arrived from the
+  booking's shop day on, Confirm before it, because nothing takes back an
+  Arrived tapped days early; Check in once they are here; Reinstate as
+  arrived on the no-show's own day), then the other steps as outlines
+  (Check in, Arrived, Confirm), "No-show…" (confirm
   without a reason: focus on Cancel, "Mark no-show" disabled 400 ms) and
-  "Cancel appointment…" (`ReasonConfirm`, "Keep appointment"); every
+  "Cancel appointment…" (`ReasonConfirm`, "Keep appointment"). A booking
+  confirmed for a later day has no solid button until that day. A
+  cancelled booking keeps the bar with one solid "Book a new time", which
+  opens the booking sheet with the customer locked and `again`; a no-show
+  has it too, as an outline beside Reinstate as arrived on its own day and
+  solid after that. An archived customer has none. Every
   button rests 400 ms after a status change (`useArmedAfter`). Cards:
   Job (once checked in), Customer (tap to call), Bike (Change before
   check-in), Notes (Edit sends only changed fields), Details, History
@@ -1009,10 +1026,10 @@ slot functions exactly, `status.ts`, `history.ts`, `time.ts`,
   the timeline's `appointment_linked` line reads "Opened from the
   appointment on …" (check-in created the job) or "Linked to the
   appointment on …", and its title is a link (`EventDescription.href`).
-- **Booking emails** (D163): a card on the schedule settings page between
-  Booking capacity and Weekly hours, readable by every staff member:
-  "Shop alerts go to" (the chosen active staff by name, then the other
-  addresses, or "Nobody yet"; "When a customer books or cancels online.")
+- **Booking emails** (D163): the last card on the schedule settings page,
+  readable by every staff member: "Shop alerts go to" (the chosen active
+  staff by name, then the other addresses, or "Nobody yet"; "When a
+  customer books or cancels online.")
   and "Customers get: A confirmation" ("When they book online, and an
   email if the booking is cancelled."), with "Bookings made by staff send
   no emails. Emails go out within a minute." Admins get **Edit**
@@ -1022,11 +1039,13 @@ slot functions exactly, `status.ts`, `history.ts`, `time.ts`,
   Save toasts "Booking emails saved".
 - **Schedule settings** (`schedule-settings.tsx`, client sheets; admin
   only, each submits through `onSubmit` with controlled state and stays
-  open on a refusal): Booking capacity (`NumberInput`s: slot length,
-  bikes per slot, minimum notice, how far ahead, online bookings per
-  customer, online cancellation cutoff; read-only it shows the D2 sentence
-  "Up to 2 bikes can be booked in for each 30-minute slot.", "Customers
-  can cancel online until 2 hours before." and "Singapore time");
+  open on a refusal). The cards stand by how often they change: Closures
+  and short days, Weekly hours, Booking capacity, Booking emails. In them:
+  Booking capacity (`NumberInput`s: slot length, bikes per slot, minimum
+  notice, how far ahead, online bookings per customer, online cancellation
+  cutoff; read-only it shows the D2 sentence "Up to 2 bikes can be booked
+  in for each 30-minute slot.", "Customers can cancel online until 2 hours
+  before." and "Singapore time");
   `WeeklyHoursList` (Monday first, "10:00–19:00" / "09:00–12:30,
   13:30–18:00" / "Closed"; for admins each row is a button opening the
   day's sheet: "Open on <weekday>" `Switch`, up to four interval rows of
@@ -1345,6 +1364,26 @@ view survives reload and sharing, as on `/sales`):
   shortened" when capped), Payload (`JsonView`; a rejected body is never
   stored, D88; a purged one says "Payload removed after the retention
   period").
+
+### Payouts
+
+`/payouts` (admins; PLAN D276;
+[ADR-030](decisions/ADR-030-payouts.md)), one month at a time: Total to
+transfer, the mechanics' service pay, Cult Commons, the consignors (rows
+that open the consignor, where the payment is recorded), the services
+reserve, Payments recorded, and Monthly caps (the service pay rules; the
+first card links there while nobody has one). `RecordPayoutButton` and the
+other controls are in `src/components/domain/payouts/`.
+
+- **Record payment and Record transfer are solid while that card has
+  something outstanding for the month, else an outline.** The button never
+  goes away: paying early, or more than is owed, is allowed. Pay ad hoc
+  labour has no amount due, so it is always an outline.
+- **Outstanding** (`outstandingWords`) says "$x to pay", "Paid", "Nothing
+  owed" when nothing was owed and nothing paid, or "Over by $x". My pay
+  uses the same words.
+- A recorded payment names its kind after the payee, unless the two are
+  the same words ("Cult Commons").
 
 ### Reports
 

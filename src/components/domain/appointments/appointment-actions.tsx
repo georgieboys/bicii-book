@@ -13,6 +13,7 @@ import {
 } from "react";
 
 import { cancelAppointment, markAppointmentStatus } from "@/app/(staff)/appointments/actions";
+import { BookAppointmentButton, type BookAgain } from "@/components/domain/book-appointment-sheet";
 import { ReasonConfirm } from "@/components/domain/reason-confirm";
 import { ActionBar } from "@/components/ui/action-bar";
 import { Button } from "@/components/ui/button";
@@ -30,8 +31,35 @@ import {
   type AppointmentStatus,
 } from "@/lib/appointments/status";
 import { callAction } from "@/lib/call-action";
+import { shopToday } from "@/lib/dates";
 
-type Marked = "confirmed" | "arrived" | "no_show";
+/** What marks the appointment: the status it sets, its button and its toasts. */
+const MARKS = {
+  reinstate: {
+    next: "arrived",
+    label: "Reinstate as arrived",
+    success: "Reinstated as arrived",
+    failure: "Not reinstated",
+  },
+  arrive: {
+    next: "arrived",
+    label: "Arrived",
+    success: "Marked as arrived",
+    failure: "Not marked as arrived",
+  },
+  confirm: {
+    next: "confirmed",
+    label: "Confirm",
+    success: "Appointment confirmed",
+    failure: "Not confirmed",
+  },
+  noShow: {
+    next: "no_show",
+    label: "No-show…",
+    success: "Marked as a no-show",
+    failure: "Not marked as a no-show",
+  },
+} as const;
 
 type Scope = {
   shown: AppointmentStatus;
@@ -78,22 +106,26 @@ export function AppointmentStatusPill() {
 }
 
 /**
- * The detail page's next steps (PLAN D36, D37, D39, D40). The primary
- * button is the next step: Arrived (one tap, shown at once with
- * useOptimistic and a toast), Check in (the check-in page), or "Reinstate
- * as arrived" for a no-show on its own shop day. Then Confirm, No-show (a
- * confirmation without a reason: focus on Cancel, the confirm button
- * disabled for 400 ms) and Cancel appointment (ReasonConfirm with a
- * required reason). Completed is never offered: it follows the job (D36).
- * Buttons are disabled for 400 ms after every status change, so a double
- * tap cannot reach the button the first tap revealed. On phones the bar
- * sticks above the tab bar.
+ * The detail page's next steps (PLAN D36, D37, D39, D40). The next one is
+ * first and solid (primaryAction): Arrived (one tap, shown at once with
+ * useOptimistic and a toast), Confirm before the booking's day, Check in
+ * (the check-in page), or "Reinstate as arrived" for a no-show on its own
+ * shop day. Then the other steps, No-show (a confirmation without a reason:
+ * focus on Cancel, the confirm button disabled for 400 ms) and Cancel
+ * appointment (ReasonConfirm with a required reason). Completed is never
+ * offered: it follows the job (D36). Cancelled is final and there is no
+ * reschedule (D39): "Book a new time" opens the booking sheet with this
+ * booking filled in, for a no-show too. Buttons are disabled for 400 ms
+ * after every status change, so a double tap cannot reach the button the
+ * first tap revealed. On phones the bar sticks above the tab bar.
  */
 export function AppointmentActionBar({
   appointmentId,
   startsAt,
   source,
   now,
+  customer,
+  again,
 }: {
   appointmentId: string;
   startsAt: string;
@@ -101,16 +133,23 @@ export function AppointmentActionBar({
   source: AppointmentSource;
   /** The server's render time (ISO), so the offered actions match the page. */
   now: string;
+  /** Who a new time is booked for; null for an archived customer, who cannot be. */
+  customer: { id: string; label: string } | null;
+  again: BookAgain;
 }) {
   const { toast } = useToast();
   const { shown, setShown, pending, startTransition } = useScope();
   const [confirmingNoShow, setConfirmingNoShow] = useState(false);
-  const [reasonOpen, setReasonOpen] = useState(false);
   const armed = useArmedAfter(shown);
-  const actions = availableActions(shown, startsAt, new Date(now));
-  const primary = primaryAction(shown, actions);
+  const at = new Date(now);
+  const actions = availableActions(shown, startsAt, at);
+  const primary = primaryAction(shown, actions, startsAt, at);
+  // The next step first, the others in this order.
+  const steps = (["checkIn", "reinstate", "arrive", "confirm"] as const)
+    .filter((step) => actions[step])
+    .sort((a, b) => Number(b === primary) - Number(a === primary));
 
-  const mark = (next: Marked, success: string, failure: string) =>
+  const mark = ({ next, success, failure }: (typeof MARKS)[keyof typeof MARKS]) =>
     startTransition(async () => {
       setShown(next);
       const result = await callAction(() => markAppointmentStatus({ appointmentId, status: next }));
@@ -122,13 +161,9 @@ export function AppointmentActionBar({
     });
 
   const busy = pending || !armed;
-  const hasSecondary =
-    (actions.confirm && !reasonOpen) ||
-    (actions.checkIn && primary !== "checkIn") ||
-    actions.noShow ||
-    actions.cancel;
+  const rebook = shown === "cancelled" || shown === "no_show" ? customer : null;
 
-  if (!primary && !hasSecondary) return null;
+  if (steps.length === 0 && !rebook) return null;
   return (
     <ActionBar
       role="group"
@@ -137,53 +172,44 @@ export function AppointmentActionBar({
       className="-mx-1 flex max-h-[60dvh] flex-col gap-3 overflow-y-auto rounded-3xl p-1 before:hidden after:hidden md:static md:mx-0 md:max-h-none md:overflow-visible md:bg-transparent md:p-0"
     >
       <div className="flex flex-wrap items-center gap-2">
-        {primary === "arrive" ? (
-          <Button
-            key={`arrive-${shown}`}
-            size="lg"
-            disabled={busy}
-            onClick={() => mark("arrived", "Marked as arrived", "Not marked as arrived")}
-          >
-            Arrived
-          </Button>
-        ) : primary === "checkIn" ? (
-          <ButtonLink
-            key={`check-in-${shown}`}
-            size="lg"
-            href={`/appointments/${appointmentId}/check-in`}
-            aria-disabled={busy || undefined}
-            onClick={(e) => busy && e.preventDefault()}
-          >
-            Check in
-          </ButtonLink>
-        ) : primary === "reinstate" ? (
-          <Button
-            key={`reinstate-${shown}`}
-            size="lg"
-            disabled={busy}
-            onClick={() => mark("arrived", "Reinstated as arrived", "Not reinstated")}
-          >
-            Reinstate as arrived
-          </Button>
-        ) : null}
-        {actions.checkIn && primary !== "checkIn" ? (
-          <ButtonLink variant="outline" href={`/appointments/${appointmentId}/check-in`}>
-            Check in
-          </ButtonLink>
-        ) : null}
-        {actions.confirm ? (
-          <Button
-            variant="outline"
-            disabled={busy}
-            onClick={() => mark("confirmed", "Appointment confirmed", "Not confirmed")}
-          >
-            Confirm
-          </Button>
-        ) : null}
+        {steps.map((step) => {
+          const look =
+            step === primary ? ({ size: "lg" } as const) : ({ variant: "outline" } as const);
+          if (step === "checkIn") {
+            return (
+              <ButtonLink
+                key={step}
+                {...look}
+                href={`/appointments/${appointmentId}/check-in`}
+                aria-disabled={busy || undefined}
+                onClick={(e) => busy && e.preventDefault()}
+              >
+                Check in
+              </ButtonLink>
+            );
+          }
+          return (
+            <Button key={step} {...look} disabled={busy} onClick={() => mark(MARKS[step])}>
+              {MARKS[step].label}
+            </Button>
+          );
+        })}
         {actions.noShow && !confirmingNoShow ? (
           <Button variant="outline" disabled={busy} onClick={() => setConfirmingNoShow(true)}>
-            No-show…
+            {MARKS.noShow.label}
           </Button>
+        ) : null}
+        {rebook ? (
+          <BookAppointmentButton
+            label="Book a new time"
+            size={primary ? "md" : "lg"}
+            buttonVariant={primary ? "outline" : "solid"}
+            disabled={busy}
+            presetCustomer={rebook}
+            lockCustomer
+            presetDate={shopToday(startsAt)}
+            again={again}
+          />
         ) : null}
       </div>
       {actions.noShow && confirmingNoShow ? (
@@ -192,7 +218,7 @@ export function AppointmentActionBar({
           onCancel={() => setConfirmingNoShow(false)}
           onConfirm={() => {
             setConfirmingNoShow(false);
-            mark("no_show", "Marked as a no-show", "Not marked as a no-show");
+            mark(MARKS.noShow);
           }}
         />
       ) : null}
@@ -207,10 +233,10 @@ export function AppointmentActionBar({
           successTitle="Appointment cancelled"
           dismissLabel="Keep appointment"
           disabled={busy}
-          onConfirmingChange={setReasonOpen}
           onConfirm={(reason) => cancelAppointment({ appointmentId, reason })}
         >
-          Cancelling frees its place. To move it, cancel and book the new time.
+          Cancelling frees its place.
+          {customer ? " You can then book the new time with everything filled in." : null}
         </ReasonConfirm>
       ) : null}
     </ActionBar>

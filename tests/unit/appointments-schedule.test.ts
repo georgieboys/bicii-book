@@ -67,7 +67,7 @@ const rows = [
   appointment("wed-12", "2026-12-09T04:00:00.000Z", "cancelled"),
   appointment("wed-19", "2026-12-09T11:00:00.000Z"),
   // Friday 11 December, 10:00.
-  appointment("fri-10", "2026-12-11T02:00:00.000Z"),
+  { ...appointment("fri-10", "2026-12-11T02:00:00.000Z"), customer_note: "Gears skip" },
 ];
 
 const schedule = ({ name }: Asked) => {
@@ -104,6 +104,11 @@ describe("listSchedule", () => {
       ["2026-12-13", [], 0],
     ]);
     expect(week.days[2].counts).toMatchObject({ expected: 2, cancelled: 1 });
+    // The rows print the notes, so the list carries their words.
+    expect(week.days[4].appointments[0]).toMatchObject({
+      customerNote: "Gears skip",
+      internalNote: null,
+    });
 
     expect(day.day).toBe("2026-12-09");
     expect(day.appointments.map((a) => [a.id, a.scheduleWarning])).toEqual([

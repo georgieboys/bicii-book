@@ -195,13 +195,12 @@ function Wizard({ me, staff, services, viewCosts, ccRate, preset, currency }: In
         if (!live) return;
         const items = r.ok ? r.data : [];
         setBikes({ customerId, items, error: r.ok ? null : r.error });
-        // The only one they have is chosen by itself, as when a booking is checked in.
-        if (items.length !== 1) return;
+        // The only one they have is chosen by itself, as when a booking is
+        // checked in, while the Bike step shows: another step's message stays.
+        if (items.length !== 1 || shownStep.current !== 1) return;
         const [{ id, shortId, title }] = items;
         setStepError(null);
-        setDraft((d) =>
-          d.step === 1 && !d.bike ? { ...d, bike: { id, shortId, title }, step: WORK } : d,
-        );
+        setDraft((d) => (d.bike ? d : { ...d, bike: { id, shortId, title }, step: WORK }));
       },
       () => {
         if (live) setBikes({ customerId, items: [], error: BIKES_FAILED });

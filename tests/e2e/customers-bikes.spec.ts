@@ -36,6 +36,8 @@ async function searchFromHeader(page: Page, query: string, bikeTitle: string) {
   await expect(result).toBeVisible();
   await result.click();
   await expect(page).toHaveURL(/\/bikes\/[0-9a-f-]{36}$/);
+  // The page, not only its address: see "What a spec must know about WebKit" in TESTING.md.
+  await expect(page.getByRole("heading", { level: 1, name: bikeTitle })).toBeVisible();
 }
 
 test("staff register a customer's bike with a photo, share it, find it, hand it over and archive the customer", async ({

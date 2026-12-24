@@ -1988,14 +1988,18 @@ What a spec must know about WebKit, found in its first run (2026-12-25):
   before is still loading, or is asking the server for its own data
   (`router.refresh()`, as the page that waits for Stripe does): WebKit cuts
   that request off, and Next.js then opens the old page again. Safari does
-  the same. Wait for what the last press brings (its URL, a heading), or
-  open the next page in a tab of its own.
+  the same. Wait for what the last press brings (its heading, not only its
+  URL: the address changes while the page is still on its way), or open the
+  next page in a tab of its own.
 - A press could miss a button that was disabled a moment before: Playwright
   tries again and scrolls the button itself each time, our pages glide
   (`scroll-behavior`), and WebKit presses while the page still moves (1 press in
   131 on a page with nothing but a button). The run in WebKit therefore asks for
   reduced motion (`playwright.config.mts`), where nothing glides; the run in
   Chromium keeps the motion staff see.
+- After `page.setViewportSize` the page can have its new width a moment before
+  the styles for that width. Read a position or a width with `expect.poll`
+  (`expectTablesFit` does).
 
 ```sh
 npm run test:e2e                       # build + start on E2E_PORT (3100), reset PGDATABASE (bicii_dev), run

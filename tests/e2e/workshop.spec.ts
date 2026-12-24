@@ -312,8 +312,11 @@ test("a known bike is checked in from the Work step, and says that it is here al
   await expect(createJob).toBeEnabled();
   const size = page.viewportSize()!;
   await page.setViewportSize({ ...size, width: 320 });
-  const box = (await createJob.boundingBox())!;
-  expect(box.x + box.width).toBeLessThanOrEqual(320);
+  const rightEdge = async () => {
+    const box = (await createJob.boundingBox())!;
+    return box.x + box.width;
+  };
+  await expect.poll(rightEdge).toBeLessThanOrEqual(320);
   await page.setViewportSize(size);
   await createJob.click();
   await expect(page).toHaveURL(/\/jobs\/[0-9a-f-]{36}\?intake=photos$/);

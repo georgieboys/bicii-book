@@ -70,7 +70,7 @@ export type SaleShopifyFees = {
 /** PostgREST's "no such function" and Postgres' undefined_function. */
 const MISSING_FUNCTION = new Set(["PGRST202", "42883"]);
 
-/** Fee figures per online sale of `ids` (none for retail sales or without view_costs). */
+/** Fee figures per online sale of `ids`; the database gives none for a retail sale or without view_costs. */
 export async function saleShopifyFees(
   supabase: ServerSupabase,
   ids: readonly string[],
@@ -130,15 +130,7 @@ export async function listSales(
     to,
     q,
     limit = 100,
-    viewCosts = false,
-  }: {
-    from: string | null;
-    to: string | null;
-    q: string;
-    limit?: number;
-    /** D274: also read the online sales' Shopify fees (view_costs). */
-    viewCosts?: boolean;
-  },
+  }: { from: string | null; to: string | null; q: string; limit?: number },
 ): Promise<{ items: SaleListItem[]; more: boolean }> {
   const rows =
     unwrap(
@@ -150,12 +142,11 @@ export async function listSales(
       }),
     ) ?? [];
   const shown = rows.slice(0, limit);
-  const fees = viewCosts
-    ? await saleShopifyFees(
-        supabase,
-        shown.filter((r) => r.source === "online_shopify").map((r) => r.id),
-      )
-    : new Map<string, SaleShopifyFees>();
+  // D274: an online sale's Shopify fees.
+  const fees = await saleShopifyFees(
+    supabase,
+    shown.filter((r) => r.source === "online_shopify").map((r) => r.id),
+  );
   return {
     items: shown.map((r) => ({
       id: r.id,
@@ -253,41 +244,41 @@ export type SaleDetail = {
   shopifyFees: SaleShopifyFees | null;
 };
 
+/** The sale with its refunds, and where each of its unique items is now. */
 const SALE_COLUMNS =
-  "id, sale_number, source, status, recognized_at, created_at, currency, notes, created_by, shopify_customer_id, customer:customers(id, first_name, last_name, display_name, email, phone)";
+  "id, sale_number, source, status, recognized_at, created_at, currency, notes, created_by, shopify_customer_id, customer:customers(id, first_name, last_name, display_name, email, phone), refunds:sale_refunds(id, amount, currency, reason, recorded_by, created_at), lines:sale_lines(unit:inventory_units!sale_lines_inventory_unit_id_fkey(id, location_id))";
 
-/** One sale with its lines (sale_lines_detail) and refunds; null if unknown. */
-export async function getSale(
-  supabase: ServerSupabase,
-  id: string,
-  { viewCosts = false }: { viewCosts?: boolean } = {},
-): Promise<SaleDetail | null> {
-  const header = unwrap(
-    await supabase.from("sales").select(SALE_COLUMNS).eq("id", id).maybeSingle(),
-  );
-  if (!header) return null;
-  const [linesResult, refundsResult, names, fees] = await Promise.all([
-    supabase.rpc("sale_lines_detail", { sale_id: id }),
+/**
+ * One sale with its lines (sale_lines_detail) and refunds, or null if
+ * unknown: one round of reads for a sale made in the shop, a second for
+ * what only an online one has (its Shopify fees and customer).
+ */
+export async function getSale(supabase: ServerSupabase, id: string): Promise<SaleDetail | null> {
+  const [headerResult, linesResult, names] = await Promise.all([
     supabase
-      .from("sale_refunds")
-      .select("id, amount, currency, reason, recorded_by, created_at")
-      .eq("sale_id", id)
-      .order("created_at", { ascending: true }),
+      .from("sales")
+      .select(SALE_COLUMNS)
+      .eq("id", id)
+      .order("created_at", { referencedTable: "refunds", ascending: true })
+      .maybeSingle(),
+    supabase.rpc("sale_lines_detail", { sale_id: id }),
     staffNames(supabase),
-    // D274: only for an online sale and a view_costs viewer.
-    viewCosts && header.source === "online_shopify"
-      ? saleShopifyFees(supabase, [id])
-      : Promise.resolve(new Map<string, SaleShopifyFees>()),
   ]);
+  const header = unwrap(headerResult);
+  if (!header) return null;
   const rows = unwrap(linesResult) ?? [];
-  const unitIds = rows.map((r) => r.inventory_unit_id).filter((v): v is string => !!v);
-  const unitLocations = new Map<string, string>();
-  if (unitIds.length > 0) {
-    const units =
-      unwrap(await supabase.from("inventory_units").select("id, location_id").in("id", unitIds)) ??
-      [];
-    for (const u of units) unitLocations.set(u.id, u.location_id);
-  }
+  const unitLocations = new Map(
+    header.lines.flatMap(({ unit }) => (unit ? [[unit.id, unit.location_id] as const] : [])),
+  );
+  const [fees, shopifyCustomer] = await Promise.all([
+    // D274: only an online sale has Shopify fees.
+    header.source === "online_shopify"
+      ? saleShopifyFees(supabase, [id])
+      : new Map<string, SaleShopifyFees>(),
+    !header.customer && header.shopify_customer_id
+      ? linkedShopifyCustomer(supabase, header.shopify_customer_id)
+      : null,
+  ]);
   const lines: SaleLine[] = rows.map((r) => ({
     id: r.id,
     lineNumber: r.line_number,
@@ -323,7 +314,7 @@ export async function getSale(
     cultCommons: money(r.cult_commons_share),
     payout: money(r.consignor_payout_snapshot),
   }));
-  const refunds: SaleRefund[] = (unwrap(refundsResult) ?? []).map((r) => ({
+  const refunds: SaleRefund[] = header.refunds.map((r) => ({
     id: r.id,
     amount: toMoneyString(r.amount),
     currency: r.currency,
@@ -332,30 +323,6 @@ export async function getSale(
     at: r.created_at,
   }));
   const c = header.customer;
-  let shopifyCustomer: SaleDetail["shopifyCustomer"] = null;
-  if (!c && header.shopify_customer_id) {
-    const linked = unwrap(
-      await supabase
-        .from("customers")
-        .select("id, first_name, last_name, display_name, email, phone")
-        .eq("shopify_customer_id", header.shopify_customer_id)
-        .maybeSingle(),
-    );
-    shopifyCustomer = {
-      linked: linked
-        ? {
-            id: linked.id,
-            label: customerLabel({
-              firstName: linked.first_name,
-              lastName: linked.last_name,
-              displayName: linked.display_name,
-              email: linked.email,
-              phone: linked.phone,
-            }),
-          }
-        : null,
-    };
-  }
   return {
     id: header.id,
     saleNumber: header.sale_number,
@@ -384,6 +351,32 @@ export async function getSale(
     total: toMoneyString(sumMoney(lines.map((l) => l.total))),
     refundedTotal: toMoneyString(sumMoney(refunds.map((r) => r.amount))),
     shopifyFees: fees.get(id) ?? null,
+  };
+}
+
+/** The customer record an online buyer without one on the sale is linked to, if any. */
+async function linkedShopifyCustomer(
+  supabase: ServerSupabase,
+  shopifyCustomerId: string,
+): Promise<SaleDetail["shopifyCustomer"]> {
+  const linked = unwrap(
+    await supabase
+      .from("customers")
+      .select("id, first_name, last_name, display_name, email, phone")
+      .eq("shopify_customer_id", shopifyCustomerId)
+      .maybeSingle(),
+  );
+  return {
+    linked: linked && {
+      id: linked.id,
+      label: customerLabel({
+        firstName: linked.first_name,
+        lastName: linked.last_name,
+        displayName: linked.display_name,
+        email: linked.email,
+        phone: linked.phone,
+      }),
+    },
   };
 }
 

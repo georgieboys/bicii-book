@@ -8,7 +8,7 @@ import { ChevronRightIcon, ReceiptIcon } from "@/components/ui/icons";
 import { PageHeader } from "@/components/ui/page-header";
 import { RowLink, RowList } from "@/components/ui/row-list";
 import { StatusPill } from "@/components/ui/status-pill";
-import { requireAdmin } from "@/lib/auth/session";
+import { requireAdmin, requireStaffWith } from "@/lib/auth/session";
 import { formatDayShort, formatTime } from "@/lib/dates";
 import { listEvents } from "@/lib/domain/shopify";
 import { readQuery, withParam } from "@/lib/search-params";
@@ -34,11 +34,13 @@ export const metadata: Metadata = { title: "Shopify events" };
  * rows, saying so when cut off.
  */
 export default async function ShopifyEventsPage({ searchParams }: PageProps<"/shopify/events">) {
-  await requireAdmin();
-  const params = await searchParams;
+  const [params, supabase] = await Promise.all([searchParams, createClient()]);
   const q = readQuery(params.q);
   const status = readEventFilter(params.status);
-  const { items, more } = await listEvents(await createClient(), { status, q });
+  const [, { items, more }] = await requireStaffWith(
+    listEvents(supabase, { status, q }),
+    requireAdmin,
+  );
 
   return (
     <>

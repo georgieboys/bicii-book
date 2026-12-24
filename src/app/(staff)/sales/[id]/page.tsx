@@ -14,7 +14,7 @@ import {
   canViewSaleCosts,
   hasPermission,
 } from "@/lib/auth/permissions";
-import { requireStaff } from "@/lib/auth/session";
+import { requireStaff, requireStaffWith } from "@/lib/auth/session";
 import { formatRate } from "@/lib/cult-commons";
 import { formatDateTime } from "@/lib/dates";
 import { listLocations } from "@/lib/domain/inventory";
@@ -61,19 +61,19 @@ function lineHref(line: SaleLine): string {
  * D46).
  */
 export default async function SalePage({ params }: PageProps<"/sales/[id]">) {
-  const staff = await requireStaff();
-  const { id } = await params;
-  if (!isUuid(id)) notFound();
-  const supabase = await createClient();
+  const [{ id }, supabase] = await Promise.all([params, createClient()]);
+  if (!isUuid(id)) {
+    await requireStaff();
+    notFound();
+  }
+  const [staff, [sale, locations]] = await requireStaffWith(
+    Promise.all([getSale(supabase, id), listLocations(supabase)]),
+  );
+  if (!sale) notFound();
   const costs = canViewSaleCosts(staff);
   const money = canViewConsignmentMoney(staff);
   const canAdjust = hasPermission(staff, "adjust_stock");
   const manageConsignments = hasPermission(staff, "manage_consignments");
-  const [sale, locations] = await Promise.all([
-    getSale(supabase, id, { viewCosts: costs }),
-    listLocations(supabase),
-  ]);
-  if (!sale) notFound();
   const c = sale.currency;
   const fmt = (v: string) => formatMoney(v, c);
   const activeLocations = locations.locations

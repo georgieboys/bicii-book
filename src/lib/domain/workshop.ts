@@ -601,13 +601,11 @@ const CLOSED_STATUSES = WORK_ORDER_STATUSES.filter(isClosedStatus);
 function selectBoardJobs(
   supabase: ServerSupabase,
   f: BoardFilters,
-  staffId: string,
+  me: string | null,
   now: Date,
   options: { count?: boolean; head?: boolean } = {},
 ) {
-  const people = [f.view === "mine" ? staffId : null, f.mechanicId].filter(
-    (p): p is string => p !== null,
-  );
+  const people = [me, f.mechanicId].filter((p): p is string => p !== null);
   const select = options.count ? { count: "exact" as const, head: options.head ?? false } : {};
   const query =
     people.length === 0
@@ -677,12 +675,13 @@ function toBoardJob(r: BoardRow, names: Map<string, string>): BoardJob {
  * (newest BOARD_OPEN_CAP check-ins; grouped and counted here) and one over
  * closed jobs (closed in the last 30 days unless a job number is asked
  * for, newest first, `closedLimit` at a time, counted by the database).
- * No money: the board never shows a figure.
+ * No money: the board never shows a figure. Who is asking (`me`) is only
+ * asked for "My jobs", so every other view need not wait for it.
  */
 export async function listWorkOrders(
   supabase: ServerSupabase,
   filters: BoardFilters,
-  { staffId, now = new Date() }: { staffId: string; now?: Date },
+  { me: whoAsks, now = new Date() }: { me: () => Promise<string>; now?: Date },
 ): Promise<Board> {
   const counts = Object.fromEntries(groupBoardJobs([]).map((g) => [g.id, 0])) as Record<
     BoardGroupId,
@@ -704,16 +703,17 @@ export async function listWorkOrders(
     filters.age !== "overdue" &&
     (filters.statuses.length === 0 || filters.statuses.some((s) => CLOSED_STATUSES.includes(s)));
   const showClosed = shown.includes("closed");
+  const me = filters.view === "mine" ? await whoAsks() : null;
 
   const openQuery = wantsOpen
-    ? selectBoardJobs(supabase, filters, staffId, now)
+    ? selectBoardJobs(supabase, filters, me, now)
         .not("status", "in", `(${CLOSED_STATUSES.join(",")})`)
         .order("checked_in_at", { ascending: false })
         .order("id", { ascending: false })
         .limit(BOARD_OPEN_CAP + 1)
     : null;
   let closedQuery = wantsClosed
-    ? selectBoardJobs(supabase, filters, staffId, now, { count: true, head: !showClosed }).in(
+    ? selectBoardJobs(supabase, filters, me, now, { count: true, head: !showClosed }).in(
         "status",
         CLOSED_STATUSES,
       )

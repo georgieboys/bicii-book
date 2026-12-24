@@ -24,7 +24,7 @@ import {
   PARTICIPATIONS,
   STATUS_LABELS,
 } from "@/lib/adventures";
-import { requireStaff } from "@/lib/auth/session";
+import { requireStaffWith } from "@/lib/auth/session";
 import { formatDateTime } from "@/lib/dates";
 import { getAdventure, type AdventureRevision } from "@/lib/domain/adventures";
 import { formatMoney } from "@/lib/money";
@@ -136,10 +136,10 @@ function OffersCard({ revision, editable }: { revision: AdventureRevision; edita
  * checkpoints and offers, Publish, Archive, and the history.
  */
 export default async function AdventurePage({ params }: PageProps<"/adventures/[id]">) {
-  const staff = await requireStaff();
-  const { id } = await params;
-  if (!isUuid(id)) notFound();
-  const adventure = await getAdventure(await createClient(), id);
+  const [{ id }, supabase] = await Promise.all([params, createClient()]);
+  const [staff, adventure] = await requireStaffWith(
+    isUuid(id) ? getAdventure(supabase, id) : Promise.resolve(null),
+  );
   if (!adventure) notFound();
   const manage = canManageAdventures(staff);
   const archived = adventure.status === "archived";

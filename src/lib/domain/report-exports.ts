@@ -57,9 +57,7 @@ export const EXPORT_FETCHERS: {
 } = {
   async series(supabase, q) {
     // One day has no buckets on the screen; the export still writes one row.
-    const grain = autoGrain(q.from, q.to) ?? "day";
-    const summary = await getPeriodSummary(supabase, q.from, q.to, q.basis);
-    return getPeriodSeries(supabase, { ...q, grain }, summary.currency);
+    return getPeriodSeries(supabase, { ...q, grain: autoGrain(q.from, q.to) ?? "day" });
   },
   async breakdown(supabase, q) {
     const { rows, summary } = await getAllBreakdownForExport(supabase, {

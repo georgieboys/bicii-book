@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { Card } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
 import { TapLink } from "@/components/ui/tap-link";
-import { requireStaff } from "@/lib/auth/session";
+import { requireStaffWith } from "@/lib/auth/session";
 import { cn } from "@/lib/cn";
 import { formatDate } from "@/lib/dates";
 import { getMyServicePay } from "@/lib/domain/payouts";
@@ -35,10 +35,10 @@ const navLink =
  * the session check runs before anything streams.
  */
 export default async function MyPayPage({ searchParams }: PageProps<"/my-pay">) {
-  await requireStaff();
-  const { month: asked } = await searchParams;
-  const supabase = await createClient();
-  const mine = await getMyServicePay(supabase, parseMonth(Array.isArray(asked) ? asked[0] : asked));
+  const [{ month: asked }, supabase] = await Promise.all([searchParams, createClient()]);
+  const [, mine] = await requireStaffWith(
+    getMyServicePay(supabase, parseMonth(Array.isArray(asked) ? asked[0] : asked)),
+  );
 
   if (!mine) {
     return (

@@ -6,7 +6,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { TagIcon } from "@/components/ui/icons";
 import { PageHeader } from "@/components/ui/page-header";
 import { hasPermission } from "@/lib/auth/permissions";
-import { requireStaff } from "@/lib/auth/session";
+import { requireStaffWith } from "@/lib/auth/session";
 import { listCategories } from "@/lib/domain/services";
 import { createClient } from "@/lib/supabase/server";
 
@@ -20,12 +20,11 @@ export const metadata: Metadata = { title: "Product categories" };
  * product filed under an archived category keeps it.
  */
 export default async function ProductCategoriesPage() {
-  const staff = await requireStaff();
+  const [staff, all] = await requireStaffWith(
+    listCategories(await createClient(), { kind: "product", includeArchived: true }),
+  );
   const manage = hasPermission(staff, "manage_inventory");
-  const categories = await listCategories(await createClient(), {
-    kind: "product",
-    includeArchived: manage,
-  });
+  const categories = manage ? all : all.filter((c) => !c.archived);
 
   return (
     <>

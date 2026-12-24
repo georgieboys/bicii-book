@@ -10,7 +10,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { StatusPill } from "@/components/ui/status-pill";
 import { TapLink } from "@/components/ui/tap-link";
 import { linkOrigin } from "@/lib/admin-origin";
-import { requireAdmin } from "@/lib/auth/session";
+import { requireAdmin, requireStaffWith } from "@/lib/auth/session";
 import { getShopifyOverview } from "@/lib/domain/shopify";
 import { runbookHref } from "@/lib/docs-links";
 import { getServerEnv } from "@/lib/env";
@@ -39,9 +39,10 @@ async function webhookUrl(): Promise<string> {
  *   - A warning while test orders are recorded as sales (D89).
  */
 export default async function ShopifyPage() {
-  await requireAdmin();
-  const supabase = await createClient();
-  const [overview, url] = await Promise.all([getShopifyOverview(supabase), webhookUrl()]);
+  const [, [overview, url]] = await requireStaffWith(
+    Promise.all([getShopifyOverview(await createClient()), webhookUrl()]),
+    requireAdmin,
+  );
   const connection = shopifyConnection();
   const secretSet = Boolean(getServerEnv().SHOPIFY_WEBHOOK_SECRET);
   const { productsByStatus: byStatus } = overview;

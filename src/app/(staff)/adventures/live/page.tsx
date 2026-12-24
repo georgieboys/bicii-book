@@ -11,7 +11,7 @@ import { RouteIcon } from "@/components/ui/icons";
 import { PageHeader } from "@/components/ui/page-header";
 import { RowList } from "@/components/ui/row-list";
 import { canVerifyAdventures, canManageAdventures } from "@/lib/adventures";
-import { requireStaff } from "@/lib/auth/session";
+import { requireStaffWith } from "@/lib/auth/session";
 import { formatDateTime } from "@/lib/dates";
 import { listLiveRides, type LiveRide } from "@/lib/domain/trackers";
 import { createClient } from "@/lib/supabase/server";
@@ -40,9 +40,8 @@ function freshness(r: LiveRide): { label: string; tone: "info" | "done" | "waiti
  * not an emergency service. Positions need verify or manage adventures.
  */
 export default async function LiveRidesPage() {
-  const staff = await requireStaff();
+  const [staff, rides] = await requireStaffWith(listLiveRides(await createClient()));
   const seesPositions = canVerifyAdventures(staff) || canManageAdventures(staff);
-  const rides = await listLiveRides(await createClient());
 
   return (
     <>

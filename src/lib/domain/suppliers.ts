@@ -1,9 +1,7 @@
 import "server-only";
 
-import type { StaffDTO } from "@/lib/auth/permissions";
 import { DbError, constraintOf, mapDbError, unwrap } from "@/lib/db-errors";
 import { toMoneyString } from "@/lib/money";
-import { canSeePurchaseCosts } from "@/lib/purchasing";
 import type { ServerSupabase } from "@/lib/supabase/server";
 
 import { DomainError } from "./errors";
@@ -139,13 +137,15 @@ export async function listSuppliers(
   };
 }
 
-/** A supplier with the products it supplies and its orders, or null. */
+/**
+ * A supplier with the products it supplies and its orders, or null. What it
+ * last charged comes from supplier_products_staff, which answers only staff
+ * who may see purchase costs (D60).
+ */
 export async function getSupplier(
   supabase: ServerSupabase,
   id: string,
-  staff: StaffDTO,
 ): Promise<SupplierDetail | null> {
-  const seeCosts = canSeePurchaseCosts(staff);
   const [supplierResult, linksResult, costsResult, poResult] = await Promise.all([
     supabase
       .from("suppliers")
@@ -158,12 +158,10 @@ export async function getSupplier(
       .from("supplier_products")
       .select("product_id, supplier_sku, lead_days, preferred, products(id, short_id, name, sku)")
       .eq("supplier_id", id),
-    seeCosts
-      ? supabase
-          .from("supplier_products_staff")
-          .select("product_id, last_unit_cost, currency, last_received_at")
-          .eq("supplier_id", id)
-      : Promise.resolve({ data: [], error: null }),
+    supabase
+      .from("supplier_products_staff")
+      .select("product_id, last_unit_cost, currency, last_received_at")
+      .eq("supplier_id", id),
     supabase
       .from("purchase_orders")
       .select("id, po_number, status, expected_at, created_at, supplier_id, suppliers(id, name)")
@@ -216,7 +214,7 @@ export async function getSupplier(
           supplierSku: l.supplier_sku,
           leadDays: l.lead_days,
           preferred: l.preferred,
-          ...(seeCosts && c
+          ...(c
             ? {
                 costs: {
                   lastUnitCost: money(c.last_unit_cost),

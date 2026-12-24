@@ -9,7 +9,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { BikeIcon, ChevronRightIcon } from "@/components/ui/icons";
 import { PageHeader } from "@/components/ui/page-header";
 import { RowLink, RowList } from "@/components/ui/row-list";
-import { requireStaff } from "@/lib/auth/session";
+import { requireStaffWith } from "@/lib/auth/session";
 import { listBikes } from "@/lib/domain/bikes";
 import { readFlag, readQuery } from "@/lib/search-params";
 import { createClient } from "@/lib/supabase/server";
@@ -23,11 +23,10 @@ export const metadata: Metadata = { title: "Bikes" };
  * (shop and consigned bikes).
  */
 export default async function BikesPage({ searchParams }: PageProps<"/bikes">) {
-  await requireStaff();
-  const params = await searchParams;
+  const [params, supabase] = await Promise.all([searchParams, createClient()]);
   const q = readQuery(params.q);
   const archived = readFlag(params.archived);
-  const { items: bikes, more } = await listBikes(await createClient(), { q, archived });
+  const [, { items: bikes, more }] = await requireStaffWith(listBikes(supabase, { q, archived }));
 
   const heading = q
     ? more

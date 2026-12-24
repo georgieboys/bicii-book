@@ -37,14 +37,24 @@ export type ServiceOption = {
 
 const UNCATEGORISED = "Other";
 
+/** Default costs by service, from services_staff: it answers view_costs holders only. */
+const costsById = (
+  rows: readonly { id: string | null; default_direct_cost: number | null }[] | null,
+): ReadonlyMap<string, string> =>
+  new Map(
+    (rows ?? []).flatMap((c) =>
+      c.id ? [[c.id, toMoneyString(c.default_direct_cost ?? 0)] as const] : [],
+    ),
+  );
+
 /**
  * Active, unarchived services for pickers, by category (category order,
- * uncategorised last) then the service's own order and name. With
- * `viewCosts`, each carries its default cost.
+ * uncategorised last) then the service's own order and name. With `costs`,
+ * each carries its default cost, for whom the database gives it.
  */
 export async function listActiveServices(
   supabase: ServerSupabase,
-  { viewCosts }: { viewCosts: boolean },
+  { costs: wanted }: { costs: boolean },
 ): Promise<ServiceOption[]> {
   const [servicesResult, costsResult] = await Promise.all([
     supabase
@@ -54,23 +64,16 @@ export async function listActiveServices(
       )
       .eq("active", true)
       .is("archived_at", null),
-    viewCosts
+    wanted
       ? supabase
           .from("services_staff")
           .select("id, default_direct_cost")
           .eq("active", true)
           .is("archived_at", null)
-      : Promise.resolve(null),
+      : null,
   ]);
   const rows = unwrap(servicesResult) ?? [];
-  const costs = new Map<string, string>();
-  if (costsResult) {
-    for (const c of unwrap(costsResult) ?? []) {
-      if (c.id && c.default_direct_cost !== null) {
-        costs.set(c.id, toMoneyString(c.default_direct_cost));
-      }
-    }
-  }
+  const costs = costsById(costsResult && unwrap(costsResult));
   const order = (r: (typeof rows)[number]) => r.category?.sort_order ?? Number.MAX_SAFE_INTEGER;
   return [...rows]
     .sort(
@@ -90,7 +93,8 @@ export async function listActiveServices(
         salePrice: toMoneyString(r.default_sale_price),
         currency: r.currency,
       };
-      if (viewCosts) option.cost = costs.get(r.id) ?? "0.00";
+      const cost = costs.get(r.id);
+      if (cost !== undefined) option.cost = cost;
       return option;
     });
 }
@@ -145,7 +149,7 @@ export type ServiceGroup = {
  */
 export async function listServicesForSettings(
   supabase: ServerSupabase,
-  { viewCosts, archived }: { viewCosts: boolean; archived: boolean },
+  { archived }: { archived: boolean },
 ): Promise<ServiceGroup[]> {
   let services = supabase
     .from("services")
@@ -155,14 +159,10 @@ export async function listServicesForSettings(
   services = archived ? services.not("archived_at", "is", null) : services.is("archived_at", null);
   const [servicesResult, costsResult] = await Promise.all([
     services,
-    viewCosts ? supabase.from("services_staff").select("id, default_direct_cost") : null,
+    supabase.from("services_staff").select("id, default_direct_cost"),
   ]);
   const rows = unwrap(servicesResult) ?? [];
-  const costs = new Map<string, string>();
-  for (const c of costsResult ? (unwrap(costsResult) ?? []) : []) {
-    if (c.id && c.default_direct_cost !== null)
-      costs.set(c.id, toMoneyString(c.default_direct_cost));
-  }
+  const costs = costsById(unwrap(costsResult));
   const order = (r: (typeof rows)[number]) => r.category?.sort_order ?? Number.MAX_SAFE_INTEGER;
   const sorted = [...rows].sort(
     (a, b) =>
@@ -190,7 +190,8 @@ export async function listServicesForSettings(
       public: r.public,
       archived: r.archived_at !== null,
     };
-    if (viewCosts) service.cost = costs.get(r.id) ?? "0.00";
+    const cost = costs.get(r.id);
+    if (cost !== undefined) service.cost = cost;
     group.services.push(service);
   }
   return groups;

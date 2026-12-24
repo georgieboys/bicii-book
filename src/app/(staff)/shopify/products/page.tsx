@@ -8,7 +8,7 @@ import { BoxIcon, ChevronRightIcon } from "@/components/ui/icons";
 import { PageHeader } from "@/components/ui/page-header";
 import { RowLink, RowList } from "@/components/ui/row-list";
 import { StatusPill } from "@/components/ui/status-pill";
-import { requireAdmin } from "@/lib/auth/session";
+import { requireAdmin, requireStaffWith } from "@/lib/auth/session";
 import { formatDateTime } from "@/lib/dates";
 import { listSyncedProducts } from "@/lib/domain/shopify";
 import {
@@ -32,9 +32,12 @@ export const metadata: Metadata = { title: "Shopify products" };
 export default async function ShopifyProductsPage({
   searchParams,
 }: PageProps<"/shopify/products">) {
-  await requireAdmin();
-  const filter = readProductFilter((await searchParams).filter);
-  const { items, more } = await listSyncedProducts(await createClient(), { filter });
+  const [params, supabase] = await Promise.all([searchParams, createClient()]);
+  const filter = readProductFilter(params.filter);
+  const [, { items, more }] = await requireStaffWith(
+    listSyncedProducts(supabase, { filter }),
+    requireAdmin,
+  );
 
   return (
     <>

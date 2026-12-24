@@ -14,7 +14,7 @@ import { PageNav, pageRange } from "@/components/ui/page-nav";
 import { RowLink, RowList } from "@/components/ui/row-list";
 import { StatusPill } from "@/components/ui/status-pill";
 import { hasPermission } from "@/lib/auth/permissions";
-import { requireStaff } from "@/lib/auth/session";
+import { early, requireStaff } from "@/lib/auth/session";
 import {
   listLocations,
   listFrameGrades,
@@ -74,21 +74,21 @@ function pageHref(filter: string, page: number, sort: ProductSort = "recent"): s
 }
 
 export default async function InventoryPage({ searchParams }: PageProps<"/inventory">) {
-  const staff = await requireStaff();
-  const params = await searchParams;
+  const [params, supabase] = await Promise.all([searchParams, createClient()]);
   const q = readQuery(params.q);
   const filter = readFilter(params.filter);
-  const manage = hasPermission(staff, "manage_inventory");
-  const viewCosts = hasPermission(staff, "view_costs");
-  const supabase = await createClient();
   // Browsing (nothing searched) is paged; a search narrows instead.
   const page = q ? 1 : readPage(params.page);
   // Sorting applies to browsing All and Archived; Low stock is by shortfall.
   const sortable = !q && filter !== "low";
   const sort = sortable ? readSort(params.sort) : "recent";
+  const list = early(listProducts(supabase, { q, filter, page, sort }));
+  const staff = await requireStaff();
+  const manage = hasPermission(staff, "manage_inventory");
+  const viewCosts = hasPermission(staff, "view_costs");
   const [{ items: products, more, total }, categories, locations, frameGrades, reorder] =
     await Promise.all([
-      listProducts(supabase, { q, filter, page, sort }),
+      list,
       manage ? listProductCategories(supabase) : Promise.resolve([]),
       manage ? listLocations(supabase) : Promise.resolve(null),
       manage ? listFrameGrades(supabase) : Promise.resolve([]),

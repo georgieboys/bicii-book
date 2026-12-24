@@ -19,7 +19,7 @@ import {
   minutesBetween,
   SUBMISSION_STATE_LABELS,
 } from "@/lib/adventures";
-import { requireStaff } from "@/lib/auth/session";
+import { requireStaff, requireStaffWith } from "@/lib/auth/session";
 import { formatDateTime, shopDateKey, toShopLocal } from "@/lib/dates";
 import { getReviewWorkspace, type ReviewWorkspace } from "@/lib/domain/adventure-bookings";
 import { createClient } from "@/lib/supabase/server";
@@ -54,11 +54,15 @@ function suggestions(w: ReviewWorkspace) {
 export default async function AdventureReviewPage({
   params,
 }: PageProps<"/adventures/reviews/[id]">) {
-  const staff = await requireStaff();
-  if (!canVerifyAdventures(staff)) forbidden();
-  const { id } = await params;
-  if (!isUuid(id)) notFound();
-  const w = await getReviewWorkspace(await createClient(), id);
+  const [{ id }, supabase] = await Promise.all([params, createClient()]);
+  const [staff, w] = await requireStaffWith(
+    isUuid(id) ? getReviewWorkspace(supabase, id) : Promise.resolve(null),
+    async () => {
+      const reviewer = await requireStaff();
+      if (!canVerifyAdventures(reviewer)) forbidden();
+      return reviewer;
+    },
+  );
   if (!w) notFound();
 
   const activities = w.files.filter((f) => f.kind === "activity");

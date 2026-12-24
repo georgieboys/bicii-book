@@ -8,7 +8,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { ChevronRightIcon, UsersIcon } from "@/components/ui/icons";
 import { PageHeader } from "@/components/ui/page-header";
 import { RowLink, RowList } from "@/components/ui/row-list";
-import { requireStaff } from "@/lib/auth/session";
+import { requireStaffWith } from "@/lib/auth/session";
 import { listCustomers } from "@/lib/domain/customers";
 import { readFlag, readQuery } from "@/lib/search-params";
 import { createClient } from "@/lib/supabase/server";
@@ -21,11 +21,12 @@ export const metadata: Metadata = { title: "Customers" };
  * customers have their own list.
  */
 export default async function CustomersPage({ searchParams }: PageProps<"/customers">) {
-  await requireStaff();
-  const params = await searchParams;
+  const [params, supabase] = await Promise.all([searchParams, createClient()]);
   const q = readQuery(params.q);
   const archived = readFlag(params.archived);
-  const { items: customers, more } = await listCustomers(await createClient(), { q, archived });
+  const [, { items: customers, more }] = await requireStaffWith(
+    listCustomers(supabase, { q, archived }),
+  );
 
   const heading = q
     ? more

@@ -7,7 +7,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { RowLink, RowList } from "@/components/ui/row-list";
 import { ExtraAccessBadge, RoleBadge } from "@/components/domain/role-badge";
 import { PERMISSION_LABELS, exceptionsOf } from "@/lib/auth/permissions";
-import { requireStaff } from "@/lib/auth/session";
+import { requireStaff, requireStaffWith } from "@/lib/auth/session";
 import { listStaff, type StaffMember } from "@/lib/domain/staff";
 import { createClient } from "@/lib/supabase/server";
 
@@ -44,8 +44,9 @@ function StaffAccessSummary({ member }: { member: StaffMember }) {
 
 /** Staff settings (SPEC §21): admins and manage_staff holders. */
 export default async function StaffSettingsPage() {
-  const me = await requireStaff("manage_staff");
-  const staff = await listStaff(await createClient());
+  const [me, staff] = await requireStaffWith(listStaff(await createClient()), () =>
+    requireStaff("manage_staff"),
+  );
   return (
     <>
       <PageHeader

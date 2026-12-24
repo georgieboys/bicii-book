@@ -27,7 +27,13 @@ vi.mock("next/headers", () => ({ headers: async () => requestHeaders, cookies: v
 const createClient = vi.fn();
 vi.mock("@/lib/supabase/server", () => ({ createClient: () => createClient() }));
 
-import { authorizeStaff, requireAdmin, requireStaff, requireStaffWith } from "@/lib/auth/session";
+import {
+  authorizeStaff,
+  early,
+  requireAdmin,
+  requireStaff,
+  requireStaffWith,
+} from "@/lib/auth/session";
 import type { ServerSupabase } from "@/lib/supabase/server";
 
 const USER = "c0000000-0000-4000-8000-000000000001";
@@ -116,6 +122,65 @@ describe("requireStaff and requireAdmin (pages)", () => {
   });
 });
 
+describe("the session check and the staff record", () => {
+  /** A client whose session check answers only when told to. */
+  function slowCheck(row: ProfileRow | null, signedIn = true) {
+    const c = client(row, signedIn);
+    const claims = c.auth.getClaims;
+    let answer = () => {};
+    const asked = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    c.auth.getClaims = vi.fn(async () => {
+      await asked;
+      return claims();
+    }) as typeof claims;
+    return { client: c, answer };
+  }
+
+  it("are asked for together: the record does not wait for the signing keys", async () => {
+    for (const ask of [
+      (c: ServerSupabase) => {
+        createClient.mockResolvedValue(c);
+        return requireStaff();
+      },
+      (c: ServerSupabase) => authorizeStaff(c).then(({ staff }) => staff),
+    ]) {
+      const { client: c, answer } = slowCheck(profile());
+      const staff = ask(c);
+      await vi.waitFor(() => expect(c.rpc).toHaveBeenCalledWith("my_staff_profile"));
+      answer();
+      await expect(staff).resolves.toMatchObject({ staffId: STAFF_ID });
+    }
+  });
+
+  it("a signed-out caller goes to /login, whatever became of the record", async () => {
+    for (const read of [
+      async () => ({ data: [profile()], error: null }),
+      async () => ({ data: null, error: { code: "PGRST301", message: "JWT expired" } }),
+      () => Promise.reject(new Error("fetch failed")),
+    ]) {
+      const { client: c, answer } = slowCheck(profile(), false);
+      c.rpc = vi.fn(read) as unknown as ServerSupabase["rpc"];
+      answer();
+      createClient.mockResolvedValue(c);
+      await expect(requireStaff()).rejects.toThrow(new Redirect("/login"));
+      await expect(authorizeStaff(c)).rejects.toThrow(new Redirect("/login"));
+    }
+  });
+
+  it("a record that cannot be read is an error for someone signed in, not a refusal", async () => {
+    const c = client(profile());
+    c.rpc = vi.fn(async () => ({
+      data: null,
+      error: { code: "57014", message: "timed out" },
+    })) as unknown as ServerSupabase["rpc"];
+    createClient.mockResolvedValue(c);
+    await expect(requireStaff()).rejects.toThrow("my_staff_profile failed: 57014 timed out");
+    await expect(authorizeStaff(c)).rejects.toThrow("my_staff_profile failed: 57014 timed out");
+  });
+});
+
 describe("requireStaffWith (a page whose read already started)", () => {
   it("hands over the staff record and what was read", async () => {
     createClient.mockResolvedValue(client(profile()));
@@ -139,6 +204,27 @@ describe("requireStaffWith (a page whose read already started)", () => {
     await expect(requireStaffWith(Promise.reject(new Error("database down")))).rejects.toThrow(
       "database down",
     );
+  });
+
+  it("takes the page's own, stricter guard", async () => {
+    createClient.mockResolvedValue(client(profile({ role: "manager" })));
+    await expect(
+      requireStaffWith(Promise.reject(new Error("refused")), requireAdmin),
+    ).rejects.toBeInstanceOf(Forbidden);
+    await expect(
+      requireStaffWith(Promise.resolve("page"), () => requireStaff("manage_purchasing")),
+    ).resolves.toEqual([expect.objectContaining({ role: "manager" }), "page"]);
+  });
+});
+
+describe("early (a read nobody may come to await)", () => {
+  it("gives back the same read, and its failure to whoever awaits it", async () => {
+    // Without early() the first of these would end the test run as an
+    // unhandled rejection.
+    const unread = early(Promise.reject(new Error("refused")));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    await expect(unread).rejects.toThrow("refused");
+    await expect(early(Promise.resolve("page"))).resolves.toBe("page");
   });
 });
 

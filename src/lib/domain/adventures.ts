@@ -120,57 +120,26 @@ export type AdventureDetail = {
 };
 
 const REVISION_COLUMNS =
-  "id, adventure_id, revision_number, version, sealed_at, change_summary, name, summary, description, note, region, terrain, when_to_start, start_finish, distance_km, nominal_days, time_zone, min_elapsed_minutes, max_elapsed_minutes, checkpoint_order, route_url, rules, equipment, rider_instructions, emergency_procedure, staff_notes, is_planned";
+  "id, revision_number, version, sealed_at, change_summary, name, summary, description, note, region, terrain, when_to_start, start_finish, distance_km, nominal_days, time_zone, min_elapsed_minutes, max_elapsed_minutes, checkpoint_order, route_url, rules, equipment, rider_instructions, emergency_procedure, staff_notes, is_planned, checkpoints:adventure_checkpoints(position, label, instructions, latitude, longitude, review_radius_m, mandatory, photo_required), offers:adventure_offers(kind, price, tracker_hire_price, supported_days, inclusions)";
 
-/** Every adventure, in public order, with what the list shows. */
+/**
+ * Every adventure, in public order, with what the list shows. Only each
+ * route's current version and its draft (at most one): reading every past
+ * version made the list grow without end (A-76).
+ */
 export async function listAdventures(supabase: ServerSupabase): Promise<AdventureListItem[]> {
   const adventures = rows(
     await supabase
       .from("adventures")
-      .select("id, slug, status, sort_order, current_revision_id")
+      .select(
+        "id, slug, status, sort_order, current:adventure_revisions!adventures_current_revision_fk(name, distance_km, is_planned, offers:adventure_offers(kind)), drafts:adventure_revisions!adventure_revisions_adventure_id_fkey(name, distance_km, is_planned)",
+      )
+      .is("drafts.sealed_at", null)
       .order("sort_order")
       .order("slug"),
   );
-  if (adventures.length === 0) return [];
-  // Only each route's current version and its draft: reading every past
-  // version made the list (and the offers query's URL) grow without end (A-76).
-  const currentIds = adventures
-    .map((a) => a.current_revision_id)
-    .filter((id): id is string => !!id);
-  const columns = "id, adventure_id, revision_number, name, distance_km, is_planned, sealed_at";
-  const [current, drafts] = await Promise.all([
-    currentIds.length
-      ? supabase.from("adventure_revisions").select(columns).in("id", currentIds)
-      : Promise.resolve({ data: [], error: null }),
-    supabase.from("adventure_revisions").select(columns).is("sealed_at", null),
-  ]);
-  const revisions = [...rows(current as never), ...rows(drafts as never)] as Array<{
-    id: string;
-    adventure_id: string;
-    revision_number: number;
-    name: string;
-    distance_km: string | number;
-    is_planned: boolean;
-    sealed_at: string | null;
-  }>;
-  const offers = rows(
-    await supabase
-      .from("adventure_offers")
-      .select("revision_id")
-      .in(
-        "revision_id",
-        revisions.map((r) => r.id),
-      ),
-  );
-  const offersByRevision = new Map<string, number>();
-  for (const o of offers)
-    offersByRevision.set(o.revision_id, (offersByRevision.get(o.revision_id) ?? 0) + 1);
-
-  return adventures.map((a) => {
-    const own = revisions.filter((r) => r.adventure_id === a.id);
-    const draft = own.find((r) => r.sealed_at === null) ?? null;
-    const current = own.find((r) => r.id === a.current_revision_id) ?? null;
-    const shown = current ?? draft ?? own.sort((x, y) => y.revision_number - x.revision_number)[0];
+  return adventures.map(({ current, drafts: [draft], ...a }) => {
+    const shown = current ?? draft;
     return {
       id: a.id,
       slug: a.slug,
@@ -179,15 +148,14 @@ export async function listAdventures(supabase: ServerSupabase): Promise<Adventur
       name: shown?.name ?? a.slug,
       distanceKm: String(shown?.distance_km ?? ""),
       isPlanned: shown?.is_planned ?? false,
-      offerCount: current ? (offersByRevision.get(current.id) ?? 0) : 0,
-      hasDraft: draft !== null,
+      offerCount: current?.offers.length ?? 0,
+      hasDraft: draft !== undefined,
     };
   });
 }
 
 type RevisionRow = {
   id: string;
-  adventure_id: string;
   revision_number: number;
   version: number;
   sealed_at: string | null;
@@ -213,26 +181,26 @@ type RevisionRow = {
   emergency_procedure: string;
   staff_notes: string;
   is_planned: boolean;
+  checkpoints: {
+    position: number;
+    label: string;
+    instructions: string;
+    latitude: number | null;
+    longitude: number | null;
+    review_radius_m: number | null;
+    mandatory: boolean;
+    photo_required: boolean;
+  }[];
+  offers: {
+    kind: AdventureParticipation;
+    price: number;
+    tracker_hire_price: number | null;
+    supported_days: number | null;
+    inclusions: string;
+  }[];
 };
 
-async function loadRevision(
-  supabase: ServerSupabase,
-  row: RevisionRow,
-): Promise<AdventureRevision> {
-  const [checkpoints, offers] = await Promise.all([
-    supabase
-      .from("adventure_checkpoints")
-      .select(
-        "position, label, instructions, latitude, longitude, review_radius_m, mandatory, photo_required",
-      )
-      .eq("revision_id", row.id)
-      .order("position"),
-    supabase
-      .from("adventure_offers")
-      .select("kind, price, tracker_hire_price, supported_days, inclusions")
-      .eq("revision_id", row.id)
-      .order("kind"),
-  ]);
+function toRevision(row: RevisionRow): AdventureRevision {
   return {
     id: row.id,
     revisionNumber: row.revision_number,
@@ -260,7 +228,7 @@ async function loadRevision(
     emergencyProcedure: row.emergency_procedure,
     staffNotes: row.staff_notes,
     isPlanned: row.is_planned,
-    checkpoints: rows(checkpoints).map((c) => ({
+    checkpoints: row.checkpoints.map((c) => ({
       position: c.position,
       label: c.label,
       instructions: c.instructions,
@@ -270,7 +238,7 @@ async function loadRevision(
       mandatory: c.mandatory,
       photoRequired: c.photo_required,
     })),
-    offers: rows(offers).map((o) => ({
+    offers: row.offers.map((o) => ({
       kind: o.kind,
       price: Number(o.price).toFixed(2),
       trackerHirePrice:
@@ -281,52 +249,48 @@ async function loadRevision(
   };
 }
 
-/** One adventure with its published and draft revisions and history; null if unknown. */
+/** One adventure with its published and draft revisions and its latest history; null if unknown. */
 export async function getAdventure(
   supabase: ServerSupabase,
   id: string,
 ): Promise<AdventureDetail | null> {
-  const adventure = unwrap(
-    await supabase
+  const [adventureResult, eventsResult] = await Promise.all([
+    supabase
       .from("adventures")
-      .select("id, slug, status, sort_order, current_revision_id")
+      .select(
+        `id, slug, status, sort_order, current:adventure_revisions!adventures_current_revision_fk(${REVISION_COLUMNS}), drafts:adventure_revisions!adventure_revisions_adventure_id_fkey(${REVISION_COLUMNS})`,
+      )
       .eq("id", id)
+      .is("drafts.sealed_at", null)
+      .order("position", { referencedTable: "current.checkpoints" })
+      .order("kind", { referencedTable: "current.offers" })
+      .order("position", { referencedTable: "drafts.checkpoints" })
+      .order("kind", { referencedTable: "drafts.offers" })
       .maybeSingle(),
-  );
-  if (!adventure) return null;
-
-  const revisions = rows(
-    await supabase
-      .from("adventure_revisions")
-      .select(REVISION_COLUMNS)
-      .eq("adventure_id", id)
-      .order("revision_number"),
-  ) as RevisionRow[];
-  const currentRow = revisions.find((r) => r.id === adventure.current_revision_id) ?? null;
-  const draftRow = revisions.find((r) => r.sealed_at === null) ?? null;
-
-  const events = rows(
-    await supabase
+    supabase
       .from("adventure_events")
-      .select("id, kind, revision_id, reason, created_at, staff:staff_id (display_name)")
+      .select(
+        "id, kind, reason, created_at, revision:adventure_revisions(revision_number), staff:staff_id(display_name)",
+      )
       .eq("adventure_id", id)
       .order("created_at", { ascending: false })
       .order("id")
       .limit(50),
-  );
-  const numberOf = new Map(revisions.map((r) => [r.id, r.revision_number]));
-
+  ]);
+  const adventure = unwrap(adventureResult);
+  if (!adventure) return null;
+  const [draft] = adventure.drafts;
   return {
     id: adventure.id,
     slug: adventure.slug,
     status: adventure.status,
     sortOrder: adventure.sort_order,
-    current: currentRow ? await loadRevision(supabase, currentRow) : null,
-    draft: draftRow ? await loadRevision(supabase, draftRow) : null,
-    events: events.map((e) => ({
+    current: adventure.current && toRevision(adventure.current),
+    draft: draft ? toRevision(draft) : null,
+    events: rows(eventsResult).map((e) => ({
       id: e.id,
       kind: e.kind,
-      revisionNumber: e.revision_id ? (numberOf.get(e.revision_id) ?? null) : null,
+      revisionNumber: e.revision?.revision_number ?? null,
       staffName: (e.staff as { display_name: string } | null)?.display_name ?? null,
       reason: e.reason,
       createdAt: e.created_at,

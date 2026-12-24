@@ -107,8 +107,8 @@ async function readSummary(
 
 /**
  * The period's totals on a basis (view_financial_reports; cost-derived
- * figures need view_costs). Memoised per render: the tiles and the
- * breakdown's empty state read the same row.
+ * figures need view_costs). Memoised per render: the tiles, the breakdown's
+ * empty state and the currency the other readers print read the same row.
  */
 export const getPeriodSummary = cache(
   (supabase: ServerSupabase, from: string, to: string, basis: ReportBasis) =>
@@ -119,16 +119,17 @@ export const getPeriodSummary = cache(
 export async function getPeriodSeries(
   supabase: ServerSupabase,
   { from, to, basis, grain }: PeriodQuery & { grain: ReportGrain },
-  currency: string,
 ): Promise<SeriesBucket[]> {
-  const rows = (unwrap(
-    await supabase.rpc("report_period_series", {
+  const [result, { currency }] = await Promise.all([
+    supabase.rpc("report_period_series", {
       p_from: from,
       p_to: to,
       p_basis: basis,
       p_grain: grain,
     }),
-  ) ?? []) as Nullable<Fn["report_period_series"]["Returns"][number]>[];
+    getPeriodSummary(supabase, from, to, basis),
+  ]);
+  const rows = (unwrap(result) ?? []) as Nullable<Fn["report_period_series"]["Returns"][number]>[];
   return rows.map((r) => ({
     start: r.bucket_start!,
     end: r.bucket_end!,
@@ -191,12 +192,11 @@ function toBreakdownRow(
 
 export type BreakdownQuery = Pick<ReportParams, "period" | "anchor" | "from" | "to" | "basis"> & {
   dimension: ReportDimension;
-  currency: string;
 };
 
 async function breakdownPage(
   supabase: ServerSupabase,
-  q: Omit<BreakdownQuery, "currency">,
+  q: BreakdownQuery,
   maxRows: number,
   after: BreakdownCursor | null,
 ): Promise<BreakdownRpcRow[]> {
@@ -229,43 +229,38 @@ export async function getBreakdown(
   supabase: ServerSupabase,
   q: BreakdownQuery & { limit: number; after?: BreakdownCursor | null },
 ): Promise<ListPage<BreakdownRow> & { nextCursor: BreakdownCursor | null }> {
-  const rows = await breakdownPage(supabase, q, q.limit + 1, q.after ?? null);
+  const [rows, { currency }] = await Promise.all([
+    breakdownPage(supabase, q, q.limit + 1, q.after ?? null),
+    getPeriodSummary(supabase, q.from, q.to, q.basis),
+  ]);
   const more = rows.length > q.limit;
   const shown = rows.slice(0, q.limit);
   return {
-    items: shown.map((r) => toBreakdownRow(r, q, q.dimension, q.currency)),
+    items: shown.map((r) => toBreakdownRow(r, q, q.dimension, currency)),
     more,
     nextCursor: more && shown.length > 0 ? cursorOf(shown[shown.length - 1]) : null,
   };
 }
 
 /** One group of the breakdown (the drill-down header), or null for a key with no lines in the period. */
-export const getBreakdownRow = cache(
-  async (
-    supabase: ServerSupabase,
-    from: string,
-    to: string,
-    basis: ReportBasis,
-    dimension: ReportDimension,
-    key: string,
-    currency: string,
-    period: ReportParams["period"],
-    anchor: string,
-  ): Promise<BreakdownRow | null> => {
-    const rows = (unwrap(
-      await supabase.rpc("report_breakdown", {
-        p_from: from,
-        p_to: to,
-        p_basis: basis,
-        p_dimension: dimension,
-        p_max_rows: 1,
-        p_key: key,
-      }),
-    ) ?? []) as BreakdownRpcRow[];
-    const r = rows[0];
-    return r ? toBreakdownRow(r, { period, anchor, from, to, basis }, dimension, currency) : null;
-  },
-);
+export async function getBreakdownRow(
+  supabase: ServerSupabase,
+  q: BreakdownQuery & { key: string },
+): Promise<BreakdownRow | null> {
+  const [result, { currency }] = await Promise.all([
+    supabase.rpc("report_breakdown", {
+      p_from: q.from,
+      p_to: q.to,
+      p_basis: q.basis,
+      p_dimension: q.dimension,
+      p_max_rows: 1,
+      p_key: q.key,
+    }),
+    getPeriodSummary(supabase, q.from, q.to, q.basis),
+  ]);
+  const [row] = (unwrap(result) ?? []) as BreakdownRpcRow[];
+  return row ? toBreakdownRow(row, q, q.dimension, currency) : null;
+}
 
 // ---------------------------------------------------------------------------
 // Line items
@@ -470,7 +465,7 @@ export async function withOneRetry<T>(attempt: () => Promise<T | "mismatch">): P
  */
 export async function getAllBreakdownForExport(
   supabase: ServerSupabase,
-  q: Omit<BreakdownQuery, "currency">,
+  q: BreakdownQuery,
 ): Promise<{ rows: BreakdownRow[]; summary: PeriodSummary }> {
   return withOneRetry(async () => {
     const summary = await readSummary(supabase, q.from, q.to, q.basis);

@@ -12,7 +12,7 @@ import { CloseIcon } from "@/components/ui/icons";
 import { PageHeader } from "@/components/ui/page-header";
 import { TapLink } from "@/components/ui/tap-link";
 import { hasPermission } from "@/lib/auth/permissions";
-import { requireStaff } from "@/lib/auth/session";
+import { early, requireStaffWith } from "@/lib/auth/session";
 import {
   getProductLabel,
   getStockReconciliation,
@@ -46,18 +46,21 @@ const cappedNote = (n: number) =>
  * product page's Adjust stock, the guarded fix. State is in the URL:
  * `all=1` (Everything; default Problems only) and `product=<uuid>`.
  *
- * No loading.tsx under /reports (DESIGN "Loading"): requireStaff() first,
- * then each section streams in its own Suspense boundary.
+ * No loading.tsx under /reports (DESIGN "Loading"): requireStaff() answers
+ * first, then each section streams in its own Suspense boundary.
  */
 export default async function ReconciliationPage({
   searchParams,
 }: PageProps<"/reports/reconciliation">) {
-  const staff = await requireStaff();
-  const params = parseReconciliationParams(await searchParams);
-  const canAdjust = hasPermission(staff, "adjust_stock");
-  const supabase = await createClient();
+  const [sp, supabase] = await Promise.all([searchParams, createClient()]);
+  const params = parseReconciliationParams(sp);
   const query = { onlyIssues: !params.all, productId: params.productId };
-  const product = params.productId ? await getProductLabel(supabase, params.productId) : null;
+  const stock = early(getStockReconciliation(supabase, query));
+  const units = early(getUnitReconciliation(supabase, query));
+  const [staff, product] = await requireStaffWith(
+    params.productId ? getProductLabel(supabase, params.productId) : Promise.resolve(null),
+  );
+  const canAdjust = hasPermission(staff, "adjust_stock");
   const exportParams = reconciliationExportParams(params);
   const suspenseKey = `${params.all ? "all" : "issues"}:${params.productId ?? ""}`;
 
@@ -82,10 +85,7 @@ export default async function ReconciliationPage({
       </div>
 
       <Suspense key={`stock:${suspenseKey}`} fallback={<SectionSkeleton rows={4} />}>
-        <SectionLoader
-          name="stock-reconciliation"
-          load={() => getStockReconciliation(supabase, query)}
-        >
+        <SectionLoader name="stock-reconciliation" load={() => stock}>
           {(rows) => {
             const negative = rows.filter((r) => r.issue === "negative_on_hand");
             const others = rows.filter((r) => r.issue !== "negative_on_hand");
@@ -142,10 +142,7 @@ export default async function ReconciliationPage({
           actions={<ExportLink href={exportHref("units", exportParams)} name="unique items" />}
           className="pb-4"
         >
-          <SectionLoader
-            name="unit-reconciliation"
-            load={() => getUnitReconciliation(supabase, query)}
-          >
+          <SectionLoader name="unit-reconciliation" load={() => units}>
             {(rows) => (
               <>
                 <UnitReconciliationList

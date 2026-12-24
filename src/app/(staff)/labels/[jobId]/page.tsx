@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { ButtonLink } from "@/components/ui/button-link";
 import { Card } from "@/components/ui/card";
 import { StatusPill } from "@/components/ui/status-pill";
-import { requireStaff } from "@/lib/auth/session";
+import { requireStaffWith } from "@/lib/auth/session";
 import { formatDateTime } from "@/lib/dates";
 import { getPrintJob } from "@/lib/domain/labels";
 import { labelUnavailable } from "@/lib/printing/availability";
@@ -37,10 +37,10 @@ export const metadata: Metadata = { title: "Print job" };
  * record), unless the record is archived.
  */
 export default async function PrintJobPage({ params }: PageProps<"/labels/[jobId]">) {
-  await requireStaff();
-  const { jobId } = await params;
-  if (!isUuid(jobId)) notFound();
-  const job = await getPrintJob(await createClient(), jobId);
+  const [{ jobId }, supabase] = await Promise.all([params, createClient()]);
+  const [, job] = await requireStaffWith(
+    isUuid(jobId) ? getPrintJob(supabase, jobId) : Promise.resolve(null),
+  );
   if (!job) notFound();
   const { drawing } = buildLabelDocument(job);
   const record = recordPath(job.kind, job.entityId);

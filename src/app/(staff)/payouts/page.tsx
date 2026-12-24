@@ -9,7 +9,7 @@ import { Card } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
 import { RowLink, RowList } from "@/components/ui/row-list";
 import { TapLink } from "@/components/ui/tap-link";
-import { requireAdmin } from "@/lib/auth/session";
+import { requireAdmin, requireStaffWith } from "@/lib/auth/session";
 import { cn } from "@/lib/cn";
 import { formatDate } from "@/lib/dates";
 import {
@@ -89,19 +89,20 @@ const navLink =
  *   - Service pay: the caps, and a form for a new one.
  */
 export default async function PayoutsPage({ searchParams }: PageProps<"/payouts">) {
-  await requireAdmin();
-  const { month: asked } = await searchParams;
-  const supabase = await createClient();
+  const [{ month: asked }, supabase] = await Promise.all([searchParams, createClient()]);
   const chosen = parseMonth(Array.isArray(asked) ? asked[0] : asked);
   // With no month chosen the summary says which one it opens on: last
   // month, unless tracking starts later.
   const likely = chosen ?? shiftMonth(thisMonth(), -1);
-  const [summary, listed, rules, staff] = await Promise.all([
-    getPayoutSummary(supabase, chosen),
-    listPayouts(supabase, likely),
-    listServicePayRules(supabase),
-    listPayableStaff(supabase),
-  ]);
+  const [, [summary, listed, rules, staff]] = await requireStaffWith(
+    Promise.all([
+      getPayoutSummary(supabase, chosen),
+      listPayouts(supabase, likely),
+      listServicePayRules(supabase),
+      listPayableStaff(supabase),
+    ]),
+    requireAdmin,
+  );
   const { month } = summary;
   const payouts = month === likely ? listed : await listPayouts(supabase, month);
   const c = summary.currency;

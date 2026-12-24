@@ -18,7 +18,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { RowList } from "@/components/ui/row-list";
 import { StatusPill } from "@/components/ui/status-pill";
 import { canViewConsignmentMoney, hasPermission } from "@/lib/auth/permissions";
-import { requireStaff } from "@/lib/auth/session";
+import { requireStaff, requireStaffWith } from "@/lib/auth/session";
 import {
   OVERPAID_REMEDIES,
   consignmentStatusPill,
@@ -33,7 +33,7 @@ import { mailtoHref, telHref } from "@/lib/people";
 import { createClient } from "@/lib/supabase/server";
 import { isUuid } from "@/lib/uuid";
 
-import { loadIntakeContext } from "../../intake-context";
+import { readIntake, toIntakeContext } from "../../intake-context";
 
 export const metadata: Metadata = { title: "Consignor" };
 
@@ -51,17 +51,20 @@ const positive = (v: string | null) => v !== null && toDecimal(v).greaterThan(0)
  * refusal says so.
  */
 export default async function ConsignorPage({ params }: PageProps<"/consignment/consignors/[id]">) {
-  const staff = await requireStaff();
-  const { id } = await params;
-  if (!isUuid(id)) notFound();
+  const [{ id }, supabase] = await Promise.all([params, createClient()]);
+  if (!isUuid(id)) {
+    await requireStaff();
+    notFound();
+  }
+  const [staff, [consignor, intake]] = await requireStaffWith(
+    Promise.all([
+      getConsignor(supabase, id, { canSeeMoney: requireStaff().then(canViewConsignmentMoney) }),
+      readIntake(supabase),
+    ]),
+  );
+  if (!consignor) notFound();
   const manage = hasPermission(staff, "manage_consignments");
   const money = canViewConsignmentMoney(staff);
-  const supabase = await createClient();
-  const [consignor, intake] = await Promise.all([
-    getConsignor(supabase, id, { canSeeMoney: money }),
-    manage ? loadIntakeContext(supabase, staff) : Promise.resolve(null),
-  ]);
-  if (!consignor) notFound();
   const archived = consignor.archivedAt !== null;
   const currency = consignor.currency;
   const fmt = (v: string) => formatMoney(v, currency);
@@ -195,9 +198,9 @@ export default async function ConsignorPage({ params }: PageProps<"/consignment/
       <Card
         title="Items"
         actions={
-          manage && intake && !archived ? (
+          manage && !archived ? (
             <ReceiveItemButton
-              context={intake}
+              context={toIntakeContext(intake, staff)}
               presetConsignor={{ id: consignor.id, label: consignor.name }}
               variant="outline"
             />

@@ -10,7 +10,7 @@ import { RouteIcon } from "@/components/ui/icons";
 import { PageHeader } from "@/components/ui/page-header";
 import { RowList } from "@/components/ui/row-list";
 import { canManageAdventures, PACK_STATUS_LABELS, REVOKED_PACK_TEXT } from "@/lib/adventures";
-import { requireStaff } from "@/lib/auth/session";
+import { requireStaffWith } from "@/lib/auth/session";
 import { formatDateTime } from "@/lib/dates";
 import { listAdventurePacks } from "@/lib/domain/adventure-bookings";
 import { decodeKeyset, encodeKeyset } from "@/lib/keyset";
@@ -25,15 +25,13 @@ export const metadata: Metadata = { title: "Finisher packs" };
  * id). manage_adventures moves a pack along.
  */
 export default async function AdventurePacksPage({ searchParams }: PageProps<"/adventures/packs">) {
-  const staff = await requireStaff();
-  const manage = canManageAdventures(staff);
-  const params = await searchParams;
+  const [params, supabase] = await Promise.all([searchParams, createClient()]);
   const collected = params.show === "collected";
   const after = decodeKeyset(Array.isArray(params.after) ? params.after[0] : params.after);
-  const { items: packs, next } = await listAdventurePacks(await createClient(), {
-    open: !collected,
-    after,
-  });
+  const [staff, { items: packs, next }] = await requireStaffWith(
+    listAdventurePacks(supabase, { open: !collected, after }),
+  );
+  const manage = canManageAdventures(staff);
   const base = collected ? "/adventures/packs?show=collected" : "/adventures/packs";
   const page = (cursor: string) => `${base}${collected ? "&" : "?"}after=${cursor}`;
 

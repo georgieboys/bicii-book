@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { PurchasingNav } from "@/components/domain/purchasing/purchasing-nav";
 import { ReorderList } from "@/components/domain/purchasing/reorder-list";
 import { PageHeader } from "@/components/ui/page-header";
-import { requireStaff } from "@/lib/auth/session";
+import { requireStaff, requireStaffWith } from "@/lib/auth/session";
 import { getReorderSuggestions } from "@/lib/domain/purchasing";
 import { getActiveSupplierRef } from "@/lib/domain/suppliers";
 import { DEFAULT_CURRENCY } from "@/lib/money";
@@ -19,14 +19,17 @@ export const metadata: Metadata = { title: "Reorder" };
  * reorder_suggestions for it, with the draft's default costs (D60).
  */
 export default async function ReorderPage({ searchParams }: PageProps<"/purchasing/reorder">) {
-  const staff = await requireStaff("manage_purchasing");
-  const raw = (await searchParams).supplier;
+  const [{ supplier: raw }, supabase] = await Promise.all([searchParams, createClient()]);
   const supplierParam = Array.isArray(raw) ? raw[0] : raw;
-  const supabase = await createClient();
-  const supplier = isUuid(supplierParam)
-    ? await getActiveSupplierRef(supabase, supplierParam)
-    : null;
-  const items = await getReorderSuggestions(supabase, supplier?.id ?? null, staff);
+  const read = async () => {
+    const supplier = isUuid(supplierParam)
+      ? await getActiveSupplierRef(supabase, supplierParam)
+      : null;
+    return { supplier, items: await getReorderSuggestions(supabase, supplier?.id ?? null) };
+  };
+  const [, { supplier, items }] = await requireStaffWith(read(), () =>
+    requireStaff("manage_purchasing"),
+  );
 
   return (
     <>

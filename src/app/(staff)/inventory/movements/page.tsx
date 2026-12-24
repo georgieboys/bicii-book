@@ -7,7 +7,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { BoxIcon } from "@/components/ui/icons";
 import { PageHeader } from "@/components/ui/page-header";
 import { hasPermission } from "@/lib/auth/permissions";
-import { requireStaff } from "@/lib/auth/session";
+import { requireStaff, requireStaffWith } from "@/lib/auth/session";
 import { listLocations, listMovements, productLabel } from "@/lib/domain/inventory";
 import { MOVEMENT_FILTERS, isMovementFilter, type MovementFilter } from "@/lib/inventory";
 import { createClient } from "@/lib/supabase/server";
@@ -27,30 +27,29 @@ const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v
  * view_costs holders. "Load more" pages back with ?before=<id>.
  */
 export default async function MovementsPage({ searchParams }: PageProps<"/inventory/movements">) {
-  const staff = await requireStaff();
-  const params = await searchParams;
+  const [params, supabase] = await Promise.all([searchParams, createClient()]);
   const productId = isUuid(first(params.product)) ? first(params.product) : null;
   const locationId = isUuid(first(params.location)) ? first(params.location) : null;
   const typeParam = first(params.type);
   const type: MovementFilter = isMovementFilter(typeParam) ? typeParam : "all";
   const beforeParam = first(params.before);
   const before = /^\d{1,15}$/.test(beforeParam) ? Number(beforeParam) : undefined;
-  const viewCosts = hasPermission(staff, "view_costs");
-  const supabase = await createClient();
-  const [page, locations, product] = await Promise.all([
-    listMovements(
-      supabase,
-      {
-        productId: productId ?? undefined,
-        locationId: locationId ?? undefined,
-        types: MOVEMENT_FILTERS[type].types,
-        before,
-      },
-      { viewCosts },
-    ),
-    listLocations(supabase),
-    productId ? productLabel(supabase, productId) : Promise.resolve(null),
-  ]);
+  const [, [page, locations, product]] = await requireStaffWith(
+    Promise.all([
+      listMovements(
+        supabase,
+        {
+          productId: productId ?? undefined,
+          locationId: locationId ?? undefined,
+          types: MOVEMENT_FILTERS[type].types,
+          before,
+        },
+        { viewCosts: requireStaff().then((staff) => hasPermission(staff, "view_costs")) },
+      ),
+      listLocations(supabase),
+      productId ? productLabel(supabase, productId) : Promise.resolve(null),
+    ]),
+  );
 
   /** This page's URL with `changes` applied (null removes); paging always restarts. */
   const href = (changes: Record<string, string | null>) => {

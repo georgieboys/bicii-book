@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 
 import { StatusScreen } from "@/components/shell/status-screen";
 import { ButtonLink } from "@/components/ui/button-link";
-import { requireStaff } from "@/lib/auth/session";
+import { requireStaffWith } from "@/lib/auth/session";
 import { resolveShortId } from "@/lib/domain/scan";
 import { parseShortId } from "@/lib/ids";
 import { createClient } from "@/lib/supabase/server";
@@ -24,11 +24,12 @@ export const metadata: Metadata = { title: "Open label" };
  * runs, turning a real 307 into a client-side hop (DESIGN.md "Loading").
  */
 export default async function ShortIdPage({ params }: PageProps<"/q/[shortId]">) {
-  await requireStaff();
-  const { shortId: raw } = await params;
+  const [{ shortId: raw }, supabase] = await Promise.all([params, createClient()]);
   const code = safeDecode(raw);
   const parsed = parseShortId(code);
-  const target = parsed ? await resolveShortId(await createClient(), parsed.shortId) : null;
+  const [, target] = await requireStaffWith(
+    parsed ? resolveShortId(supabase, parsed.shortId) : Promise.resolve(null),
+  );
   if (target) redirect(target.href);
 
   const shown = parsed?.shortId ?? code.trim().slice(0, 40);

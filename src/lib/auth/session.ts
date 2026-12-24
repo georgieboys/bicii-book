@@ -44,8 +44,9 @@ async function readSession(supabase: ServerSupabase): Promise<Session | null> {
 /**
  * The caller's staff record with effective permissions, or null when not
  * staff (a customer). Read through RLS via `my_staff_profile()`; inactive
- * staff come back with active=false and no permissions. Call only after the
- * session was verified with readSession on the same client.
+ * staff come back with active=false and no permissions. The database checks
+ * the token itself, so this may start beside readSession on the same
+ * client; use the answer only once that has verified the session.
  */
 async function readStaff(supabase: ServerSupabase): Promise<StaffDTO | null> {
   const { data, error } = await supabase.rpc("my_staff_profile");
@@ -98,13 +99,17 @@ export const getSession = cache(async (): Promise<Session | null> => {
 
 /**
  * The signed-in user's staff record, or null when signed out or not staff.
- * Memoised per render like getSession().
+ * Memoised per render like getSession(), and read beside it: a server that
+ * has just started must fetch the project's signing keys to verify the
+ * session, and the record need not wait for them.
  */
 export const getStaff = cache(async (): Promise<StaffDTO | null> => {
+  const known = authorised.get(await headers());
+  const reading = known ? null : early(readStaff(await createClient()));
   const session = await getSession();
   if (!session) return null;
-  const known = authorised.get(await headers());
-  return known?.userId === session.userId ? known : readStaff(await createClient());
+  if (known?.userId === session.userId) return known;
+  return reading ?? readStaff(await createClient());
 });
 
 export type StaffRequirement = {
@@ -137,6 +142,12 @@ function guard(
   return staff;
 }
 
+/** The guard of a page: the session and the staff record, asked for together. */
+async function check(requirement: StaffRequirement): Promise<StaffDTO> {
+  const [session, staff] = await Promise.all([getSession(), getStaff()]);
+  return guard(session, staff, requirement);
+}
+
 /**
  * The guard every staff page starts with (ADR-001 A3). Signed out ->
  * redirect to /login. Signed in but not active staff, or lacking
@@ -144,31 +155,45 @@ function guard(
  * rules again in RLS and in each RPC.
  */
 export async function requireStaff(permission?: PermissionKey): Promise<StaffDTO> {
-  return guard(await getSession(), await getStaff(), { permission });
+  return check({ permission });
 }
 
 /**
- * requireStaff() for a page whose read has already started. A read goes to
+ * A read that starts before the guard has answered (ADR-031): it goes to
  * the database as the caller, where RLS and the functions check the same
- * rules, so it need not wait for the guard (ADR-031). The guard still
- * answers first: whoever may not see the page gets the sign-in or the 403
- * screen, and nothing that was read, nor its failure, is used.
+ * rules. Its failure counts only where it is awaited, after the guard, and
+ * nobody awaits it when the guard leaves first.
  */
-export async function requireStaffWith<T>(reading: Promise<T>): Promise<[StaffDTO, T]> {
-  // Nobody awaits it when the guard leaves first.
+export function early<T>(reading: Promise<T>): Promise<T> {
   reading.catch(() => {});
-  const staff = await requireStaff();
+  return reading;
+}
+
+/**
+ * The guard of a page whose read has already started (`early`):
+ * requireStaff(), or the stricter one the page names. It still answers
+ * first: whoever may not see the page gets the sign-in or the 403 screen,
+ * and nothing that was read, nor its failure, is used. A part of the read
+ * that depends on who asks awaits requireStaff() itself, which a render
+ * answers once.
+ */
+export async function requireStaffWith<T>(
+  reading: Promise<T>,
+  guarded: () => Promise<StaffDTO> = requireStaff,
+): Promise<[StaffDTO, T]> {
+  early(reading);
+  const staff = await guarded();
   return [staff, await reading];
 }
 
 /** requireStaff() plus role admin. */
 export async function requireAdmin(): Promise<StaffDTO> {
-  return guard(await getSession(), await getStaff(), { admin: true });
+  return check({ admin: true });
 }
 
 /** requireStaff() plus one of these roles (e.g. admins and managers, D127). */
 export async function requireRole(roles: readonly StaffRole[]): Promise<StaffDTO> {
-  return guard(await getSession(), await getStaff(), { roles });
+  return check({ roles });
 }
 
 /**
@@ -181,8 +206,9 @@ export async function authorizeStaff(
   supabase: ServerSupabase,
   requirement: StaffRequirement = {},
 ): Promise<{ session: Session; staff: StaffDTO }> {
+  const reading = early(readStaff(supabase));
   const session = await readSession(supabase);
-  const staff = guard(session, session ? await readStaff(supabase) : null, requirement);
+  const staff = guard(session, session ? await reading : null, requirement);
   authorised.set(await headers(), staff);
   return { session: session as Session, staff };
 }

@@ -10,7 +10,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { ChevronRightIcon, TruckIcon } from "@/components/ui/icons";
 import { PageHeader } from "@/components/ui/page-header";
 import { RowLink, RowList } from "@/components/ui/row-list";
-import { requireStaff } from "@/lib/auth/session";
+import { requireStaffWith } from "@/lib/auth/session";
 import { listPurchaseOrders } from "@/lib/domain/purchasing";
 import {
   PURCHASE_ORDER_FILTERS,
@@ -54,13 +54,14 @@ const EMPTY: Record<PurchaseOrderFilter, { title: string; description: string }>
  * (reporting.purchase_order_progress). New order for manage_purchasing.
  */
 export default async function PurchasingPage({ searchParams }: PageProps<"/purchasing">) {
-  const staff = await requireStaff();
-  const params = await searchParams;
+  const [params, supabase] = await Promise.all([searchParams, createClient()]);
   const q = readQuery(params.q);
   const raw = Array.isArray(params.status) ? params.status[0] : params.status;
   const status: PurchaseOrderFilter = isPurchaseOrderFilter(raw) ? raw : q ? "all" : "open";
+  const [staff, { items: orders, more }] = await requireStaffWith(
+    listPurchaseOrders(supabase, { q, status }),
+  );
   const manage = canManagePurchasing(staff);
-  const { items: orders, more } = await listPurchaseOrders(await createClient(), { q, status });
 
   const filters = (Object.keys(PURCHASE_ORDER_FILTERS) as PurchaseOrderFilter[]).map((key) => ({
     key,

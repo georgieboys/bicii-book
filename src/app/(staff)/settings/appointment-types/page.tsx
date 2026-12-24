@@ -8,7 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/empty-state";
 import { CalendarIcon } from "@/components/ui/icons";
 import { PageHeader } from "@/components/ui/page-header";
-import { requireStaff } from "@/lib/auth/session";
+import { requireStaffWith } from "@/lib/auth/session";
 import { getShopSettings, listAppointmentTypes } from "@/lib/domain/schedule";
 import { createClient } from "@/lib/supabase/server";
 
@@ -24,15 +24,16 @@ export const metadata: Metadata = { title: "Appointment types" };
  * inactive ones are listed last.
  */
 export default async function AppointmentTypesPage() {
-  const staff = await requireStaff();
+  const supabase = await createClient();
+  const [staff, [types, settings]] = await requireStaffWith(
+    Promise.all([
+      listAppointmentTypes(supabase, { includeInactive: true }),
+      getShopSettings(supabase),
+    ]),
+  );
   // Admin-only on purpose (D91): appointment types are shop settings, which
   // no role but admin and no exception changes (private.require_admin()).
   const admin = staff.role === "admin";
-  const supabase = await createClient();
-  const [types, settings] = await Promise.all([
-    listAppointmentTypes(supabase, { includeInactive: true }),
-    getShopSettings(supabase),
-  ]);
 
   return (
     <>

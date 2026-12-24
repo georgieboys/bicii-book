@@ -303,19 +303,26 @@ export type ConsignorDetail = {
 const CONSIGNOR_COLUMNS =
   "id, display_name, email, phone, internal_notes, archived_at, created_at, customer:customers(id, first_name, last_name, display_name, email, phone)";
 
-/** One consignor with their statement and, for money users, totals and payments; null if unknown. */
+/**
+ * One consignor with their statement and, for money users, totals and
+ * payments; null if unknown. Whether the reader may see money can be told
+ * later: nothing read waits for it (the database gives nobody else the
+ * payments).
+ */
 export async function getConsignor(
   supabase: ServerSupabase,
   id: string,
-  { canSeeMoney }: { canSeeMoney: boolean },
+  { canSeeMoney: maySeeMoney }: { canSeeMoney: Promise<boolean> },
 ): Promise<ConsignorDetail | null> {
-  const [header, items, settlements] = await Promise.all([
+  const [header, items, payments, canSeeMoney] = await Promise.all([
     supabase.from("consignors").select(CONSIGNOR_COLUMNS).eq("id", id).maybeSingle(),
     consignorStatement(supabase, id),
-    canSeeMoney ? consignorSettlements(supabase, id) : Promise.resolve(null),
+    consignorSettlements(supabase, id),
+    maySeeMoney,
   ]);
   const row = unwrap(header);
   if (!row) return null;
+  const settlements = canSeeMoney ? payments : null;
   let totals: ConsignorTotals | null = null;
   if (canSeeMoney) {
     // reporting.consignor_ledger is defined as these sums of the item rows.

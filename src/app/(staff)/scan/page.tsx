@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 
 import { Scanner } from "@/components/domain/scanner";
 import { PageHeader } from "@/components/ui/page-header";
-import { requireStaff } from "@/lib/auth/session";
+import { requireStaffWith } from "@/lib/auth/session";
 import { scanBases } from "@/lib/qr";
 
 export const metadata: Metadata = { title: "Scan" };
@@ -15,8 +15,7 @@ export const metadata: Metadata = { title: "Scan" };
  * the retired bases).
  */
 export default async function ScanPage() {
-  await requireStaff();
-  const bases = await scanBases();
+  const [, bases] = await requireStaffWith(scanBases());
   return (
     <>
       <PageHeader

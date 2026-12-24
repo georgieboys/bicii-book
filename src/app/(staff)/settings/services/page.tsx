@@ -10,7 +10,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { WrenchIcon } from "@/components/ui/icons";
 import { PageHeader } from "@/components/ui/page-header";
 import { hasPermission } from "@/lib/auth/permissions";
-import { requireStaff } from "@/lib/auth/session";
+import { requireStaffWith } from "@/lib/auth/session";
 import { formatRate } from "@/lib/cult-commons";
 import { formatDateTime } from "@/lib/dates";
 import {
@@ -42,21 +42,24 @@ const STATE_LABEL: Record<CultCommonsRate["state"], string> = {
 export default async function ServicesSettingsPage({
   searchParams,
 }: PageProps<"/settings/services">) {
-  const staff = await requireStaff();
-  const archived = readFlag((await searchParams).archived);
+  const [params, supabase] = await Promise.all([searchParams, createClient()]);
+  const archived = readFlag(params.archived);
+  const [staff, [groups, allCategories, allRates]] = await requireStaffWith(
+    Promise.all([
+      listServicesForSettings(supabase, { archived }),
+      listCategories(supabase, { includeArchived: true }),
+      // The database gives the rates to view_costs holders only.
+      listCultCommonsRates(supabase, new Date()),
+    ]),
+  );
   const viewCosts = hasPermission(staff, "view_costs");
   const manage = hasPermission(staff, "manage_inventory");
   // Admin-only on purpose (D91): the Cult Commons rate is an admin setting;
   // a manager sees it through view_costs but does not change it
   // (private.require_admin()).
   const admin = staff.role === "admin";
-  const supabase = await createClient();
-  const now = new Date();
-  const [groups, categories, rates] = await Promise.all([
-    listServicesForSettings(supabase, { viewCosts, archived }),
-    listCategories(supabase, { includeArchived: manage }),
-    viewCosts ? listCultCommonsRates(supabase, now) : Promise.resolve(null),
-  ]);
+  const categories = manage ? allCategories : allCategories.filter((c) => !c.archived);
+  const rates = viewCosts ? allRates : null;
   const current = rates?.find((r) => r.state === "current") ?? null;
   const upcoming = rates?.filter((r) => r.state === "scheduled").reverse() ?? [];
   const history = rates?.filter((r) => r.state === "past" || r.state === "cancelled") ?? [];

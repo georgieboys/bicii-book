@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { IntakeWizard } from "@/components/domain/intake-wizard";
 import { PageHeader } from "@/components/ui/page-header";
 import { hasPermission } from "@/lib/auth/permissions";
-import { requireStaff } from "@/lib/auth/session";
+import { requireStaffWith } from "@/lib/auth/session";
 import { currentCultCommonsRate, listActiveServices } from "@/lib/domain/services";
 import { intakePreset, listActiveStaff } from "@/lib/domain/workshop";
 import { DEFAULT_CURRENCY } from "@/lib/money";
@@ -25,16 +25,16 @@ const one = (v: string | string[] | undefined) => {
  * view_costs holder, the Cult Commons rate for the preview.
  */
 export default async function NewJobPage({ searchParams }: PageProps<"/jobs/new">) {
-  const staff = await requireStaff();
-  const params = await searchParams;
+  const [params, supabase] = await Promise.all([searchParams, createClient()]);
+  const [staff, [preset, people, services, ccRate]] = await requireStaffWith(
+    Promise.all([
+      intakePreset(supabase, { customerId: one(params.customer), bikeId: one(params.bike) }),
+      listActiveStaff(supabase),
+      listActiveServices(supabase, { costs: true }),
+      currentCultCommonsRate(supabase),
+    ]),
+  );
   const viewCosts = hasPermission(staff, "view_costs");
-  const supabase = await createClient();
-  const [preset, people, services, ccRate] = await Promise.all([
-    intakePreset(supabase, { customerId: one(params.customer), bikeId: one(params.bike) }),
-    listActiveStaff(supabase),
-    listActiveServices(supabase, { viewCosts }),
-    viewCosts ? currentCultCommonsRate(supabase) : Promise.resolve(null),
-  ]);
 
   return (
     <>

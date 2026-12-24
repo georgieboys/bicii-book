@@ -5885,8 +5885,8 @@ before the 30%.
   otherwise; at most 200 ids): per online sale `cult_commons_share`
   (gross), `shopify_fees`, `shopify_fees_borne`, `cult_commons_after_fees`,
   `shopify_fee_pending`, `build_order_fees` and `bicii_yield_after_fees`,
-  for the sale list and the sale's Yield card (the same arithmetic as its
-  entry).
+  for the sale list and the sale's Cost and yield (the same arithmetic as
+  its entry).
 - `private.integration_exceptions` (integration_failed, admins, entity the
   sale): an online sale the sweep has tried and not read a day after the
   sale (warning, worded by the last attempt: `shopify_fee_pending` "Shopify

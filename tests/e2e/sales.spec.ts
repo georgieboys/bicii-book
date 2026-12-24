@@ -58,6 +58,7 @@ test("a quantity sale lowers the stock by one; a partial refund leaves the stock
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(/^S-\d{6}$/);
   const saleNumber = (await page.getByRole("heading", { level: 1 }).textContent())!.trim();
   await expect(page.getByLabel("Sale total")).toHaveText("$16.00");
+  // Opened in the sheet, it stands open on this device: here, and in the list below.
   const economics = page.getByRole("definition").filter({ hasText: "$9.00" });
   await expect(economics.first()).toBeVisible();
 
@@ -90,7 +91,7 @@ test("a quantity sale lowers the stock by one; a partial refund leaves the stock
   const row = page.getByRole("link", { name: new RegExp(saleNumber) });
   await expect(row).toContainText("Partly refunded");
   await expect(row).toContainText("$16.00");
-  await expect(row).toContainText("Walk-in");
+  await expect(row).toContainText("Walk-in · Yield $9.00 · Cult Commons $2.70");
 });
 
 test("a unique item is sold from its page and restocked from the sale", async ({

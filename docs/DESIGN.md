@@ -635,19 +635,21 @@ Pages: `/sales` (`PageHeader` "Sales" with New sale; range links Today /
 when it was sold (the time on one day, day and month in a range, the full
 date in a search) and the total on the first line, with Partly refunded /
 Refunded, Restocked and Consigned badges, then the first item "+N more",
-then the customer or "Walk-in" and, for view_costs, "Yield $x · Cult
-Commons $y"; empty state "No sales in this
-period") and `/sales/[id]` (the S- number as the h1, status, date and
+then the customer or "Walk-in" and, for view_costs while costs stand open
+on the device (`WhenCostsOpen`), "Yield $x · Cult Commons $y"; empty state
+"No sales in this period") and `/sales/[id]` (the S- number as the h1, status, date and
 time, "In store", the customer link or Walk-in, "Recorded by …", Record
 refund; Items: each line linked to its unit, consignment or product,
-quantity × price and total, "Consigned by <name> · C-…" and, for
-consignment money users, "owed $500.00, paid separately", a bike line's
+quantity × price and total, "Consigned by <name> · C-…", a bike line's
 link and "Ownership is not transferred automatically; use Transfer on the
-bike page." (D51), Restocked with when and by whom, per-line cost, yield
-and Cult Commons for view_costs, Restock; a "Yield" card for view_costs:
-Sale, Direct cost (incl. consignor payout), Yield, Cult Commons (30% of
-positive yield), BICII after Cult Commons; Refunds with what is left to
-refund; Notes). The unit page shows "Sold on S-…" and a Restock card when
+bike page." (D51), Restocked with when and by whom, Restock; under the
+Total, because this page opens by itself with the customer still there, a
+closed `CostDetails` for view_costs: Sale, Direct cost (incl. consignor
+payout), Yield, Cult Commons (30% of positive yield), BICII after Cult
+Commons and, for several items, each one's cost, yield and Cult Commons;
+in it too, for consignment money users, "Consigned by <name> · owed
+$500.00, paid separately" (without view_costs the fold is called "Owed to
+consignors"); Refunds with what is left to refund; Notes). The unit page shows "Sold on S-…" and a Restock card when
 a sale sold it. Today's "Consignment sales" tile links to that shop
 day's sales, `/sales?day=YYYY-MM-DD` (today or a past day; the Sales
 page's heading names the day and no range is current), and "New

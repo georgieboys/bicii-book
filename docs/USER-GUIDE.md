@@ -961,8 +961,10 @@ while an approved or ordered item is neither fitted nor cancelled:
   Sold ("Sold on S-…" on its page) and a consigned item is owed to its
   consignor. With View costs, **Cost and yield** in the sheet opens a preview
   of cost, yield and Cult Commons (it starts closed, because the customer may
-  see the screen; this device remembers how you left it), and the sale page
-  shows them.
+  see the screen; this device remembers how you left it). The sale page has
+  the same **Cost and yield** under the total, with what a consignor is owed
+  for it; while it is open, the Sales list shows each sale's yield and Cult
+  Commons too.
 - If it fails: "Below the asking price" and "Below cost: this sale loses
   money" are warnings, not blocks (D53). "That item has already been
   sold." outlines the line that went meanwhile: remove it and record the
@@ -1541,15 +1543,15 @@ website's account pages go live when the owner switches them on,
   **Restock…** on the sale if the item came back.
 - Shopify Payments fees (D274, View costs): BICII reads what Shopify kept
   on the order and takes it off the sale's Cult Commons (less GST, never
-  below $0.00; BICII bears the rest). The sale's **Yield** card shows
+  below $0.00; BICII bears the rest). **Cost and yield** on the sale shows
   **Shopify fees (less GST)**, **Shopify fees borne by Cult Commons**,
   **Cult Commons after Shopify fees** and **BICII after Cult Commons and
-  Shopify fees**; the Sales list adds "Shopify fees $… · Cult Commons
-  after fees $…". When the order also bought a build package, that
+  Shopify fees**; while it is open, the Sales list adds "Shopify fees $… ·
+  Cult Commons after fees $…". When the order also bought a build package, that
   package's share goes to its job instead (on completion; BICII bears it
   while the build order is not linked to a job, or if the job is
   cancelled). A refund does
-  not give the fee back. Until Shopify reports it the card says "Not
+  not give the fee back. Until Shopify reports it the sale says "Not
   reported yet" and "Provisional…".
 - A Shopify customer becomes a BICII customer when an admin links them,
   or when the Shopify customer's email is the email a customer verified by

@@ -783,7 +783,9 @@ review, on `feat/staff-roles` in the second worktree, database
   cost only with a cost, 0 read as a price); the status words; `saleRange`
   around Singapore midnight and the 7- and 30-day spans; `readSaleRange`;
   `refundableAmount` (D49); and the `saleSchema`, `restockSchema` and
-  `refundSchema` inputs. `ids.test.ts`, `search.test.ts` and
+  `refundSchema` inputs. `sale-page.test.tsx`: costs and what a consignor
+  is owed stand in one closed fold under the total, for those who may see
+  them, and nowhere else on the page. `ids.test.ts`, `search.test.ts` and
   `reports.test.ts` cover `S-` → `/sales/[id]` and the sale search group;
   `reports.test.ts` reads Today's consignment figures as numbers (a
   missing value is 0); `auth-helpers.test.ts` lists Sales after
@@ -2329,20 +2331,22 @@ sale"), uploads a listing photo and makes it Public while the agreement
 photo offers no Public (D52), makes the product internal and publishes
 it, and "What the public sees" shows it Available at $1,000.00 with no
 "$500.00" (D45); Sell on the item page prefills 1000.00 and records
-"S-…"; the sale page shows $1,000.00, Direct cost (incl. consignor payout)
-$500.00, Yield $500.00, Cult Commons (30% of positive yield) $150.00 and
-BICII after Cult Commons $350.00 with "owed $500.00, paid separately"; the
-public preview then reads Sold (D26); the consignor shows Outstanding
-$500.00 with the item under Awaiting payment; mechanic2 sees $1,000.00 but
-no "Yield", "Cult Commons", "Direct cost" or "$500.00" on the sale, and no
-"Outstanding", "Owed", "$500.00", Record payment or Show payout details on
-the consignor (D48); $200.00 ("PayNow <tag>") leaves $300.00 and $300.00
+"S-…"; the sale page shows $1,000.00 and, only once "Cost and yield" is
+opened, Direct cost (incl. consignor payout) $500.00, Yield $500.00, Cult
+Commons (30% of positive yield) $150.00 and BICII after Cult Commons
+$350.00 with "owed $500.00, paid separately"; the public preview then
+reads Sold (D26); the consignor shows Outstanding $500.00 with the item
+under Awaiting payment; mechanic2 sees $1,000.00 but no "Yield", "Cult
+Commons", "Direct cost" or "$500.00" on the sale, and no "Outstanding",
+"Owed", "$500.00", Record payment or Show payout details on the consignor
+(D48); $200.00 ("PayNow <tag>") leaves $300.00 and $300.00
 settles it ("Settled", D47); Today's "Consignment sales" tile is at least
 $1,000.00, says "sales or jobs with consigned items", and opens
 `/sales?day=<today>`, which lists the sale. `sales.spec.ts`: an
 admin sells one "Dry chain lube 120ml" through New sale and the picker
-(price 16.00; "Cost and yield" hides the $9.00 yield until it is opened) → the product has one less
-in stock; a $5.00 partial refund with a reason marks it Partly refunded
+(price 16.00; "Cost and yield" hides the $9.00 yield until it is opened,
+then the sale page and the Sales list show it too) → the product has one
+less in stock; a $5.00 partial refund with a reason marks it Partly refunded
 on the sale and in the list and leaves the stock unchanged (D7, D49); a
 tagged unique "Frameset <tag>" made in New product is sold from its unit
 page (450 warns "Below the asking price" and "Below cost: this sale loses

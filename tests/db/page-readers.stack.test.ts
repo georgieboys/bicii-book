@@ -180,10 +180,13 @@ describe.skipIf(!reachable)("what the staff pages read, for whom", () => {
     expect(seen?.products.some((p) => "costs" in p)).toBe(false);
     expect(await getSupplier(admin, NOBODY)).toBeNull();
 
+    // A cost to start the order with comes from the supplier chosen.
     const toOrder = await getReorderSuggestions(admin, null);
     expect(toOrder.length).toBeGreaterThan(0);
-    // Not every one: a product no one has given a cost yet has none.
-    expect(toOrder.some((s) => s.defaultCost)).toBe(true);
+    expect(toOrder.some((s) => s.defaultCost)).toBe(false);
+    const fromVelo = await getReorderSuggestions(admin, SUPPLIER.veloParts);
+    expect(fromVelo.map((s) => s.productId)).toEqual(toOrder.map((s) => s.productId));
+    expect(fromVelo.every((s) => s.defaultCost)).toBe(true);
   });
 
   it("the figures of a period, by day and for one job", async () => {

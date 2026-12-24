@@ -15,6 +15,7 @@ import {
   publicationChecklist,
   MOVEMENT_FILTERS,
   adjustmentPreview,
+  countOvertaken,
   defaultLocation,
   isMovementFilter,
   movementLabel,
@@ -180,6 +181,12 @@ describe("stock display (Phase 4 screens)", () => {
     expect(adjustmentPreview(34, -3)).toEqual({ after: 31, wouldGoNegative: false });
     expect(adjustmentPreview(2, -3)).toEqual({ after: -1, wouldGoNegative: true });
     expect(adjustmentPreview(0, 10)).toEqual({ after: 10, wouldGoNegative: false });
+  });
+
+  it("says from what to what stock moved while somebody counted", () => {
+    expect(countOvertaken(1200, -2)).toBe(
+      "Stock moved while you were counting: it went from 1,200 to −2. Check your count, then save again.",
+    );
   });
 
   it("warns, never blocks, when a part takes a location below zero (D23)", () => {

@@ -212,14 +212,15 @@ export const transferStock = staffAction(
 
 /**
  * A manual stock change with a reason (never below zero, D23); a unit cost
- * for stock added needs view_costs. Replay-safe by request id.
+ * for stock added needs view_costs. Replay-safe by request id. A count that
+ * was overtaken is refused, and the page refreshed under the open sheet.
  */
 export const adjustStock = staffAction(
   adjustStockSchema,
   { name: "inventory.adjust_stock", permission: "adjust_stock" },
   async (input, { supabase, staff }) => {
     requireCost(staff, { unitCost: input.unitCost });
-    const result = await adjust(supabase, input);
+    const result = await refreshWhenStale(() => adjust(supabase, input));
     refresh();
     return result;
   },

@@ -363,6 +363,11 @@ export function adjustmentPreview(
   return { after, wouldGoNegative: after < 0 };
 }
 
+/** Why a count was not saved: how many are recorded changed from what the sheet showed. */
+export function countOvertaken(shown: number, now: number): string {
+  return `Stock moved while you were counting: it went from ${count(shown)} to ${count(now)}. Check your count, then save again.`;
+}
+
 /** The NEG-CONSUMPTION warning (D23) for adding `quantity` where `onHand` are counted, or null. */
 export function overdrawWarning(
   quantity: number,

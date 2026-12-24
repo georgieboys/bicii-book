@@ -1043,8 +1043,9 @@ while an approved or ordered item is neither fitted nor cancelled:
     **Description**, **Sale price**, **Cost** and **Reorder point**
     ("Listed under Low stock at or below this count"). Press **Add
     product**, then record what is on the shelf: **Stock** → **Adjust
-    stock**, **Add**, the **Quantity**, the quick reason **Opening stock
-    count**, **Save adjustment** (the next task).
+    stock**, how many are **On the shelf now**, the quick reason **Opening
+    stock count**, **Save adjustment**
+    ([below](#adjust-stock-or-move-it-between-locations)).
   - **Unique** for one-of-a-kind items (a complete bike, a used frame):
     the same fields, then **First unit**: **Location**, **Serial
     number**, **Condition (shown publicly when published)**, **Unit sale
@@ -1150,16 +1151,29 @@ while an approved or ordered item is neither fitted nor cancelled:
 - Before you start: Adjust stock needs the Adjust stock permission;
   Transfer needs Manage inventory. Open the product (Inventory, search, or
   scan).
-- Steps (adjust): **Stock** → **Adjust stock**. Choose the **Location**,
-  **Add or remove**, the **Quantity**, the **Type** (Adjustment, or
-  Damaged for stock removed) and a **Reason** (or a quick reason such as
-  "Opening stock count" or "Stock count correction"). Check "After saving"
-  ("Shop floor: 0 → 10") and press **Save adjustment**.
+- Steps (you counted the shelf): **Stock** → **Adjust stock**. Choose the
+  **Location**, type how many are **On the shelf now**, check "After
+  saving" ("Shop floor: 26 → 24") and press **Save adjustment**. The Admin
+  works out the difference, and the reason is "Stock count correction"
+  unless you choose **Opening stock count** or type another.
+- Steps (you know how many came or went): the same sheet, **Add** or
+  **Remove**, the **Quantity** and a **Reason** (or a quick reason such as
+  "Found stock"). Remove also asks for the **Type**: Adjustment, or
+  Damaged.
 - Steps (transfer): **Stock** → **Transfer**. Choose **From**, **To** and
   **Quantity**, optionally a **Reason**, then **Move stock**.
 - Success looks like: "Stock saved. Shop floor: 10", or "Moved 2 to
   <location>"; the movement appears under Recent movements and **All
   movements**, with the reason. (Transfer is not covered by an E2E spec.)
+  "Shop floor already says 26" means your count was right and nothing
+  changed.
+- If it says "Stock moved while you were counting: it went from 26 to
+  25": somebody sold or used one, or counted too, while the sheet was
+  open, and your count is not saved yet. It is still there. Look at the
+  shelf once more, change the number if it is different now, and press
+  **Save adjustment** again. "Stock saved. Shop floor: 23" with "this
+  isn't the 24 you counted" means one went in the very moment you saved:
+  count again.
 - Consigned stock moves one consignor's stock at a time: the oldest
   consignment with that many at **From** (D54). "No single consignor has
   that many of this item at that location." means move fewer, in two

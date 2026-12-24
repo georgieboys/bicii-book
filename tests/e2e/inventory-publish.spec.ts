@@ -29,7 +29,7 @@ async function stockedProduct(page: Page, name: string, sku: string, stock: numb
   const stockCard = section(page, "Stock");
   await stockCard.getByRole("button", { name: "Adjust stock" }).click();
   const adjust = page.getByRole("dialog", { name: "Adjust stock" });
-  await adjust.getByLabel("Quantity").fill(String(stock));
+  await adjust.getByLabel("On the shelf now").fill(String(stock));
   await adjust.getByRole("button", { name: "Opening stock count" }).click();
   await adjust.getByRole("button", { name: "Save adjustment" }).click();
   await expect(toast(page, `Stock saved. Shop floor: ${stock}`)).toBeVisible();

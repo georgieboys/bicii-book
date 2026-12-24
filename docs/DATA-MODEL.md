@@ -4367,6 +4367,18 @@ the toast "Not saved: this changed while you had it open. Open Edit again
 to see the current values, then make your change." The next Edit opens
 with the current values and the current `updated_at`.
 
+**A stock count is compared with what the sheet showed.** Adjust stock's
+Counted sends how many are on the shelf and how many the sheet said there
+were, and `adjustStock` (`src/lib/domain/inventory.ts`) records the
+difference with `adjust_stock`. It reads `reporting.stock_levels` first.
+Once a sale, a job or another count has changed that number the difference
+would be wrong, so nothing is recorded: the same `stale_edit` refusal and
+`refresh()`, but the sheet stays open with the count. A location that
+already has as many as were counted is left alone, which also answers a
+retry whose first answer was lost. The RPC itself takes no expected number,
+so a sale in the moment between that read and its lock still makes the
+difference wrong; the toast then says that this isn't what was counted.
+
 **Customer job projection (Phase 3, shown in Phase 11; PLAN D8, D17).**
 The four `my_work_order*` RPCs follow the pattern above. Which jobs: those
 where the caller is `work_orders.customer_id`, whoever owns the bike now (a

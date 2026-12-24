@@ -5,6 +5,7 @@ import type { Logger } from "pino";
 import { bikeTitle } from "@/lib/bikes";
 import { DbError, constraintOf, mapDbError, unwrap } from "@/lib/db-errors";
 import {
+  countOvertaken,
   defaultLocation,
   type MovementType,
   type PublicationRequirements,
@@ -18,7 +19,7 @@ import type { ServerSupabase } from "@/lib/supabase/server";
 import type { WorkOrderStatus } from "@/lib/workshop";
 
 import type { Photo } from "./attachments";
-import { DomainError, staleEdit } from "./errors";
+import { DomainError, STALE_EDIT_CODE, staleEdit } from "./errors";
 import { completedMeanwhile, placementOf, type LinePlacement } from "./lines";
 import type { ListPage } from "./list";
 import { staffSearch } from "./search";
@@ -1427,27 +1428,55 @@ export type AdjustmentInput = {
   requestId: string;
   productId: string;
   locationId: string;
-  /** Non-zero; negative removes. */
+  /** Negative removes; 0 only for a count that finds nothing to correct. */
   delta: number;
   type: "stock_adjustment" | "damaged";
   reason: string;
   /** Stock added only; view_costs only. */
   unitCost: Money | null;
+  /** A count's: how many the sheet said there were, which `delta` was taken from. */
+  recorded?: number | null;
 };
 
 /**
  * A manual stock change with a reason (adjust_stock). Never below zero at
  * the location (insufficient_stock: only a part used on a job may, D23).
+ *
+ * A count is recorded as the difference from what the sheet showed. Once
+ * something was sold or moved in the meantime that difference is wrong, and
+ * only the person at the shelf can say whether they counted before or after
+ * it. So how many are recorded is read again first: an overtaken count is
+ * refused (STALE_EDIT_CODE: the page refreshes, the sheet stays open). A
+ * count that agrees with the record changes nothing (`movementId` null),
+ * and so does one saved already whose answer was lost.
  */
 export async function adjustStock(
   supabase: ServerSupabase,
   input: AdjustmentInput,
-): Promise<{ movementId: number; onHand: number }> {
+): Promise<{ movementId: number | null; onHand: number }> {
   const reason = input.reason.trim();
   if (!reason) {
     throw new DomainError("Say why the stock is changing.", {
       reason: ["Say why the stock is changing."],
     });
+  }
+  const shown = input.recorded ?? null;
+  if (shown !== null) {
+    const level = unwrap(
+      await supabase
+        .schema("reporting")
+        .from("stock_levels")
+        .select("on_hand")
+        .eq("product_id", input.productId)
+        .eq("location_id", input.locationId)
+        .maybeSingle(),
+    );
+    const onHand = level?.on_hand ?? 0;
+    if (onHand === shown + input.delta) return { movementId: null, onHand };
+    if (onHand !== shown) {
+      const message = countOvertaken(shown, onHand);
+      throw new DomainError(message, { quantity: [message] }, STALE_EDIT_CODE);
+    }
   }
   try {
     const rows = unwrap(

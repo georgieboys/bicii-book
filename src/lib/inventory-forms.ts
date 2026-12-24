@@ -5,7 +5,8 @@
  *
  *   - quantities on a job or a transfer: whole numbers 1..999 (a transfer
  *     of counted stock up to 100,000);
- *   - adjustments: whole numbers −100,000..100,000, never 0;
+ *   - adjustments: how many were counted (0 too), or how many are added or
+ *     removed (at least 1), up to 100,000;
  *   - money: what staff typed, parsed with parseMoney, 0 or more, sent on
  *     as a fixed-point string (never a float);
  *   - reasons: trimmed, at most REASON_MAX_LENGTH, required where the RPC
@@ -85,10 +86,10 @@ export const transferQuantity = wholeNumber(1, 100_000, {
   range: "Move between 1 and 100,000.",
 });
 
-/** How many an adjustment adds or removes (the direction is separate): 1..100,000. */
-export const adjustmentQuantity = wholeNumber(1, 100_000, {
+/** How many were counted, or are added or removed (the direction is separate): 0..100,000. */
+export const adjustmentQuantity = wholeNumber(0, 100_000, {
   invalid: "Enter a whole number, like 1 or 10.",
-  range: "Enter between 1 and 100,000.",
+  range: "Enter between 0 and 100,000.",
 });
 
 export const reason = (what: string) =>
@@ -206,8 +207,13 @@ export const adjustStockSchema = z
     requestId: z.guid({ error: "Open Adjust stock again." }),
     productId: z.guid({ error: "Unknown product." }),
     locationId: z.guid({ error: "Choose a location." }),
-    direction: z.enum(["add", "remove"], { error: "Choose Add or Remove." }),
+    direction: z.enum(["counted", "add", "remove"], { error: "Choose Counted, Add or Remove." }),
     quantity: adjustmentQuantity,
+    /** Counted only: how many the sheet said there were, which the count is compared with. */
+    recorded: wholeNumber(-1_000_000, 1_000_000, {
+      invalid: "Open Adjust stock again.",
+      range: "Open Adjust stock again.",
+    }).optional(),
     type: z
       .enum(["stock_adjustment", "damaged"], { error: "Choose Adjustment or Damaged." })
       .default("stock_adjustment"),
@@ -215,14 +221,21 @@ export const adjustStockSchema = z
     unitCost: optionalMoney("unit cost"),
   })
   .superRefine((v, ctx) => {
-    if (v.type === "damaged" && v.direction === "add") {
+    if (v.quantity === 0 && v.direction !== "counted") {
+      ctx.addIssue({
+        code: "custom",
+        path: ["quantity"],
+        message: "Enter between 1 and 100,000.",
+      });
+    }
+    if (v.type === "damaged" && v.direction !== "remove") {
       ctx.addIssue({
         code: "custom",
         path: ["type"],
         message: "Damaged stock is always removed.",
       });
     }
-    if (v.unitCost !== null && v.direction === "remove") {
+    if (v.unitCost !== null && v.direction !== "add") {
       ctx.addIssue({
         code: "custom",
         path: ["unitCost"],
@@ -230,9 +243,10 @@ export const adjustStockSchema = z
       });
     }
   })
-  .transform(({ direction, quantity, ...v }) => ({
+  .transform(({ direction, quantity, recorded = 0, ...v }) => ({
     ...v,
-    delta: direction === "add" ? quantity : -quantity,
+    delta: { counted: quantity - recorded, add: quantity, remove: -quantity }[direction],
+    recorded: direction === "counted" ? recorded : null,
   }));
 
 export const transferStockSchema = z

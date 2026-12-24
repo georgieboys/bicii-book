@@ -608,8 +608,8 @@ review, on `feat/staff-roles` in the second worktree, database
   `defaultLocation` = active, sort order, then name, like
   `add_inventory_line`; `adjustmentPreview`; the D23 `overdrawWarning`);
   the action schemas and history wording (`inventory-forms.test.ts`:
-  part quantities 1..999, adjustments never 0 and within ±100,000,
-  Damaged only removing, a cost only on stock added, money parsed to
+  part quantities 1..999, adjustments never 0 and within ±100,000, a count
+  as its difference from what the sheet showed, Damaged only removing, a cost only on stock added, money parsed to
   fixed-point strings, required and capped reasons, transfers between two
   locations, blank optional fields to null; product and unit events read
   without ever a cost, "Sold when J-… was completed" / "Back on hold: J-…
@@ -622,6 +622,14 @@ review, on `feat/staff-roles` in the second worktree, database
   Shop floor", "Returned … to Shop floor", no cost). No product or unit
   subtitle is rebuilt in TypeScript, so `display-parity.test.ts` is
   unchanged.
+- Counting stock: `adjust-stock.test.ts` (a fake client): a count is
+  recorded while the location still says what the sheet showed, refused
+  with `stale_edit` and no RPC once it says something else, and changes
+  nothing when they agree; Add and Remove read nothing first.
+  `adjust-stock-sheet.test.tsx` (action mocked): the count starts at the
+  chosen location's, one number is enough, an overtaken count stays and is
+  sent again with the new number and a new request id, a lost answer with
+  the same one, Type and Unit cost only where they belong, never below zero.
 - Phase 4 Step 4: `hrefForRecord` (`ids.test.ts`: B/J/P/U to their pages,
   C, PO and S null until Phases 6 and 7, every kind covered);
   `interpretScan` (`scan.test.ts`: bare IDs in any case, the public QR URL
@@ -2060,9 +2068,9 @@ but no cost, yield or Cult Commons, and the page's data holds no cost key.
 Phase 4 (`inventory.spec.ts`, phone and iPad, every record tagged and
 stock asserted on the test's own product): journey 3 without receiving
 (the label step was added by Phase 8 step 4, below): the admin creates a counted product (tag in name and SKU,
-$12.00, cost $5.00, reorder point 3), records 10 opening stock at the Shop
-floor with the "Opening stock count" chip (preview "Shop floor: 0 → 10"),
-finds it by SKU on /inventory with "10 in stock", adds 1 to a walk-in job
+$12.00, cost $5.00, reorder point 3), counts 10 on the Shop floor's shelf
+with the "Opening stock count" chip (preview "Shop floor: 0 → 10"), counts
+again ("Shop floor already says 10"), finds it by SKU on /inventory with "10 in stock", adds 1 to a walk-in job
 from Add part (the option reads "10 at Shop floor · 10 total"; toast
 "Added 1 × …. 9 left at Shop floor."), the line shows the P- number and
 "9 left at Shop floor", the product 9, the movements list "Used on job"
@@ -2070,7 +2078,9 @@ with the J- link; voiding the line (the confirmation says it returns 1 to
 the Shop floor) toasts "Returned to stock", the timeline shows "Used 1 × …
 (P-…) from Shop floor" and "Returned 1 × … to Shop floor", stock is 10
 again and "Returned from job" links "Reverses #n" to the original's
-"Reversed by #m"; adding it again gives 9. A tagged unique item with its
+"Reversed by #m"; adding it again gives 9. One count of 24 against 26,
+while a second page removes one, is not recorded: the sheet keeps it, says
+"it went from 26 to 25" and saves it as 25 → 24. A tagged unique item with its
 first unit goes on job A ("It is on hold for this job"), the unit page
 says "On job J-…" and job B's picker offers nothing. mechanic2 sees the
 road tube's stock with no Adjust stock, Transfer, Edit details, Add unit,

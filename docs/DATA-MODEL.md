@@ -251,7 +251,7 @@ the `20261004` prefix; Phase 7's keep `20261005`). For planned tables, the rows 
 |---|---|---|
 | §1 Identity and authorization | Implemented | `000200_staff`, `000300_staff_management`, `000500_staff_history`; staff email sign-in: `20261005005000_staff_session_revocation` (D71) and `20261005006000_sign_in_throttle` (D72); staff roles (D90–D94): `20261006000100_staff_role_values`, `20261006000200_staff_role_permissions`, `20261006000300_staff_role_administration`, all three applied locally (`47\|20261006000300`; screens: `src/app/(staff)/settings/staff/`, `src/app/(staff)/settings/profile/`; integration-reviewed 2026-10-06) |
 | §2 Customers, bikes, attachments | Implemented | `000600_customers`, `000700_bikes`, `000800_media_storage`, `000900_attachments`, `001000_customer_access`, `001100_staff_search`; Phase 11's customer link and photo policy in `20261006103000_public_site` |
-| §3 Shop hours and appointments | Implemented | `002700_appointment_enum_values` to `003200_appointment_reporting` (Phase 2); `bookable_slots` in `20261006103000_public_site` (Phase 11) |
+| §3 Shop hours and appointments | Implemented | `002700_appointment_enum_values` to `003200_appointment_reporting` (Phase 2); `bookable_slots` in `20261006103000_public_site` (Phase 11); the bookable times of a range in one statement in `20261224001100_booking_slots` |
 | §4 Workshop | Implemented | `001300_work_orders`, `001500_workshop_rpcs`, `001600_workshop_customer_access`, `001700_workshop_search` |
 | §5 Services and line items | Implemented | `001200_workshop_catalog`, `001400_work_order_lines`, `001500_workshop_rpcs`; consigned-part columns `003300_consignment`, their rules `003400_consignment_job_parts` (D44); indent parts and quotes `20261014000100`, `20261014000200` (D140–D147), their deposits `20261014000500` (D151, D152, D158), and on completed and closed jobs `20261014000700_indent_closed_jobs` (D149's cancel, the order and withdraw guards, `work_order_unfitted_requests`, the quote page's `job_closed`; R-082), and its `refunded` since `20261019000100_customer_refunded_amounts` (U2-11, with the pay page's); closing indent items `20261014000800_outside_purchase_enum`, `20261014000900_indent_settle_and_outside_purchase` (D149a's `fit_part_bought_outside`, D149b's settle guard, D149c's quote withdrawal); voiding a fitted indent line `20261014001000_part_unfitted_enum`, `20261014001100_indent_unfit_on_void` (D160's un-fit trigger, the live-line guard and the one-off; R-083); a counter deposit makes a deposit paid since `20261014001300_counter_payments` (D161f, §19) |
 | §6 Catalog and inventory | Implemented | `001800_inventory`, `002100_inventory_publication`, `002200_inventory_search`; `003300_consignment` adds the units' consignment foreign key, ownership rules and the consignment branch of `private.selling_price`; the sale-line columns have their foreign keys since `003500_sales`; the Shopify id rules (gid checks; `shopify_product_id` no longer unique, D84) since `003900_shopify_integration`; `supplier_products` is Phase 7's (§10) |
@@ -887,8 +887,29 @@ skills) and nothing else reads `intake_capacity_units` for capacity.
 starts of `day` that pass, with `remaining_units` (the least free capacity
 over the overlapped windows before the booking); staff keep slots that
 have not ended, everyone else only starts within the notice and horizon of
-public active types (D37). Settings changes never move, shrink or cancel an
-appointment: `ends_at` and `capacity_units` are snapshots (D38).
+public active types (D37). It is the one-day call of
+`private.available_slots_between(from_day, to_day, type_id, as_of,
+for_staff)` (`20261224001100_booking_slots`), which works a whole range out
+in one statement: the settings, the time zone, the closed blocks and the
+live appointments are read once, `capacity_for_window` is asked once per
+window, and a start is offered when its time lies inside one open stretch
+and every window it overlaps has room. Making a booking still goes through
+`appointment_slot_problem` alone; `appointment-slots.test.ts` holds the two
+together (a start is listed exactly when that check accepts it). Settings
+changes never move, shrink or cancel an appointment: `ends_at` and
+`capacity_units` are snapshots (D38).
+
+Cost of the bookable times on a first call (2026-12-24, a scratch Postgres
+17 on a busy laptop, a schedule with few bookings; CPU time of the server
+process, medians over 5 to 11 sessions per figure, each call in a new
+session because the API opens a new connection for almost every call): one
+day 22 ms (135 ms before `20261224001100`), 4 days 51 ms (859 ms), 14 days
+49 ms (1.9 s), 31 days 74 ms (5.5 s). Most of it is planning the one
+statement, so a longer range adds little. With 61,281 appointments and a
+nearly full month, 31 days took 68 to 248 ms elapsed. Two things keep it
+that way: a booking is compared with the windows of its own day only, and
+the windows use a time zone read once (`private.shop_day_start` would read
+it again for every row).
 
 **Status machine (D39).** booked → confirmed | arrived | checked_in |
 cancelled | no_show; confirmed → arrived | checked_in | cancelled |
@@ -4354,8 +4375,8 @@ and would print the hidden columns (costs; a customer's internal notes) to any c
 | `save_appointment_type(appointment_type_id, is_new, name, description, duration_minutes, capacity_units, public, active, sort_order = 0)` → `appointment_types` | A | Built (Phase 2). Same insert-or-replay semantics (`appointment_type_conflict`, P0002); an active type above the intake capacity → `appointment_type_capacity_too_large`; 23505 `appointment_types_name_key` (ignoring case); existing appointments keep their snapshot (D38). |
 | `public_appointment_types()` → `id, name, description, duration_minutes` | everyone (anon, authenticated) | Built (Phase 2). Active and public types by sort_order, name; never capacity units. |
 | `public_shop_hours()` → `weekday, opens_at, closes_at` | everyone | Built (Phase 2). Active weekly rows by weekday, opens_at; closures are not listed. |
-| `available_slots(day date, appointment_type_id uuid)` → `slot_start, slot_end, remaining_units` | everyone (D37; Phase 11 must not revoke anon) | Built (Phase 2). `private.available_slots_at(day, type, now(), private.is_staff())`; `remaining_units` NULL for non-staff; null arguments → 22004. Phase 11's `bookable_slots` range wrapper calls `private.available_slots_at`. |
-| `bookable_slots(from_day date, to_day date, appointment_type_id uuid)` → `slot_day, slot_start, slot_end` | everyone (D123) | Built (Phase 11). For each day from `from_day` to `to_day` (at most 31 days: `slot_range_too_long`; reversed: `slot_range_invalid`; null arguments → 22004), `private.available_slots_at(day, type, now(), private.is_staff())`, ordered by start; equal to `available_slots` day by day. |
+| `available_slots(day date, appointment_type_id uuid)` → `slot_start, slot_end, remaining_units` | everyone (D37; Phase 11 must not revoke anon) | Built (Phase 2). `private.available_slots_at(day, type, now(), private.is_staff())`; `remaining_units` NULL for non-staff; null arguments → 22004. `bookable_slots` below answers for a range from the same function underneath. |
+| `bookable_slots(from_day date, to_day date, appointment_type_id uuid)` → `slot_day, slot_start, slot_end` | everyone (D123) | Built (Phase 11). The bookable starts from `from_day` to `to_day` (at most 31 days: `slot_range_too_long`; reversed: `slot_range_invalid`; null arguments → 22004), ordered by start: one call of `private.available_slots_between(from_day, to_day, type, now(), private.is_staff())`, so equal to `available_slots` day by day. |
 | `book_appointment(appointment_id, customer_id, appointment_type_id, starts_at timestamptz, bike_id = null, customer_note = null, internal_note = null)` → `appointments` | S | Built (Phase 2). `private.book_appointment_core(…, 'staff')`, in order: 22004 on nulls; `shop_settings` FOR SHARE; the day lock; replay by id (same customer, type and start → the row, no event; else `appointment_conflict`); P0002 / `appointment_type_unavailable` (inactive); P0002 / `customer_archived`; bike P0002 / `appointment_bike_archived` / `appointment_bike_not_owned`; `appointment_in_past` (ends_at ≤ now); `private.appointment_slot_problem` (misaligned, outside hours, closed, capacity); insert with the snapshots. |
 | `mark_appointment_status(appointment_id, status, reason = null)` → `appointments` | S | Built (Phase 2, D39). `shop_settings` FOR SHARE, the row FOR UPDATE (P0002); targets confirmed / arrived / no_show only (`appointment_use_check_in`, `appointment_use_cancel`, `appointment_transition_invalid` for booked/completed); same status → replay; `appointment_transition_invalid`; `appointment_not_started`; no_show → arrived only on its own shop-local date, then the day lock and `appointment_capacity_exceeded`. One event with the optional reason. |
 | `cancel_appointment(appointment_id, reason)` → `appointments` | S | Built (Phase 2). `reason_required` / `reason_too_long` first; the row FOR UPDATE (P0002); already cancelled → the row (no event); only booked, confirmed or arrived (`appointment_transition_invalid`); `cancelled_via` = staff. |
@@ -4439,8 +4460,8 @@ and would print the hidden columns (costs; a customer's internal notes) to any c
 | `set_service_pay_rule(p_staff_id uuid, p_monthly_cap money_amount, p_effective_from date)` → `service_pay_rules` | A (D276) | Built (D276). 22004; unknown staff P0002; the date taken to its month; the rule already in force for that staff and month with the same cap is returned unchanged, otherwise a new row (append-only, so earlier months keep their cap); a cap below 0 `service_pay_rules_monthly_cap_check`. |
 | `record_payout(p_id uuid, p_kind payout_kind, p_amount money_amount, p_period_month date = null, p_staff_id uuid = null, p_payee_name text = null, p_paid_at timestamptz = null, p_reference text = null, p_notes text = null)` → `(payout_id, replayed)` | A (D276) | Built (D276). 22004; `payout_paid_in_future` (> 5 min ahead); mechanic_pay, cult_commons and reserve_transfer (D278) need the month (`payout_month_required`), reserve_labour takes the shop month of `paid_at` unless given (the page always sends the month on screen); mechanic_pay needs `p_staff_id`, reserve_labour a staff member or a name, not both (`payout_payee_required`); cult_commons and reserve_transfer take neither (`payout_payee_unexpected`); unknown staff P0002. The fingerprint (kind, amount as money_amount text, month, staff, trimmed name, paid_at as given, trimmed reference and notes); insert `on conflict (id) do nothing`: a matching replay returns `replayed` true, else `payout_conflict`. Never refused for being more than is outstanding (operator first). |
 | `reverse_payout(p_payout_id uuid, p_reason text)` → `payout_reversals` | A (D276) | Built (D276). 22004; `reason_required` / `reason_too_long`; the payout FOR UPDATE (P0002); already reversed → that reversal (replay-safe). The payout stays; nothing counts it. |
-| `payout_summary(p_month date)` → `party, staff_id, consignor_id, display_name, period_month, currency, service_revenue, service_after_cc, top_up, monthly_cap, owed, paid, outstanding, carry_over, carry_from, balance, labour, item_count` | A (D276, D278) | Built (D276; D278 added `labour` and the reserve transfer, dropping and recreating it). One row per party for the month of `p_month`: `mechanic`, `cult_commons`, `reserve`, `consignors`, `consignor` (one per consignor owed) and `total`; definitions in §19 "Month-end payouts". `private.require_admin()`, then the rows of `private.payout_figures(p_month)`. Derived live, never stored. |
-| `my_service_pay(p_month date)` → `row_kind, period_month, currency, tracked_from, settled, monthly_cap, service_revenue, service_after_cc, top_up, pay, paid, outstanding, carry_over, carry_from, payout_id, amount, paid_at, reference, reversed, reversal_reason` | S (D277) | Built (D277). `private.require_staff()`; 22004 on a null month. The caller's own `payout_summary` mechanic row (`row_kind` pay; null figures before their rule starts) and their own `mechanic_pay` payouts for the month (`row_kind` payout, reversed ones with the reason); nothing when they have no pay rule and were never paid service pay. Nothing about Cult Commons, consignors, the reserve, other staff, ad hoc labour or the totals; §19 "Month-end payouts". |
+| `payout_summary(p_month date default null)` → `party, staff_id, consignor_id, display_name, period_month, currency, service_revenue, service_after_cc, top_up, monthly_cap, owed, paid, outstanding, carry_over, carry_from, balance, labour, item_count` | A (D276, D278) | Built (D276; D278 added `labour` and the reserve transfer, dropping and recreating it). One row per party for the month of `p_month`: `mechanic`, `cult_commons`, `reserve`, `consignors`, `consignor` (one per consignor owed) and `total`; definitions in §19 "Month-end payouts". `private.require_admin()`, then the rows of `private.payout_figures(p_month)`. No month: `private.payout_default_month(now())`; `period_month` is the month used. Derived live, never stored. |
+| `my_service_pay(p_month date default null)` → `row_kind, period_month, currency, tracked_from, settled, monthly_cap, service_revenue, service_after_cc, top_up, pay, paid, outstanding, carry_over, carry_from, payout_id, amount, paid_at, reference, reversed, reversal_reason` | S (D277) | Built (D277). `private.require_staff()`; no month: as `payout_summary`. The caller's own `payout_summary` mechanic row (`row_kind` pay; null figures before their rule starts), read from `private.service_pay_figures(p_month)`, and their own `mechanic_pay` payouts for the month (`row_kind` payout, reversed ones with the reason); nothing when they have no pay rule and were never paid service pay. Nothing about Cult Commons, consignors, the reserve, other staff, ad hoc labour or the totals; §19 "Month-end payouts". |
 | `list_payouts(p_month date)` → `id, kind, period_month, staff_id, payee, amount, currency, paid_at, reference, notes, created_by_name, created_at, reversed_at, reversal_reason, reversed_by_name` | A (D276) | Built (D276). The payouts for the month (reserve labour: the month it was paid in), newest first, with the reversal if any; a reserve transfer's payee is "Services reserve" (D278). |
 | `submit_shop_suggestion(kind text, shop_slug text, shop_name text, details text)` → uuid | authenticated (any login; anon has no EXECUTE) | Built (D127). `auth.uid()` null: 42501 `not_signed_in`. kind `new` or `correction`; shop_slug trimmed, blank = null, required for a correction, else `^[a-z0-9-]{1,80}$`; shop_name 1-120 and details 10-2000 characters after trimming spaces, tabs and line breaks at both ends; any violation P0001 `shop_suggestion_invalid`. A per-login advisory lock, then more than 10 by the login in the last 24 hours: P0001 `shop_suggestion_limit`. Inserts the trimmed values (status `new`) and returns the id. |
 | `list_shop_suggestions(p_status text = null, p_limit integer = 200)` → `id, kind, shop_slug, shop_name, details, status, created_at, reviewed_at, reviewed_by_name, submitter_customer_id, submitter_name, submitter_email` | A, M (`private.require_admin_or_manager()`) | Built (D127). Newest first; null = every status, else `new`, `done` or `dismissed` (22023 otherwise); p_limit clamped to 1-500. The customer record linked to the login (id and `customer_label`, archived or not), else nulls; the login's email from `auth.users`. |
@@ -5855,12 +5876,33 @@ monthly transfer counts in Total to transfer (D278). Lead-mechanic
 attribution and build-package labour were confirmed by the owner on
 2026-12-17.
 
-The figures are computed once, in `private.payout_figures(p_month)` (no
-access check, no API grant). `payout_summary` (admins) returns all of
-it; `my_service_pay` (any active staff member) returns the caller's own
-`mechanic` row of it, so the two never disagree.
+The service pay rule is worked out in one place,
+`private.service_pay_figures(p_month)` (`20261224001200_service_pay.sql`; no
+access check, no API grant): a `mechanic` row per staff member on pay or
+paid and the `reserve` row, from the live service lines of the jobs
+completed in the month, the pay rules and the payouts.
+`private.payout_figures(p_month)`, private too, reads it and adds Cult
+Commons (`private.report_rows`), the consignors and the total;
+`payout_summary` (admins) returns all of that. `my_service_pay` (any active
+staff member) returns the caller's own `mechanic` row of
+`service_pay_figures`, so the two never disagree and a mechanic's page does
+not work out the shop's Reports rows.
 
-Per shop month m (Asia/Singapore, the sale date basis, `private.report_rows`):
+Without a month both open on last month in shop time, or on the month
+tracking starts when that is later, this month at the latest:
+`private.payout_default_month(as_of)`, the rule of `parseMonth` in
+[src/lib/payouts.ts](../src/lib/payouts.ts) (a test compares the two).
+`list_payouts` always needs its month.
+
+Cost on a first call in a new session (2026-12-24, the same scratch
+database; 419 completed jobs in six months, three pay rules, ten payouts;
+CPU time of the server process, medians of three rounds of 7 to 31
+sessions): `my_service_pay` 32 to 64 ms (129 to 193 ms while it read
+`private.payout_figures`); `payout_summary` 126 to 185 ms, as before (106
+to 199 ms), because it still works out the Reports rows for Cult Commons.
+
+Per shop month m (Asia/Singapore, the sale date basis: the service lines
+counted are exactly those of `private.report_rows`, which a test compares):
 
 | Figure | Definition |
 |---|---|
@@ -5890,10 +5932,11 @@ and the reserve's `outstanding` and `balance` are 0 and it is left out of
 the total (its transfer due shows for reference; the reserve account
 starts at the tracking month). Payouts never move the start, reversed
 or not; only with no pay rule at all does the earliest non-reversed
-payout's month stand in. The `total` row's `carry_from` is the month
-tracking starts (the page names it). `carry_from` (mechanic, Cult Commons and reserve rows) is
-the earliest earlier tracked month whose owed − paid is above 0; the page
-links "Still owed from earlier months" to it.
+payout's month stand in (`private.payouts_tracked_from()`). The `total`
+row's `carry_from` is the month tracking starts (the page names it).
+`carry_from` (mechanic, Cult Commons and reserve rows) is the earliest
+earlier tracked month whose owed − paid is above 0; the page links "Still
+owed from earlier months" to it.
 
 - `public.service_pay_rules`: `id`, `staff_id`, `monthly_cap` (money, ≥ 0),
   `effective_from` (the first of a month), `created_by`, `created_at`.
@@ -5939,8 +5982,13 @@ listed, 1,400/700/300 due 300 and the account unchanged once transferred,
 labour above other service, a reversed transfer owed again, carry-over
 into the next month's total; D277: a mechanic's and a manager's own row
 equal to `payout_summary`, own payouts only, no rule nothing, customers
-and anon refused, the admin RPCs and `private.payout_figures` still
-refused).
+and anon refused, the admin RPCs and the private functions still refused;
+the service counted equal to the Reports rows (a voided line, a custom
+line, another currency, an open job, nobody leading, the last second of a
+month); two mechanics' own rows equal to `payout_summary` over five months
+with a cap that changes, carry-over, a reversed payment and labour; the
+month both open on, at the shop's midnight, for no rule, a rule from this
+month, the past or the future, and payouts before any rule).
 
 ## 20. Adventures
 

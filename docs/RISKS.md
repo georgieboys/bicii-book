@@ -4012,7 +4012,7 @@ URLs, or customer data in this file.
     member opens **My pay**, which shows only their own service pay row
     and the service pay recorded to them, through `my_service_pay`
     (`private.require_staff()`; their own staff row only). It reads the
-    same `private.payout_figures` as `payout_summary`, so the figures
+    same `private.service_pay_figures` as `payout_summary`, so the figures
     agree; what it leaves out is Cult Commons, consignors, the reserve,
     other mechanics, ad hoc labour payees and the totals. Their own pay
     still reveals, by the formula, roughly what the other service after

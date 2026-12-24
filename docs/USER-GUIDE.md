@@ -74,6 +74,13 @@ A link you opened before signing in takes you back there afterwards.
 What you tap dims until its page is there. One tap is enough, also on slow
 Wi-Fi.
 
+A panel that opens over the page (New customer, Record sale, Adjust stock)
+closes when you tap beside it, swipe down on its top edge or press Android's
+Back, as long as you entered nothing. Once you did, those only make it
+twitch: close it with its cross or **Cancel**. The keyboard's Return key goes
+to the next field and never saves. A save that takes long says "Still saving.
+The connection is slow; keep this open."
+
 A page that can't be shown says **Something went wrong** and a reference.
 The menus stay, and photos you added keep uploading. Press **Try again**, or
 open another page. If you had just saved a change, check the record before
@@ -101,16 +108,16 @@ managers.
   email, B- number or serial).
 - Steps:
   1. **Jobs** → **New job**. The intake has five steps and a review.
-  2. Customer: search, or **New customer** (First name, Last name) →
-     **Create customer**.
+  2. Customer: search, or **New customer** (First name, Last name; what you
+     searched for is filled in) → **Create customer**.
   3. Bike: choose one of theirs, or **Add bike** (Brand, Model) → **Add
      bike**. **Next**.
   4. Work: **Requested work** (required) and **Condition on arrival**.
      **Next**.
   5. People: pick the **Lead mechanic** and any **Additional staff**.
      **Next**.
-  6. Services: tap the services to include. **Next**, check the review,
-     then **Create job**.
+  6. Services: tap the services to include, and set how many (1.5 for an
+     hour and a half). **Next**, check the review, then **Create job**.
   7. The job opens on **Intake photos**: **Choose photos**, then **Done**.
 - Success looks like: the job page with its J- number, the photos, the
   people and the totals; its timeline starts "Checked in as J-…".
@@ -927,7 +934,8 @@ while an approved or ordered item is neither fitted nor cancelled:
   receives the rest from the product's usual consignor at the last amount
   owed (never consigned before: half the price, D268), listed under
   "Received on use · to check" on **Consignment**. Shop stock is still
-  capped at what is there. **Add item** adds more. Choose the **Customer** if they are on
+  capped at what is there. **Add another item**, under the items, adds more.
+  Choose the **Customer** if they are on
   file (empty is a walk-in); someone new can be added from the list
   (**New customer "…"**) without leaving the sale. **Sold earlier?** lets you enter when it was
   sold (not in the future, and not before the item came into the shop:
@@ -936,8 +944,10 @@ while an approved or ordered item is neither fitted nor cancelled:
 - Success looks like: "S-000123 recorded" and the sale's page: the items,
   the total and who recorded it; the stock is lower, a unique item reads
   Sold ("Sold on S-…" on its page) and a consigned item is owed to its
-  consignor. With View costs the sheet previews cost, yield and Cult
-  Commons, and the sale page shows them.
+  consignor. With View costs, **Cost and yield** in the sheet opens a preview
+  of cost, yield and Cult Commons (it starts closed, because the customer may
+  see the screen; this device remembers how you left it), and the sale page
+  shows them.
 - If it fails: "Below the asking price" and "Below cost: this sale loses
   money" are warnings, not blocks (D53). "That item has already been
   sold." outlines the line that went meanwhile: remove it and record the
@@ -1354,8 +1364,8 @@ while an approved or ordered item is neither fitted nor cancelled:
   by an admin.
 - Steps (book): **Appointments** → **Book appointment** (phone: **Book**),
   or a customer's page → Appointments → **Book appointment**. Choose the
-  **Customer** (someone new: **New customer "…"** in the list adds them
-  without leaving the booking), the **Type**, a **Date** (or **Or pick a date**), a free
+  **Customer** (someone new: **New customer**, under the field or at the end
+  of the list, adds them without leaving the booking), the **Type**, a **Date** (or **Or pick a date**), a free
   **Time**, optionally the **Bike** and an **Internal note**, then
   **Book**.
 - Steps (on the day): open the appointment from Appointments or Today.

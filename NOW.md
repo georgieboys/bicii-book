@@ -1,7 +1,22 @@
 # Current state
 
-Updated: 2026-12-24 SGT (the phone and iPad layout; branch
-`perf/phone-layout` off `main` at `f5d3dec`, no migrations, PR open).
+Updated: 2026-12-24 SGT (sheets and fields; branch `perf/sheets-and-fields`
+off `main` at `dbd22b2`, no migrations, PR open). From the audit of every
+screen on a phone and an iPad. **1.5 hours of labour typed at check-in
+became 15:** the quantity field dropped the point; it now keeps what is
+typed. **Nothing typed is lost by accident:** once something was entered, a
+tap beside a sheet, a swipe or Android's Back leaves it open, and Return goes
+to the next field instead of saving half a form. Entering a number selects
+it, so typing replaces it. The search that found nobody fills in the new
+customer, also while booking. The sale sheet keeps its search under the
+items, and shows cost, yield and Cult Commons only once staff open them: the
+screen faces the customer. No rule, figure or access changes. Verified: unit
+tests for each; CI and E2E on the branch (see the pull request). Not
+verified: a real iPhone or Android phone. First next action: merge when
+green, then what a lost connection does (the next batch).
+Before that,
+Updated: 2026-12-24 SGT (the phone and iPad layout; PR #147, merged as
+`dbd22b2`, no migrations).
 **What somebody opens a page for starts higher on a phone**
 ([DESIGN, Phones](docs/DESIGN.md#phones)): the title and its main button
 share a row, every record opens with the same header, a search box says in
@@ -15,9 +30,7 @@ stand three to a row; six ran out of their boxes. No rule, figure or access
 changes. Verified: twelve pages compared before and after at 390 px, ten on
 an iPad (local production build, test data), with no sideways scroll; CI
 and E2E on the branch (see the pull request). Not verified: a real iPhone
-with its keyboard up. First next action: merge when green, then the
-findings of the phone and iPad audit (sheets, number fields, a lost
-connection).
+with its keyboard up.
 Before that,
 Updated: 2026-12-24 SGT (the last round trips; PR #146, merged as `f5d3dec`,
 migration `20261224001600_booking_slots_clock_change`, applied to the hosted

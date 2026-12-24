@@ -648,7 +648,22 @@ review, on `feat/staff-roles` in the second worktree, database
   while the next search runs, Enter before the answer takes the match only
   when it is the only one, and a short list offered whole (`minChars` 0).
   `service-picker.test.tsx`: the services are read once and narrowed in the
-  browser. `today-lists.test.ts` (unit): Today's lists come from one
+  browser. `sheet.test.tsx`: once something was typed or chosen, a tap
+  beside the sheet, a pull on its top edge and Android's Back (a stand-in
+  `CloseWatcher`) leave it open, while its cross and Escape close it; a
+  picker's search text and a control that saves at once do not count; Return
+  goes from field to field and then to the button that saves, and never
+  saves; the focus is back after a refused save; a save of 8 seconds says
+  so; on a touch screen a filled-in first field is not entered.
+  `number-input.test.tsx`: entering a number selects it.
+  `keyboard-away.test.ts`: a choice puts an on-screen keyboard away and
+  leaves a real one alone. `toast-action.test.tsx`: a confirmation leaves
+  with the next tap, an error stays. `people.test.ts` and
+  `customer-from-search.test.tsx`: the search that found nobody starts the
+  new customer. `intake-wizard.test.tsx`: 1.5 hours typed at check-in are
+  billed as 1.5 (they became 15). `record-sale-sheet.test.tsx`: the search
+  stays under the items, and no cost, yield or Cult Commons shows until it is
+  opened. `today-lists.test.ts` (unit): Today's lists come from one
   request; a list that failed is null and logged while the others show, a
   list left out (a past day, or no permission) is null without a word, and
   the reason a future day has no lists is kept.
@@ -1980,6 +1995,9 @@ customer record whose Public option is disabled with the D13 explanation
 with no customer. A search test slows every `/customers` result by 700 ms:
 what is typed while "tan" loads is kept ("tan wei", not "tani"), and opening
 a result while a search is still waiting to be sent keeps the record open.
+A last test covers what sheets share: a tap beside New customer closes it
+only while nothing was typed, Return goes to the next field, and a name
+searched for while booking starts the new customer, over the booking.
 
 Phase 3 E2E helpers live in `tests/e2e/helpers.ts`, not a workshop
 module, because later phases' specs create jobs too: `tagFor(testInfo)`,
@@ -2294,7 +2312,7 @@ settles it ("Settled", D47); Today's "Consignment sales" tile is at least
 $1,000.00, says "sales or jobs with consigned items", and opens
 `/sales?day=<today>`, which lists the sale. `sales.spec.ts`: an
 admin sells one "Dry chain lube 120ml" through New sale and the picker
-(price 16.00, a Preview with the $9.00 yield) → the product has one less
+(price 16.00; "Cost and yield" hides the $9.00 yield until it is opened) → the product has one less
 in stock; a $5.00 partial refund with a reason marks it Partly refunded
 on the sale and in the list and leaves the stock unchanged (D7, D49); a
 tagged unique "Frameset <tag>" made in New product is sold from its unit

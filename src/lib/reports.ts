@@ -72,7 +72,6 @@ export type TodayDashboard = {
     open: number;
     overdue: number;
     lowStock: number;
-    exceptions: number;
   };
   /** Null while Phase 2 has not filled the appointment columns. */
   appointments: null | { scheduled: number; arrived: number; noShow: number };
@@ -166,7 +165,6 @@ export function toTodayDashboard(row: TodayDashboardRow): TodayDashboard {
             open: int(row.open_jobs_now),
             overdue: int(row.overdue_now),
             lowStock: int(row.low_stock_now),
-            exceptions: int(row.exceptions_now),
           }
         : null,
     appointments: appointmentsTracked

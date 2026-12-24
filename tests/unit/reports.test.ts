@@ -103,7 +103,6 @@ describe("toTodayDashboard", () => {
       open: 9,
       overdue: 2,
       lowStock: 3,
-      exceptions: 3,
     });
     expect(d.money).toEqual({
       currency: "SGD",

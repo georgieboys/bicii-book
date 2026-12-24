@@ -5,7 +5,7 @@ import { BookAppointmentButton } from "@/components/domain/book-appointment-shee
 import { Badge } from "@/components/ui/badge";
 import { RowLink, RowList } from "@/components/ui/row-list";
 import { formatClock } from "@/lib/appointments/format";
-import type { TodayAppointmentSummary } from "@/lib/domain/appointments";
+import type { TodayArrivals as Arrivals } from "@/lib/domain/appointments";
 import type { TodayDashboard } from "@/lib/reports";
 
 import { StatTile, TileGrid, TodaySection } from "./stat-tile";
@@ -66,7 +66,7 @@ export function AppointmentsSection({
  * name starts with the time. "See all" opens the day view. When nobody is
  * expected any more it says so, with Book.
  */
-export function TodayArrivals({ summary }: { summary: TodayAppointmentSummary }) {
+export function TodayArrivals({ summary }: { summary: Arrivals }) {
   const dayHref = `/appointments?date=${summary.day}`;
   const more = summary.expected - summary.arrivals.length;
   return (

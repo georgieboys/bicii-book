@@ -460,75 +460,47 @@ export type ExpectedArrival = {
   late: boolean;
 };
 
-export type TodayAppointmentSummary = {
+export type TodayArrivals = {
   day: string;
-  /** D41: not cancelled. */
-  booked: number;
-  /** Still booked or confirmed: not arrived yet. */
+  /** Still booked or confirmed for the day (D41): not arrived yet. */
   expected: number;
-  /** Arrived, checked in or completed. */
-  arrived: number;
-  noShows: number;
-  /** Up to TODAY_ARRIVALS_ROWS expected arrivals: late ones first, then by start. */
+  /** The first of them: late ones first, then by start. */
   arrivals: ExpectedArrival[];
 };
 
-/** Expected arrivals Today lists; the rest are one tap away on the day view. */
-export const TODAY_ARRIVALS_ROWS = 5;
+/** today_lists' `arrivals`: how many are still expected today, and the first of them by start. */
+export type ArrivalRows = {
+  expected: number;
+  rows: (NameColumns & {
+    id: string;
+    starts_at: string;
+    ends_at: string;
+    status: ExpectedArrival["status"];
+    type_name: string;
+  })[];
+};
 
-/**
- * Today's appointment figures for `day`, the shop day today_dashboard
- * returned (never the app's own clock; D35): the counts from
- * public.appointment_daily (D41: by scheduled day and current status;
- * operational, every active staff member, D30) and the first
- * TODAY_ARRIVALS_ROWS still-expected (booked or confirmed) arrivals that
- * day, late ones first, then by start time.
- */
-export async function todaySummary(
-  supabase: ServerSupabase,
+/** Who is still expected on `day`, the shop day the database called today (D35). */
+export function toTodayArrivals(
   day: string,
-): Promise<TodayAppointmentSummary> {
-  const [countsResult, rowsResult] = await Promise.all([
-    supabase.rpc("appointment_daily", { from_day: day, to_day: day }),
-    supabase
-      .from("appointments")
-      .select(
-        "id, starts_at, ends_at, status, customer:customers(first_name, last_name, display_name, email, phone), type:appointment_types(name)",
-      )
-      .gte("starts_at", dayStart(day).toISOString())
-      .lt("starts_at", dayStart(shiftShopDay(day, 1)).toISOString())
-      .in("status", ["booked", "confirmed"])
-      .order("starts_at")
-      .order("created_at")
-      .limit(TODAY_ARRIVALS_ROWS),
-  ]);
-  const counts = (unwrap(countsResult) ?? [])[0];
-  const now = new Date();
-  const arrivals = (unwrap(rowsResult) ?? [])
-    .flatMap((r): ExpectedArrival[] =>
-      r.customer && r.type && (r.status === "booked" || r.status === "confirmed")
-        ? [
-            {
-              id: r.id,
-              startsAt: r.starts_at,
-              endsAt: r.ends_at,
-              status: r.status,
-              customerLabel: labelOf(r.customer),
-              typeName: r.type.name,
-              late: isLate({ status: r.status, startsAt: r.starts_at }, now),
-            },
-          ]
-        : [],
-    )
-    // Late first, then by start (already the query's order; stable sort).
-    .sort((a, b) => Number(b.late) - Number(a.late));
+  { expected, rows }: ArrivalRows,
+  now: Date = new Date(),
+): TodayArrivals {
   return {
     day,
-    booked: counts?.booked ?? 0,
-    expected: counts?.expected ?? 0,
-    arrived: counts?.arrived ?? 0,
-    noShows: counts?.no_shows ?? 0,
-    arrivals,
+    expected,
+    arrivals: rows
+      .map((r) => ({
+        id: r.id,
+        startsAt: r.starts_at,
+        endsAt: r.ends_at,
+        status: r.status,
+        customerLabel: labelOf(r),
+        typeName: r.type_name,
+        late: isLate({ status: r.status, startsAt: r.starts_at }, now),
+      }))
+      // Late first, then by start (already the rows' order; stable sort).
+      .sort((a, b) => Number(b.late) - Number(a.late)),
   };
 }
 

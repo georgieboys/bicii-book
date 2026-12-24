@@ -514,9 +514,13 @@ $$;
 
 -- ---------------------------------------------------------------------------
 -- public.today_dashboard: the same checks and columns; the day's figures are
--- read once
+-- read once. Counting what needs attention reads every exception, about 40%
+-- of the call, and Today lists the exceptions anyway (public.today_lists):
+-- with_exceptions false leaves the count out (null).
 -- ---------------------------------------------------------------------------
-create or replace function public.today_dashboard(on_day date default null)
+drop function public.today_dashboard(date);
+
+create function public.today_dashboard(on_day date default null, with_exceptions boolean default true)
 returns table (
   day date,
   is_today boolean,
@@ -617,16 +621,18 @@ begin
 
     select count(*)::integer into snap_overdue from reporting.work_order_activity wa where wa.is_overdue;
     select count(*)::integer into snap_low_stock from reporting.low_stock ls;
-    -- D108: only the kinds this caller may see (the visibility of each kind
-    -- is decided once, by private.exception_visible).
-    with oe as materialized (
-      select o.kind from reporting.operational_exceptions o
-    )
-    select count(*)::integer into snap_exceptions
-    from oe
-    where oe.kind in (
-      select k.kind from (select distinct x.kind from oe x) k where private.exception_visible(k.kind)
-    );
+    if today_dashboard.with_exceptions then
+      -- D108: only the kinds this caller may see (the visibility of each
+      -- kind is decided once, by private.exception_visible).
+      with oe as materialized (
+        select o.kind from reporting.operational_exceptions o
+      )
+      select count(*)::integer into snap_exceptions
+      from oe
+      where oe.kind in (
+        select k.kind from (select distinct x.kind from oe x) k where private.exception_visible(k.kind)
+      );
+    end if;
   end if;
 
   return query
@@ -682,6 +688,9 @@ begin
     from private.shop_day_figures(d, d, fin, costs) f;
 end;
 $$;
+
+comment on function public.today_dashboard(date, boolean) is
+  'Active staff: one row for on_day (null = today; a future day raises report_range_invalid): the daily summary (gated by D30) plus, for today only, the current job snapshot grouped as BOARD_GROUPS, overdue (D20), low stock and, unless with_exceptions is false, the exceptions the caller may see (D31, D108: private.exception_visible), and the day''s cost-pending entries (D14; NULL without view_financial_reports). D273, view_costs (NULL otherwise): the day''s stripe_fees (less GST), stripe_fees_borne (what Cult Commons bore; cult_commons_share is already net of it) and stripe_fee_pending_jobs (jobs completed that day whose Stripe fee is not read yet: provisional). D274, view_costs: shopify_fees (the day''s sales'' and completed jobs'' shares of their orders'' Shopify Payments fees, less GST), shopify_fees_borne, shopify_fee_pending_sales and shopify_fee_pending_jobs (not read yet: provisional).';
 
 -- ---------------------------------------------------------------------------
 -- public.financial_lines: the same rows; the shop day is worked out with the
@@ -806,5 +815,8 @@ $$;
 -- ---------------------------------------------------------------------------
 revoke all on function
   private.first_activity_day(),
-  private.shop_day_figures(date, date, boolean, boolean)
+  private.shop_day_figures(date, date, boolean, boolean),
+  public.today_dashboard(date, boolean)
 from public, anon, authenticated, service_role;
+
+grant execute on function public.today_dashboard(date, boolean) to authenticated;

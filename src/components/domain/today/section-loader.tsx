@@ -29,6 +29,26 @@ export async function SectionLoader<T>({
   return children(data);
 }
 
+/**
+ * One section of a page whose lists come together in one read (server;
+ * ADR-031): waits for its part of that read, then renders `children(data)`.
+ * A part that could not be read is null (logged where it was read): the
+ * section says so in its place, or shows `failed` instead.
+ */
+export async function SectionPart<T>({
+  part,
+  failed = <SectionError />,
+  children,
+}: {
+  /** Never rejects. */
+  part: Promise<T | null>;
+  failed?: ReactNode;
+  children: (data: T) => ReactNode;
+}) {
+  const data = await part;
+  return data === null ? failed : children(data);
+}
+
 /** The inline error a section shows when its read failed. */
 export function SectionError() {
   return (

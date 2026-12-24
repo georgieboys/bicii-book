@@ -16,7 +16,6 @@ import {
 } from "@/lib/payments";
 import type { Database } from "@/lib/database.types";
 import type { ServerSupabase } from "@/lib/supabase/server";
-import { staffDirectory } from "@/lib/domain/staff-directory";
 
 /**
  * Customer payments for staff screens (Phase 14 step 2; D151, D157,
@@ -244,9 +243,10 @@ const voidKind = (v: string): CounterVoidKind =>
     ? (v as CounterVoidKind)
     : "recorded_in_error";
 
+const FORMER_COLLEAGUE = "A former colleague";
 /** A staff id's display name; someone no longer listed reads as a former colleague. */
 const nameOf = (names: ReadonlyMap<string, string>, id: string) =>
-  names.get(id) ?? "A former colleague";
+  names.get(id) ?? FORMER_COLLEAGUE;
 
 type Tables = Database["public"]["Tables"];
 type Views = Database["public"]["Views"];
@@ -559,48 +559,45 @@ export type CounterPaymentToReview = {
   createdAt: string;
 };
 
-/** At most this many on Today; the rest follow as each is reviewed. */
-export const COUNTER_REVIEW_ROWS = 50;
+/** A row of today_lists' counter_review. */
+export type CounterReviewRow = {
+  id: string;
+  work_order_id: string;
+  job_number: string | null;
+  kind: CounterPaymentToReview["kind"];
+  amount: number;
+  currency: string;
+  method: string;
+  received_at: string;
+  reference: string | null;
+  /** The display name; null when that staff record is gone. */
+  recorded_by: string | null;
+  created_at: string;
+};
 
 /**
- * Counter payments recorded by a mechanic, not yet
- * reviewed and not voided (D270), oldest first, with how many wait in all.
- * Read through RLS (any staff member reads counter payments; Today shows
- * the list to admins and managers, who alone can review; D272).
+ * Counter payments recorded by a mechanic, not yet reviewed and not voided
+ * (D270), oldest first, with how many wait in all; Today shows the list to
+ * admins and managers, who alone can review (D272). The rest follow as each
+ * is reviewed.
  */
-export async function listCounterPaymentsToReview(
-  supabase: ServerSupabase,
-): Promise<{ rows: CounterPaymentToReview[]; total: number }> {
-  const [result, directory] = await Promise.all([
-    supabase
-      .from("counter_payments")
-      .select(
-        "id, work_order_id, kind, amount, currency, method, received_at, reference, recorded_by, created_at, work_orders(job_number), counter_payment_voids(counter_payment_id)",
-        { count: "exact" },
-      )
-      .eq("needs_review", true)
-      .is("reviewed_at", null)
-      // Anti-join on the embedded void: a voided payment needs no review.
-      .is("counter_payment_voids", null)
-      .order("created_at", { ascending: true })
-      .limit(COUNTER_REVIEW_ROWS),
-    staffDirectory(supabase),
-  ]);
-  const rows = unwrap(result) ?? [];
-  const names = new Map((unwrap(directory) ?? []).map((d) => [d.id, d.display_name]));
+export function toCounterReview({ rows, total }: { rows: CounterReviewRow[]; total: number }): {
+  rows: CounterPaymentToReview[];
+  total: number;
+} {
   return {
-    total: result.count ?? rows.length,
+    total,
     rows: rows.map((r) => ({
       id: r.id,
       workOrderId: r.work_order_id,
-      jobNumber: r.work_orders?.job_number ?? null,
+      jobNumber: r.job_number,
       kind: r.kind,
       amount: toMoneyString(r.amount),
       currency: r.currency,
       method: counterMethod(r.method),
       receivedAt: r.received_at,
       reference: r.reference,
-      recordedBy: nameOf(names, r.recorded_by),
+      recordedBy: r.recorded_by ?? FORMER_COLLEAGUE,
       createdAt: r.created_at,
     })),
   };

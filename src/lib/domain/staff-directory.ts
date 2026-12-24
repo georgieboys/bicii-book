@@ -12,8 +12,8 @@ import type { ServerSupabase } from "@/lib/supabase/server";
  * one request per render however many loaders on the page ask (the job
  * page used to send it three times); createClient() is memoised too, so
  * the client argument is the same object throughout a render. In a Server
- * Action cache() runs it every time. The raw `{ data, error }` result, so
- * a loader that reports a failed read itself (getJobPayments) can.
+ * Action cache() runs it every time. The raw `{ data, error }` result: each
+ * caller unwraps it.
  */
 export const staffDirectory = cache(
   async (supabase: ServerSupabase) => await supabase.rpc("staff_directory"),

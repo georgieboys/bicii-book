@@ -10390,7 +10390,7 @@ export type Database = {
         }[];
       };
       my_service_pay: {
-        Args: { p_month: string };
+        Args: { p_month?: string };
         Returns: {
           amount: number;
           carry_from: string;
@@ -10511,6 +10511,7 @@ export type Database = {
           since: string;
           subject_label: string;
           title: string;
+          total_count: number;
         }[];
       };
       order_part_requests: {
@@ -10556,7 +10557,7 @@ export type Database = {
         }[];
       };
       payout_summary: {
-        Args: { p_month: string };
+        Args: { p_month?: string };
         Returns: {
           balance: number;
           carry_from: string;
@@ -13062,7 +13063,7 @@ export type Database = {
         Returns: unknown;
       };
       today_dashboard: {
-        Args: { on_day?: string };
+        Args: { on_day?: string; with_exceptions?: boolean };
         Returns: {
           appointments_arrived: number;
           appointments_no_show: number;
@@ -13114,6 +13115,7 @@ export type Database = {
           yield_total: number;
         }[];
       };
+      today_lists: { Args: { on_day?: string }; Returns: Json };
       tracker_late_fee_if_returned_today: { Args: { return_on: string }; Returns: unknown };
       transfer_bike_ownership: {
         Args: { bike_id: string; reason: string; to_customer_id: string };

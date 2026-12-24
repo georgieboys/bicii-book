@@ -10,14 +10,10 @@ import {
   getPeriodSummary,
   getStockValue,
 } from "@/lib/domain/period-reports";
-import {
-  getExceptionCounts,
-  getStockReconciliation,
-  getUnitReconciliation,
-} from "@/lib/domain/reconciliation";
+import { getStockReconciliation, getUnitReconciliation } from "@/lib/domain/reconciliation";
 import { getOperationalExceptions } from "@/lib/domain/reports";
 import { autoGrain, type ReportParams } from "@/lib/period-reports";
-import { EXCEPTIONS_MAX_ROWS, RECONCILIATION_MAX_ROWS, exceptionTotal } from "@/lib/reconciliation";
+import { EXCEPTIONS_MAX_ROWS, RECONCILIATION_MAX_ROWS } from "@/lib/reconciliation";
 import { breakdownTotalRow, type ExportKind, type ExportRows } from "@/lib/report-exports";
 import type { ServerSupabase } from "@/lib/supabase/server";
 
@@ -88,15 +84,10 @@ export const EXPORT_FETCHERS: {
     return getActivityByMechanic(supabase, { from: q.from, to: q.to });
   },
   async exceptions(supabase) {
-    // The list is capped at EXCEPTIONS_MAX_ROWS; the counts say whether
-    // that cut anything, and a cut export is refused rather than written short.
-    const [rows, counts] = await Promise.all([
-      getOperationalExceptions(supabase, EXCEPTIONS_MAX_ROWS),
-      getExceptionCounts(supabase),
-    ]);
-    if (exceptionTotal(counts) > rows.length && rows.length >= EXCEPTIONS_MAX_ROWS) {
-      throw new ExportError("too_large", EXCEPTIONS_TOO_LARGE_MESSAGE);
-    }
+    // The list is capped at EXCEPTIONS_MAX_ROWS; a cut export is refused
+    // rather than written short.
+    const { rows, total } = await getOperationalExceptions(supabase, EXCEPTIONS_MAX_ROWS);
+    if (total > rows.length) throw new ExportError("too_large", EXCEPTIONS_TOO_LARGE_MESSAGE);
     return rows;
   },
   async stock(supabase, q) {

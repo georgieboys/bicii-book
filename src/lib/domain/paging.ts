@@ -8,7 +8,7 @@ export const READ_PAGE = 1000;
 
 /**
  * Every row of a read, in pages of READ_PAGE by `.range()` until a short
- * page (as getFinancialEntriesOn does). `page(from, to)` builds a fresh
+ * page. `page(from, to)` builds a fresh
  * query each time and must order it stably (a unique last key), or rows
  * can repeat or go missing between pages. With `max`, reading stops once
  * more than `max` rows are in hand, so the caller can refuse instead of

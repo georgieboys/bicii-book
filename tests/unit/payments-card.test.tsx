@@ -472,6 +472,7 @@ describe("PaymentsCard counter rows (D161, C18)", () => {
     // While one is open the other is hidden.
     expect(within(row).queryByRole("button", { name: /^Void \(recorded in error\)/ })).toBeNull();
     expect(within(row).getByRole("button", { name: "Keep payment" })).toBeInTheDocument();
+    expect(within(row).queryByRole("group", { name: "Quick reasons" })).toBeNull();
     const reason = within(row).getByLabelText(/Why was it given back\?/);
     fireEvent.change(reason, { target: { value: "Customer overpaid" } });
     const confirm = within(row).getByRole("button", { name: "Record as given back" });
@@ -493,6 +494,11 @@ describe("PaymentsCard counter rows (D161, C18)", () => {
     const row = screen.getByRole("listitem", { name: "Towards the bill $45.00, Cash" });
     fireEvent.click(within(row).getByRole("button", { name: /^Void \(recorded in error\)/ }));
     expect(within(row).getByLabelText(/Why was it recorded in error\?/)).toBeInTheDocument();
+    expect(
+      within(within(row).getByRole("group", { name: "Quick reasons" }))
+        .getAllByRole("button")
+        .map((b) => b.textContent),
+    ).toEqual(["Recorded twice", "Wrong amount", "Wrong job"]);
     fireEvent.click(within(row).getByRole("button", { name: "Keep payment" }));
     expect(within(row).getByRole("button", { name: /^Given back…/ })).toBeInTheDocument();
     expect(

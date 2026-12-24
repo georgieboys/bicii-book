@@ -147,7 +147,7 @@ test("journey 3: a product is stocked, used on a job, returned to stock and used
   // 5. Void the line: back to 10, with a reversal linked to the original.
   await page.goto(`/jobs/${job.id}`);
   const partLine = page.getByRole("row", { name: new RegExp(name) });
-  await partLine.getByRole("button", { name: "Void…" }).click();
+  await partLine.getByRole("button", { name: `Void ${name}` }).click();
   await expect(partLine).toContainText(
     "Voiding returns 1 to Shop floor (a reversal is recorded; nothing is deleted).",
   );

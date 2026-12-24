@@ -1145,8 +1145,10 @@ voided", or ordered; the bought-outside detail); `indent.test.ts` D160's
 plain-words notes; `void-line-control.test.tsx` the void confirmation: a
 part line's stock sentence alone, a fitted indent line's "Voiding puts
 <part> back to approved: fit it again or cancel it before completing the
-job." before it, "back to ordered" for an ordered item, and the toast
-"<item> is back to ordered"; `sheet.test.tsx` that a sheet over another puts the outer sheet's
+job." before it, "back to ordered" for an ordered item, the toast
+"<item> is back to ordered", a ready reason in one tap (the focus on the
+first, never in the field) or a typed one, and a refusal above the reason,
+which stays, until the next try; `sheet.test.tsx` that a sheet over another puts the outer sheet's
 toast inset back when it closes.
 
 The customer's quote page and quote emails (Phase 13 step 3, D142–D144):
@@ -2017,7 +2019,7 @@ card, the fixture photo uploads and shows, Done drops `?intake`; People
 lists both; Wheel True × 2 gives $270.00, cost $0.00, yield $270.00, Cult
 Commons $81.00, after Cult Commons $189.00; a manual "Valve core" 1 × $5.00
 costing $2.00 (after Phase 4's part line) gives $284.00 and $83.46; voiding
-it with "Not needed" (two steps, 400 ms guard) brings $279.00 back and the voided line shows its
+it with the ready reason "Not needed" (two steps, 400 ms guard) brings $279.00 back and the voided line shows its
 reason; Start work → Complete (Add service now disabled with the lock
 explanation) → Ready for collection → Collected, with Completed and
 Collected as separate dated rows; the timeline lists check-in, both

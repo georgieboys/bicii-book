@@ -424,7 +424,7 @@ test("Voiding a fitted indent part puts it back to approved, with Fit and Cancel
 
   // Void its line: the confirmation says the item goes back to approved.
   const partLine = page.getByRole("row", { name: new RegExp(partName) });
-  await partLine.getByRole("button", { name: "Void…" }).click();
+  await partLine.getByRole("button", { name: `Void ${partName}` }).click();
   await expect(partLine).toContainText(
     `Voiding puts ${partName} back to approved: fit it again or cancel it before completing the job.`,
   );

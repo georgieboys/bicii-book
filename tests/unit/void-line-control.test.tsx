@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const voidLine = vi.fn();
@@ -23,7 +23,8 @@ const open = (props: Partial<Parameters<typeof VoidLineControl>[0]> = {}) => {
       <VoidLineControl lineId={LINE} description="Disc rotor" {...props} />
     </ToastProvider>,
   );
-  fireEvent.click(screen.getByRole("button", { name: "Void…" }));
+  // Named after its line: a job has one per line.
+  fireEvent.click(screen.getByRole("button", { name: "Void Disc rotor" }));
 };
 
 describe("VoidLineControl", () => {
@@ -63,6 +64,35 @@ describe("VoidLineControl", () => {
       expect(voidLine).toHaveBeenCalledWith({ lineId: LINE, reason: "Not needed" }),
     );
     expect(await screen.findByText("Wheel True is back to ordered")).toBeInTheDocument();
+  });
+
+  it("takes a ready reason in one tap, with the keyboard left away, or a typed one", async () => {
+    open();
+    const reasons = within(screen.getByRole("group", { name: "Quick reasons" }));
+    expect(reasons.getAllByRole("button").map((b) => b.textContent)).toEqual([
+      "Wrong part",
+      "Wrong quantity",
+      "Not needed",
+      "Customer changed their mind",
+    ]);
+    expect(reasons.getByRole("button", { name: "Wrong part" })).toHaveFocus();
+    await new Promise((resolve) => setTimeout(resolve, CONFIRM_GUARD_MS + 20));
+    fireEvent.click(screen.getByRole("button", { name: "Void line" }));
+    expect(screen.getByText("Give a reason.")).toBeInTheDocument();
+    expect(voidLine).not.toHaveBeenCalled();
+
+    const quantity = reasons.getByRole("button", { name: "Wrong quantity" });
+    fireEvent.click(quantity);
+    expect(quantity).toHaveAttribute("aria-pressed", "true");
+    expect(screen.queryByText("Give a reason.")).toBeNull();
+    const reason = screen.getByRole("textbox");
+    expect(reason).toHaveValue("Wrong quantity");
+    fireEvent.change(reason, { target: { value: "Wrong quantity, 1 not 2" } });
+    expect(quantity).toHaveAttribute("aria-pressed", "false");
+    fireEvent.click(screen.getByRole("button", { name: "Void line" }));
+    await waitFor(() =>
+      expect(voidLine).toHaveBeenCalledWith({ lineId: LINE, reason: "Wrong quantity, 1 not 2" }),
+    );
   });
 
   it("says a refusal above the reason, not in a message over it, until the next try", async () => {

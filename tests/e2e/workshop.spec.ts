@@ -161,10 +161,11 @@ test("journey 1: a walk-in bike is checked in with photos, priced, completed and
   await expect(totals).toContainText(/Total\s*\$284\.00/);
   await expect(totals).toContainText(/Cult Commons \(30%\)\s*\$83\.46/);
 
-  // Void it, with a reason.
+  // Void it, with a ready reason: nothing typed.
   const valveRow = page.getByRole("row", { name: /Valve core/ });
-  await valveRow.getByRole("button", { name: "Void…" }).click();
-  await valveRow.getByLabel("Why are you voiding Valve core?").fill("Not needed");
+  await valveRow.getByRole("button", { name: "Void Valve core" }).click();
+  await valveRow.getByRole("button", { name: "Not needed" }).click();
+  await expect(valveRow.getByLabel("Why are you voiding Valve core?")).toHaveValue("Not needed");
   await page.waitForTimeout(500);
   await valveRow.getByRole("button", { name: "Void line" }).click();
   await expect(toast(page, "Valve core voided")).toBeVisible();

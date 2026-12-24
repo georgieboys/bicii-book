@@ -33,6 +33,8 @@ import { callAction } from "@/lib/call-action";
 import { ReasonConfirm } from "./reason-confirm";
 import { SettleItemsSheet, type SettleContext } from "./settle-items-sheet";
 
+const REOPEN_REASONS = ["Completed by mistake", "More work found"] as const;
+
 /** The code the settle guard refuses a move with (D149b, D149c). */
 const UNSETTLED = "work_order_has_unfitted_requests";
 
@@ -536,6 +538,7 @@ function ChangeStatusSheet({
               startLabel="Reopen job…"
               question="Why are you reopening this job?"
               hint="Kept on the job's timeline."
+              quickReasons={REOPEN_REASONS}
               confirmLabel="Reopen job"
               pendingLabel="Reopening…"
               failureTitle="Job not reopened"

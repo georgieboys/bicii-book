@@ -170,8 +170,9 @@ managers.
     before this rule may still have such items: its checklist says to
     reopen the job to fit them, or cancel them.
   - Reopen a completed job (or one ready for collection): **Change
-    status** → **Reopen job…**, answer "Why are you reopening this job?",
-    then **Reopen job**. A unique item sold on the job goes back on hold
+    status** → **Reopen job…**, answer "Why are you reopening this job?"
+    (tap **Completed by mistake** or **More work found**, or type), then
+    **Reopen job**. A unique item sold on the job goes back on hold
     for it. (Reopen is not covered by an E2E spec.)
   - Cancel an open job: **Change status** → **Cancel job…**, answer "Why
     is this job being cancelled?", then **Cancel job**. With approved or
@@ -276,10 +277,12 @@ managers.
   - **Add manual line**: **Description**, **Quantity**, **Unit price** and,
     with cost access, **Unit cost** ("Enter 0 when there is no direct cost.
     Left empty, the line is marked cost pending.").
-  - To remove a line: **Void…** on its row, give the reason, **Void line**.
-    Nothing is deleted; **Show voided** lists them. Voiding a part returns
-    it to stock. Voiding the line a fitted indent item became puts the
-    item back to approved or ordered, to fit again or cancel (D160, see
+  - To remove a line: **Void…** on its row, tap a reason (**Wrong part**,
+    **Wrong quantity**, **Not needed** or **Customer changed their mind**)
+    or type one, **Void line**. Nothing is deleted; **Show voided** lists
+    them. Voiding a part returns it to stock. Voiding the line a fitted
+    indent item became puts the item back to approved or ordered, to fit
+    again or cancel (D160, see
     [indent parts](#quote-and-order-a-part-the-shop-doesnt-stock-indent-part)).
 - Success looks like: a toast such as "Added 1 × <part>. 39 left at Shop
   floor." (a unique item: "It is on hold for this job."), and the totals
@@ -2243,9 +2246,10 @@ trackers and handovers needs **Manage adventures**.
     $380 bill), record the $400 as **Given back…**, then record the $380
     kept as a new counter payment dated today, not back-dated, or that
     day counts twice.
-  Answer "Why was it recorded in error?" or "Why was it given back?",
-  then **Void payment** or **Record as given back** (or **Keep payment**
-  to leave it).
+  Answer "Why was it recorded in error?" (tap **Recorded twice**, **Wrong
+  amount** or **Wrong job**, or type) or "Why was it given back?", then
+  **Void payment** or **Record as given back** (or **Keep payment** to
+  leave it).
 - Success looks like: a toast "$… voided: recorded in error" or "$…
   recorded as given back"; the row struck through with "Recorded in error:
   …" or "Given back: …", who and when; the timeline "Counter payment of $…

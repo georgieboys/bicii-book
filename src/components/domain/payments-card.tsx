@@ -46,6 +46,7 @@ import { CounterPaymentSheet } from "./counter-payment-sheet";
 import { ReasonConfirm } from "./reason-confirm";
 
 const ZERO = "0.00";
+const ERROR_REASONS = ["Recorded twice", "Wrong amount", "Wrong job"] as const;
 
 /** The job the card belongs to, for its controls (D156, D161). */
 export type PaymentsCardJob = {
@@ -402,6 +403,7 @@ function CounterRow({ payment: c, canVoid }: { payment: CounterPayment; canVoid:
         kind === "recorded_in_error" ? "Why was it recorded in error?" : "Why was it given back?"
       }
       hint="Kept with the payment and on the job's timeline."
+      quickReasons={kind === "recorded_in_error" ? ERROR_REASONS : undefined}
       confirmLabel={kind === "recorded_in_error" ? "Void payment" : "Record as given back"}
       pendingLabel="Voiding…"
       failureTitle="Counter payment not voided"

@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
 
 import { Button, type ButtonSize, type ButtonVariant } from "@/components/ui/button";
+import { Chip } from "@/components/ui/chip";
 import { Field } from "@/components/ui/field";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/components/ui/toast";
@@ -13,15 +14,16 @@ import { REASON_MAX_LENGTH } from "@/lib/reasons";
 /**
  * A destructive step with a required reason (SPEC §22; DESIGN.md "Forms"):
  * the first button opens a confirmation that asks why and puts focus in the
- * reason field; the confirm button sits in a different place with a
- * different React key, and ignores presses for 400 ms after opening, so a
- * double tap cannot confirm. The dismiss button (`dismissLabel`, "Cancel"
- * by default; "Keep job" where the action itself is "Cancel job") hands
- * focus back to the first button. `onConfirmingChange` tells a container
- * that the confirmation is open, so it can hide its own submit meanwhile.
- * A refusal is said here, above the field: a message would lie on the
- * reason and the two buttons. Used to void a line and to cancel or reopen
- * a job.
+ * reason field, or on the first of its ready reasons (`quickReasons`), so a
+ * phone's keyboard stays away until somebody wants to type; the confirm
+ * button sits in a different place with a different React key, and ignores
+ * presses for 400 ms after opening, so a double tap cannot confirm. The
+ * dismiss button (`dismissLabel`, "Cancel" by default; "Keep job" where the
+ * action itself is "Cancel job") hands focus back to the first button.
+ * `onConfirmingChange` tells a container that the confirmation is open, so
+ * it can hide its own submit meanwhile. A refusal is said here, above the
+ * field: a message would lie on the reason and the two buttons. Used to
+ * void a line and to cancel or reopen a job.
  */
 export function ReasonConfirm({
   startLabel,
@@ -30,6 +32,7 @@ export function ReasonConfirm({
   startSize = "md",
   question,
   hint,
+  quickReasons = [],
   confirmLabel,
   pendingLabel,
   failureTitle,
@@ -54,6 +57,8 @@ export function ReasonConfirm({
   /** The reason field's label, e.g. "Why are you voiding this line?" */
   question: string;
   hint?: string;
+  /** The usual answers, one tap each; anything else is typed. */
+  quickReasons?: readonly string[];
   confirmLabel: string;
   pendingLabel: string;
   failureTitle: string;
@@ -75,6 +80,7 @@ export function ReasonConfirm({
   const [error, setError] = useState<string | undefined>();
   const [refusal, setRefusal] = useState<string | null>(null);
   const openedAt = useRef(0);
+  const quickRef = useRef<HTMLButtonElement>(null);
   const reasonRef = useRef<HTMLTextAreaElement>(null);
   const startRef = useRef<HTMLButtonElement>(null);
   const wasConfirming = useRef(false);
@@ -86,7 +92,7 @@ export function ReasonConfirm({
   useEffect(() => {
     const cancelled = wasConfirming.current && !confirming;
     wasConfirming.current = confirming;
-    if (confirming) reasonRef.current?.focus();
+    if (confirming) (quickRef.current ?? reasonRef.current)?.focus();
     else if (cancelled) startRef.current?.focus();
   }, [confirming]);
 
@@ -96,6 +102,11 @@ export function ReasonConfirm({
     setError(undefined);
     setRefusal(null);
     setConfirming(true);
+  };
+
+  const answer = (value: string) => {
+    setReason(value);
+    setError(undefined);
   };
 
   const confirm = () => {
@@ -153,16 +164,27 @@ export function ReasonConfirm({
         </p>
       ) : null}
       <Field label={question} hint={hint} error={error} required>
+        {quickReasons.length > 0 ? (
+          <div role="group" aria-label="Quick reasons" className="flex flex-wrap gap-2 py-1">
+            {quickReasons.map((r, i) => (
+              <Chip
+                key={r}
+                ref={i === 0 ? quickRef : undefined}
+                pressed={reason === r}
+                onClick={() => answer(r)}
+              >
+                {r}
+              </Chip>
+            ))}
+          </div>
+        ) : null}
         <Textarea
           ref={reasonRef}
           name="reason"
           rows={2}
           maxLength={REASON_MAX_LENGTH}
           value={reason}
-          onChange={(e) => {
-            setReason(e.target.value);
-            if (error) setError(undefined);
-          }}
+          onChange={(e) => answer(e.target.value)}
         />
       </Field>
       <div className="flex flex-wrap gap-2">

@@ -16,6 +16,7 @@ vi.mock("@/app/(staff)/jobs/indent-actions", () => ({
 import { JobStatusActions } from "@/components/domain/job-status-actions";
 import type { SettleContext } from "@/components/domain/settle-items-sheet";
 import { ToastProvider } from "@/components/ui/toast";
+import { CONFIRM_GUARD_MS } from "@/components/ui/use-armed";
 import type { PartRequest } from "@/lib/domain/indent";
 import type { WorkOrderStatus } from "@/lib/workshop";
 
@@ -265,6 +266,24 @@ describe("Change status sheet", () => {
 
     fireEvent.click(within(sheet).getByRole("button", { name: "Keep job" }));
     expect(within(sheet).getByRole("button", { name: "Change status" })).toBeInTheDocument();
+  });
+
+  it("reopens with a ready reason, nothing typed", async () => {
+    render(ui("completed"));
+    fireEvent.click(screen.getByRole("button", { name: "Change status" }));
+    const sheet = screen.getByRole("dialog", { name: "Change status" });
+    fireEvent.click(within(sheet).getByRole("button", { name: "Reopen job…" }));
+    expect(within(sheet).getByRole("button", { name: "Completed by mistake" })).toHaveFocus();
+    fireEvent.click(within(sheet).getByRole("button", { name: "More work found" }));
+    await new Promise((resolve) => setTimeout(resolve, CONFIRM_GUARD_MS + 20));
+    await act(async () => {
+      fireEvent.click(within(sheet).getByRole("button", { name: "Reopen job" }));
+    });
+    expect(setWorkOrderStatus).toHaveBeenCalledWith({
+      workOrderId: "00000000-0000-4000-8000-000000000001",
+      status: "in_progress",
+      note: "More work found",
+    });
   });
 
   it("warns that Collected is final when it is picked", () => {

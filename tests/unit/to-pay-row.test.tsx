@@ -1,8 +1,8 @@
 /**
  * What is left to pay on a finished job (ToPayRow; D154, D161e): the amount
  * with what was paid already, Record payment with that amount filled in,
- * "Paid in full" without a button, and no amount while Stripe is still
- * confirming a payment.
+ * "Paid in full" and "Nothing on the bill yet" without a button, and no
+ * amount while Stripe is still confirming a payment.
  */
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
@@ -31,7 +31,7 @@ const TOTALS: JobPayments["totals"] = {
 };
 const PAID = { ...TOTALS, balanceDue: "0.00", paidAtCounter: "250.00", netPaid: "250.00" };
 
-const row = (totals: JobPayments["totals"]) => (
+const row = (totals: JobPayments["totals"], emptyBill = false) => (
   <ToastProvider>
     <ToPayRow
       job={{
@@ -49,6 +49,7 @@ const row = (totals: JobPayments["totals"]) => (
         issues: [],
         totals,
       }}
+      emptyBill={emptyBill}
       canRecord
     />
   </ToastProvider>
@@ -89,6 +90,22 @@ it("says a paid bill is paid, without a button; a bill of $0.00 is not 'paid'", 
   rerender(row({ ...TOTALS, jobTotal: "0.00", balanceDue: "0.00" }));
   expect(words()).toHaveTextContent(/^To pay\$0\.00$/);
   expect(recordButton()).toBeNull();
+});
+
+it("says that nothing is on the bill, and what is held all the same", () => {
+  const empty = { ...TOTALS, jobTotal: "0.00", balanceDue: "0.00" };
+  const { rerender } = render(row(empty, true));
+  expect(screen.getByText("Nothing on the bill yet")).toBeInTheDocument();
+  expect(screen.queryByText("To pay")).toBeNull();
+  expect(recordButton()).toBeNull();
+  rerender(row({ ...empty, paidAhead: "50.00", paidAtCounter: "50.00", netPaid: "50.00" }, true));
+  expect(screen.getByText("Nothing on the bill yet")).toBeInTheDocument();
+  expect(screen.getByText("$50.00 paid at the counter")).toBeInTheDocument();
+  // Only Stripe money being confirmed: nothing is paid yet.
+  rerender(row({ ...empty, processingOnline: "50.00" }, true));
+  expect(screen.getByText("Nothing on the bill yet").parentElement).toHaveTextContent(
+    /^Nothing on the bill yet$/,
+  );
 });
 
 it("names no amount to take while Stripe is still confirming a payment", () => {

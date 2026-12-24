@@ -185,22 +185,27 @@ managers.
     part goes back to stock). Once it says "All settled.", press **Cancel
     job…** in that sheet.
 - Success looks like: a toast "J-…: <new status>" and the status in the
-  timeline. A completed job still takes new lines without a reopen (D269,
-  see [add lines](#add-services-parts-and-other-lines-to-a-job)); voiding
-  a line still needs a reopen. A collected or cancelled job says "This job
+  timeline. A job completed with nothing on its bill says so in the toast
+  ("Nothing is on its bill yet."), under the status buttons (**Nothing on
+  the bill yet**, with **Add service** beside it) and before Collected;
+  nothing is refused, so free work goes on. A completed job still takes
+  new lines without a reopen (D269, see
+  [add lines](#add-services-parts-and-other-lines-to-a-job)); voiding a
+  line still needs a reopen. A collected or cancelled job says "This job
   is closed, so its lines can't change."
 - **Tell the customer** (completed and ready-for-collection jobs): the
   button under the status buttons opens a message, ready to change: "Hi
   <first name>, your <bike> is ready for collection at BICII (job J-…).",
   "Balance due on collection: $…." (or "It is all paid, nothing is due on
-  collection.") and "Collect it at <the shop's address>.". **Open
-  WhatsApp** (with the customer's phone) or **Email** (with their email)
-  opens your own app with it filled in, and leaves a note in the job's
-  timeline ("Told the customer the bike is ready (opened WhatsApp with
-  this message): …"); **Copy message** copies it. Without a phone or
-  email on file the sheet says "The customer has no WhatsApp number or
-  email on file. Copy the message and send it another way, or add their
-  phone or email on their customer page." BICII sends nothing itself.
+  collection."; no word about money while the bill is $0.00) and "Collect
+  it at <the shop's address>.". **Open WhatsApp** (with the customer's
+  phone) or **Email** (with their email) opens your own app with it filled
+  in, and leaves a note in the job's timeline ("Told the customer the bike
+  is ready (opened WhatsApp with this message): …"); **Copy message**
+  copies it. Without a phone or email on file the sheet says "The customer
+  has no WhatsApp number or email on file. Copy the message and send it
+  another way, or add their phone or email on their customer page." BICII
+  sends nothing itself.
 - If it fails: "A job can't move to that status from where it is now."
   "Give a reason for this change." "Void the job's lines before cancelling
   it. Voiding a part returns it to stock." "Fit or cancel the job's

@@ -1133,9 +1133,10 @@ the Collected confirmation, and Back drops it. The Collected
 confirmation and Change status say the money's sentences (`collectedNotes`
 in `payments.test.ts`), with nothing paid "Nothing is recorded as paid.
 Take $145.00.". `tests/unit/to-pay-row.test.tsx`: the amount to pay with
-what was paid and how, **Record payment** with it filled in, a paid bill
-without the button (the sheet stays while it has news of an online
-payment), no amount while Stripe confirms one. `tests/unit/indent-sheets.test.tsx`
+what was paid and how, **Record payment** with it filled in, a paid or
+empty bill without the button (the sheet stays while it has news of an
+online payment), no amount while Stripe confirms one. A job without a line
+says so on Complete, by either way, and before Collected. `tests/unit/indent-sheets.test.tsx`
 (the Fit sheet): **Bought outside BICII** only for `canBuyOutside`, the
 cost prefilled from the expected cost with its hint and the total; never
 for an ordered part, a service or without the permission; **Record and
@@ -2038,7 +2039,10 @@ collection → Collected, which says to take it, with Completed and
 Collected as separate dated rows; the timeline lists check-in, both
 assignments, the photo, the four lines, the part's stock use, the void and its reason, work
 started, completed, ready for collection and collected. Collected is the
-second step of "Collected…" (the job named, focus on Back). A reload mid-intake
+second step of "Collected…" (the job named, focus on Back). A job completed
+with nothing on its bill says so in the toast, under the status buttons and
+in Tell the customer, whose message names no money; **Add service** beside
+the words adds Wheel True, and it reads To pay $35.00. A reload mid-intake
 offers the draft back (Continue restores step and customer; Discard starts
 afresh). mechanic2 (no view_costs) opens J-000002 and sees its $300.00 total
 but no cost, yield or Cult Commons, and the page's data holds no cost key.

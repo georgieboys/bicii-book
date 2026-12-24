@@ -34,6 +34,9 @@ import { SettleItemsSheet, type SettleContext } from "./settle-items-sheet";
 
 const REOPEN_REASONS = ["Completed by mistake", "More work found"] as const;
 
+/** On Complete and before Collected, which locks the lines. Words only: free work goes on. */
+const EMPTY_BILL = "Nothing is on its bill yet.";
+
 /** The code the settle guard refuses a move with (D149b, D149c). */
 const UNSETTLED = "work_order_has_unfitted_requests";
 
@@ -85,7 +88,8 @@ export function JobStatusActions({
   customerLabel,
   status,
   heldUnits = [],
-  collectedNotes: notes = [],
+  collectedNotes = [],
+  emptyBill = false,
   settle = null,
   badges,
   children,
@@ -100,6 +104,8 @@ export function JobStatusActions({
    * Stripe is still confirming.
    */
   collectedNotes?: readonly string[];
+  /** No live line on the job. */
+  emptyBill?: boolean;
   /**
    * U- numbers of the unique units on the job's live part lines: a reopen
    * puts them back on hold for the job (D25), which the reopen says.
@@ -129,6 +135,15 @@ export function JobStatusActions({
   const primary = primaryActions(status);
   const transitions = allowedTransitions(status);
   const items = settle?.items ?? [];
+  const notes = emptyBill ? [EMPTY_BILL, ...collectedNotes] : collectedNotes;
+
+  /** Say what the move did. */
+  const moved = (to: WorkOrderStatus) =>
+    toast({
+      title: `${jobNumber}: ${STATUS_LABELS[to]}`,
+      description: to === "completed" && emptyBill ? EMPTY_BILL : undefined,
+      tone: "success",
+    });
 
   /** Open the checklist for a move to `to`, keeping its note. */
   const startSettling = (to: ClosingStatus, note?: string) => {
@@ -173,7 +188,7 @@ export function JobStatusActions({
       }
       setConfirmingCollected(false);
       stopSettling();
-      toast({ title: `${jobNumber}: ${STATUS_LABELS[to]}`, tone: "success" });
+      moved(to);
     });
   };
 
@@ -261,6 +276,10 @@ export function JobStatusActions({
           onRefused={(to, error, note) => {
             setSheetOpen(false);
             refusedUnsettled(to, error, note);
+          }}
+          onMoved={(to) => {
+            setSheetOpen(false);
+            moved(to);
           }}
           onClose={() => setSheetOpen(false)}
         />
@@ -374,6 +393,7 @@ function ChangeStatusSheet({
   hasLines,
   onSettle,
   onRefused,
+  onMoved,
   onClose,
 }: {
   workOrderId: string;
@@ -390,6 +410,7 @@ function ChangeStatusSheet({
   onSettle: (to: ClosingStatus, note?: string) => void;
   /** The database refused the move for what the checklist settles (a stale page). */
   onRefused: (to: ClosingStatus, error: string, note?: string) => void;
+  onMoved: (to: WorkOrderStatus) => void;
   onClose: () => void;
 }) {
   const { toast } = useToast();
@@ -428,8 +449,7 @@ function ChangeStatusSheet({
         else toast({ title: "Status not changed", description: result.error, tone: "error" });
         return;
       }
-      toast({ title: `${jobNumber}: ${STATUS_LABELS[to]}`, tone: "success" });
-      onClose();
+      onMoved(to);
     });
   };
 

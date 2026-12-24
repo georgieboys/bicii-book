@@ -25,6 +25,8 @@ export type ReadyMessageInput = {
    * message then says nothing about money.
    */
   balanceDue: string | null;
+  /** The bill. On one of 0 nothing was "all paid": the message says nothing about money. */
+  jobTotal: string;
   currency: string;
 };
 
@@ -35,7 +37,7 @@ export function readyMessage(input: ReadyMessageInput): string {
   const lines = [
     `${hello} your ${input.bikeTitle} is ready for collection at BICII (job ${input.jobNumber}).`,
   ];
-  if (input.balanceDue !== null) {
+  if (input.balanceDue !== null && Number(input.jobTotal) > 0) {
     lines.push(
       Number(input.balanceDue) > 0
         ? `Balance due on collection: ${formatMoney(input.balanceDue, input.currency)}.`

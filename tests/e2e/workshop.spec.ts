@@ -3,15 +3,16 @@ import path from "node:path";
 import { expect, test } from "@playwright/test";
 
 import { PRODUCT_SHORT_ID, WORK_ORDER } from "../fixtures/ids";
-import { nextIntakeStep, section, signIn, tagFor, toast } from "./helpers";
+import { createJobViaIntake, nextIntakeStep, section, signIn, tagFor, toast } from "./helpers";
 
 /**
  * M1.3 workshop, on a phone and an iPad: SPEC §27.3 journey 1 (walk-in bike
  * -> intake photos -> job -> services and a part from stock -> complete ->
- * ready -> collected), and the intake draft surviving a reload. Every
- * record carries tagFor(testInfo); nothing counts rows across the shared
- * database, and the seeded part's stock is asserted relative to what the
- * picker showed before (other runs use it too).
+ * ready -> collected), a job completed with nothing on its bill, and the
+ * intake draft surviving a reload. Every record carries tagFor(testInfo);
+ * nothing counts rows across the shared database, and the seeded part's
+ * stock is asserted relative to what the picker showed before (other runs
+ * use it too).
  */
 
 const PHOTO = path.join(__dirname, "fixtures", "bike-photo.jpg");
@@ -238,6 +239,37 @@ test("journey 1: a walk-in bike is checked in with photos, priced, completed and
   ]) {
     await expect(timeline.getByText(line, { exact: true })).toBeVisible();
   }
+});
+
+test("a job completed with nothing on its bill says so before the customer is told", async ({
+  page,
+}, testInfo) => {
+  test.setTimeout(120_000);
+  await signIn(page, "admin");
+  const { jobNumber } = await createJobViaIntake(page, { tag: tagFor(testInfo) });
+  await page.getByRole("button", { name: "Start work" }).click();
+  await expect(toast(page, `${jobNumber}: In progress`)).toBeVisible();
+  await page.getByRole("button", { name: "Complete" }).click();
+  await expect(toast(page, "Nothing is on its bill yet.")).toBeVisible();
+  const nothing = page.getByText("Nothing on the bill yet", { exact: true });
+  await expect(nothing).toBeVisible();
+
+  await page.getByRole("button", { name: "Tell the customer" }).click();
+  const tell = page.getByRole("dialog", { name: "Tell the customer" });
+  await expect(tell).toContainText("Nothing on the bill yet.");
+  await expect(tell.getByLabel("Message")).toHaveValue(/is ready for collection/);
+  await expect(tell.getByLabel("Message")).not.toHaveValue(/paid|due/);
+  await tell.getByRole("button", { name: "Done" }).click();
+
+  // Add service stands beside the words, before the one of the Lines card.
+  await page.getByRole("button", { name: "Add service" }).first().click();
+  const addService = page.getByRole("dialog", { name: "Add service" });
+  await addService.getByRole("combobox").fill("Wheel");
+  await addService.getByRole("option", { name: /Wheel True/ }).click();
+  await addService.getByRole("button", { name: "Add service" }).click();
+  await expect(addService).toBeHidden();
+  await expect(page.getByText("To pay", { exact: true }).locator("..")).toContainText("$35.00");
+  await expect(nothing).toHaveCount(0);
 });
 
 test("an intake interrupted by a reload comes back from the draft", async ({ page }, testInfo) => {

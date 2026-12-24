@@ -166,6 +166,7 @@ export default async function JobPage({ params, searchParams }: PageProps<"/jobs
   // shown by the total and on Collected, with what Stripe is confirming.
   const paid = paidSummary(payments?.totals ?? null);
   const canRecordCounter = canRecordCounterPayment(staff);
+  const emptyBill = job.totals.lineCount === 0;
   const paymentsJob = {
     id: job.id,
     jobNumber: job.jobNumber,
@@ -230,6 +231,7 @@ export default async function JobPage({ params, searchParams }: PageProps<"/jobs
         status={job.status}
         heldUnits={heldUnits}
         collectedNotes={collectedNotes(payments?.totals ?? null)}
+        emptyBill={emptyBill}
         settle={settle}
         badges={
           <>
@@ -294,7 +296,20 @@ export default async function JobPage({ params, searchParams }: PageProps<"/jobs
         // where to collect it.
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2 pb-2">
           {payments ? (
-            <ToPayRow job={paymentsJob} payments={payments} canRecord={canRecordCounter} />
+            <ToPayRow
+              job={paymentsJob}
+              payments={payments}
+              emptyBill={emptyBill}
+              canRecord={canRecordCounter}
+            />
+          ) : null}
+          {emptyBill ? (
+            <AddServiceButton
+              workOrderId={job.id}
+              viewCosts={viewCosts}
+              currency={job.currency}
+              afterComplete={afterComplete}
+            />
           ) : null}
           <TellCustomerButton
             workOrderId={job.id}
@@ -306,8 +321,10 @@ export default async function JobPage({ params, searchParams }: PageProps<"/jobs
               jobNumber: job.jobNumber,
               bikeTitle: job.bike.title,
               balanceDue: payments?.totals.balanceDue ?? null,
+              jobTotal: job.totals.saleTotal,
               currency: payments?.totals.currency ?? job.currency,
             })}
+            note={emptyBill ? "Nothing on the bill yet." : null}
           />
         </div>
       ) : null}

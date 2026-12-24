@@ -107,13 +107,14 @@ const TOTALS = {
 };
 const UNPAID = { ...TOTALS, netPaid: "0.00", netPaidOnline: "0.00", balanceDue: "145.00" };
 
-const ui = (status: WorkOrderStatus) => (
+const ui = (status: WorkOrderStatus, emptyBill = false) => (
   <ToastProvider>
     <JobStatusActions
       workOrderId="00000000-0000-4000-8000-000000000001"
       jobNumber="J-000123"
       customerLabel="Priya Raman"
       status={status}
+      emptyBill={emptyBill}
     />
   </ToastProvider>
 );
@@ -244,6 +245,44 @@ describe("JobStatusActions", () => {
       "$135.00 was paid online. Nothing is left to pay; take nothing.",
     );
     expect(group).not.toHaveTextContent("Take only");
+  });
+
+  it("says that nothing is on the bill once completed, by either way, and before Collected", async () => {
+    const note = "Nothing is on its bill yet.";
+    const first = render(ui("in_progress", true));
+    const complete = screen.getByRole("button", { name: "Complete" });
+    await waitFor(() => expect(complete).toBeEnabled());
+    await act(async () => {
+      fireEvent.click(complete);
+    });
+    expect(screen.getByText("J-000123: Completed")).toBeInTheDocument();
+    expect(screen.getByText(note)).toBeInTheDocument();
+    first.unmount();
+
+    const second = render(ui("in_progress", true));
+    const change = async (to: string) => {
+      fireEvent.click(screen.getByRole("button", { name: "Change status" }));
+      const sheet = screen.getByRole("dialog", { name: "Change status" });
+      fireEvent.click(within(sheet).getByRole("radio", { name: to }));
+      await act(async () => {
+        fireEvent.click(within(sheet).getByRole("button", { name: "Change status" }));
+      });
+      expect(screen.queryByRole("dialog")).toBeNull();
+    };
+    // Only a finished job needs its bill.
+    await change("Waiting on parts");
+    expect(screen.getByText("J-000123: Waiting on parts")).toBeInTheDocument();
+    expect(screen.queryByText(note)).toBeNull();
+    await change("Completed");
+    expect(screen.getByText("J-000123: Completed")).toBeInTheDocument();
+    expect(screen.getByText(note)).toBeInTheDocument();
+    second.unmount();
+
+    render(ui("ready_for_collection", true));
+    const collected = screen.getByRole("button", { name: "Collected…" });
+    await waitFor(() => expect(collected).toBeEnabled());
+    fireEvent.click(collected);
+    expect(screen.getByRole("group")).toHaveTextContent(note);
   });
 
   it("says that nothing is recorded as paid and what to take, on both ways to Collected", async () => {

@@ -88,12 +88,16 @@ function labelFromForm(formData: FormData): string {
   });
 }
 
+/** A keyboard leaves a phone little to see: what appears under the field is brought into view. */
+const intoView = (el: HTMLElement | null) => el?.scrollIntoView?.({ block: "nearest" });
+
 /**
  * Who on file has the phone number or email address being typed, to be taken
  * with one tap. Words only: families share a number, so Create customer stays
  * as it is. Nor may the search get in its way (a tab's Server Actions run one
- * after another): it starts after a pause in typing, never once the form is
- * sent, and an answer that comes later than that is dropped.
+ * after another): it starts after a pause in typing, not on leaving the field,
+ * which is often for that very button, and never once the form is sent. An
+ * answer that comes later than that is dropped.
  */
 function OnFile({
   typed,
@@ -131,7 +135,11 @@ function OnFile({
   }, [key, searched, sent]);
 
   return known.map(({ id, label }) => (
-    <div key={id} className="-mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+    <div
+      key={id}
+      ref={intoView}
+      className="-mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-1"
+    >
       <p role="status" className="min-w-0 text-sm font-medium break-words text-waiting-deep">
         {label} already has this {key?.includes("@") ? "email address" : "number"}.
       </p>

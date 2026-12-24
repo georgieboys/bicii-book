@@ -90,7 +90,7 @@ export function CustomerPicker({
           typed={creating ?? ""}
           onCreated={(created) => {
             setCreating(null);
-            // Somebody on file can be taken there, but not whom this list doesn't let choose.
+            // It may be somebody on file: not the one who can't be chosen here.
             if (created.id !== currentId) onSelect?.({ id: created.id, label: created.label });
           }}
         />

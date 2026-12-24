@@ -418,7 +418,8 @@ function Wizard({ me, staff, services, viewCosts, ccRate, preset, currency }: In
   const additional = staff.filter(
     (s) => draft.additionalIds.includes(s.id) && s.id !== draft.leadId,
   );
-  const openJob = [...(bikeList ?? []), foundBike].find((b) => b?.id === draft.bike?.id)?.openJob;
+  const chosenBike = [...(bikeList ?? []), foundBike].find((b) => b?.id === draft.bike?.id);
+  const openJob = chosenBike?.openJob;
 
   return (
     // Enter advances the wizard (SPEC §22: keyboard on desktop/iPad); every
@@ -547,7 +548,7 @@ function Wizard({ me, staff, services, viewCosts, ccRate, preset, currency }: In
               <Skeleton className="h-20" />
             ) : (
               <BikeChoices
-                bikes={withChosen(bikeList, draft.bike)}
+                bikes={withChosen(bikeList, chosenBike ?? draft.bike)}
                 chosenId={draft.bike?.id ?? null}
                 onChoose={chooseBike}
               />
@@ -752,9 +753,9 @@ function Wizard({ me, staff, services, viewCosts, ccRate, preset, currency }: In
 }
 
 /** The customer's bikes, plus a chosen bike that is not theirs (a shop bike). */
-function withChosen(list: IntakeBike[], chosen: IntakeDraft["bike"]): IntakeBike[] {
+function withChosen(list: IntakeBike[], chosen: IntakeBike | IntakeDraft["bike"]): IntakeBike[] {
   if (!chosen || list.some((b) => b.id === chosen.id)) return list;
-  return [...list, { ...chosen, colour: null, openJob: null }];
+  return [...list, { colour: null, openJob: null, ...chosen }];
 }
 
 function BikeChoices({

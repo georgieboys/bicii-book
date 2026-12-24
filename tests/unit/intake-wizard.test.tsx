@@ -196,6 +196,7 @@ describe("IntakeWizard skips what is answered", () => {
     press("Back");
     expect(await screen.findByRole("button", { name: /^Moulton TSR/ })).toBeInTheDocument();
     expect(button(/^Brompton M6L/)).toHaveAttribute("aria-pressed", "true");
+    expect(button(/^Brompton M6L/)).toHaveTextContent("Open job J-000028");
   });
 });
 

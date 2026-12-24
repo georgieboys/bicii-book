@@ -13,6 +13,7 @@ import { useFocusFirstInvalid } from "@/components/ui/use-focus-invalid";
 import type { ActionResult } from "@/lib/actions";
 import { ROLE_DESCRIPTIONS, ROLE_LABELS, type StaffRole } from "@/lib/auth/permissions";
 import { roleWithArticle } from "@/lib/auth/role-change";
+import { callAction } from "@/lib/call-action";
 import { cn } from "@/lib/cn";
 
 import { inviteStaff, type InviteResult } from "../actions";
@@ -50,15 +51,16 @@ function Invited({ result, onAnother }: { result: InviteResult; onAnother: () =>
  * chosen first); anyone else invites a Mechanic, with no picker.
  */
 function Form({ roles, onDone }: { roles: readonly StaffRole[]; onDone: () => void }) {
-  const [state, formAction] = useActionState<State, FormData>(inviteStaff, null);
+  const [state, formAction] = useActionState<State, FormData>(
+    (prev, formData) => callAction(() => inviteStaff(prev, formData), formData),
+    null,
+  );
   const [role, setRole] = useState<StaffRole>("mechanic");
   const formRef = useFocusFirstInvalid(state);
 
   if (state?.ok) return <Invited result={state.data} onAnother={onDone} />;
 
   const errors = state && !state.ok ? state.fieldErrors : undefined;
-  // React resets the fields after every submission; render what was typed
-  // as their defaults again (DESIGN.md "Forms").
   const values = state && !state.ok ? state.values : undefined;
   return (
     <form ref={formRef} action={formAction} className="flex flex-col gap-5" noValidate>

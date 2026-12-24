@@ -511,7 +511,7 @@ while an approved or ordered item is neither fitted nor cancelled:
      **New product** and give its **Name** and **Selling price**. Set
      **Quantity**; **Price each for this job** is optional (empty quotes the
      selling price). Staff with cost access can add the **Expected cost
-     each** and the **Supplier**. Press **Propose part**. Nothing comes out
+     each** and the **Supplier** (type part of the name). Press **Propose part**. Nothing comes out
      of stock and nothing is on the job yet.
   2. **Propose service** for the fitting labour, the same way.
   3. **Send quote (N items)**: tick the items, check the **Quote total**,
@@ -556,7 +556,9 @@ while an approved or ordered item is neither fitted nor cancelled:
      "The shop will tell you how to pay the deposit." No deposit is asked
      under S$0.50 (Stripe's minimum) or on a quote in another currency.
   5. **Order approved parts** (Manage purchasing): choose the **Supplier**
-     (the one proposed is preset) and press **Add to order**. The parts go
+     (the one proposed is preset; type part of the name for another, and
+     **New supplier** at the end of the list adds one) and press **Add to
+     order**. The parts go
      on that supplier's draft purchase order (a new draft if there is none),
      with the job number in the line's note; submit the order from
      Purchasing as usual. **Move the job to Waiting on parts** is on by

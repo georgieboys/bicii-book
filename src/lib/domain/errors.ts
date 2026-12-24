@@ -28,10 +28,12 @@ export class DomainError extends Error {
  * reopening it alone would show the same stale values and be refused again.
  * The Server Action therefore refreshes the page on this refusal
  * (src/lib/stale-edit.ts) and the sheet closes itself (STALE_EDIT_CODE): the
- * next Edit opens with the current values and the current updated_at.
+ * next Edit opens with the current values and the current updated_at. The
+ * newer change may be this save itself, when its first answer was lost, so
+ * the message does not say that nothing was saved.
  */
 export const STALE_EDIT =
-  "This changed since you opened it, so nothing was saved. Open Edit again to see the current values, then make your change.";
+  "This changed since you opened it. Open Edit again to see the current values, and make your change if it isn't there yet.";
 
 /** ActionResult.code of a STALE_EDIT refusal. */
 export const STALE_EDIT_CODE = "stale_edit";

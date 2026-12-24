@@ -7,10 +7,23 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const proposePartAction = vi.fn();
-const searchIndent = vi.fn(async (_: unknown) => ({ ok: true, data: [] as unknown[] }));
+const orderPartRequestsAction = vi.fn();
+type Search = (input: unknown) => Promise<{ ok: boolean; data: unknown[] }>;
+const searchIndent = vi.fn<Search>(async () => ({ ok: true, data: [] }));
+const searchSuppliers = vi.fn<Search>(async () => ({
+  ok: true,
+  data: [{ id: "00000000-0000-4000-8000-0000000000d1", label: "Velo Parts Asia" }],
+}));
+vi.mock("@/app/(staff)/purchasing/actions", () => ({
+  searchSuppliers: (a: unknown) => searchSuppliers(a),
+}));
+vi.mock("@/app/(staff)/purchasing/supplier-actions", () => ({
+  createSupplier: vi.fn(),
+  updateSupplier: vi.fn(),
+}));
 vi.mock("@/app/(staff)/jobs/indent-actions", () => ({
   proposePartAction: (...args: unknown[]) => proposePartAction(...args),
-  supplierOptions: vi.fn(async () => ({ ok: true, data: [] })),
+  orderPartRequestsAction: (...args: unknown[]) => orderPartRequestsAction(...args),
   searchIndentProductOptions: (a: unknown) => searchIndent(a),
   cancelPartRequestAction: vi.fn(),
   fitPartRequestAction: vi.fn(),
@@ -32,9 +45,10 @@ import { ToastProvider } from "@/components/ui/toast";
 
 beforeEach(() => {
   proposePartAction.mockReset();
+  orderPartRequestsAction.mockReset();
 });
 
-const card = () =>
+const card = (props: Partial<Parameters<typeof IndentCard>[0]> = {}) =>
   render(
     <ToastProvider>
       <IndentCard
@@ -48,6 +62,7 @@ const card = () =>
         purchaseData={false}
         canCreateProduct
         emailEnabled={false}
+        {...props}
       />
     </ToastProvider>,
   );
@@ -130,5 +145,68 @@ describe("Propose part: parts already in the shop (D265)", () => {
     );
     const buttons = screen.getAllByRole("button", { name: "Propose part" });
     expect((buttons.at(-1) as HTMLButtonElement).disabled).toBe(true);
+  });
+});
+
+describe("the supplier of a part, found by typing", () => {
+  const SUPPLIER = "00000000-0000-4000-8000-0000000000d1";
+
+  async function type(text: string) {
+    const field = screen.getByRole("combobox", { name: /^Supplier/ });
+    await act(async () => {
+      fireEvent.change(field, { target: { value: text } });
+    });
+    return screen.findByRole("option", { name: /Velo Parts Asia/ });
+  }
+
+  it("a proposal names it; adding a new one takes Manage purchasing", async () => {
+    proposePartAction.mockResolvedValue({ ok: false, error: "This job is not open." });
+    const { unmount } = card({ purchaseData: true });
+    fireEvent.click(screen.getByRole("button", { name: "Propose part" }));
+    // Nothing is asked of the server until something is typed.
+    expect(searchSuppliers).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("radio", { name: "New product" }));
+    fireEvent.click(await type("velo"));
+    await submitNewPart();
+    expect(proposePartAction.mock.lastCall![0]).toMatchObject({ supplierId: SUPPLIER });
+    unmount();
+
+    card({ purchaseData: true });
+    fireEvent.click(screen.getByRole("button", { name: "Propose part" }));
+    await type("velo");
+    expect(screen.queryByRole("option", { name: /New supplier/ })).toBeNull();
+  });
+
+  it("ordering starts from the one proposed, and can add a new one", async () => {
+    orderPartRequestsAction.mockResolvedValue({ ok: false, error: "Choose a supplier." });
+    const request = {
+      id: "00000000-0000-4000-8000-0000000000a1",
+      kind: "part" as const,
+      status: "approved" as const,
+      description: "Disc rotor",
+      quantity: "2.00",
+      unitSalePrice: "45.00",
+      lineTotal: "90.00",
+      currency: "SGD",
+      productId: "00000000-0000-4000-8000-0000000000b1",
+      serviceId: null,
+      cancelReason: null,
+      lineId: null,
+      order: null,
+      purchase: {
+        expectedUnitCost: "28.00",
+        supplierId: SUPPLIER,
+        supplierName: "Velo Parts Asia",
+      },
+    };
+    card({ canOrder: true, purchaseData: true, panel: { requests: [request], quote: null } });
+    fireEvent.click(screen.getByRole("button", { name: "Order approved parts" }));
+    expect(screen.getByRole("combobox", { name: /^Supplier/ })).toHaveValue("Velo Parts Asia");
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Add to order" }));
+    });
+    expect(orderPartRequestsAction.mock.lastCall![0]).toMatchObject({ supplierId: SUPPLIER });
+    await type("velo parts");
+    expect(screen.getByRole("option", { name: /New supplier/ })).toBeInTheDocument();
   });
 });

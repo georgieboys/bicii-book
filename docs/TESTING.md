@@ -500,6 +500,12 @@ review, on `feat/staff-roles` in the second worktree, database
 - Device data on sign-out (`sign-out-device-data.test.tsx`, the actions
   mocked): Sign out and the login page remove the intake draft (v1 and
   v2), recent searches and kept notes, and nothing else.
+  `sign-in-connection.test.tsx`: when no answer comes, the email or the code
+  stays typed and says so, a refused code does not stay, Sign out says that
+  the session is still open, and an invitation keeps its name, email and role.
+  `use-focus-invalid.test.tsx`: a refused form sends the same list, ticks,
+  radio and text at the next press (React's reset used to put the list on its
+  first option), and a location keeps its kind.
   `note-draft.test.tsx`: a note not added yet is there again on its own job
   and kind, a tap beside the sheet does not close it, Cancel drops it, and it
   goes once the note is added, not when it was refused.

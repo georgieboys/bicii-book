@@ -70,7 +70,8 @@ test("indent part: proposed, quoted, answered, ordered, received and fitted", as
   await partSheet.getByRole("combobox", { name: /^Part/ }).fill(tag);
   await partSheet.getByRole("option", { name: new RegExp(partName) }).click();
   await partSheet.getByLabel("Quantity").fill("2");
-  await partSheet.getByLabel("Supplier").selectOption({ label: supplierName });
+  await partSheet.getByRole("combobox", { name: /^Supplier/ }).fill(tag);
+  await partSheet.getByRole("option", { name: new RegExp(supplierName) }).click();
   await partSheet.getByRole("button", { name: "Propose part" }).click();
   await expect(partSheet).toBeHidden();
   await expect(toast(page, /Part proposed/)).toBeVisible();
@@ -171,7 +172,7 @@ test("indent part: proposed, quoted, answered, ordered, received and fitted", as
   // 4. Order the approved part from its supplier; the job waits on parts.
   await card.getByRole("button", { name: "Order approved parts" }).click();
   const orderSheet = page.getByRole("dialog", { name: "Order approved parts" });
-  await expect(orderSheet.getByLabel("Supplier")).toHaveValue(/.+/);
+  await expect(orderSheet.getByRole("combobox", { name: /^Supplier/ })).toHaveValue(supplierName);
   await orderSheet.getByRole("button", { name: "Add to order" }).click();
   await expect(orderSheet).toBeHidden();
   await expect(toast(page, "Added to the supplier's draft order.")).toBeVisible();

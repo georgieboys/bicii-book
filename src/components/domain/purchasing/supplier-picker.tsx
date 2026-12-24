@@ -17,11 +17,11 @@ export function newSupplierLabel(query: string): string {
 /**
  * Find an active supplier by name, contact, email, account reference or
  * phone digits (staff_search; archived suppliers never appear, since they
- * take no new orders). Every picker sits where manage_purchasing is
- * needed anyway, so the list ends with "New supplier": it opens the
- * supplier sheet over this one, starting from what was typed, and chooses
- * the new supplier, so nothing typed in the surrounding sheet is lost.
- * Wrap in <Field> for its label.
+ * take no new orders). The list ends with "New supplier", unless
+ * `canCreate` is false (manage_purchasing adds one): it opens the supplier
+ * sheet over this one, starting from what was typed, and chooses the new
+ * supplier, so nothing typed in the surrounding sheet is lost. Wrap in
+ * <Field> for its label.
  */
 export function SupplierPicker({
   name,
@@ -29,6 +29,7 @@ export function SupplierPicker({
   onSelect,
   required,
   disabled,
+  canCreate = true,
   placeholder = "Search supplier name, contact or phone",
 }: {
   name?: string;
@@ -36,6 +37,7 @@ export function SupplierPicker({
   onSelect?: (option: PickerOption | null) => void;
   required?: boolean;
   disabled?: boolean;
+  canCreate?: boolean;
   placeholder?: string;
 }) {
   const [creating, setCreating] = useState<string | null>(null);
@@ -52,8 +54,16 @@ export function SupplierPicker({
         placeholder={placeholder}
         minChars={1}
         debounceMs={250}
-        emptyMessage="No active supplier matches. Add it as a new supplier."
-        action={{ label: newSupplierLabel, onSelect: (q) => setCreating(q.trim()) }}
+        emptyMessage={
+          canCreate
+            ? "No active supplier matches. Add it as a new supplier."
+            : "No active supplier matches."
+        }
+        action={
+          canCreate
+            ? { label: newSupplierLabel, onSelect: (q) => setCreating(q.trim()) }
+            : undefined
+        }
       />
       <SupplierSheet
         open={creating !== null}

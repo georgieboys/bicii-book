@@ -21,9 +21,34 @@ import {
   formatCountdown,
   resendSecondsLeft,
 } from "@/lib/auth/otp";
+import { callAction } from "@/lib/call-action";
 import { clearSignedInDeviceData } from "@/lib/device-data";
 
 import { signInStep, type LoginState } from "./actions";
+
+/** The step on the screen. `unsent` is a code that never arrived, so it may still be good. */
+type Shown = (NonNullable<LoginState> & { unsent?: string }) | null;
+
+/**
+ * Sends the step. When no answer comes it stays where it is with what was
+ * typed and says so, instead of the whole page turning into an error.
+ */
+async function sendStep(prev: Shown, formData: FormData): Promise<Shown> {
+  const result = await callAction(
+    async () => ({ ok: true as const, data: (await signInStep(prev, formData)) as Shown }),
+    undefined,
+    "Couldn't reach the server. Check the connection and try again.",
+  );
+  if (result.ok) return result.data;
+  const typed = (name: string) => {
+    const value = formData.get(name);
+    return typeof value === "string" ? value : undefined;
+  };
+  const said = { error: result.error, errorField: undefined };
+  return prev?.step === "code"
+    ? { ...prev, ...said, notice: undefined, unsent: typed("code") }
+    : { step: "email", email: typed("email"), next: typed("next"), ...said };
+}
 
 /**
  * Staff sign-in with an emailed code (PLAN D10, D70): the email, then the
@@ -33,7 +58,11 @@ import { signInStep, type LoginState } from "./actions";
  * `initial` is the code step this device left open (code-step.ts).
  */
 export function LoginForm({ next, initial = null }: { next?: string; initial?: LoginState }) {
-  const [state, formAction] = useActionState<LoginState, FormData>(signInStep, initial);
+  // On the server the action itself, so that the forms post without JavaScript too.
+  const [state, formAction] = useActionState<Shown, FormData>(
+    typeof window === "undefined" ? signInStep : sendStep,
+    initial,
+  );
   const emailRef = useRef<HTMLInputElement>(null);
   const codeRef = useRef<HTMLInputElement>(null);
 
@@ -148,7 +177,7 @@ function CodeStep({
   nextField,
   codeRef,
 }: {
-  state: Extract<LoginState, { step: "code" }>;
+  state: Extract<Shown, { step: "code" }>;
   formAction: FormAction;
   nextField: ReactNode;
   codeRef: RefObject<HTMLInputElement | null>;
@@ -189,6 +218,7 @@ function CodeStep({
             enterKeyHint="go"
             maxLength={OTP_LENGTH * 3}
             className="font-mono text-xl tracking-[0.3em]"
+            defaultValue={state.unsent}
             aria-invalid={invalid || undefined}
             aria-describedby={invalid && state.error ? `${errorId} ${explainId}` : explainId}
           />

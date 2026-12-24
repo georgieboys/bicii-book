@@ -1,10 +1,10 @@
-import Link from "next/link";
 import type { ReactNode } from "react";
 
 import { MoneyTile, StatTile } from "@/components/domain/today/stat-tile";
 import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/empty-state";
 import { RowLink, RowList } from "@/components/ui/row-list";
+import { TapLink } from "@/components/ui/tap-link";
 import { cn } from "@/lib/cn";
 import { formatShopDay, toShopLocal } from "@/lib/dates";
 import { formatQuantity, toDecimal } from "@/lib/money";
@@ -256,9 +256,9 @@ export function ForeignCurrencyNote({ count }: { count: number }) {
       {count === 1
         ? "1 line in another currency is left out of these totals."
         : `${count} lines in another currency are left out of these totals.`}{" "}
-      <Link href="/reports/exceptions" className="inline-flex min-h-tap items-center underline">
+      <TapLink href="/reports/exceptions" className="inline-flex min-h-tap items-center underline">
         See exceptions
-      </Link>
+      </TapLink>
     </p>
   );
 }
@@ -334,8 +334,9 @@ export function DimensionStrip({
       <ul className="flex gap-1">
         {DIMENSION_VALUES.map((d) => (
           <li key={d}>
-            <Link
+            <TapLink
               href={reportHref("/reports", params, { by: d })}
+              prefetch={false}
               scroll={false}
               aria-current={d === by ? "page" : undefined}
               className={cn(
@@ -344,7 +345,7 @@ export function DimensionStrip({
               )}
             >
               {DIMENSIONS[d].label}
-            </Link>
+            </TapLink>
           </li>
         ))}
       </ul>
@@ -374,7 +375,8 @@ function YieldLine({
 
 /**
  * One page of the breakdown: rows on phones, a dense table from md. The
- * job dimension opens the job or sale; every other group opens its lines.
+ * job dimension opens the job or sale; every other group opens its lines,
+ * a page without a loading.tsx, so those are not fetched ahead.
  */
 export function BreakdownView({
   rows,
@@ -388,11 +390,12 @@ export function BreakdownView({
   caption: string;
 }) {
   const qty = dimension === "product";
+  const prefetch = dimension === "job" ? undefined : false;
   return (
     <>
       <RowList label={caption} className="md:hidden">
         {rows.map((r) => (
-          <RowLink key={r.key} href={r.href}>
+          <RowLink key={r.key} href={r.href} prefetch={prefetch}>
             <span className="flex min-w-0 flex-1 flex-col gap-0.5">
               <span className="flex items-baseline justify-between gap-3">
                 <span className="truncate font-semibold">{r.label}</span>
@@ -447,13 +450,14 @@ export function BreakdownView({
             {rows.map((r) => (
               <tr key={r.key}>
                 <th scope="row" className="min-w-56 px-3 py-2 text-left font-normal">
-                  <Link
+                  <TapLink
                     href={r.href}
+                    prefetch={prefetch}
                     className="inline-flex min-h-tap flex-col justify-center underline-offset-2 hover:underline"
                   >
                     <span className="font-semibold">{r.label}</span>
                     {r.detail ? <span className="text-dust-500">{r.detail}</span> : null}
-                  </Link>
+                  </TapLink>
                 </th>
                 <td className="px-3 py-2 text-right">{r.lineCount}</td>
                 {qty ? (

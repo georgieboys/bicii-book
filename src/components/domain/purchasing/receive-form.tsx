@@ -6,7 +6,8 @@ import { useCallback, useEffect, useId, useReducer, useRef, useState } from "rea
 
 import { lookupReceipt, receivePurchase } from "@/app/(staff)/purchasing/actions";
 import { Badge } from "@/components/ui/badge";
-import { Button, ButtonLink } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
+import { ButtonLink } from "@/components/ui/button-link";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Field } from "@/components/ui/field";
 import { AlertIcon, CheckIcon } from "@/components/ui/icons";

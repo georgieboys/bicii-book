@@ -1,8 +1,8 @@
-import Image from "next/image";
-import Link from "next/link";
 import type { ReactNode } from "react";
 
 import { UnsavedPhotos } from "@/components/domain/photo-uploads";
+import { Picture } from "@/components/ui/picture";
+import { TapLink } from "@/components/ui/tap-link";
 
 import { HeaderSearch } from "./header-search";
 
@@ -16,21 +16,21 @@ export function AppHeader({ profile }: { profile: ReactNode }) {
   return (
     <header className="sticky top-0 z-30 border-b border-hairline bg-paper/95 pt-[env(safe-area-inset-top)] backdrop-blur">
       <div className="gutter flex h-16 items-center gap-3">
-        <Link
+        <TapLink
           href="/"
+          prefetch={false}
           className="flex min-h-tap shrink-0 items-center md:hidden"
           aria-label="BICII Admin, Today"
         >
-          <Image
+          <Picture
             src="/logo.svg"
             alt=""
             width={2016}
             height={952}
-            unoptimized
             loading="eager"
             className="h-6 w-auto"
           />
-        </Link>
+        </TapLink>
         <HeaderSearch />
         <div className="ml-auto flex shrink-0 items-center gap-2">
           <UnsavedPhotos />

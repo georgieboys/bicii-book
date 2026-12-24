@@ -17,7 +17,7 @@ import { useToast } from "@/components/ui/toast";
 import { useFocusFirstInvalid } from "@/components/ui/use-focus-invalid";
 import type { ActionResult } from "@/lib/actions";
 import { callAction } from "@/lib/call-action";
-import { DISCOUNT_REASON_MAX } from "@/lib/discount-forms";
+import { DISCOUNT_REASON_MAX } from "@/lib/form-limits";
 import { discountAmount, type DiscountMode } from "@/lib/discounts";
 import type { DiscountPlan, DiscountResult } from "@/lib/domain/discounts";
 import { formatMoney, formatQuantity } from "@/lib/money";

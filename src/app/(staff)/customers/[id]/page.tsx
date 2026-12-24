@@ -10,7 +10,7 @@ import { JobHistoryList } from "@/components/domain/job-history";
 import { PhotoGrid } from "@/components/domain/photo-grid";
 import { ShortId } from "@/components/domain/short-id";
 import { Badge } from "@/components/ui/badge";
-import { ButtonLink } from "@/components/ui/button";
+import { ButtonLink } from "@/components/ui/button-link";
 import { Card } from "@/components/ui/card";
 import {
   BikeIcon,

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 
 import { MovementList } from "@/components/domain/movement-list";
 import { ActiveFilterChips, GroupChips, LinkSegments } from "@/components/domain/workshop-board";
-import { ButtonLink } from "@/components/ui/button";
+import { ButtonLink } from "@/components/ui/button-link";
 import { EmptyState } from "@/components/ui/empty-state";
 import { BoxIcon } from "@/components/ui/icons";
 import { PageHeader } from "@/components/ui/page-header";

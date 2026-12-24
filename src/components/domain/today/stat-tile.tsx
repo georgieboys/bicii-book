@@ -1,6 +1,6 @@
-import Link from "next/link";
 import type { ReactNode } from "react";
 
+import { TapLink } from "@/components/ui/tap-link";
 import { cn } from "@/lib/cn";
 import { NOT_TRACKED, formatSignedMoney } from "@/lib/reports";
 
@@ -73,13 +73,13 @@ export function StatTile({
   if (href && !notTracked) {
     const name = `${label}: ${valueText ?? (typeof value === "string" || typeof value === "number" ? String(value) : "")}`;
     return (
-      <Link
+      <TapLink
         href={href}
         aria-label={name}
         className={cn(tileClasses, "transition-colors hover:bg-dust-100", className)}
       >
         {body}
-      </Link>
+      </TapLink>
     );
   }
   return <div className={cn(tileClasses, className)}>{body}</div>;

@@ -1,4 +1,4 @@
-import { ButtonLink } from "@/components/ui/button";
+import { ButtonLink } from "@/components/ui/button-link";
 
 /** Which rows a page shows: "31 to 60 of 132". */
 export function pageRange(page: number, perPage: number, shown: number, total: number): string {

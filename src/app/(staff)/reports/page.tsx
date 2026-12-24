@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { Suspense } from "react";
 
 import { HeldOnJobs, PaymentSummaryFigures } from "@/components/domain/reports/payment-sections";
@@ -23,6 +22,7 @@ import { Badge } from "@/components/ui/badge";
 import { PageHeader } from "@/components/ui/page-header";
 import { RowLink, RowList } from "@/components/ui/row-list";
 import { ChevronRightIcon } from "@/components/ui/icons";
+import { TapLink } from "@/components/ui/tap-link";
 import { hasPermission } from "@/lib/auth/permissions";
 import { requireStaff } from "@/lib/auth/session";
 import { shopToday } from "@/lib/dates";
@@ -310,15 +310,15 @@ async function FinancialSection({
                       </span>
                       <span className="flex gap-4">
                         {cursor ? (
-                          <Link
+                          <TapLink
                             href={`${reportHref("/reports", params)}#reports-breakdown`}
                             className="inline-flex min-h-tap items-center font-semibold underline"
                           >
                             Back to the top
-                          </Link>
+                          </TapLink>
                         ) : null}
                         {page.nextCursor ? (
-                          <Link
+                          <TapLink
                             href={`${reportHref("/reports", params, {
                               after_total: page.nextCursor.saleTotal,
                               after_key: page.nextCursor.key,
@@ -326,7 +326,7 @@ async function FinancialSection({
                             className="inline-flex min-h-tap items-center font-semibold underline"
                           >
                             Show more
-                          </Link>
+                          </TapLink>
                         ) : null}
                       </span>
                     </div>
@@ -353,13 +353,13 @@ async function FinancialSection({
           </SectionLoader>
         </Suspense>
         <p>
-          <Link
+          <TapLink
             href={reportHref("/reports/payments", params)}
             className="inline-flex min-h-tap items-center gap-1 text-sm font-semibold underline"
           >
             See each payment
             <ChevronRightIcon className="size-4" />
-          </Link>
+          </TapLink>
         </p>
         <div className="mt-2 flex flex-wrap items-end justify-between gap-2">
           <div className="flex min-w-0 flex-col gap-1">

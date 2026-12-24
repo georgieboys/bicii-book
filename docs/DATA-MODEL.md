@@ -3586,8 +3586,9 @@ Archived records keep their jobs readable (SPEC §23).
   `labelTemplateInputSchema` applies it with the table's size checks,
   tested on `tests/fixtures/label-layouts.ts`); `compose.ts`
   (`composeLabel`, the ONE layout engine for SVG and PDF, from standard-font
-  metrics in `metrics.ts`; a 0.00 price prints `$0.00`, a null price
-  nothing; the short ID and price are never cut); `label-svg.tsx`;
+  metrics in `metrics.ts` over the width table in `font-widths.ts`; a 0.00
+  price prints `$0.00`, a null price nothing; the short ID and price are
+  never cut); `label-svg.tsx`;
   `document.ts` (`buildLabelDocument(job)`: the job's template, content and
   printer config snapshots only); `job.ts` (the status machine mirror,
   `isPrintable`, D56's `maxLabelQuantity`); `availability.ts`

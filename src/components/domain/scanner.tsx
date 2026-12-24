@@ -14,6 +14,8 @@ import { CameraPermission, cameraErrorState, type CameraState } from "./camera-p
 const DECODE_INTERVAL_MS = 166;
 /** The same unrecognised code is ignored for this long (no flicker while it stays in view). */
 const FOREIGN_REPEAT_MS = 2_000;
+/** A camera that shows no picture for this long would not start. */
+const PICTURE_WAIT_MS = 5_000;
 
 type DetectedCode = { rawValue: string };
 type Detector = { detect(source: HTMLVideoElement): Promise<DetectedCode[]> };
@@ -23,16 +25,41 @@ type DetectorClass = {
 };
 type TorchCapabilities = MediaTrackCapabilities & { torch?: boolean };
 type VideoWithFrames = HTMLVideoElement & {
-  requestVideoFrameCallback?: (cb: (now: number) => void) => number;
+  requestVideoFrameCallback?: (cb: () => void) => number;
   cancelVideoFrameCallback?: (handle: number) => void;
 };
+
+/** The reader for browsers without one of their own (iPhones, Firefox), downloaded only there. */
+const loadQrReader = () => import("@/lib/qr-reader");
+
+/**
+ * Resolves when the camera's picture runs. A play() the browser refused is
+ * asked for once more when the video can play; still no picture after
+ * PICTURE_WAIT_MS rejects, and "Try again" brings the tap a browser may
+ * want first.
+ */
+function pictureRunning(video: HTMLVideoElement): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const settle = () => {
+      window.clearTimeout(timer);
+      video.removeEventListener("canplay", again);
+      if (video.paused) reject(new Error("The camera shows no picture"));
+      else resolve();
+    };
+    const again = () => void video.play().then(settle, settle);
+    const timer = window.setTimeout(settle, PICTURE_WAIT_MS);
+    video.addEventListener("canplay", again);
+    video.play().then(settle, () => undefined);
+  });
+}
 
 /**
  * The QR scanner (SPEC §20, PLAN D9). The rear camera feeds a muted inline
  * <video> under a square viewfinder. Decoding uses the browser's
- * BarcodeDetector when it supports QR codes (throttled to ~6 a second on
- * requestVideoFrameCallback, or requestAnimationFrame), and otherwise
- * ZXing, imported only then so it never weighs on the first load.
+ * BarcodeDetector when it supports QR codes, and otherwise our own reader
+ * (src/lib/qr-reader.ts), in one loop at ~6 looks a second. That reader
+ * downloads while the camera starts, or while "Allow camera" waits, so it
+ * never weighs on the first load and rarely keeps the camera waiting.
  *
  * A code is read with interpretScan against the accepted public QR bases
  * (src/lib/qr.ts scanBases: the database QR base, the environment's
@@ -129,64 +156,61 @@ export function Scanner({ publicBases }: { publicBases: readonly string[] }) {
       }
       if (session !== sessionRef.current) return;
 
-      if (detector) {
-        let active = true;
-        let busy = false;
-        let last = -Infinity;
-        let frameHandle = 0;
-        let rafHandle = 0;
-        const tick = (now: number) => {
-          if (!active) return;
-          if (!busy && now - last >= DECODE_INTERVAL_MS && video.readyState >= 2) {
-            busy = true;
-            last = now;
-            detector
-              .detect(video)
-              .then((codes) => {
-                if (active) for (const code of codes) handle(code.rawValue);
-              })
-              .catch(() => undefined)
-              .finally(() => {
-                busy = false;
-              });
-          }
-          schedule();
-        };
-        const schedule = () => {
-          if (!active) return;
-          if (video.requestVideoFrameCallback) {
-            frameHandle = video.requestVideoFrameCallback(tick);
-          } else {
-            rafHandle = window.requestAnimationFrame(tick);
-          }
-        };
-        schedule();
-        stopDecodingRef.current = () => {
-          active = false;
-          if (frameHandle) video.cancelVideoFrameCallback?.(frameHandle);
-          if (rafHandle) window.cancelAnimationFrame(rafHandle);
-        };
-        return;
-      }
-
-      // No native QR detection (iOS before 17, Firefox): ZXing, loaded now.
-      try {
-        const { BrowserQRCodeReader } = await import("@zxing/browser");
-        if (session !== sessionRef.current) return;
-        const reader = new BrowserQRCodeReader(undefined, {
-          delayBetweenScanAttempts: DECODE_INTERVAL_MS,
-        });
-        const controls = await reader.decodeFromVideoElement(video, (result) => {
-          if (result) handle(result.getText());
-        });
-        if (session !== sessionRef.current) {
-          controls.stop();
+      const native = detector !== null;
+      if (!detector) {
+        try {
+          const [{ createQrDetector }] = await Promise.all([loadQrReader(), pictureRunning(video)]);
+          detector = createQrDetector();
+        } catch {
+          if (session === sessionRef.current) setCamera("failed");
           return;
         }
-        stopDecodingRef.current = () => controls.stop();
-      } catch {
-        if (session === sessionRef.current) setCamera("failed");
+        if (session !== sessionRef.current) return;
       }
+
+      const reader = detector;
+      let active = true;
+      let busy = false;
+      let last = -Infinity;
+      let frameHandle = 0;
+      let rafHandle = 0;
+      const tick = () => {
+        if (!active) return;
+        const now = performance.now();
+        if (!busy && now - last >= DECODE_INTERVAL_MS && video.readyState >= 2) {
+          busy = true;
+          last = now;
+          reader
+            .detect(video)
+            .then((codes) => {
+              if (active) for (const code of codes) handle(code.rawValue);
+            })
+            .catch(() => undefined)
+            .finally(() => {
+              busy = false;
+              // Our reader looks on the page's own thread: however long that
+              // took, the page gets the whole pause before the next look.
+              if (!native) last = performance.now();
+            });
+        }
+        schedule();
+      };
+      const schedule = () => {
+        if (!active) return;
+        // Our reader goes by the clock, so that it does not depend on a
+        // browser reporting the camera's frames.
+        if (native && video.requestVideoFrameCallback) {
+          frameHandle = video.requestVideoFrameCallback(tick);
+        } else {
+          rafHandle = window.requestAnimationFrame(tick);
+        }
+      };
+      schedule();
+      stopDecodingRef.current = () => {
+        active = false;
+        if (frameHandle) video.cancelVideoFrameCallback?.(frameHandle);
+        if (rafHandle) window.cancelAnimationFrame(rafHandle);
+      };
     },
     [handle],
   );
@@ -249,8 +273,12 @@ export function Scanner({ publicBases }: { publicBases: readonly string[] }) {
         state = "prompt";
       }
       if (cancelled) return;
+      if (state === "denied") return setCamera("denied");
+      // Without a reader of its own the browser needs ours: download it now,
+      // not once the camera runs. A failure shows when the camera needs it.
+      if (!("BarcodeDetector" in window)) loadQrReader().catch(() => {});
       if (state === "granted") void start();
-      else setCamera(state === "denied" ? "denied" : "prompt");
+      else setCamera("prompt");
     })();
     return () => {
       cancelled = true;

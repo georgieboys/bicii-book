@@ -1,5 +1,4 @@
-import Link from "next/link";
-
+import { TapLink } from "@/components/ui/tap-link";
 import { cn } from "@/lib/cn";
 import { formatShopDayShort } from "@/lib/dates";
 import { formatMoney } from "@/lib/money";
@@ -39,8 +38,9 @@ export function WeekStrip({
               day === selected ? "border-2 border-ink" : "border-hairline",
             )}
           >
-            <Link
+            <TapLink
               href={href(day)}
+              prefetch={false}
               aria-current={day === selected ? "date" : undefined}
               className={cn(
                 "flex min-h-tap items-center underline-offset-4 hover:underline",
@@ -49,7 +49,7 @@ export function WeekStrip({
             >
               {formatShopDayShort(day)}
               {day === selected ? <span className="sr-only"> (shown)</span> : null}
-            </Link>
+            </TapLink>
             <dl className="grid grid-cols-2 gap-x-4 gap-y-0.5 text-dense tabular-nums">
               <dt className="text-dust-500">Completed</dt>
               <dd className="text-right">{s?.jobsCompleted ?? "—"}</dd>
@@ -115,14 +115,15 @@ export function WeekStrip({
                 className={day === selected ? "bg-dust-100 font-bold" : undefined}
               >
                 <th scope="row" className="px-4 py-1 text-left font-[inherit]">
-                  <Link
+                  <TapLink
                     href={href(day)}
+                    prefetch={false}
                     aria-current={day === selected ? "date" : undefined}
                     className="inline-flex min-h-tap items-center whitespace-nowrap underline-offset-4 hover:underline"
                   >
                     {formatShopDayShort(day)}
                     {day === selected ? <span className="sr-only"> (shown)</span> : null}
-                  </Link>
+                  </TapLink>
                 </th>
                 <td className="px-4 py-1 text-right">{s?.jobsCompleted ?? "—"}</td>
                 <td className="px-4 py-1 text-right">{s?.jobsCollected ?? "—"}</td>

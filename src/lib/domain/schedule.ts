@@ -12,15 +12,14 @@ import { isActiveStatus, type AppointmentStatus } from "@/lib/appointments/statu
 import { formatHHMM, localDay, parseHHMM, zonedInstant } from "@/lib/appointments/time";
 import { shiftShopDay, shopToday } from "@/lib/dates";
 import { mapDbError, unwrap } from "@/lib/db-errors";
+import { WEEKDAYS, type HoursInterval } from "@/lib/schedule";
 import type {
   AppointmentTypeInput,
-  ClosureInput,
-  HoursInterval,
   BookingAlertsInput,
+  ClosureInput,
   ShopHoursInput,
   ShopSettingsInput,
-} from "@/lib/schedule";
-import { WEEKDAYS } from "@/lib/schedule";
+} from "@/lib/schedule-forms";
 import type { ServerSupabase } from "@/lib/supabase/server";
 
 import { DomainError } from "./errors";

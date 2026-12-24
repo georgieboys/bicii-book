@@ -6,14 +6,26 @@
  * table with it for all 121 (from, to) pairs. The app uses this copy to
  * offer only the moves the database will accept. Pure.
  */
-import { Constants, type Database } from "@/lib/database.types";
+import type { Database } from "@/lib/database.types";
 import { shopDateKey, shopDayStart } from "@/lib/dates";
 import { isUuid } from "@/lib/uuid";
 
 export type WorkOrderStatus = Database["public"]["Enums"]["work_order_status"];
 
-export const WORK_ORDER_STATUSES: readonly WorkOrderStatus[] =
-  Constants.public.Enums.work_order_status;
+/** In the database's order (tests/unit/enum-lists.test.ts compares them). */
+export const WORK_ORDER_STATUSES: readonly WorkOrderStatus[] = [
+  "received",
+  "diagnosing",
+  "awaiting_customer",
+  "awaiting_parts",
+  "ready_to_start",
+  "in_progress",
+  "paused",
+  "completed",
+  "ready_for_collection",
+  "collected",
+  "cancelled",
+];
 
 /** "allowed", "reason_required" (cancel, reopen) or null (not allowed). */
 export type TransitionRule = "allowed" | "reason_required" | null;

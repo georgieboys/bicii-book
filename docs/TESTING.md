@@ -795,7 +795,7 @@ review, on `feat/staff-roles` in the second worktree, database
   nothing, submits nothing and keeps one Tab stop on the first enabled
   segment.
 - Period reports (Phase 9 step 2; D100–D105): `period-reports.test.ts`
-  checks the vocabulary built from the generated enums and the cost-gated
+  checks the vocabulary of the generated enums and the cost-gated
   columns (D30); ISO Monday–Sunday weeks (a Sunday anchor included),
   month ends (29 February 2028), year boundaries, `shiftPeriod` by the
   first of the month (31 January → 1 February), `shiftRange`, the
@@ -877,7 +877,10 @@ creator "BICII Admin", no producer; "Café 自転車 🚲" does not throw;
 status machine for all 16 pairs of `tests/fixtures/print-transitions.ts`,
 labels and tones, D56's caps, `labelUnavailable`'s four codes, the links.
 `metrics.test.ts`: WinAnsi replacement, Courier widths, word wrap,
-ellipsis and cutting an over-long word. `qr-base.test.ts`: `isValidQrBase`
+ellipsis and cutting an over-long word. `font-widths.test.ts`: the label
+fonts' own width table draws and measures every Unicode character as
+`@pdf-lib/standard-fonts` does, in all three fonts, so a label breaks its
+lines at the same place on screen and in the PDF. `qr-base.test.ts`: `isValidQrBase`
 agrees with every case of `tests/fixtures/qr-bases.ts` (and the payload
 base), counts characters like Postgres; `mergeScanBases` order and
 de-duplication, and the retired bases (R-013) scan.
@@ -915,6 +918,12 @@ manual print pushes; the printers are a radio list (never a sideways
 segmented row), each described by its hint; a 0.00 price draws `$0.00` and
 a NULL price no price line; the not-public hint and a refusal kept with
 its field error; a conflict mints a new id and links the record's jobs.
+`print-label-loading.test.tsx` (the sheet's download held back by the test):
+the button is busy until the sheet opens and has the focus back when it
+closes; the download starts while the finger is down and the tap uses that
+one; a failed one is a toast, gives the button its focus back and the next
+tap downloads again, a reprint link still opening its reprint; a failed
+early download says nothing.
 `number-input.test.tsx` "NumberInput decimal stepper": 0.5 steps through 0
 to negatives, from empty, rounding to the step and clamping to ±5, a whole
 step, no buttons without `stepper`. `printing/schemas.test.ts`:
@@ -1441,7 +1450,61 @@ never an icon), and extend `deposit-components.test.tsx` and
 status element, and a page already settled asks Stripe nothing). The
 e2e `indent.spec.ts` checks the quote refusal names both items, marks
 both groups invalid and focuses the first, and that the thank-you takes
-focus.
+focus. The shell's own screens add `status-screens.test.tsx` (Go to Today
+on the 403 and 404 screens goes through the router, but a tap with a
+modifier key, or on a 403 that stands on Today itself, stays the
+browser's; the root's error screen and the 401 load afresh;
+the staff area's error screen keeps the shell, waits visibly on Try again
+and goes away with another filter or its own menu entry tapped again; a
+failed read of who is signed in does not take the shell down and is made
+again with the next page, while the redirect and the 403 still go through;
+and no script of these screens imports `next/link` or `next/image`, which
+every page would then load twice), and `tap-feedback.test.tsx` (every
+shared control made of links carries the pending mark, with no box and no
+words; the filters, days and tabs of the open page fetch nothing ahead;
+the date form, a short ID in the header and Go to Today wait in a
+transition and show it; a picked date opens once, after its pause or at
+once with Enter or Go).
+`nav-prefetch.test.tsx` holds what the menus fetch ahead against the
+`loading.tsx` files: a page without one is never fetched, every other is;
+nor is a page's link to itself for another month or search.
+`picture.test.tsx` covers what a plain `<img>` had to keep from
+`next/image`: the alt text shows only once the picture failed, and a photo
+link that expired before the page became interactive is still renewed,
+once.
+
+What a phone downloads (2026-12-24). `client-imports.test.ts` follows the
+imports of every `"use client"` file, and of what those files load later
+with `import()`, and fails, printing the chain, when a heavy module (zod,
+`db-errors.ts`, the generated `Constants`, `decimal.js`, the whole of ZXing,
+the Supabase client) reaches a file that is not on its list; an entry
+nothing needs any more fails too.
+`enum-lists.test.ts`: each list of an enum's values that the browser uses
+equals the generated one, value by value and in order.
+`supabase-browser.test.ts`: the browser's Supabase client reads the
+project's address and key by name, trimmed, without `env.ts`.
+`today-components.test.tsx` adds Today's counter payments to review: the
+row's words, the count and "N more after these", Looks right sends that
+payment, a failure says so and leaves the button working.
+`qr-reader.test.tsx`: the Scan screen's own QR reader gives the same answer
+as `@zxing/browser`'s `BrowserQRCodeReader`, a text or nothing, for about
+125 pictures of rendered labels: turned any way, near and far, leaning, out
+of focus, grainy, faded, in shade, several of these at once, and for other
+shops' codes. `scanner.test.tsx` (the camera, video and canvas stood in
+for): that reader downloads while "Allow camera" waits, once, and never for
+a blocked camera or a browser with its own; a label read opens `/q/…`; the
+page has 166 ms to itself after each look, however long the look took; a
+failed download, or no picture for 5 seconds, says the camera would not
+start, and Try again works.
+`capture-button.test.tsx`: the photo upload client downloads when Take photo
+or Choose photos is pressed, or with a photo picked before that, once, never
+with the page; a download that failed starts again with the photo.
+`upload-store.test.ts`: a record's waiting photos share one request for
+upload links, a link each and at most 20; a photo that is not a JPEG asks
+for its own; a failed request fails only the photos waiting for it, and
+Retry all asks once more; a link over 90 minutes old, or from a request with
+a refused link, is not used. `photo-urls.test.ts` adds that recording a
+photo answers with its id and signs no links.
 
 ### Database (SPEC §27.2 and §23)
 
@@ -1623,7 +1686,7 @@ Each invariant from SPEC §23 has at least one test, named after it:
 | The app's report reads and export pagers (Phase 9 step 2; D30, D100) | `period-report-exports.stack.test.ts` (through PostgREST on the devstack, as the app calls it): walking `report_breakdown` two groups at a time with the cursor passed back as received visits every group once, in one page's order (job, product and mechanic); the breakdown export's groups add up to the summary's `line_count` and end with the summary's own TOTAL row; the lines export of the period and of J-000013 number their counts, newest first; mechanic1 (View costs only) and mechanic2 get 42501 from the summary; the by-mechanic rows are for any staff, the lead-less one "Unassigned" |
 | Stock reconciles with the ledger (Phase 9 step 3; SPEC §12, §23, §26; D106) | `stock-reconciliation.test.ts`: the seed has no unit or stock issue (no seeded negative_on_hand) and every unit's ledger equals the on-hand its status implies; running both RPCs and the exceptions writes nothing (movement, unit, unit-event and consignment row counts and stamps unchanged); the exact columns, none a cost, the 1..1000 clamp. Every RPC-reachable unit state reconciles after EVERY step, with the expected disposition: unit 1 held (`add_inventory_line`), voided back to available, held again, sold at completion, reopened to held (D25), sold again; unit 2 sold by `record_retail_sale`, refunded (still sold_by_sale, D7), restocked (in_stock while the old sale line still names it), transferred (ledger location = the new one); unit 3 held, voided, job cancelled (D16); unit 4 a consigned unit sold on a job (D44, item sold); unit 5 consigned and returned; unit 6 written off; none of them is an exception, and Phase 4's deferred check agrees. Each corruption, written as the owner with `session_replication_role = replica` and rolled back, gives exactly its code and the same `issue` in `operational_exceptions` (as the admin): an extra +1 at a second location `ledger_out_of_range`; a sold unit set available `sale_without_sold_status`; a sold unit given a later +1 `sold_without_sale`; a held unit whose job is cancelled without a void `held_without_open_job`, listed once as Phase 5's `unit_hold_stale`; an available unit given −1 `in_stock_without_ledger`; set written_off without a movement `ledger_without_stock_status`; location changed without movements `location_mismatch`; the item set sold while its unit is available `consignment_status_mismatch`; a quantity product below zero `negative_on_hand`, mirrored by exactly one `negative_stock` row; a unitless unique-product movement `unique_movement_without_unit` (the unit itself still clean); a moved unit `unit_count_mismatch` at both locations. `unit_expected_on_hand` equals `assert_unit_consistent`'s rule for all six statuses (consistent at net 1 exactly when it says 1, at net 0 exactly when it says 0). Access: every seeded staff member may call both RPCs; a customer gets 42501, anon has no EXECUTE, no API role selects the three views; a mechanic without `view_costs` reads the same unit row as the admin. |
 | Operational exceptions, extended (Phase 9 step 3; D34, D104, D107, D108) | `operational-exceptions.test.ts`: with one row of each Phase 5 kind, the first nine columns of `reporting.operational_exceptions` for Phase 5's kinds equal exactly what Phase 5's own view body (read from `20261004002500_daily_summary.sql`) returns, and the appended columns are `issue` (the kind; `negative_on_hand` for negative_stock), `short_id` = `title` = `entity_label`, `detail` = `subject_label`, `amount` and `currency` NULL; the RPC returns `OPERATIONAL_EXCEPTIONS_COLUMNS` (Phase 5's nine, then the six appended). D107: an item received 60 and sold 45 shop days ago is raised for the admin with amount 300.00, currency SGD, days 45, since = the sale and the consignor's name in subject and title; the threshold hides it at 60 and 45 and shows it at 44 and 30; the current value again writes no `schedule_events` row and a change writes one with `{from, to}`; 0, 366 and NULL are `alert_days_out_of_range`; a direct UPDATE as the admin is 42501 and changes nothing; a mechanic with `manage_consignments`, mechanic2, mechanic1 and the manager get 42501; a partial settlement leaves 200.00, a full one clears it, a restock clears another item, and a sale 5 days ago is not raised. D108: the admin, the manager, mechanic1 (`view_costs`) and a mechanic with `manage_consignments` see the unsettled row, a mechanic with only `view_financial_reports` and mechanic2 do not; everyone sees a `unit_state_mismatch`; for each of the six, `report_exception_counts` per kind equals the list per kind and `today_dashboard(null).exceptions_now` its length. `private.integration_exceptions()` has exactly Phase 10's nine-column signature (from the catalogue), is definer, stable, `search_path=""`, executable by no API role, and is Phase 10's body (since reporting joined `main`): the admin sees each seeded `needs_attention` job once, as `integration_failed` with `issue`, `title` and `detail` filled by the view, and mechanic2 sees none (R-058); `exception_visible` gives the per-kind rule for the admin, the manager and mechanic2 (since Phase 14 step 2 also `payment_attention` and `stripe_attention`; the integration count is by kind). D104: an owner-written USD work-order line and a two-line USD sale are listed (`work_order_line` and `sale`, with S- number, description · USD and since = `recognized_at`), and they are exactly the documents `private.report_rows(…, true)` returns and `excluded_foreign_line_count` counts (1, 2 and 3). |
-| One read per screen shows what the separate reads would (ADR-031; `20261224000200`, `…000300`, `…000400`, `…001300`, `…001400`; DATA-MODEL §16) | `job-page.test.ts`, `item-pages.test.ts`, `order-pages.test.ts`, `item-searches.test.ts`, `today-lists.test.ts` (each a per-file clone with one committed world, then rolled-back reads). **Each part is its own query:** every part of `job_page`, `product_page`, `unit_page`, `consignment_item_page`, `purchase_order_page`, `list_consignment_items`, `record_photos`, `record_labels`, `stock_movements` and `today_lists` equals the plain query or function it replaced, for an admin, a manager and mechanics holding one permission each; order and limits (201 events, 21 and 50 movements, 5 arrivals, 20 exceptions with their total). **Who sees what:** no cost, yield, agreed amount or supplier cost anywhere in a document for staff without the permission; charges, history and agreement photos only with consignment money access (D48, D52), order totals and history only with a purchase cost permission (D60); a withdrawn payment link is no link, and a refund is pending only until Stripe decides it; NULL for a record that is not there; signed-out visitors, customers and inactive staff get nothing. **A part that fails alone:** the job's payments, unfitted memo and suggested consignor, and a list on Today (To pay and Pay owners each), come back as `{"error": …}` (the suggestion as null) with everything else as it was, and with everything read before it when it ran out of the caller's time limit (R-141). **Searches:** the price, the cost and the consignment an option shows are what `add_inventory_line` and `record_retail_sale` then record; the next consignment is named when the first runs out; order as `staff_search` found them; counts at every active location. |
+| One read per screen shows what the separate reads would (ADR-031; `20261224000200`, `…000300`, `…000400`, `…001300`, `…001400`; DATA-MODEL §16) | `job-page.test.ts`, `item-pages.test.ts`, `order-pages.test.ts`, `item-searches.test.ts`, `today-lists.test.ts` (each a per-file clone with one committed world, then rolled-back reads). **Each part is its own query:** every part of `job_page`, `product_page`, `unit_page`, `consignment_item_page`, `purchase_order_page`, `list_consignment_items`, `record_photos`, `record_labels`, `stock_movements` and `today_lists` equals the plain query or function it replaced, for an admin, a manager and mechanics holding one permission each; order and limits (201 events, 21 and 50 movements, 5 arrivals, 20 exceptions with their total). **Who sees what:** no cost, yield, agreed amount or supplier cost anywhere in a document for staff without the permission; charges, history and agreement photos only with consignment money access (D48, D52), order totals and history only with a purchase cost permission (D60); a withdrawn payment link is no link, and a refund is pending only until Stripe decides it; NULL for a record that is not there; signed-out visitors, customers and inactive staff get nothing. **A part that fails alone:** the job's payments, unfitted memo and suggested consignor, and a list on Today (To pay and Pay owners each), come back as `{"error": …}` (the suggestion as null) with everything else as it was, and with everything read before it when it ran out of the caller's time limit (R-141). **Searches:** the price, the cost and the consignment an option shows are what `add_inventory_line` and `record_retail_sale` then record; the next consignment is named when the first runs out; order as `staff_search` found them; counts at every active location. **The app reads what is there:** each page's own reader runs on these documents through `tests/db/app-client.ts`, which fails on a key the document does not have. |
 | A day's figures are the same however many days are asked for (ADR-031, R-059; `20261224000100`) | `today-lists.test.ts` "the figures of a day": each of 17 days read alone equals its row of the range, from before the seed's history to after today (0 flows, NULL appointment and consignment columns); `today_dashboard` carries `daily_summary`'s figures; money and cost columns NULL exactly for who may not see them; without the count of exceptions nothing else changes; an infinite day is refused at once. `reporting.test.ts` and `period-reports.test.ts` still hold the figures themselves to the entries. |
 
 ### End-to-end (SPEC §27.3)
@@ -1986,7 +2049,9 @@ board; Unassigned lists J-000007; the Overdue age filter lists J-000006
 with its Overdue badge (D20) and not J-000002 (ready for collection, so
 never overdue however old the seed is, as with `E2E_RESET=0`); the status filter "Waiting on parts" lists
 J-000005 and not J-000006 and its chip removes it; "j000004" in the job
-number box finds J-000004. On J-000002 she sees Total $300.00 and no
+number box finds J-000004. With the server's answer held back, a tap on My
+jobs marks and dims the link at once over the old board, and the mark is
+gone when the answer is in. On J-000002 she sees Total $300.00 and no
 "Cost", "Yield" or "Cult Commons" anywhere; on /settings/services prices
 but no cost, no New service, no Edit and no Cult Commons card. mechanic1
 sees Cult Commons $52.80 and BICII yield after Cult Commons $123.20 on

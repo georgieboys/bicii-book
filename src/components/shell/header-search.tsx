@@ -2,11 +2,14 @@
 
 import Form from "next/form";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useTransition } from "react";
 
 import { SearchIcon } from "@/components/ui/icons";
+import { Spinner } from "@/components/ui/spinner";
 import { rememberSearch } from "@/lib/recent-searches";
 import { shortIdJump } from "@/lib/search";
+
+const iconClasses = "pointer-events-none absolute top-1/2 left-4 size-5 -translate-y-1/2 text-ink";
 
 /**
  * The global search field in the header (SPEC §20): customers and bikes by
@@ -14,13 +17,15 @@ import { shortIdJump } from "@/lib/search";
  * stock by P-/U- number, SKU, name, brand or serial. Enter opens /search
  * with the results (a GET form, so it works before hydration too); a query
  * that is exactly a short ID ("p-000123") opens the record straight away
- * through /q (shortIdJump), still remembered in recent searches. "/"
- * focuses it from anywhere on a keyboard (iPad, desktop). On /search
- * itself the page has its own, larger field, so this one steps aside.
+ * through /q (shortIdJump), still remembered in recent searches; the icon
+ * is a spinner until the record is there. "/" focuses the field from
+ * anywhere on a keyboard (iPad, desktop). On /search itself the page has
+ * its own, larger field, so this one steps aside.
  */
 export function HeaderSearch() {
   const pathname = usePathname();
   const router = useRouter();
+  const [jumping, startJump] = useTransition();
   const inputRef = useRef<HTMLInputElement>(null);
   const onSearchPage = pathname === "/search";
 
@@ -56,17 +61,18 @@ export function HeaderSearch() {
           e.preventDefault();
           if (inputRef.current) inputRef.current.value = "";
           inputRef.current?.blur();
-          router.push(jump);
+          startJump(() => router.push(jump));
         }
       }}
     >
       <label htmlFor="header-search" className="sr-only">
         Search customers, bikes, jobs and stock
       </label>
-      <SearchIcon
-        aria-hidden="true"
-        className="pointer-events-none absolute top-1/2 left-4 size-5 -translate-y-1/2 text-ink"
-      />
+      {jumping ? (
+        <Spinner className={iconClasses} />
+      ) : (
+        <SearchIcon aria-hidden="true" className={iconClasses} />
+      )}
       <input
         ref={inputRef}
         id="header-search"

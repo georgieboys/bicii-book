@@ -14,7 +14,8 @@ import {
 
 import { cancelAppointment, markAppointmentStatus } from "@/app/(staff)/appointments/actions";
 import { ReasonConfirm } from "@/components/domain/reason-confirm";
-import { Button, ButtonLink } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
+import { ButtonLink } from "@/components/ui/button-link";
 import { StatusPill } from "@/components/ui/status-pill";
 import { useToast } from "@/components/ui/toast";
 import { useArmed, useArmedAfter } from "@/components/ui/use-armed";

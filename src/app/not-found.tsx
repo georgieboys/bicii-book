@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 
+import { StatusLink } from "@/components/shell/status-link";
 import { StatusScreen } from "@/components/shell/status-screen";
-import { ButtonLink } from "@/components/ui/button";
+import { buttonClasses } from "@/components/ui/button";
 
 export const metadata: Metadata = { title: "Not found" };
 
@@ -10,7 +11,11 @@ export default function NotFound() {
     <StatusScreen
       code="404 · Not found"
       title="Nothing here"
-      actions={<ButtonLink href="/">Go to Today</ButtonLink>}
+      actions={
+        <StatusLink href="/" className={buttonClasses()}>
+          Go to Today
+        </StatusLink>
+      }
     >
       <p>
         This page doesn&apos;t exist, or the record was removed. If you scanned a label, check it

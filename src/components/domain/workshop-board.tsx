@@ -1,9 +1,8 @@
-import Link from "next/link";
-
 import { Badge } from "@/components/ui/badge";
 import { ChevronRightIcon, CloseIcon } from "@/components/ui/icons";
 import { RowLink } from "@/components/ui/row-list";
 import { StatusPill } from "@/components/ui/status-pill";
+import { TapLink } from "@/components/ui/tap-link";
 import { cn } from "@/lib/cn";
 import { shopDaysBetween } from "@/lib/dates";
 import type { BoardJob } from "@/lib/domain/workshop";
@@ -14,7 +13,8 @@ import { ShortId } from "./short-id";
 /**
  * Pieces of the workshop board (/jobs, SPEC §7.2). Server Components: the
  * filters are links, so the board works before hydration and every view
- * is a shareable URL.
+ * is a shareable URL. They stay on this page, whose loading.tsx does not
+ * show again, so nothing is fetched ahead for them (`prefetch={false}`).
  */
 
 export type LinkOption = {
@@ -35,8 +35,9 @@ export function LinkSegments({ label, options }: { label: string; options: LinkO
       <ul className="inline-flex max-w-full [scrollbar-width:none] gap-1 overflow-x-auto rounded-full border-2 border-ink bg-card p-1">
         {options.map((o) => (
           <li key={o.key} className="shrink-0">
-            <Link
+            <TapLink
               href={o.href}
+              prefetch={false}
               replace
               scroll={false}
               aria-current={o.current ? "page" : undefined}
@@ -46,7 +47,7 @@ export function LinkSegments({ label, options }: { label: string; options: LinkO
               )}
             >
               {o.text}
-            </Link>
+            </TapLink>
           </li>
         ))}
       </ul>
@@ -66,8 +67,9 @@ export function GroupChips({ label, options }: { label: string; options: LinkOpt
       <ul className="flex flex-wrap gap-2 py-1">
         {options.map((o) => (
           <li key={o.key} className="shrink-0">
-            <Link
+            <TapLink
               href={o.href}
+              prefetch={false}
               replace
               scroll={false}
               aria-current={o.current ? "page" : undefined}
@@ -89,7 +91,7 @@ export function GroupChips({ label, options }: { label: string; options: LinkOpt
                   {o.count}
                 </span>
               ) : null}
-            </Link>
+            </TapLink>
           </li>
         ))}
       </ul>
@@ -111,8 +113,9 @@ export function ActiveFilterChips({
       <ul aria-label="Active filters" className="flex flex-wrap gap-2">
         {chips.map((c) => (
           <li key={c.key}>
-            <Link
+            <TapLink
               href={c.removeHref}
+              prefetch={false}
               replace
               scroll={false}
               aria-label={`Remove filter: ${c.text}`}
@@ -120,18 +123,19 @@ export function ActiveFilterChips({
             >
               {c.text}
               <CloseIcon aria-hidden="true" className="size-4" />
-            </Link>
+            </TapLink>
           </li>
         ))}
       </ul>
-      <Link
+      <TapLink
         href={clearHref}
+        prefetch={false}
         replace
         scroll={false}
         className="inline-flex min-h-tap items-center px-2 text-sm font-semibold underline underline-offset-4"
       >
         Clear
-      </Link>
+      </TapLink>
     </div>
   );
 }

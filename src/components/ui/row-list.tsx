@@ -1,7 +1,8 @@
-import Link from "next/link";
 import type { ReactNode } from "react";
 
 import { cn } from "@/lib/cn";
+
+import { TapLink } from "./tap-link";
 
 /**
  * An edge-to-edge list of tappable rows in a rounded panel (More, Settings,
@@ -42,12 +43,15 @@ export function RowList({
  */
 export function RowLink({
   href,
+  prefetch,
   label,
   className,
   after,
   children,
 }: {
   href: string;
+  /** `false` when the page has no loading.tsx: nothing to show from it ahead. */
+  prefetch?: false;
   /** The link's accessible name when its text alone would run together. */
   label?: string;
   className?: string;
@@ -56,8 +60,9 @@ export function RowLink({
 }) {
   return (
     <li className="group/row">
-      <Link
+      <TapLink
         href={href}
+        prefetch={prefetch}
         aria-label={label}
         className={cn(
           "flex min-h-16 items-center gap-4 px-4 py-3 focus-inset transition-colors hover:bg-dust-100",
@@ -67,7 +72,7 @@ export function RowLink({
         )}
       >
         {children}
-      </Link>
+      </TapLink>
       {after}
     </li>
   );

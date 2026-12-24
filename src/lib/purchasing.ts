@@ -9,7 +9,7 @@
  */
 import type { PermissionKey, StaffDTO } from "@/lib/auth/permissions";
 import { hasPermission } from "@/lib/auth/permissions";
-import { Constants, type Database } from "@/lib/database.types";
+import type { Database } from "@/lib/database.types";
 import { formatDate, shopToday, type DateInput } from "@/lib/dates";
 import { formatMoney, type MoneyInput } from "@/lib/money";
 import { plural } from "@/lib/plural";
@@ -22,8 +22,14 @@ export const MAX_PURCHASE_UNIT_COST = "99999.99";
 /** purchase_order_lines_quantity_ordered_check. */
 export const MAX_PURCHASE_QUANTITY = 100_000;
 
-export const PURCHASE_ORDER_STATUSES: readonly PurchaseOrderStatus[] =
-  Constants.public.Enums.purchase_order_status;
+/** In the database's order (tests/unit/enum-lists.test.ts compares them). */
+export const PURCHASE_ORDER_STATUSES: readonly PurchaseOrderStatus[] = [
+  "draft",
+  "submitted",
+  "partially_received",
+  "received",
+  "cancelled",
+];
 
 export const PURCHASE_ORDER_STATUS_LABELS: Record<PurchaseOrderStatus, string> = {
   draft: "Draft",

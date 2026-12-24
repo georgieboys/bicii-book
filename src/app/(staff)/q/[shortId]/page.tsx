@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 
 import { StatusScreen } from "@/components/shell/status-screen";
-import { ButtonLink } from "@/components/ui/button";
+import { ButtonLink } from "@/components/ui/button-link";
 import { requireStaff } from "@/lib/auth/session";
 import { resolveShortId } from "@/lib/domain/scan";
 import { parseShortId } from "@/lib/ids";

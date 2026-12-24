@@ -1,4 +1,3 @@
-import Link from "next/link";
 import type { ReactNode } from "react";
 
 import { ShortId } from "@/components/domain/short-id";
@@ -6,6 +5,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { CheckIcon } from "@/components/ui/icons";
 import { RowLink, RowList } from "@/components/ui/row-list";
 import { StatusPill } from "@/components/ui/status-pill";
+import { TapLink } from "@/components/ui/tap-link";
 import { formatDate, formatDateTime, shopDaysBetween } from "@/lib/dates";
 import { isShortId } from "@/lib/ids";
 import {
@@ -100,12 +100,12 @@ export function ExceptionList({
         const extra = action?.(r);
         const after = extra ? (
           <div className="px-4 pb-3">
-            <Link
+            <TapLink
               href={extra.href}
               className="inline-flex min-h-tap items-center text-sm font-semibold underline"
             >
               {extra.label}
-            </Link>
+            </TapLink>
           </div>
         ) : undefined;
         return href ? (
@@ -130,12 +130,12 @@ export function ExceptionList({
     <div className="flex flex-col gap-2">
       {list}
       {moreHref ? (
-        <Link
+        <TapLink
           href={moreHref}
           className="inline-flex min-h-tap items-center self-start text-sm text-dust-500 tabular-nums underline"
         >
           {shown}
-        </Link>
+        </TapLink>
       ) : (
         <p className="text-sm text-dust-500 tabular-nums">{shown}</p>
       )}

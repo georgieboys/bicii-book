@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
 import { ExportLink, lineDate } from "@/components/domain/reports/report-sections";
 import { SectionLoader, SectionSkeleton } from "@/components/domain/today/section-loader";
 import { ChevronLeftIcon } from "@/components/ui/icons";
+import { TapLink } from "@/components/ui/tap-link";
 import { hasPermission } from "@/lib/auth/permissions";
 import { requireStaff } from "@/lib/auth/session";
 import { shopToday } from "@/lib/dates";
@@ -83,13 +83,13 @@ export default async function ReportLinesPage({ searchParams }: PageProps<"/repo
     <>
       <header className="flex flex-col gap-3 pt-6 pb-2">
         <p>
-          <Link
+          <TapLink
             href={`${reportHref("/reports", params)}#reports-breakdown`}
             className="inline-flex min-h-tap items-center gap-1 text-sm font-semibold underline"
           >
             <ChevronLeftIcon className="size-4" />
             Reports
-          </Link>
+          </TapLink>
         </p>
         <p className="eyebrow text-dust-500">
           {DIMENSIONS[report.by].label} · {formatRangeLabel(report.from, report.to)} ·{" "}
@@ -163,15 +163,15 @@ export default async function ReportLinesPage({ searchParams }: PageProps<"/repo
                 />
                 <div className="flex flex-wrap gap-4 text-sm">
                   {cursor ? (
-                    <Link
+                    <TapLink
                       href={reportHref("/reports/lines", here)}
                       className="inline-flex min-h-tap items-center font-semibold underline"
                     >
                       Back to newest
-                    </Link>
+                    </TapLink>
                   ) : null}
                   {nextCursor ? (
-                    <Link
+                    <TapLink
                       href={reportHref("/reports/lines", here, {
                         after_at: nextCursor.at,
                         after_id: nextCursor.id,
@@ -179,7 +179,7 @@ export default async function ReportLinesPage({ searchParams }: PageProps<"/repo
                       className="inline-flex min-h-tap items-center font-semibold underline"
                     >
                       Next {LINE_ROWS}
-                    </Link>
+                    </TapLink>
                   ) : null}
                 </div>
               </>
@@ -194,9 +194,9 @@ export default async function ReportLinesPage({ searchParams }: PageProps<"/repo
 /** The document number, linked to its job or sale. */
 function DocumentLink({ line }: { line: ReportLine }) {
   return line.documentHref ? (
-    <Link href={line.documentHref} className="font-semibold underline-offset-2 hover:underline">
+    <TapLink href={line.documentHref} className="font-semibold underline-offset-2 hover:underline">
       {line.documentNumber}
-    </Link>
+    </TapLink>
   ) : (
     <span className="font-semibold">{line.documentNumber}</span>
   );

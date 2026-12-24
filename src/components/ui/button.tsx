@@ -1,5 +1,4 @@
-import Link from "next/link";
-import type { ComponentPropsWithRef, ComponentPropsWithoutRef, ReactNode } from "react";
+import type { ComponentPropsWithRef, ReactNode } from "react";
 import { cn } from "@/lib/cn";
 import { Spinner } from "./spinner";
 
@@ -61,7 +60,8 @@ export function buttonClasses({
   );
 }
 
-type CommonProps = {
+/** What Button and ButtonLink (button-link.tsx) share. */
+export type ButtonCommonProps = {
   variant?: ButtonVariant;
   size?: ButtonSize;
   fullWidth?: boolean;
@@ -73,9 +73,9 @@ type CommonProps = {
   className?: string;
 };
 
-export type ButtonProps = CommonProps &
+export type ButtonProps = ButtonCommonProps &
   // With ref (React 19 passes it as a prop), e.g. to return focus to a button.
-  Omit<ComponentPropsWithRef<"button">, keyof CommonProps> & {
+  Omit<ComponentPropsWithRef<"button">, keyof ButtonCommonProps> & {
     /**
      * Shows a spinner, sets aria-busy and blocks further presses. Pass the
      * `pending` from useActionState / useFormStatus; financial and stock
@@ -86,6 +86,11 @@ export type ButtonProps = CommonProps &
     pendingLabel?: ReactNode;
   };
 
+/**
+ * Never import next/link here: the error screens, the sign-out button and
+ * the customers' pages load this file, and would each bring a copy of it.
+ * A link that looks like a button is ButtonLink (button-link.tsx).
+ */
 export function Button({
   variant,
   size,
@@ -111,38 +116,5 @@ export function Button({
       {pending ? <Spinner className="size-4" /> : icon}
       {pending && pendingLabel ? pendingLabel : children}
     </button>
-  );
-}
-
-export type ButtonLinkProps = CommonProps &
-  Omit<ComponentPropsWithoutRef<typeof Link>, keyof CommonProps>;
-
-/** Navigation that looks like a button. External URLs render a plain <a>. */
-export function ButtonLink({
-  variant,
-  size,
-  fullWidth,
-  wrap,
-  icon,
-  children,
-  className,
-  href,
-  ...props
-}: ButtonLinkProps) {
-  const classes = buttonClasses({ variant, size, fullWidth, wrap, className });
-  const external = typeof href === "string" && /^(https?:|mailto:|tel:)/.test(href);
-  if (external) {
-    return (
-      <a href={href} className={classes} {...props}>
-        {icon}
-        {children}
-      </a>
-    );
-  }
-  return (
-    <Link href={href} className={classes} {...props}>
-      {icon}
-      {children}
-    </Link>
   );
 }

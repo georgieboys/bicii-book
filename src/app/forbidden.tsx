@@ -1,6 +1,7 @@
 import { SignOutButton } from "@/components/shell/sign-out-button";
+import { StatusLink } from "@/components/shell/status-link";
 import { StatusScreen } from "@/components/shell/status-screen";
-import { ButtonLink } from "@/components/ui/button";
+import { buttonClasses } from "@/components/ui/button";
 
 /** 403: signed in, but not active staff or missing a permission (requireStaff). */
 export default function Forbidden() {
@@ -10,7 +11,9 @@ export default function Forbidden() {
       title="You can't open this"
       actions={
         <>
-          <ButtonLink href="/">Go to Today</ButtonLink>
+          <StatusLink href="/" className={buttonClasses()}>
+            Go to Today
+          </StatusLink>
           <SignOutButton />
         </>
       }

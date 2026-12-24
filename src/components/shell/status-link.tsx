@@ -11,6 +11,10 @@ import { cn } from "@/lib/cn";
  * but the router takes the tap: a full page load would drop the photos the
  * shell is still uploading (PhotoUploadsProvider). It dims until the page
  * is there, as a TapLink does.
+ *
+ * Except to the address that is already open: Next keeps the 403 and 404
+ * screens up until the path changes, so the router would load Today behind
+ * the 403 that stands on it and show nothing. The browser loads it afresh.
  */
 export function StatusLink({
   href,
@@ -30,6 +34,7 @@ export function StatusLink({
       onClick={(e) => {
         // A tap that asks for a new tab or window stays the browser's.
         if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+        if (href === window.location.pathname + window.location.search) return;
         e.preventDefault();
         startTransition(() => router.push(href));
       }}

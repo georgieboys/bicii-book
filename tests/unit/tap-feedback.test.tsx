@@ -71,6 +71,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   vi.useRealTimers();
+  window.history.replaceState(null, "", "/");
 });
 
 const mark = (el: Element) => el.querySelector("[data-pending]");
@@ -298,6 +299,7 @@ describe("what moves with the router", () => {
   });
 
   it("Go to Today on a status screen dims until Today is there", async () => {
+    window.history.replaceState(null, "", "/settings/staff");
     inShell(
       <StatusLink href="/" className="underline">
         Go to Today

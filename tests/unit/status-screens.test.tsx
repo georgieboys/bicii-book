@@ -15,6 +15,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const push = vi.fn();
 let address = "/jobs";
+/** Opens an address, for the hooks and for the window alike. */
+function goTo(to: string) {
+  address = to;
+  window.history.replaceState(null, "", to);
+}
 vi.mock("next/navigation", async (original) => ({
   ...(await original<typeof import("next/navigation")>()),
   useRouter: () => ({ push }),
@@ -39,7 +44,7 @@ import { StaffSideRail } from "@/components/shell/staff-side-rail";
 beforeEach(() => {
   push.mockReset();
   readStaff.mockReset();
-  address = "/jobs";
+  goTo("/jobs");
 });
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -67,6 +72,15 @@ describe("the ways out of a status screen", () => {
     expect(link).toHaveAttribute("href", "/");
     expect(leftToBrowser(link)).toBe(false);
     expect(push).toHaveBeenCalledExactlyOnceWith("/");
+  });
+
+  // Next keeps the screen up until the path changes, so the router could not
+  // take away a 403 that stands on Today: someone switched off, and on again.
+  it.each(["/", "/#main"])("no access at %s: Today is loaded afresh", (at) => {
+    goTo(at);
+    render(<Forbidden />);
+    expect(leftToBrowser(screen.getByRole("link", { name: "Go to Today" }))).toBe(true);
+    expect(push).not.toHaveBeenCalled();
   });
 
   it("leaves a tap that asks for a new tab or window to the browser", () => {
@@ -155,17 +169,17 @@ describe("a staff page that failed", () => {
   });
 
   it("another filter of the same page takes it away, and so does the way back", () => {
-    address = "/jobs?view=mine";
+    goTo("/jobs?view=mine");
     const page = () => <StaffError error={error} retry={vi.fn()} reset={reset} />;
     const { rerender } = render(page());
     rerender(page());
     expect(reset).not.toHaveBeenCalled();
-    address = "/jobs";
+    goTo("/jobs");
     rerender(page());
     expect(reset).toHaveBeenCalledTimes(1);
     rerender(page());
     expect(reset).toHaveBeenCalledTimes(1);
-    address = "/jobs?view=mine";
+    goTo("/jobs?view=mine");
     rerender(page());
     expect(reset).toHaveBeenCalledTimes(2);
   });
@@ -194,7 +208,7 @@ describe("a staff page that failed", () => {
     ["/?day=2026-12-01", true],
     ["/", false], // Today itself failed: Try again is the way
   ])("at %s, Go to Today through the router: %s", (at, offered) => {
-    address = at;
+    goTo(at);
     render(<StaffError error={error} retry={vi.fn()} reset={reset} />);
     const today = screen.queryByRole("link", { name: "Go to Today" });
     expect(today !== null).toBe(offered);

@@ -1418,8 +1418,9 @@ status element, and a page already settled asks Stripe nothing). The
 e2e `indent.spec.ts` checks the quote refusal names both items, marks
 both groups invalid and focuses the first, and that the thank-you takes
 focus. The shell's own screens add `status-screens.test.tsx` (Go to Today
-on the 403 and 404 screens goes through the router, a tap with a modifier
-key stays the browser's, the root's error screen and the 401 load afresh;
+on the 403 and 404 screens goes through the router, but a tap with a
+modifier key, or on a 403 that stands on Today itself, stays the
+browser's; the root's error screen and the 401 load afresh;
 the staff area's error screen keeps the shell, waits visibly on Try again
 and goes away with another filter or its own menu entry tapped again; a
 failed read of who is signed in does not take the shell down, while the

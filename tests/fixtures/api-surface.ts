@@ -716,6 +716,8 @@ export const AUTHENTICATED_RELATIONS: Readonly<Record<string, readonly string[]>
  */
 export const SERVICE_ROLE_FUNCTIONS: readonly string[] = [
   "public.note_sign_in_attempt(text[], integer)",
+  // The minute cron (/api/cron/work, D87): the names of the steps with work to do
+  "public.background_work_due(boolean, boolean)",
   "public.claim_integration_jobs(integer, uuid)",
   "public.process_shopify_event(uuid)",
   "public.process_shopify_order_paid(uuid)",
@@ -725,6 +727,8 @@ export const SERVICE_ROLE_FUNCTIONS: readonly string[] = [
   "public.product_group_sync_state(uuid)",
   "public.record_product_group_push(uuid, uuid, text, text, jsonb)",
   "public.record_product_sync_result(uuid, uuid, text, text, text, text, text, integer, money_amount, text, text, text, text, boolean)",
+  // A product push that may not finish: the next sync sends the whole product
+  "public.forget_product_push(uuid)",
   "public.record_shopify_webhook(text, text, text, text, text, timestamp with time zone, jsonb, jsonb, text, integer, boolean, integration_rejection_reason, text)",
   // Stripe payments (Phase 14, D150-D159)
   "public.record_stripe_event(jsonb, jsonb, text, integer, stripe_rejection_reason, text)",
@@ -743,7 +747,7 @@ export const SERVICE_ROLE_FUNCTIONS: readonly string[] = [
   // The evidence parse worker (src/lib/integrations/adventures/)
   "public.claim_adventure_parse_jobs(integer)",
   "public.finish_adventure_parse(uuid, boolean, text, text, text, jsonb)",
-  // Adventures Phase B, emails (D183-D184): the adventure-work cron claims
+  // Adventures Phase B, emails (D183-D184): the background cron claims
   // due emails under a claim token and records each result with it
   "public.claim_adventure_notices(integer)",
   "public.finish_adventure_notice(uuid, uuid, text, text)",
@@ -757,7 +761,7 @@ export const SERVICE_ROLE_FUNCTIONS: readonly string[] = [
   // Audit fixes (D225): payments whose webhook never came, read back from Stripe
   "public.record_adventure_stripe_read(uuid, jsonb, text)",
   "public.stale_adventure_payments(integer)",
-  // D273: the integration cron's Stripe fee sweep (paid payments with no fee)
+  // D273: the cron's Stripe fee sweep (paid payments with no fee)
   "public.stripe_fees_due(integer, boolean)",
   // and counts a fee read that failed at Stripe, so the sweep backs off on it
   "public.note_stripe_fee_read_failed(uuid, text)",

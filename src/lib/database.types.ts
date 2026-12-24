@@ -8792,6 +8792,7 @@ export type Database = {
           slot_start: string;
         }[];
       };
+      background_work_due: { Args: { p_fees?: boolean; p_livemode?: boolean }; Returns: string[] };
       balance_by_token: { Args: { p_token: string }; Returns: Json };
       book_appointment: {
         Args: {
@@ -9877,6 +9878,7 @@ export type Database = {
         Args: { line_id: string; location_id?: string; request_id: string };
         Returns: string;
       };
+      forget_product_push: { Args: { p_product_id: string }; Returns: undefined };
       grant_permission: {
         Args: {
           permission: Database["public"]["Enums"]["permission_key"];

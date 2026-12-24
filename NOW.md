@@ -1,7 +1,24 @@
 # Current state
 
-Updated: 2026-12-24 SGT (speed, the app half; branch `perf/audit-1` off
-`main` at `02550c8`, no migrations). The Admin now calls the functions of
+Updated: 2026-12-24 SGT (speed, lighter pages; branch `perf/lighter-pages`
+off `main` at `a0bd096`, no migrations). Two batches together. **Less
+script:** zod no longer reaches a page, long fixed sentences are made on the
+server, the label preview reads a small table of letter widths instead of
+the three fonts, the print sheet and the Supabase client load when they are
+needed, and the scanner's own reader reads QR codes only.
+`tests/unit/client-imports.test.ts` keeps it so. A photo asks for its upload
+link and its record in one request each way. **Feedback at once:** a tapped
+link dims until its page is there (`TapLink`), an error or a missing page
+keeps the header, menus and photo queue, and pages that could never show
+anything are no longer fetched ahead. No rule, figure or access changes.
+Verified: each batch built and reviewed on its own (old and new builds
+compared page by page); CI and E2E on the branch (see the pull request).
+Not verified: a real iPhone (scan one label, take one photo, print one
+label there after the release). First next action: merge when green, then
+the background batch, and an audit of the screens on a phone and an iPad.
+Before that,
+Updated: 2026-12-24 SGT (speed, the app half; PR #143, merged as `a0bd096`,
+no migrations). The Admin now calls the functions of
 the entry below: the job, product, unit, consigned item and order pages,
 Today and the consigned items list read in one or two requests instead of
 up to 36, and start reading beside the staff check (`requireStaffWith`).
@@ -14,9 +31,7 @@ old and new pages compared field by field on generated data (ADR-031); the
 app's own readers run on the documents the functions build, in the four
 database test files; CI and E2E on the branch (see the pull request).
 Not verified: a real iPhone with its keyboard up. Needs the eight
-migrations below on the database it runs against. First next action: merge
-when green, then the browser-code, feedback and background batches, and an
-audit of the screens on a phone and an iPad.
+migrations below on the database it runs against.
 Before that,
 Updated: 2026-12-24 SGT (speed, the database half; PR #142, merged as
 `02550c8`; migrations `20261224000100` to `20261224001400`, eight files,

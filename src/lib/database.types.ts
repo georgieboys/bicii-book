@@ -9930,6 +9930,7 @@ export type Database = {
           isSetofReturn: false;
         };
       };
+      job_page: { Args: { timeline_rows?: number; work_order_id: string }; Returns: Json };
       join_adventure_departure: {
         Args: {
           booking_id: string;

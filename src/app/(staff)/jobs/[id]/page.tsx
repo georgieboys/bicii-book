@@ -36,28 +36,12 @@ import {
 } from "@/lib/auth/permissions";
 import { requireStaff } from "@/lib/auth/session";
 import { formatDateTime, shopDaysBetween } from "@/lib/dates";
-import { listPhotos } from "@/lib/domain/attachments";
-import {
-  getJobBuild,
-  getJobBuildOrder,
-  listBuildPackages,
-  listUnlinkedBuildOrders,
-} from "@/lib/domain/build-packages";
-import { getIndentPanel, getUnfittedSummary } from "@/lib/domain/indent";
-import { getJobPayments } from "@/lib/domain/payments";
+import { getJobPage } from "@/lib/domain/job-page";
+import { TIMELINE_ALL_ROWS, type WorkOrderDetail } from "@/lib/domain/workshop";
 import { fittedIndentLines, isUnfitted, unfittedMemo } from "@/lib/indent";
 import { canSendLink, paidSummary, showsPaymentsCard } from "@/lib/payments";
-import { listLocations } from "@/lib/domain/inventory";
-import { getWorkOrderYield } from "@/lib/domain/reports";
-import {
-  TIMELINE_ALL_ROWS,
-  getWorkOrder,
-  listActiveStaff,
-  type WorkOrderDetail,
-} from "@/lib/domain/workshop";
 import { telHref } from "@/lib/people";
 import { canTellCustomer, readyMessage } from "@/lib/ready-message";
-import { listConsignors } from "@/lib/domain/consignment";
 import { createClient } from "@/lib/supabase/server";
 import { isUuid } from "@/lib/uuid";
 import {
@@ -121,18 +105,22 @@ function sharedRate(job: WorkOrderDetail): string | null {
  * shows its newest events; `?events=all` shows up to TIMELINE_ALL_ROWS.
  */
 export default async function JobPage({ params, searchParams }: PageProps<"/jobs/[id]">) {
-  const staff = await requireStaff();
-  const { id } = await params;
-  if (!isUuid(id)) notFound();
-  const query = await searchParams;
+  const [{ id }, query, supabase] = await Promise.all([params, searchParams, createClient()]);
+  if (!isUuid(id)) {
+    await requireStaff();
+    notFound();
+  }
   const intake = query.intake === "photos";
   const allEvents = query.events === "all";
-  const viewCosts = hasPermission(staff, "view_costs");
-  const canOrder = hasPermission(staff, "manage_purchasing");
-  // D60, D147: expected costs and suppliers on indent parts.
-  const purchaseData = viewCosts || canOrder;
-  const supabase = await createClient();
-  const [
+  // One read holds the whole page (ADR-031). It starts alongside the staff
+  // check, not after it: it runs as the caller, so it finds nothing for
+  // someone who is not active staff, and the check still answers first.
+  const reading = getJobPage(supabase, id, allEvents ? { timelineRows: TIMELINE_ALL_ROWS } : {});
+  reading.catch(() => {});
+  const staff = await requireStaff();
+  const page = await reading;
+  if (!page) notFound();
+  const {
     job,
     photos,
     activeStaff,
@@ -145,31 +133,11 @@ export default async function JobPage({ params, searchParams }: PageProps<"/jobs
     packages,
     linkedOrder,
     unlinkedOrders,
-  ] = await Promise.all([
-    getWorkOrder(supabase, id, {
-      viewCosts,
-      ...(allEvents ? { timelineRows: TIMELINE_ALL_ROWS } : {}),
-    }),
-    listPhotos(supabase, { entityType: "work_order", entityId: id }),
-    listActiveStaff(supabase),
-    listLocations(supabase),
-    // The yield panel's rates, losses and recognition (view_costs only, D30).
-    viewCosts ? getWorkOrderYield(supabase, id) : Promise.resolve(null),
-    // Indent parts and the customer's quote (Phase 13, D140-D147); with
-    // view_costs, whether each part's product has a cost (Fit needs one).
-    getIndentPanel(supabase, id, { purchaseData, viewCosts }),
-    // Deposits and online payments (Phase 14, D151-D159); null when the read fails.
-    getJobPayments(supabase, id),
-    // Approved indent items not on the bill (R-082); null when none or the read fails.
-    getUnfittedSummary(supabase, id),
-    // The build package and its numbers (D247-D249); null without one.
-    getJobBuild(supabase, id),
-    listBuildPackages(supabase),
-    // Online build orders (D253-D255): this job's, and those waiting for a job.
-    getJobBuildOrder(supabase, id),
-    listUnlinkedBuildOrders(supabase),
-  ]);
-  if (!job) notFound();
+  } = page;
+  const viewCosts = hasPermission(staff, "view_costs");
+  const canOrder = hasPermission(staff, "manage_purchasing");
+  // D60, D147: expected costs and suppliers on indent parts.
+  const purchaseData = viewCosts || canOrder;
   // Units on live part lines: a reopen puts them back on hold (D25).
   const heldUnits = job.lines
     .filter((l) => !l.voided && l.part?.unitId)
@@ -183,7 +151,7 @@ export default async function JobPage({ params, searchParams }: PageProps<"/jobs
     canShop:
       hasPermission(staff, "manage_inventory") && hasPermission(staff, "adjust_stock") && viewCosts,
     canConsign,
-    defaultConsignor: canConsign && open ? await defaultConsignor(supabase) : null,
+    defaultConsignor: open ? page.defaultConsignor : null,
     locations: locations.locations.filter((l) => l.active).map((l) => ({ id: l.id, name: l.name })),
     defaultLocationId: locations.defaultLocationId,
   };
@@ -201,15 +169,13 @@ export default async function JobPage({ params, searchParams }: PageProps<"/jobs
       deposits: payments.deposits.length,
       payments: payments.payments.length,
       counterPayments: payments.counterPayments.length,
-      canSendLink:
-        payments.totals !== null &&
-        canSendLink({
-          stripeOn,
-          jobStatus: job.status,
-          currency: payments.totals.currency,
-          balanceDue: payments.totals.balanceDue,
-          processingOnline: payments.totals.processingOnline,
-        }),
+      canSendLink: canSendLink({
+        stripeOn,
+        jobStatus: job.status,
+        currency: payments.totals.currency,
+        balanceDue: payments.totals.balanceDue,
+        processingOnline: payments.totals.processingOnline,
+      }),
       canRecordCounter,
       jobStatus: job.status,
     });
@@ -320,8 +286,8 @@ export default async function JobPage({ params, searchParams }: PageProps<"/jobs
               firstName: job.customer.firstName,
               jobNumber: job.jobNumber,
               bikeTitle: job.bike.title,
-              balanceDue: payments?.totals?.balanceDue ?? null,
-              currency: payments?.totals?.currency ?? job.currency,
+              balanceDue: payments?.totals.balanceDue ?? null,
+              currency: payments?.totals.currency ?? job.currency,
             })}
           />
         </div>
@@ -508,9 +474,7 @@ export default async function JobPage({ params, searchParams }: PageProps<"/jobs
                     unitSalePrice: l.unitSalePrice,
                   }))}
                 linkedOrder={linkedOrder}
-                unlinkedOrders={unlinkedOrders.filter(
-                  (o) => o.customerId === null || o.customerId === job.customer.id,
-                )}
+                unlinkedOrders={unlinkedOrders}
               />
             </Card>
           ) : null}
@@ -550,7 +514,6 @@ export default async function JobPage({ params, searchParams }: PageProps<"/jobs
                 jobNumber: job.jobNumber,
                 status: job.status,
                 open,
-                currency: job.currency,
                 checkedInAt: job.stamps.checkedInAt,
               }}
               payments={payments}
@@ -651,19 +614,4 @@ export default async function JobPage({ params, searchParams }: PageProps<"/jobs
       </div>
     </>
   );
-}
-
-/** D264: the consignor offered first for a one-off item: the one with the most items for sale. */
-async function defaultConsignor(
-  supabase: Awaited<ReturnType<typeof createClient>>,
-): Promise<{ id: string; label: string } | null> {
-  const { items } = await listConsignors(supabase, { q: "", limit: 100 }).catch(() => ({
-    items: [] as Awaited<ReturnType<typeof listConsignors>>["items"],
-  }));
-  const top = items.reduce<(typeof items)[number] | null>(
-    (best, c) => (!best || c.activeItems > best.activeItems ? c : best),
-    null,
-  );
-  // Nobody with items for sale: no default (choose in the sheet).
-  return top && top.activeItems > 0 ? { id: top.id, label: top.name } : null;
 }

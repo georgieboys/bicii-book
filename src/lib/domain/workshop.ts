@@ -1,6 +1,7 @@
 import "server-only";
 
 import { bikeTitle } from "@/lib/bikes";
+import type { Database } from "@/lib/database.types";
 import { BUSINESS_ERRORS, unwrap } from "@/lib/db-errors";
 import { customerLabel } from "@/lib/people";
 import type { ServerSupabase } from "@/lib/supabase/server";
@@ -28,7 +29,7 @@ import {
 } from "@/lib/workshop-timeline";
 
 import { DomainError } from "./errors";
-import { getTotals, listLines, rethrowOnField, type Line, type Totals } from "./lines";
+import { rethrowOnField, type Line, type Totals } from "./lines";
 import type { ListPage } from "./list";
 import { staffDirectory, staffNames } from "@/lib/domain/staff-directory";
 
@@ -95,13 +96,13 @@ export type WorkOrderDetail = {
 
 const NOT_FOUND = "That job no longer exists. Refresh and try again.";
 
-type NameColumns = {
-  first_name: string | null;
-  last_name: string | null;
-  display_name: string | null;
-  email: string | null;
-  phone: string | null;
-};
+type Tables = Database["public"]["Tables"];
+
+/** The columns a customer's label is made of. */
+type NameColumns = Pick<
+  Tables["customers"]["Row"],
+  "first_name" | "last_name" | "display_name" | "email" | "phone"
+>;
 
 const labelOf = (c: NameColumns) =>
   customerLabel({
@@ -118,57 +119,51 @@ const CLOSED = "(collected,cancelled)";
 export const TIMELINE_ROWS = 200;
 export const TIMELINE_ALL_ROWS = 1000;
 
-/**
- * Everything the job page shows except photos (listPhotos with target
- * work_order), or null when there is no such job. With `viewCosts` false
- * the lines and totals carry no cost, yield or Cult Commons figure.
- */
-export async function getWorkOrder(
-  supabase: ServerSupabase,
-  id: string,
-  { viewCosts, timelineRows = TIMELINE_ROWS }: { viewCosts: boolean; timelineRows?: number },
-): Promise<WorkOrderDetail | null> {
-  // One phase for the job, its people, timeline, lines and totals: the
-  // lines need only the staff names and the totals only the job's
-  // currency, as a fallback, so neither waits for the job row.
-  const jobQuery = Promise.resolve(
-    supabase
-      .from("work_orders")
-      .select(
-        "id, job_number, status, currency, requested_work, intake_notes, internal_notes, completion_notes, approval_flag, approval_note, checked_in_at, status_changed_at, started_at, completed_at, ready_for_collection_at, collected_at, cancelled_at, cancellation_reason, customer:customers(id, first_name, last_name, display_name, email, phone, archived_at), bike:bikes(id, short_id, brand, model, variant, colour, archived_at), appointment:appointments(id, starts_at, type:appointment_types(name))",
-      )
-      .eq("id", id)
-      .maybeSingle(),
-  );
-  const namesQuery = staffNames(supabase);
-  const [jobResult, assignmentsResult, timelineResult, names, lines, totals] = await Promise.all([
-    jobQuery,
-    supabase
-      .from("work_order_assignments")
-      .select("staff_id, role, assigned_at")
-      .eq("work_order_id", id)
-      .is("unassigned_at", null)
-      .order("assigned_at", { ascending: true }),
-    // One more than shown, to know whether older events were left out.
-    supabase.rpc("work_order_timeline", { work_order_id: id, max_rows: timelineRows + 1 }),
-    namesQuery,
-    listLines(supabase, id, { viewCosts, names: namesQuery }),
-    getTotals(supabase, id, {
-      viewCosts,
-      currency: jobQuery.then((r) => r.data?.currency ?? "SGD"),
-    }),
-  ]);
-  const row = unwrap(jobResult);
-  if (!row || !row.customer || !row.bike) return null;
-  const assignments = (unwrap(assignmentsResult) ?? [])
-    .map((a) => ({
-      staffId: a.staff_id,
-      name: names.get(a.staff_id) ?? "A former colleague",
-      role: a.role,
-      assignedAt: a.assigned_at,
-    }))
-    .sort((a, b) => (a.role === b.role ? 0 : a.role === "lead" ? -1 : 1));
-  const events = unwrap(timelineResult) ?? [];
+/** job_page's `job`, with its people and history. */
+export type WorkOrderRows = {
+  job: Pick<
+    Tables["work_orders"]["Row"],
+    | "id"
+    | "job_number"
+    | "status"
+    | "currency"
+    | "requested_work"
+    | "intake_notes"
+    | "internal_notes"
+    | "completion_notes"
+    | "approval_flag"
+    | "approval_note"
+    | "checked_in_at"
+    | "status_changed_at"
+    | "started_at"
+    | "completed_at"
+    | "ready_for_collection_at"
+    | "collected_at"
+    | "cancelled_at"
+    | "cancellation_reason"
+  > & {
+    customer: NameColumns & Pick<Tables["customers"]["Row"], "id" | "archived_at">;
+    bike: Pick<
+      Tables["bikes"]["Row"],
+      "id" | "short_id" | "brand" | "model" | "variant" | "colour" | "archived_at"
+    >;
+    appointment: { id: string; starts_at: string; type_name: string } | null;
+  };
+  assignments: Pick<Tables["work_order_assignments"]["Row"], "staff_id" | "role" | "assigned_at">[];
+  /** Newest first, one more than the page shows when there are older ones. */
+  timeline: Database["public"]["Functions"]["work_order_timeline"]["Returns"];
+};
+
+/** The job itself, its people and its newest `timelineRows` events. */
+export function toWorkOrderDetail(
+  { job: row, assignments, timeline: events }: WorkOrderRows,
+  {
+    names,
+    lines,
+    totals,
+    timelineRows,
+  }: { names: ReadonlyMap<string, string>; lines: Line[]; totals: Totals; timelineRows: number },
+): WorkOrderDetail {
   const lineDescriptions = new Map(lines.map((l) => [l.id, l.description]));
   const lineOf = (payload: unknown): string | null => {
     const id =
@@ -177,22 +172,6 @@ export async function getWorkOrder(
         : null;
     return typeof id === "string" ? (lineDescriptions.get(id) ?? null) : null;
   };
-  const timelineTruncated = events.length > timelineRows;
-  const timeline = events.slice(0, timelineRows).map((e) => ({
-    id: e.id,
-    type: e.event_type,
-    at: e.created_at,
-    actorName: e.actor_staff_id ? (e.actor_display_name ?? "A former colleague") : null,
-    ...describeEvent(
-      {
-        type: e.event_type,
-        payload: e.payload,
-        subjectName: e.subject_display_name,
-        lineDescription: lineOf(e.payload),
-      },
-      { currency: row.currency },
-    ),
-  }));
 
   return {
     id: row.id,
@@ -229,20 +208,40 @@ export async function getWorkOrder(
       cancelledAt: row.cancelled_at,
       cancellationReason: row.cancellation_reason,
     },
-    assignments,
+    assignments: assignments
+      .map((a) => ({
+        staffId: a.staff_id,
+        name: names.get(a.staff_id) ?? "A former colleague",
+        role: a.role,
+        assignedAt: a.assigned_at,
+      }))
+      .sort((a, b) => (a.role === b.role ? 0 : a.role === "lead" ? -1 : 1)),
     lines,
     totals,
-    timeline,
-    timelineTruncated,
+    timeline: events.slice(0, timelineRows).map((e) => ({
+      id: e.id,
+      type: e.event_type,
+      at: e.created_at,
+      actorName: e.actor_staff_id ? (e.actor_display_name ?? "A former colleague") : null,
+      ...describeEvent(
+        {
+          type: e.event_type,
+          payload: e.payload,
+          subjectName: e.subject_display_name,
+          lineDescription: lineOf(e.payload),
+        },
+        { currency: row.currency },
+      ),
+    })),
+    timelineTruncated: events.length > timelineRows,
     allowedTransitions: allowedTransitions(row.status),
-    appointment:
-      row.appointment && row.appointment.type
-        ? {
-            id: row.appointment.id,
-            startsAt: row.appointment.starts_at,
-            typeName: row.appointment.type.name,
-          }
-        : null,
+    appointment: row.appointment
+      ? {
+          id: row.appointment.id,
+          startsAt: row.appointment.starts_at,
+          typeName: row.appointment.type_name,
+        }
+      : null,
   };
 }
 

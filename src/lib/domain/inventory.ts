@@ -142,17 +142,13 @@ export type LocationList = {
   defaultLocationId: string | null;
 };
 
-/** Every location, active and inactive, with the default one (null: none active). */
-export async function listLocations(supabase: ServerSupabase): Promise<LocationList> {
-  const rows =
-    unwrap(
-      await supabase
-        .from("locations")
-        .select("id, name, kind, active, sort_order")
-        .order("active", { ascending: false })
-        .order("sort_order", { ascending: true })
-        .order("name", { ascending: true }),
-    ) ?? [];
+export type LocationRow = Pick<
+  Database["public"]["Tables"]["locations"]["Row"],
+  "id" | "name" | "kind" | "active" | "sort_order"
+>;
+
+/** Location rows in list order (active first, then sort order and name), with the default one. */
+export function toLocationList(rows: LocationRow[]): LocationList {
   const locations = rows.map((r) => ({
     id: r.id,
     name: r.name,
@@ -161,6 +157,19 @@ export async function listLocations(supabase: ServerSupabase): Promise<LocationL
     sortOrder: r.sort_order,
   }));
   return { locations, defaultLocationId: defaultLocation(locations)?.id ?? null };
+}
+
+/** Every location, active and inactive, with the default one (null: none active). */
+export async function listLocations(supabase: ServerSupabase): Promise<LocationList> {
+  const rows = unwrap(
+    await supabase
+      .from("locations")
+      .select("id, name, kind, active, sort_order")
+      .order("active", { ascending: false })
+      .order("sort_order", { ascending: true })
+      .order("name", { ascending: true }),
+  );
+  return toLocationList(rows ?? []);
 }
 
 export type LocationKind = Database["public"]["Enums"]["location_kind"];

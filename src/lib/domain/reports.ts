@@ -16,6 +16,8 @@ import {
 } from "@/lib/reports";
 import type { ServerSupabase } from "@/lib/supabase/server";
 
+import type { YieldRow } from "./lines";
+
 /**
  * Reads for the Today dashboard and the job yield panel (SPEC §19.1, §22;
  * DATA-MODEL §14-§16; PLAN D30-D35; ADR-001 A2). Each function takes the
@@ -269,21 +271,9 @@ export function entryKindOf(kind: string | null): FinancialEntry["entryKind"] | 
   return kind === "line" || kind === "stripe_fee" || kind === "shopify_fee" ? kind : null;
 }
 
-/**
- * One job's economics and recognition (view_costs only; 42501 otherwise),
- * or null when the job does not exist (P0002).
- */
-export async function getWorkOrderYield(
-  supabase: ServerSupabase,
-  workOrderId: string,
-): Promise<WorkOrderYield | null> {
-  const { data, error } = await supabase.rpc("work_order_yield", {
-    target_work_order_id: workOrderId,
-  });
-  if (error?.code === "P0002") return null;
-  const r = unwrap({ data, error })?.[0];
-  if (!r) return null;
-  const n = r as { [K in keyof typeof r]: (typeof r)[K] | null };
+/** One job's economics and recognition: job_page's `yield` (view_costs only). */
+export function toWorkOrderYield(r: YieldRow): WorkOrderYield {
+  const n = r as { [K in keyof YieldRow]: YieldRow[K] | null };
   return {
     workOrderId: r.work_order_id,
     jobNumber: r.job_number,
@@ -303,8 +293,8 @@ export async function getWorkOrderYield(
     costPendingCount: r.cost_pending_count ?? 0,
     stripeFees: money(r.stripe_fees, r.currency),
     stripeFeesBorne: money(r.stripe_fees_borne, r.currency),
-    ccAfterFees: money(r.cult_commons_after_fees ?? r.cult_commons_share, r.currency),
-    biciiAfterFees: money(r.bicii_yield_after_fees ?? r.bicii_yield_after_cc, r.currency),
+    ccAfterFees: money(r.cult_commons_after_fees, r.currency),
+    biciiAfterFees: money(r.bicii_yield_after_fees, r.currency),
     stripeFeePendingCount: r.stripe_fee_pending_count ?? 0,
     shopifyFees: money(r.shopify_fees, r.currency),
     shopifyFeesBorne: money(r.shopify_fees_borne, r.currency),

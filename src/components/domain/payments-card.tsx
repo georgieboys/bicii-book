@@ -53,7 +53,6 @@ export type PaymentsCardJob = {
   status: WorkOrderStatus;
   /** One of D15's open statuses: lines may still change. */
   open: boolean;
-  currency: string;
   checkedInAt: string;
 };
 
@@ -112,17 +111,15 @@ export function PaymentsCard({
   // Check with Stripe is for a Stripe payment's issue only, never a counter one.
   const withIssue = new Set(issues.map((i) => i.paymentId).filter((v): v is string => !!v));
   // R-082: a collected or cancelled job holding more than its bill.
-  const heldOver = totals ? heldOverSentence(totals) : null;
-  const currency = totals?.currency ?? job.currency;
-  const sendable =
-    totals !== null &&
-    canSendLink({
-      stripeOn: payOnline,
-      jobStatus: job.status,
-      currency,
-      balanceDue: totals.balanceDue,
-      processingOnline: totals.processingOnline,
-    });
+  const heldOver = heldOverSentence(totals);
+  const currency = totals.currency;
+  const sendable = canSendLink({
+    stripeOn: payOnline,
+    jobStatus: job.status,
+    currency,
+    balanceDue: totals.balanceDue,
+    processingOnline: totals.processingOnline,
+  });
   const recordable = canRecordCounter && job.status !== "cancelled";
 
   return (
@@ -244,7 +241,7 @@ export function PaymentsCard({
           </section>
         ) : null}
 
-        {totals && showsPaymentTotals(payments) ? (
+        {showsPaymentTotals(payments) ? (
           <dl aria-label="Payment totals" className="flex flex-col gap-1 rounded-xl bg-sunken p-3">
             <div className="flex flex-wrap justify-between gap-2">
               <dt>Paid online</dt>
@@ -319,7 +316,7 @@ export function PaymentsCard({
         </p>
       </div>
 
-      {sheet === "link" && totals?.balanceDue ? (
+      {sheet === "link" && totals.balanceDue ? (
         <SendBalanceLinkSheet
           workOrderId={job.id}
           stillToPay={totals.balanceDue}
@@ -357,8 +354,8 @@ export function PaymentsCard({
           jobOpen={job.open}
           checkedInAt={job.checkedInAt}
           deposits={deposits}
-          balanceDue={totals?.balanceDue ?? null}
-          jobTotal={totals?.jobTotal ?? null}
+          balanceDue={totals.balanceDue}
+          jobTotal={totals.jobTotal}
           currency={currency}
           onClose={() => setSheet(null)}
         />

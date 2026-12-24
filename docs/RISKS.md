@@ -4245,3 +4245,37 @@ URLs, or customer data in this file.
 - Next action: if it ever happens, give `adjust_stock` the number the count
   started from, so the database refuses it in the same transaction.
 - Last checked: 2026-12-25.
+
+## R-144 — Small faults left by the audit of December 2026
+
+- Category: usability; none of them changes a figure, an access rule or stock.
+- Status and owner: open, none urgent; the build agent takes one when it works
+  on that screen anyway.
+- Trigger and impact, by place:
+  - **Search.** The results page and Labels' search need a number's zeros
+    (`B-000007`); the search at the top also reads `B-7`.
+  - **Jobs.** The list says "Approved, to fit" for a part that must still be
+    ordered. A job page that stands open does not show a customer's answer
+    until it is loaded again. When two people press **Take this job** in the
+    same second, the later one leads.
+  - **Check in.** The browser's Back button leaves it; what was filled in waits
+    as a draft. A phone number is not compared with archived customers.
+  - **Sales.** When a colleague took the stock meanwhile, the sale is refused
+    without naming the line. The **Restocked** badge in the list does not count
+    counted stock that was put back; the sale's own page shows it.
+  - **Consignment.** A returned item's page still offers the camera.
+  - **Money.** Three messages say that an admin records counter money given
+    back; managers may too (D272). On Today, **Pay owners** stands under a
+    total that already includes it.
+  - **Adventures.** The eight sections fill two to three rows on a phone, and
+    each is titled "Adventures". The figures under Health in its settings are
+    links of 17px, 24px apart.
+  - **Keyboard.** When saving removes the button that opened a sheet, the focus
+    goes to the top of the page.
+- Evidence: the audit's walks of 2026-12-24 and 2026-12-25, each point read in
+  the code on the date below.
+- Workaround or containment: type the whole number; load the page again; the
+  user guide says who may do what.
+- Next action: fix the points of a screen with the next change to it, and take
+  them off this list.
+- Last checked: 2026-12-25.

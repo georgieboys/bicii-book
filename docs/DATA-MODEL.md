@@ -3880,9 +3880,11 @@ D81, D83, D84, D86, D87):
   (`forget_product_push`, `20261224001000_background_work_due`) before it
   writes a product or its price in Shopify, and after a quantity-only push
   that failed or that another queued sync overtook; the next complete push
-  stores it again. That migration also cleared every stored hash once: the
-  worker before it had not, so some could describe a push that never
-  finished.
+  stores it again. A product group's push goes by the group's own hash,
+  which is not cleared
+  ([R-046](RISKS.md#r-046--the-product-sync-queue-is-coarse)). That
+  migration also cleared every stored hash once: the worker before it had
+  not, so some could describe a push that never finished.
 - **Settings** (`set_shopify_settings`, admin): the only editor of the row
   and of `storefront_url` (https or NULL, trailing slashes trimmed);
   creates the row when absent; the online location must exist (P0002) and,

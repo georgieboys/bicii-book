@@ -74,12 +74,14 @@ export function PrintJobProvider({
     setConfirming(true);
     if (marked.current) return;
     marked.current = true;
-    void setPrintJobStatusAction({ id: jobId, status: "rendered" }).then((result) => {
-      if (!result.ok) {
-        marked.current = false;
-        toast({ title: "Not recorded as sent", description: result.error, tone: "error" });
-      }
-    });
+    void callAction(() => setPrintJobStatusAction({ id: jobId, status: "rendered" })).then(
+      (result) => {
+        if (!result.ok) {
+          marked.current = false;
+          toast({ title: "Not recorded as sent", description: result.error, tone: "error" });
+        }
+      },
+    );
   }, [jobId, toast]);
 
   const value = useMemo(() => ({ confirming, sent }), [confirming, sent]);

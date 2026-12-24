@@ -106,7 +106,8 @@ test("a tap on a filter shows at once, before the server answers", async ({ page
   // Slow shop Wi-Fi: the answer to the tap waits until the test lets it go.
   let answer = () => {};
   const held = new Promise<void>((resolve) => (answer = resolve));
-  await page.route(/\/jobs\?/, async (route) => {
+  // On the context: the service worker asks for a page's data, not the page.
+  await page.context().route(/\/jobs\?/, async (route) => {
     if (route.request().headers()["rsc"]) await held;
     await route.continue();
   });

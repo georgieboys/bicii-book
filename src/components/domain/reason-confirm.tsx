@@ -8,6 +8,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/components/ui/toast";
 import { CONFIRM_GUARD_MS } from "@/components/ui/use-armed";
 import type { ActionResult } from "@/lib/actions";
+import { callAction } from "@/lib/call-action";
 import { REASON_MAX_LENGTH } from "@/lib/reasons";
 
 /**
@@ -103,7 +104,7 @@ export function ReasonConfirm({
       return;
     }
     startTransition(async () => {
-      const result = await onConfirm(trimmed);
+      const result = await callAction(() => onConfirm(trimmed));
       if (!result.ok) {
         const fieldError = result.fieldErrors?.reason?.[0] ?? result.fieldErrors?.note?.[0];
         if (fieldError) {

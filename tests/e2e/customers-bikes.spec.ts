@@ -231,8 +231,9 @@ test("search keeps what is typed while a slow search loads, and a pending search
 }) => {
   test.setTimeout(60_000);
   await signIn(page, "mechanic2");
-  // A slow shop-floor connection: every search result takes 700 ms.
-  await page.route(/\/customers\?/, async (route) => {
+  // A slow shop-floor connection: every search result takes 700 ms. On the
+  // context: the service worker asks for a page's data, not the page.
+  await page.context().route(/\/customers\?/, async (route) => {
     if (route.request().headers()["rsc"]) await new Promise((r) => setTimeout(r, 700));
     await route.continue();
   });

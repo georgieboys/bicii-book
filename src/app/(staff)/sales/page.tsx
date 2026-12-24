@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 
+import { WhenCostsOpen } from "@/components/domain/cost-details";
 import { RecordSaleButton } from "@/components/domain/record-sale-sheet";
 import { saleShopifyFeeLine } from "@/components/domain/sale-shopify-fees";
 import { SearchField } from "@/components/domain/search-field";
@@ -37,7 +38,8 @@ export const metadata: Metadata = { title: "Sales" };
  * search (S- number, customer, item words; a search looks across every
  * date). Each row: the S- number and time, the customer or "Walk-in", the
  * first item and how many more, the total, Refunded / Partly refunded and
- * Restocked; staff with View costs also see yield and Cult Commons (D48).
+ * Restocked; staff with View costs also see yield and Cult Commons (D48),
+ * while "Cost and yield" stands open on their device (CostDetails).
  * Every active staff member may record a sale (New sale).
  */
 export default async function SalesPage({ searchParams }: PageProps<"/sales">) {
@@ -128,15 +130,19 @@ export default async function SalesPage({ searchParams }: PageProps<"/sales">) {
                     </span>
                     <span className="text-sm text-dust-700 tabular-nums">
                       {s.customer ? s.customer.label : "Walk-in"}
-                      {costs && s.yieldTotal !== null && s.cultCommons !== null
-                        ? ` · Yield ${formatMoney(s.yieldTotal)} · Cult Commons ${formatMoney(s.cultCommons)}`
-                        : null}
+                      {costs && s.yieldTotal !== null && s.cultCommons !== null ? (
+                        <WhenCostsOpen>
+                          {` · Yield ${formatMoney(s.yieldTotal)} · Cult Commons ${formatMoney(s.cultCommons)}`}
+                        </WhenCostsOpen>
+                      ) : null}
                     </span>
                     {costs && s.shopifyFees ? (
                       // D274: an online sale's Shopify fees and net Cult Commons.
-                      <span className="text-dense text-dust-700 tabular-nums">
-                        {saleShopifyFeeLine(s.shopifyFees)}
-                      </span>
+                      <WhenCostsOpen>
+                        <span className="text-dense text-dust-700 tabular-nums">
+                          {saleShopifyFeeLine(s.shopifyFees)}
+                        </span>
+                      </WhenCostsOpen>
                     ) : null}
                   </span>
                   <ChevronRightIcon className="size-5 shrink-0 text-dust-500" />

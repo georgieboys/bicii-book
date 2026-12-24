@@ -158,8 +158,12 @@ test("journey 4: a consigned bike is listed, sold in store, its yield split and 
   expect(saleNumber).toMatch(/^S-\d{6}$/);
 
   // 6. The Cult Commons calculation (D1, D44): the payout is the direct cost.
+  // Closed until it is opened: the page comes up with the customer still there.
   await expect(page.getByLabel("Sale total")).toHaveText("$1,000.00");
   const economics = page.getByLabel("Sale economics");
+  await expect(economics).toBeHidden();
+  await section(page, "Items").getByText("Cost and yield", { exact: true }).click();
+  await expect(economics).toBeVisible();
   await expect(economics).toContainText(/Sale\s*\$1,000\.00/);
   await expect(economics).toContainText(/Direct cost \(incl\. consignor payout\)\s*\$500\.00/);
   await expect(economics).toContainText(/Yield\s*\$500\.00/);
@@ -167,7 +171,10 @@ test("journey 4: a consigned bike is listed, sold in store, its yield split and 
   await expect(economics).toContainText(/BICII after Cult Commons\s*\$350\.00/);
   const saleLine = page.getByRole("listitem", { name: new RegExp(bikeName) });
   await expect(saleLine).toContainText(`Consigned by ${consignorName}`);
-  await expect(saleLine).toContainText("owed $500.00, paid separately");
+  await expect(saleLine).not.toContainText("$500.00");
+  await expect(page.getByRole("list", { name: "Per item" })).toContainText(
+    "owed $500.00, paid separately",
+  );
 
   // 7. The public listing now shows it sold (D26).
   await page.goto(productUrl);

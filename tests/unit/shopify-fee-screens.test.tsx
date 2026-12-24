@@ -1,6 +1,6 @@
 /**
  * D274 screens: Shopify Payments fees on the Reports tiles, Today's entry
- * list, a job's totals and the sale's Yield card, and the copy helpers they
+ * list, a job's totals and the sale's Cost and yield, and the copy helpers they
  * share. Every figure is the database's; these check the words and that
  * an unread fee never reads as a known $0.00.
  */
@@ -335,7 +335,7 @@ describe("TotalsSummary (D274: a build job's Shopify share)", () => {
   });
 });
 
-describe("the sale's Yield card and list line (D274)", () => {
+describe("the sale's Cost and yield and list line (D274)", () => {
   const fees = (patch: Partial<SaleShopifyFees> = {}): SaleShopifyFees => ({
     shopifyFees: "3.20",
     shopifyFeesBorne: "3.20",

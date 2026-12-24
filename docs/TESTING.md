@@ -726,7 +726,10 @@ review, on `feat/staff-roles` in the second worktree, database
   hours typed at check-in are billed as 1.5 (they became 15).
   `record-sale-sheet.test.tsx`: the search
   stays under the items, and no cost, yield or Cult Commons shows until it is
-  opened. `today-lists.test.ts` (unit): Today's lists come from one
+  opened; an item with nothing recorded is named, and counted in by one tap
+  of those who may adjust stock, never by Enter; above the count the same
+  button is on the line; a lost answer is asked for again under the same id.
+  `today-lists.test.ts` (unit): Today's lists come from one
   request; a list that failed is null and logged while the others show, a
   list left out (a past day, or no permission) is null without a word, and
   the reason a future day has no lists is kept.
@@ -876,8 +879,25 @@ review, on `feat/staff-roles` in the second worktree, database
   cost (D1, D24); `priceWarnings` (D53: below asking for everyone, below
   cost only with a cost, 0 read as a price); the status words; `saleRange`
   around Singapore midnight and the 7- and 30-day spans; `readSaleRange`;
-  `refundableAmount` (D49); and the `saleSchema`, `restockSchema` and
-  `refundSchema` inputs. `ids.test.ts`, `search.test.ts` and
+  `refundableAmount` (D49); and the `saleSchema`, `countInSchema`,
+  `restockSchema`, `putBackSchema` and `refundSchema` inputs.
+  `sale-page.test.tsx`: costs and what a consignor is owed stand in one
+  closed fold under the total, for those who may see them, and nowhere else
+  on the page; each line can go back into stock only for those who may,
+  once, and says who put it back; who cannot refund reads who can.
+  `sale-reads.test.ts`: the sale sheet's search asks for items at zero only
+  when nothing is in stock, and names the shop's own counted ones;
+  `countIn` adds what is missing by then, or nothing; the sale is read in
+  the same requests as before, with what was put back on its line;
+  `putBackLine` sends the line's id, the place it was sold from and "Back
+  from S-…: …" to `adjust_stock`, and refuses units, consigned stock and
+  more than the line sold. `sale-controls.test.tsx`: in the refund sheet
+  nothing is ticked beforehand; the refund is recorded first, then what was
+  ticked, with the same reason; when something did not go back the sheet
+  says that the refund is recorded and tries only that again; a wrong count
+  is refused before any money; the sheet stays open while it saves; and a
+  line on its own goes back with how many, where and why. `ids.test.ts`,
+  `search.test.ts` and
   `reports.test.ts` cover `S-` → `/sales/[id]` and the sale search group;
   `reports.test.ts` reads Today's consignment figures as numbers (a
   missing value is 0); `auth-helpers.test.ts` lists Sales in More, whose
@@ -1838,9 +1858,9 @@ Each invariant from SPEC §23 has at least one test, named after it:
 | Each consignor's stock where it is (D54, the Phase 6 review) | `consignment-locations.test.ts` (per-file clone), two consignors' items of one product, the older at the Workshop store and the newer on the Shop floor: `saleable_stock` offers each only where its stock is (10 offered against 10, never 20); a sale on the Shop floor with no item named is the newer consignor's at their price and payout, naming the older there sells the newer's stock there instead, and more than the newer has there sells all of it and receives the rest on use (D267); a job part draws FIFO among the items at its location; a transfer moves the oldest item with the whole quantity at the source and both rows name it, then a sale there takes it, and a quantity no single consignor has there is `consignment_quantity_unavailable`; a return gives back only that consignor's stock at that location (by default all of it) and never another's; a consigned unit's transfer takes its item; an owner-inserted consigned movement without an item is `movement_invalid`; after every case the items' on-hand sums to the product's at every location and no movement lacks its item. |
 | Shop stock reclassified as consigned (D162; `20261028000100`; DATA-MODEL §9 "Reclassifying shop stock"; R-095) | `reclassify-consignment.test.ts` (11, per-file clone): a shop product with stock counts at one location becomes consignment-owned with the same id and P- number, the same on-hand, one offsetting `stock_adjustment` with the reason, one `consignment_received` movement and one item (agreed 8.00, asking = the product's 20.00); an asking price and intake date when given; no stock → the owner only, then an ordinary intake; a transfer is counted, stock at two locations is `reclassify_several_locations`; a replay returns the same item, the item id on another product is `consignment_item_conflict`, a second call `product_not_shop_owned`; a job line → `product_has_trading_history`; unique (`reclassify_not_quantity`), archived and consigned products refused; reason and agreed amount required; a `manage_consignments` holder and a manager get 42501; the owner's direct update is still `product_ownership_immutable`; afterwards a job part snapshots the agreed amount as cost and payout and the asking price as its price. |
 | A consigned product's cost is its amount owed (D44; `20261029000100`; DATA-MODEL §6) | `consigned-product-costs.test.ts` (2, per-file clone; both failed first with `column "effective_cost" does not exist`): a shop product reclassified at 8.00 owed keeps `default_direct_cost` 4.00 while `effective_cost` is 8.00 and expected yield 12.00 (Cult Commons at today's rate); Edit terms to 6.00 moves them to 6.00 and 14.00; a later consignment of the same product leaves the first in front (selling price 20.00, cost 6.00); returning the first makes the second next (30.00, 10.00, yield 20.00); with nothing left, cost, yield and Cult Commons are NULL. A shop product's effective cost is its own cost, NULL when it has none. |
-| In-store sales (Phase 6 step 2; D9, D24, D26, D45, D48, D53) | `sales.test.ts` (per-file clone): a shop-owned unit sale (an `S-` number, price = `selling_price`, cost and generated totals, one linked `retail_sale` −1, the unit `sold` with `sold_sale_line_id` and `sold_at = recognized_at`, a public unique product → `sold`, `shopify_line_item_id` immutable); quantity sales (on-hand drops, `insufficient_stock` here and at another location, `sale_product_is_unique`, `ownership_not_saleable`, `product_inactive`, `sale_price_required`, an override supplying it, `sale_cost_missing`); D24: price 0 and cost 0 snapshot as 0; D45 FIFO across two consignors (oldest that covers it at its own price = `selling_price`, a named item at its own price, `consignment_item_not_active`; a line no single item covers is split, D267); a partly sold, partly returned item stays `sold` either way round; "Historical line price/cost/yield snapshots do not change with catalog edits" (product price and cost, new terms, a rate from tomorrow); a backdated sale takes the rate then in force; idempotency ("1000", 1000, "1000.00" one request; replay after the customer is archived and after the unit was sold by it; `sale_conflict`); validation (`sale_lines_required`, `sale_too_many_lines`, `sale_duplicate_unit`, `sale_recognized_in_future`, NaN 23514, malformed 22P02, negative price 23514, `sale_line_invalid`, `sale_quantity_invalid`, 22004, P0002); mechanic2 sells, a customer and anon 42501; immutability. Review fixes: "when a sale may be dated (D55)": mechanic2's sale of a consigned unit dated 400 days back, or an hour before its intake, is `sale_before_stock` and leaves the item active, at the intake instant it is recorded; a consigned quantity line (named or FIFO) before its item's intake is refused; a restocked unit cannot be sold again before its restock, while a shop unit registered now may still be sold two days back; mechanic2 cannot put a `shopify_line_item_id` on an in-store sale (quantity or unit → `sale_line_invalid`, no line stored). |
+| In-store sales (Phase 6 step 2; D9, D24, D26, D45, D48, D53) | `sales.test.ts` (per-file clone): a shop-owned unit sale (an `S-` number, price = `selling_price`, cost and generated totals, one linked `retail_sale` −1, the unit `sold` with `sold_sale_line_id` and `sold_at = recognized_at`, a public unique product → `sold`, `shopify_line_item_id` immutable); quantity sales (on-hand drops, `insufficient_stock` here and at another location, a product with nothing recorded left out of `saleable_stock` but named by `part_options`, and counted in first, once per request, sold down to zero again, `sale_product_is_unique`, `ownership_not_saleable`, `product_inactive`, `sale_price_required`, an override supplying it, `sale_cost_missing`); D24: price 0 and cost 0 snapshot as 0; D45 FIFO across two consignors (oldest that covers it at its own price = `selling_price`, a named item at its own price, `consignment_item_not_active`; a line no single item covers is split, D267); a partly sold, partly returned item stays `sold` either way round; "Historical line price/cost/yield snapshots do not change with catalog edits" (product price and cost, new terms, a rate from tomorrow); a backdated sale takes the rate then in force; idempotency ("1000", 1000, "1000.00" one request; replay after the customer is archived and after the unit was sold by it; `sale_conflict`); validation (`sale_lines_required`, `sale_too_many_lines`, `sale_duplicate_unit`, `sale_recognized_in_future`, NaN 23514, malformed 22P02, negative price 23514, `sale_line_invalid`, `sale_quantity_invalid`, 22004, P0002); mechanic2 sells, a customer and anon 42501; immutability. Review fixes: "when a sale may be dated (D55)": mechanic2's sale of a consigned unit dated 400 days back, or an hour before its intake, is `sale_before_stock` and leaves the item active, at the intake instant it is recorded; a consigned quantity line (named or FIFO) before its item's intake is refused; a restocked unit cannot be sold again before its restock, while a shop unit registered now may still be sold two days back; mechanic2 cannot put a `shopify_line_item_id` on an in-store sale (quantity or unit → `sale_line_invalid`, no line stored). |
 | Receive on use at the counter (D267, D268) | `counter-receive-on-use.test.ts` (per-file clone): `saleable_stock` offers a consigned quantity product with nothing recorded (on hand 0, "Consigned · none recorded: received when sold"); `record_retail_sale` receives it on use (half the price owed, `received_on_use`, note "Received on use for counter sale S-…") and sells it, on hand never below zero; a short line sells the named item's stock, then the oldest item's, then the received rest, one line each at each item's price and payout; a line one item covers is unchanged; a backdated sale receives at the sale's time (D55); shop stock is still `insufficient_stock`; a replay makes one receipt and another payload is `sale_conflict`. |
-| Restocks and refunds (Phase 6 step 2; D7, D29, D44, D46, D49) | `sales.test.ts`: `restock_unit` needs `adjust_stock` (mechanic2 42501) and a reason; a `return` +1 movement linked by `sale_line_id` beside the line's `retail_sale`; the unit available at the chosen location, the product sold → public, the line restocked, the sale untouched; a replay writes nothing; "A delayed restock never restocks a later sale"; `restock_line_mismatch` (another unit's line, a unit sold by a job); `unit_not_sold`; a consigned unit also needs `manage_consignments`, then the item is active again with the reason and liability 0.00 and sells again; `bike_with_customer`; review fix "an archived consignor (D47)": a restock of a consigned unit whose consignor was settled and archived is `consignor_archived` (item and unit stay sold) and goes through after unarchiving. "Refunds are financial only (D7, D49)": partially refunded then refunded, movements and units untouched, `refund_exceeds_sale`, reason required, mechanic1, mechanic2 and a `view_financial_reports`-only member 42501, replay and `sale_refund_conflict`. |
+| Restocks and refunds (Phase 6 step 2; D7, D29, D44, D46, D49) | `sales.test.ts`: `restock_unit` needs `adjust_stock` (mechanic2 42501) and a reason; a `return` +1 movement linked by `sale_line_id` beside the line's `retail_sale`; the unit available at the chosen location, the product sold → public, the line restocked, the sale untouched; a replay writes nothing; "A delayed restock never restocks a later sale"; `restock_line_mismatch` (another unit's line, a unit sold by a job); `unit_not_sold`; a consigned unit also needs `manage_consignments`, then the item is active again with the reason and liability 0.00 and sells again; `bike_with_customer`; review fix "an archived consignor (D47)": a restock of a consigned unit whose consignor was settled and archived is `consignor_archived` (item and unit stay sold) and goes through after unarchiving. "Refunds are financial only (D7, D49)": partially refunded then refunded, movements and units untouched, `refund_exceeds_sale`, reason required, mechanic1, mechanic2 and a `view_financial_reports`-only member 42501, replay and `sale_refund_conflict`. "Counted stock back from its sale line": `adjust_stock` with the line's id puts it back once; a replay writes nothing and keeps the first reason and name, another quantity or place is `request_conflict`, and so is the second of two people at once (one movement); the sale, its line and its totals stay as they were; everyone on the staff may read who and when; mechanic2 42501, a consigned quantity line `consignment_stock_adjust_blocked`. |
 | Settlements and the ledgers (Phase 6 step 2; D4, D44, D46, D47) | `settlements.test.ts` (per-file clone): separate facts; partial settlements; consignor charges reduce owed and voiding one restores it; the override rule; a consigned job part's liability settled the same way and removed by a reopen (overpaid) until re-completion; validation codes; mechanic1 and mechanic2 42501, a `manage_consignments`-only member records and reverses; `consignor_archived`; replay ("200" vs "200.00", allocations reordered, after the outstanding changed, `settlement_conflict`; NULL `paid_at` records now() and a NULL replay matches); reversal (paid drops, rows stay, replay, `settlement_already_reversed`, `settlement_reversal_conflict`, reason rules) and `settlement_immutable`; D46 (a restock after a settlement → −500.00, a resale → 0.00); "Owed, paid and outstanding are derived, never stored" (no base-table column of those names); consignor ledger = Σ item ledgers; archiving (`consignor_has_balance` owed or overpaid; at 0 a `manage_consignments`-only member archives and the ledgers and old lines still join: "Archived entities remain available to historical references"). |
 | Sales and consignment in the reports (Phase 6 step 2; D1, D30, D44, D46, D48, D49) | `consignment-reporting.test.ts` (reads the seed; one block on a per-file clone): "Cult Commons is 30% of positive yield after the consignor payout": each seeded sale's `financial_lines` entry equals `EXPECTED_SALE` on its shop day (S-000003: source sale, channel retail, its document, line, `recognized_at`, null lead mechanic, ownership consignment); refunds not netted; `entry_key` unique; work-order entries carry their line's item; the reading path (admin costs; a `view_financial_reports`-only member with cost columns and `new_consignor_liability` NULL; mechanics as in Phase 5); `daily_summary`'s consignment columns on S-000004's and S-000003's days by Phase 5's day bucket, equal to the consigned entries' sums on every day, and `today_dashboard` agreeing; a consigned job part counts on its completion day; the seeded ledger = `EXPECTED_CONSIGNOR_LEDGER` = Σ items; `list_consignors` (since the review its awaiting-payment count is NULL without consignment money access and `sold_items` is for everyone), `consignor_statement` (22023), `list_sales`, `sale_lines_detail`, `saleable_stock`, `consignor_payout_details` with the D48 gating per role (NULL, never omitted); a customer and anon refused all six; snapshots survive catalogue edits. |
 | Consigned stock and sales in staff search (Phase 6 step 2) | `staff-search.test.ts`: `C-000002`, `c000002`, `C 000002` → the item at 1.0; product and consignor words find items; `kelvin`, phone digits and the exact email find consignors; `S-000003`, `s000003` → the sale at 1.0 with "Hafiz Rahman · date" (a walk-in reads "Walk-in"); archived consignors only with `archived` true; items and sales never. |
@@ -2155,8 +2175,8 @@ adjust_stock), sells it with the cost preview, records a partial refund
 with a reason ("Refund of $6.00 recorded"), and their profile shows the
 Manager badge, View costs, View financial reports and Record refunds but
 not Manage staff or Admin settings. **A mechanic** (mechanic2) sees no
-Money, no cost on J-000002, no Record refund on the seeded S-000004, a 403
-on `/settings/staff`, and a profile reading Mechanic and "Workshop access
+Money, no cost on J-000002, no Record refund on the seeded S-000004 (its
+Refunds card says who records them), a 403 on `/settings/staff`, and a profile reading Mechanic and "Workshop access
 only". **An admin** finds their own row's role picker disabled with "You
 can't change your own role." and nothing extra to grant; invites a
 colleague (unique per project and run) with the Role picker offering
@@ -2550,9 +2570,10 @@ sale"), uploads a listing photo, which "Show to customers" makes Public (an
 agreement photo offers neither, D52), publishes the draft product with one
 press, and "What the public sees" shows it Available at $1,000.00 with no
 "$500.00" (D45); Sell on the item page prefills 1000.00 and records
-"S-…"; the sale page shows $1,000.00, Direct cost (incl. consignor payout)
-$500.00, Yield $500.00, Cult Commons (30% of positive yield) $150.00 and
-BICII after Cult Commons $350.00 with "owed $500.00, paid separately"; the
+"S-…"; the sale page shows $1,000.00 and, only once "Cost and yield" is
+opened, Direct cost (incl. consignor payout) $500.00, Yield $500.00, Cult
+Commons (30% of positive yield) $150.00 and BICII after Cult Commons
+$350.00 with "owed $500.00, paid separately"; the
 public preview then reads Sold (D26); the consignor shows Outstanding
 $500.00 with the item under Awaiting payment; mechanic2 sees $1,000.00 but
 no "Yield", "Cult Commons", "Direct cost" or "$500.00" on the sale, and no
@@ -2563,10 +2584,18 @@ settles it ("Settled", D47); Today's "Consignment sales" tile is at least
 $1,000.00, says "sales or jobs with consigned items", and opens
 `/sales?day=<today>`, which lists the sale. `sales.spec.ts`: an
 admin sells one "Dry chain lube 120ml" through New sale and the picker
-(price 16.00; "Cost and yield" hides the $9.00 yield until it is opened) → the product has one less
-in stock; a $5.00 partial refund with a reason marks it Partly refunded
-on the sale and in the list and leaves the stock unchanged (D7, D49); a
-tagged unique "Frameset <tag>" made in New product is sold from its unit
+(price 16.00; "Cost and yield" hides the $9.00 yield until it is opened,
+then the sale page and the Sales list show it too) → the product has one
+less in stock; a $5.00 partial refund with a reason marks it Partly refunded
+on the sale and in the list and leaves the stock unchanged (D7, D49), and
+"Put back in stock…" on its line raises it again, once, by whom and when;
+a wrong sale of two lubes and one tape is undone in the refund sheet
+(nothing ticked beforehand; one of the two lubes goes back with the
+refund), and the tape goes back from its own line; a tagged "Grips <tag>"
+with nothing recorded is named in New sale's empty answer, counted in there
+and once more on its line for two, sold for $60.00 and out of stock again,
+with "Counted in for a sale" on its movements; a tagged
+unique "Frameset <tag>" made in New product is sold from its unit
 page (450 warns "Below the asking price" and "Below cost: this sale loses
 money", D53; "Sold earlier?" with a time next year marks Sold at with
 "Enter a date and time that is not in the future." and aria-invalid and
@@ -2574,7 +2603,8 @@ records nothing), the unit reads "Sold on S-…", and Restock… with a reason
 from the sale line → "Restocked" and the unit Available again (D46);
 mechanic2 sells one "DSP 3.2mm bar tape" (only "Below the asking price"
 warns; no Preview, cost, yield or Cult Commons in the sheet or on the
-sale, no "$26.00", no Record refund) and the stock drops by one.
+sale, no "$26.00", no Record refund; New sale opens the next one) and the
+stock drops by one.
 
 Phase 7 (`purchasing.spec.ts`, phone and iPad; suppliers, products and
 orders tagged with `tagFor`, the seeded orders `PURCHASE_ORDER` only read;

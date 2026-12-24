@@ -1057,7 +1057,8 @@ while an approved or ordered item is neither fitted nor cancelled:
 
 - Before you start: anyone signed in can sell (D48). The item is in stock
   (a unique item is Available; it is not on a job).
-- Steps: **More → Sales → New sale**, or **Sell** on a consignment item, a
+- Steps: **More → Sales → New sale**, **New sale** on the sale you just
+  recorded for the next customer, or **Sell** on a consignment item, a
   unit or a counted product (it starts with that item). Search the name,
   SKU or U-/P-/C- number under **Add item** and choose a result (each
   shows where it is, how many and the price; consigned ones show
@@ -1073,25 +1074,38 @@ while an approved or ordered item is neither fitted nor cancelled:
   receives the rest from the product's usual consignor at the last amount
   owed (never consigned before: half the price, D268), listed under
   "Received on use · to check" on **Consignment**. Shop stock is still
-  capped at what is there. **Add another item**, under the items, adds more.
+  capped at what is recorded. **Add another item**, under the items, adds more.
   Choose the **Customer** if they are on
   file (empty is a walk-in); someone new can be added from the list
   (**New customer "…"**) without leaving the sale. **Sold earlier?** lets you enter when it was
   sold (not in the future, and not before the item came into the shop:
   a consigned item's intake, or the restock of a returned unit; D55).
   Press **Record sale · $x**.
+- If the count misses what you have in your hand: when nothing is in
+  stock, the search names the item, "Lock-on grips: none recorded at Shop
+  floor." With **Adjust stock**, press **Count it in**: one is added to
+  the count, with the reason "Counted in for a sale", and put on the
+  sale. If several such items are listed, choose yours and press **Count
+  it in** on it. For more than are recorded, set the **Quantity** and
+  press **Count it in** under it; **Record sale** stays off until then.
+  Without Adjust stock, ask someone who has it. An item from a delivery
+  that is not received yet would be counted twice: receive the delivery
+  instead.
 - Success looks like: "S-000123 recorded" and the sale's page: the items,
   the total and who recorded it; the stock is lower, a unique item reads
   Sold ("Sold on S-…" on its page) and a consigned item is owed to its
   consignor. With View costs, **Cost and yield** in the sheet opens a preview
   of cost, yield and Cult Commons (it starts closed, because the customer may
-  see the screen; this device remembers how you left it), and the sale page
-  shows them.
+  see the screen; this device remembers how you left it). The sale page has
+  the same **Cost and yield** under the total, with what a consignor is owed
+  for it; while it is open, the Sales list shows each sale's yield and Cult
+  Commons too.
 - If it fails: "Below the asking price" and "Below cost: this sale loses
   money" are warnings, not blocks (D53). "That item has already been
   sold." outlines the line that went meanwhile: remove it and record the
   rest. "There isn't that much stock at that location." means the count
-  changed: lower the quantity. "This item has no selling price. Enter
+  changed: lower the quantity, or press **Count it in** if you do have it
+  (Adjust stock). "This item has no selling price. Enter
   one." needs a price. A date in the future is marked on **Sold at**;
   "A sale can't be dated before the item came into the shop." needs a
   later date. "That consigned item is no longer with the shop." means the
@@ -1106,18 +1120,25 @@ while an approved or ordered item is neither fitted nor cancelled:
 
 - Before you start: an admin or a manager records a refund (D94, amending
   D49). A mechanic does not see **Record refund**, whatever extra access
-  they have.
+  they have; the sale says "An admin or manager records them."
 - Steps: open the sale (Sales, or search its S- number) → **Record
   refund**. The **Amount** starts at what is left to refund; change it for
-  a partial refund. Press **Record refund of $x…**, answer "Why is it
-  being refunded?" and press **Refund $x**.
+  a partial refund. Under **What came back?** tick each item that is back
+  in the shop; of several, say how many. Nothing is ticked for you: a
+  refund alone puts nothing back in stock (D7). Press **Record refund of
+  $x…**, answer "Why is it being refunded?" (tap **Wrong item**,
+  **Changed their mind** or **Faulty**, or type) and press **Refund $x**.
 - Success looks like: "Refund of $x recorded"; the sale reads Partly
-  refunded or Refunded and lists the refund with its reason. Nothing goes
-  back into stock: if the item came back, restock it (below) (D7). A sale
+  refunded or Refunded and lists the refund with its reason. What you
+  ticked is back in stock, where it was sold from, and its line says so.
+  Something you did not tick can still go back later (below). A sale
   with consigned stock counted by quantity says "A returned consigned item
-  can't be restocked yet; keep it aside and tell a manager.": only units
-  can be restocked.
-- If it fails: "That's more than is left to refund on this sale." The
+  can't be restocked yet; keep it aside and tell a manager.": of consigned
+  stock only units can be restocked.
+- If it fails: "The refund of $x is recorded. Not put back in stock:"
+  means that the money is done and only the items it names are not: press
+  **Put back in stock** to try those again, or **Close** and put them back
+  from the sale later. "That's more than is left to refund on this sale." The
   financial reports still count the sale in full: the period reports
   (Phase 9, screens to come) show refunds as "refunds recorded" beside
   gross sales on the day the refund is recorded, never taken off (D102, a
@@ -1126,16 +1147,20 @@ while an approved or ordered item is neither fitted nor cancelled:
 ### Restock an item that came back
 
 - Before you start: you need **Adjust stock**; for a consigned item also
-  **Manage consignments** (D46). Only a single item (U- number) sold on a
-  sale is restocked; an item sold through a job goes back by reopening the
-  job and voiding the line.
-- Steps: open the sale (or the unit's page, "Sold on S-…") → **Restock…**
-  on the item → choose where it goes back if asked (default: where it was
-  sold) → answer why → **Restock**.
+  **Manage consignments** (D46). An item sold through a job goes back by
+  reopening the job and voiding the line.
+- Steps: open the sale (or, for a single item, the unit's page, "Sold on
+  S-…"). On a single item (U- number) press **Restock…**; on anything
+  counted by quantity, **Put back in stock…** and, if several were sold,
+  how many came back. Choose where it goes back if asked (default: where it
+  was sold) → answer why, or tap a reason → **Restock** or **Put back**.
 - Success looks like: "U-000123 is back in stock"; the line reads
   Restocked and the unit Available again. A consigned item goes back on
   sale for its consignor and is no longer owed to them; money already paid
-  for it stays paid (the balance may read Overpaid).
+  for it stays paid (the balance may read Overpaid). A counted item's line
+  says "Put back 24 Dec 2026, 10:31 pm by …", or "1 of 2 put back …".
+- A counted line goes back once. If more of the same line comes back
+  another day, open the product and add it with **Adjust stock**.
 - If it fails: a unit whose bike now belongs to a customer cannot go back
   into stock (D29); a consigned item whose consignor is archived cannot
   either: "That consignor is archived. Unarchive them first." (the same
@@ -1732,18 +1757,18 @@ website's account pages go live when the owner switches them on,
   same order twice, or under a new webhook id, still records one sale.
 - A refund made in Shopify marks the sale Partly refunded or Refunded, like
   an in-store refund: the stock and the item's status do not change; use
-  **Restock…** on the sale if the item came back.
+  **Restock…** or **Put back in stock…** on the sale if the item came back.
 - Shopify Payments fees (D274, View costs): BICII reads what Shopify kept
   on the order and takes it off the sale's Cult Commons (less GST, never
-  below $0.00; BICII bears the rest). The sale's **Yield** card shows
+  below $0.00; BICII bears the rest). **Cost and yield** on the sale shows
   **Shopify fees (less GST)**, **Shopify fees borne by Cult Commons**,
   **Cult Commons after Shopify fees** and **BICII after Cult Commons and
-  Shopify fees**; the Sales list adds "Shopify fees $… · Cult Commons
-  after fees $…". When the order also bought a build package, that
+  Shopify fees**; while it is open, the Sales list adds "Shopify fees $… ·
+  Cult Commons after fees $…". When the order also bought a build package, that
   package's share goes to its job instead (on completion; BICII bears it
   while the build order is not linked to a job, or if the job is
   cancelled). A refund does
-  not give the fee back. Until Shopify reports it the card says "Not
+  not give the fee back. Until Shopify reports it the sale says "Not
   reported yet" and "Provisional…".
 - A Shopify customer becomes a BICII customer when an admin links them,
   or when the Shopify customer's email is the email a customer verified by
@@ -2627,7 +2652,7 @@ from your role or as extra access:
 |---|---|
 | View costs | Cost, yield and Cult Commons on jobs, lines, products, units, movements and sales (the sale sheet's preview and "Below cost" warning); Unit cost on manual lines and adjustments; the Cult Commons rate card; consignment money (balances, amounts owed, charges, payments, item history, agreement photos) read-only |
 | View financial reports | The Money section on Today, and on Reports the figures, date basis, breakdown, line drill-down, stock at cost now, Customer payments (with **See each payment**) and their CSV exports (costs inside them also need View costs) |
-| Adjust stock | **Adjust stock** on a product; **Restock…** a unit sold on a sale (a consigned one also needs Manage consignments) |
+| Adjust stock | **Adjust stock** on a product; **Count it in** while selling; **Restock…** a unit sold on a sale (a consigned one also needs Manage consignments) and **Put back in stock…** what the shop sold by quantity |
 | Manage inventory | New and edited products and units, **Transfer**, publication, **Publish online** and **Sync now**, services, categories and locations; with Adjust stock also **Split off as unique item** |
 | Manage staff | Settings → Staff: invite (the colleague signs in with an emailed code; no password to hand over), extra access and deactivation (it ends their sessions at once). Without the Admin role: mechanics only, only within your own permissions, never Manage staff and never your own row ([OPERATIONS.md](OPERATIONS.md#product-administration), D93) |
 | Manage consignments | **Receive item**, **New consignor**, edit and archive consignors, **Show payout details**, **Edit terms**, **Add charge** and **Void…**, **Return to consignor…**, **Record payment** and **Reverse…**; with Adjust stock, **Restock…** a consigned unit; sees consignment money |

@@ -2,7 +2,14 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
-import { RecordRefundButton, RestockControl } from "@/components/domain/sale-controls";
+import { CostDetails } from "@/components/domain/cost-details";
+import { RecordSaleButton } from "@/components/domain/record-sale-sheet";
+import {
+  RecordRefundButton,
+  RestockControl,
+  ReturnLineControl,
+  type ReturnLine,
+} from "@/components/domain/sale-controls";
 import { SaleShopifyFeeRows, saleShopifyFeeNotes } from "@/components/domain/sale-shopify-fees";
 import { ShortId } from "@/components/domain/short-id";
 import { TabTitle } from "@/components/shell/tab-title";
@@ -53,14 +60,18 @@ function lineHref(line: SaleLine): string {
  * One sale (SPEC §13, §21; D1, D7, D46, D48, D49, D51): its S- number
  * large, when and where it was sold, the customer and who recorded it.
  * The lines for everyone (description linked to the unit, consignment or
- * product; quantity, price, total; "Consigned by …" and, for consignment
- * money users, what the consignor is owed, paid separately; a bike's link
- * and that ownership is not transferred automatically). Staff with View
- * costs also see each line's cost, yield and Cult Commons and the totals
- * card. Refunds are listed for everyone; Record refund is for admins and
- * managers (D94). Restock is per unit line still sold on this sale, for
- * adjust_stock holders (a consigned unit also needs manage_consignments,
- * D46).
+ * product; quantity, price, total; "Consigned by …"; a bike's link and that
+ * ownership is not transferred automatically). This page opens by itself
+ * after a sale, with the customer still there, so the cost, yield and Cult
+ * Commons (View costs) and what a consignor is owed (consignment money
+ * users) stand in one fold under the total, closed (CostDetails), and New
+ * sale starts the next customer's (any staff, D48). Refunds are listed for
+ * everyone; Record refund is for admins and managers (D94) and asks what
+ * came back too. Each line that can go back into stock has its own button
+ * for adjust_stock holders: Restock for a unit still sold on this sale (a
+ * consigned one also needs manage_consignments, D46), Put back in stock for
+ * the shop's own counted stock, once. Who put what back stands on the line,
+ * for everyone.
  */
 export default async function SalePage({ params }: PageProps<"/sales/[id]">) {
   const [{ id }, supabase] = await Promise.all([params, createClient()]);
@@ -82,11 +93,62 @@ export default async function SalePage({ params }: PageProps<"/sales/[id]">) {
     .filter((l) => l.active)
     .map((l) => ({ id: l.id, name: l.name }));
   const refundable = refundableAmount(sale.total, sale.refunds, c);
+  const mayRefund = canRecordRefund(staff);
+  // What this person can still put back into stock. Consigned counted stock
+  // cannot go back (D50).
+  const returns = sale.lines.flatMap((line): ReturnLine[] => {
+    const { unit } = line;
+    const consigned = unit?.ownership === "consignment";
+    const out = unit
+      ? !line.restocked && unit.soldOnLineId === line.id && (!consigned || manageConsignments)
+      : !line.putBack && !line.consignment;
+    return canAdjust && out
+      ? [
+          {
+            saleLineId: line.id,
+            description: line.description,
+            quantity: line.quantity,
+            unit: unit && { id: unit.id, shortId: unit.shortId, consigned },
+            soldFrom: unit ? unit.locationId : line.soldFrom,
+          },
+        ]
+      : [];
+  });
   const showCosts = costs && sale.lines.every((l) => l.costTotal !== null);
   const sumOf = (pick: (l: SaleLine) => string | null) =>
     fmt(sumMoney(sale.lines.map((l) => pick(l) ?? "0")).toFixed(2));
   const rates = [...new Set(sale.lines.map((l) => l.rate).filter((r): r is string => !!r))];
   const rateText = rates.length === 1 ? formatRate(rates[0]) : null;
+  const owedOn = (l: SaleLine) =>
+    money && l.payout !== null ? fmt(lineTotal(l.quantity, l.payout, c).toFixed(2)) : null;
+  // A single item's figures are the sale's own; what its consignor gets is not.
+  const itemised = sale.lines.filter(
+    (l) => owedOn(l) !== null || (showCosts && sale.lines.length > 1),
+  );
+  const perItem =
+    itemised.length > 0 ? (
+      <ul aria-label="Per item" className="flex flex-col gap-1">
+        {itemised.map((line) => (
+          <li key={line.id} className="border-t border-hairline pt-1 break-words">
+            <span className="font-medium">{line.description}</span>
+            {showCosts &&
+            line.costTotal !== null &&
+            line.yieldTotal !== null &&
+            line.cultCommons !== null ? (
+              <span className="block text-dust-700">
+                Cost {fmt(line.costTotal)} · Yield {fmt(line.yieldTotal)} · Cult Commons{" "}
+                {fmt(line.cultCommons)}
+              </span>
+            ) : null}
+            {line.consignment && owedOn(line) ? (
+              <span className="block text-dust-700">
+                Consigned by {line.consignment.consignorName} · owed {owedOn(line)}, paid separately
+              </span>
+            ) : null}
+          </li>
+        ))}
+      </ul>
+    ) : null;
 
   return (
     <>
@@ -103,15 +165,20 @@ export default async function SalePage({ params }: PageProps<"/sales/[id]">) {
           </>
         }
         actions={
-          canRecordRefund(staff) && toDecimal(refundable).greaterThan(0) ? (
-            <RecordRefundButton
-              saleId={sale.id}
-              saleNumber={sale.saleNumber}
-              refundable={refundable}
-              currency={c}
-              stockNote={refundStockNote(sale.lines)}
-            />
-          ) : null
+          <>
+            <RecordSaleButton viewCosts={costs} />
+            {mayRefund ? (
+              <RecordRefundButton
+                saleId={sale.id}
+                saleNumber={sale.saleNumber}
+                refundable={refundable}
+                currency={c}
+                stockNote={refundStockNote(sale.lines)}
+                returns={returns}
+                locations={activeLocations}
+              />
+            ) : null}
+          </>
         }
       >
         <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-dust-700">
@@ -152,15 +219,7 @@ export default async function SalePage({ params }: PageProps<"/sales/[id]">) {
           className="-mx-4 flex flex-col divide-y divide-hairline sm:-mx-5"
         >
           {sale.lines.map((line) => {
-            const consignedUnit = line.unit?.ownership === "consignment";
-            const restockable =
-              line.unit !== null &&
-              line.restocked === null &&
-              line.unit.soldOnLineId === line.id &&
-              canAdjust &&
-              (!consignedUnit || manageConsignments);
-            const owed =
-              money && line.payout !== null ? lineTotal(line.quantity, line.payout, c) : null;
+            const out = returns.find((r) => r.saleLineId === line.id);
             return (
               <li
                 key={line.id}
@@ -199,7 +258,6 @@ export default async function SalePage({ params }: PageProps<"/sales/[id]">) {
                     >
                       {line.consignment.shortId}
                     </Link>
-                    {owed ? <> · owed {fmt(owed.toFixed(2))}, paid separately</> : null}
                   </p>
                 ) : null}
                 {line.bike ? (
@@ -217,24 +275,26 @@ export default async function SalePage({ params }: PageProps<"/sales/[id]">) {
                     {line.restocked.byName ? ` by ${line.restocked.byName}` : ""}
                   </p>
                 ) : null}
-                {showCosts &&
-                line.costTotal !== null &&
-                line.yieldTotal !== null &&
-                line.cultCommons !== null ? (
-                  <p className="text-dense text-dust-700 tabular-nums">
-                    Cost {fmt(line.costTotal)} · Yield {fmt(line.yieldTotal)} · Cult Commons{" "}
-                    {fmt(line.cultCommons)}
+                {line.putBack ? (
+                  <p className="text-sm text-dust-500">
+                    {line.putBack.quantity < line.quantity
+                      ? `${line.putBack.quantity} of ${line.quantity} put back`
+                      : "Put back"}{" "}
+                    {formatDateTime(line.putBack.at)}
+                    {line.putBack.byName ? ` by ${line.putBack.byName}` : ""}
                   </p>
                 ) : null}
-                {restockable && line.unit ? (
+                {out?.unit ? (
                   <RestockControl
-                    unitId={line.unit.id}
-                    unitShortId={line.unit.shortId}
+                    unitId={out.unit.id}
+                    unitShortId={out.unit.shortId}
                     saleLineId={line.id}
-                    consigned={consignedUnit}
-                    defaultLocationId={line.unit.locationId}
+                    consigned={out.unit.consigned}
+                    defaultLocationId={out.soldFrom}
                     locations={activeLocations}
                   />
+                ) : out ? (
+                  <ReturnLineControl line={out} locations={activeLocations} />
                 ) : null}
               </li>
             );
@@ -246,90 +306,93 @@ export default async function SalePage({ params }: PageProps<"/sales/[id]">) {
             {fmt(sale.total)}
           </span>
         </p>
+        {showCosts ? (
+          <CostDetails className="mt-3">
+            <div className="flex flex-col gap-3 text-sm tabular-nums">
+              <dl aria-label="Sale economics" className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1">
+                <dt>Sale</dt>
+                <dd className="text-right">{fmt(sale.total)}</dd>
+                <dt>Direct cost (incl. consignor payout)</dt>
+                <dd className="text-right">{sumOf((l) => l.costTotal)}</dd>
+                <dt>Yield</dt>
+                <dd className="text-right">{sumOf((l) => l.yieldTotal)}</dd>
+                <dt>Cult Commons ({rateText ?? "each line's rate"} of positive yield)</dt>
+                <dd className="text-right">{sumOf((l) => l.cultCommons)}</dd>
+                {sale.shopifyFees ? (
+                  // D274: the order's Shopify Payments fees, from the database.
+                  <SaleShopifyFeeRows fees={sale.shopifyFees} currency={c} />
+                ) : (
+                  <>
+                    <dt className="border-t border-hairline pt-2 font-semibold">
+                      BICII after Cult Commons
+                    </dt>
+                    <dd className="border-t border-hairline pt-2 text-right font-bold">
+                      {fmt(
+                        sumMoney(
+                          sale.lines.map((l) =>
+                            toDecimal(l.yieldTotal ?? "0").minus(toDecimal(l.cultCommons ?? "0")),
+                          ),
+                        ).toFixed(2),
+                      )}
+                    </dd>
+                  </>
+                )}
+              </dl>
+              {(sale.shopifyFees ? saleShopifyFeeNotes(sale.shopifyFees, c) : []).map((note) => (
+                <p key={note} role="note" className="font-medium text-waiting-deep">
+                  {note}
+                </p>
+              ))}
+              {perItem}
+              <p className="text-dust-500">
+                {sale.shopifyFees
+                  ? "Snapshotted when the sale was recorded, less the Shopify Payments fees on the order (borne by Cult Commons up to the sale's share). Refunds and restocks do not change these figures; Shopify keeps its fee on a refund."
+                  : "Snapshotted when the sale was recorded. Refunds and restocks do not change these figures yet."}
+              </p>
+            </div>
+          </CostDetails>
+        ) : perItem ? (
+          <CostDetails label="Owed to consignors" className="mt-3">
+            <div className="text-sm tabular-nums">{perItem}</div>
+          </CostDetails>
+        ) : null}
       </Card>
 
-      <div className="grid gap-6 lg:grid-cols-2">
-        {showCosts ? (
-          <Card title="Yield" eyebrow="Staff with cost access only">
-            <dl
-              aria-label="Sale economics"
-              className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-2 tabular-nums"
-            >
-              <dt>Sale</dt>
-              <dd className="text-right">{fmt(sale.total)}</dd>
-              <dt>Direct cost (incl. consignor payout)</dt>
-              <dd className="text-right">{sumOf((l) => l.costTotal)}</dd>
-              <dt>Yield</dt>
-              <dd className="text-right">{sumOf((l) => l.yieldTotal)}</dd>
-              <dt>Cult Commons ({rateText ?? "each line's rate"} of positive yield)</dt>
-              <dd className="text-right">{sumOf((l) => l.cultCommons)}</dd>
-              {sale.shopifyFees ? (
-                // D274: the order's Shopify Payments fees, from the database.
-                <SaleShopifyFeeRows fees={sale.shopifyFees} currency={c} />
-              ) : (
-                <>
-                  <dt className="border-t border-hairline pt-2 font-semibold">
-                    BICII after Cult Commons
-                  </dt>
-                  <dd className="border-t border-hairline pt-2 text-right font-bold">
-                    {fmt(
-                      sumMoney(
-                        sale.lines.map((l) =>
-                          toDecimal(l.yieldTotal ?? "0").minus(toDecimal(l.cultCommons ?? "0")),
-                        ),
-                      ).toFixed(2),
-                    )}
-                  </dd>
-                </>
-              )}
-            </dl>
-            {(sale.shopifyFees ? saleShopifyFeeNotes(sale.shopifyFees, c) : []).map((note) => (
-              <p key={note} role="note" className="mt-2 text-sm font-medium text-waiting-deep">
-                {note}
-              </p>
-            ))}
-            <p className="mt-2 text-sm text-dust-500">
-              {sale.shopifyFees
-                ? "Snapshotted when the sale was recorded, less the Shopify Payments fees on the order (borne by Cult Commons up to the sale's share). Refunds and restocks do not change these figures; Shopify keeps its fee on a refund."
-                : "Snapshotted when the sale was recorded. Refunds and restocks do not change these figures yet."}
-            </p>
-          </Card>
-        ) : null}
-
-        <Card title="Refunds">
-          {sale.refunds.length === 0 ? (
-            <p className="text-dust-700">No refunds.</p>
-          ) : (
-            <>
-              <ul aria-label="Refunds" className="flex flex-col gap-3">
-                {sale.refunds.map((r) => (
-                  <li key={r.id} className="flex flex-col">
-                    <span className="flex items-baseline justify-between gap-2 tabular-nums">
-                      <span className="font-medium">
-                        Refunded {formatMoney(r.amount, r.currency)}
-                      </span>
-                      <time dateTime={r.at} className="text-sm text-dust-500">
-                        {formatDateTime(r.at)}
-                      </time>
-                    </span>
-                    <span className="text-sm text-dust-700">“{r.reason}”</span>
-                    {r.byName ? <span className="text-sm text-dust-500">By {r.byName}</span> : null}
-                  </li>
-                ))}
-              </ul>
-              <p className="mt-3 flex items-baseline justify-between border-t border-hairline pt-3 tabular-nums">
-                <span>Left to refund</span>
-                <span className="font-semibold">{fmt(refundable)}</span>
-              </p>
-            </>
-          )}
-          <p className="mt-3 text-sm text-dust-500">
-            {hasConsignedQuantityLine(sale.lines)
-              ? REFUND_NOT_RESTOCK_CONSIGNED
-              : "A refund is money only: nothing goes back into stock unless the item is restocked."}
+      <Card title="Refunds">
+        {sale.refunds.length === 0 ? (
+          <p className="text-dust-700">
+            No refunds.{mayRefund ? null : " An admin or manager records them."}
           </p>
-        </Card>
-      </div>
+        ) : (
+          <>
+            <ul aria-label="Refunds" className="flex flex-col gap-3">
+              {sale.refunds.map((r) => (
+                <li key={r.id} className="flex flex-col">
+                  <span className="flex items-baseline justify-between gap-2 tabular-nums">
+                    <span className="font-medium">
+                      Refunded {formatMoney(r.amount, r.currency)}
+                    </span>
+                    <time dateTime={r.at} className="text-sm text-dust-500">
+                      {formatDateTime(r.at)}
+                    </time>
+                  </span>
+                  <span className="text-sm text-dust-700">“{r.reason}”</span>
+                  {r.byName ? <span className="text-sm text-dust-500">By {r.byName}</span> : null}
+                </li>
+              ))}
+            </ul>
+            <p className="mt-3 flex items-baseline justify-between border-t border-hairline pt-3 tabular-nums">
+              <span>Left to refund</span>
+              <span className="font-semibold">{fmt(refundable)}</span>
+            </p>
+          </>
+        )}
+        <p className="mt-3 text-sm text-dust-500">
+          {hasConsignedQuantityLine(sale.lines)
+            ? REFUND_NOT_RESTOCK_CONSIGNED
+            : "A refund is money only: nothing goes back into stock unless the item is restocked."}
+        </p>
+      </Card>
 
       {sale.notes ? (
         <Card title="Notes">

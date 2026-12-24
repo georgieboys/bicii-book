@@ -183,8 +183,7 @@ export function refundableAmount(
 }
 
 /** D7, said where a refund is recorded. */
-export const REFUND_NOT_RESTOCK =
-  "A refund does not put anything back in stock. If the item came back, restock it separately.";
+export const REFUND_NOT_RESTOCK = "A refund does not put anything back in stock.";
 
 /**
  * D7 for a sale with a consigned quantity line: such a line cannot be
@@ -205,6 +204,9 @@ export function hasConsignedQuantityLine(
 export function refundStockNote(lines: readonly { consignment: unknown; unit: unknown }[]): string {
   return hasConsignedQuantityLine(lines) ? REFUND_NOT_RESTOCK_CONSIGNED : REFUND_NOT_RESTOCK;
 }
+
+/** Why something sold comes back, one tap each: for a refund and for putting it back in stock. */
+export const RETURN_REASONS = ["Wrong item", "Changed their mind", "Faulty"] as const;
 
 /** D46, said where a consigned unit is restocked. */
 export const CONSIGNED_RESTOCK_NOTE =

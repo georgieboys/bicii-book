@@ -139,7 +139,8 @@ function useClearOfActions(ref: RefObject<HTMLElement | null>, showing: boolean)
  * (role="alert") for errors. Never use a toast as the only record of a
  * failure that needs action; errors also belong inline next to the field.
  * A plain message goes after 5 seconds, or with the next tap once it has
- * been there long enough to read; one with an action, and an error, stay.
+ * been there long enough to read; a pointer moved over it holds it. One
+ * with an action, and an error, stay.
  * At most four show; a new one pushes out the oldest plain one, never one
  * with an action. A toast with a `key` updates in place.
  */
@@ -231,6 +232,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 
 function ToastCard({ item, onDismiss }: { item: ToastItem; onDismiss: (id: number) => void }) {
   const [paused, setPaused] = useState(false);
+  /** Where the pointer was last seen on it. */
+  const pointer = useRef<string | null>(null);
 
   useEffect(() => {
     if (item.duration === null || paused) return;
@@ -257,8 +260,18 @@ function ToastCard({ item, onDismiss }: { item: ToastItem; onDismiss: (id: numbe
         "pointer-events-auto flex animate-[rise_var(--duration-spring)_var(--ease-spring)] items-start gap-3 rounded-2xl py-2 pr-2 pl-4 shadow-[0_8px_30px_rgb(5_7_7/0.25)]",
         tone.box,
       )}
-      onPointerEnter={() => setPaused(true)}
-      onPointerLeave={() => setPaused(false)}
+      // Held by a pointer that moves on it. One that was resting where the
+      // message came up reports a place too, but the same one, and would
+      // hold it for good.
+      onPointerMove={(e) => {
+        const here = `${e.clientX},${e.clientY}`;
+        if (pointer.current !== null && pointer.current !== here) setPaused(true);
+        pointer.current = here;
+      }}
+      onPointerLeave={() => {
+        pointer.current = null;
+        setPaused(false);
+      }}
       onFocus={() => setPaused(true)}
       onBlur={() => setPaused(false)}
     >

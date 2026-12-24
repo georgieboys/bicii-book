@@ -204,6 +204,20 @@ describe("typing the code instead", () => {
     type("b28");
     expect(push).toHaveBeenCalledExactlyOnceWith("/q/B-000028");
   });
+
+  it("takes what the field holds, typed before the page's script ran, and leaves it there", async () => {
+    permission = "denied";
+    await open();
+    // No change event: React was not there yet to hear of it.
+    const field = screen.getByLabelText<HTMLInputElement>("Or type the code on the label");
+    field.value = "28";
+    fireEvent.click(screen.getByRole("button", { name: "Open" }));
+    expect(screen.getByText("Enter a code like P-000123")).toBeVisible();
+    expect(field).toHaveValue("28");
+    field.value = "P-000028";
+    fireEvent.click(screen.getByRole("button", { name: "Open" }));
+    expect(push).toHaveBeenCalledExactlyOnceWith("/q/P-000028");
+  });
 });
 
 describe("Scanner with the browser's own QR reader", () => {

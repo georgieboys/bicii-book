@@ -10,8 +10,8 @@ import type { WeekStripDay } from "@/lib/reports";
  * completed and collected and, when the database returned them (D30),
  * gross sales, yield and Cult Commons. Each day links to its Today view;
  * the day shown is marked (aria-current and a bold row, not colour alone).
- * A table from md, its six columns close enough for an iPad held upright;
- * stacked rows on a phone.
+ * A table from md, its six columns close enough for an iPad held upright,
+ * where the day wraps if the amounts need the room; stacked rows on a phone.
  */
 export function WeekStrip({
   days,
@@ -112,7 +112,7 @@ export function WeekStrip({
                 data-day={day}
                 className={day === selected ? "bg-dust-100 font-bold" : undefined}
               >
-                <th scope="row" className="py-1 text-left font-[inherit]">
+                <th scope="row" className="py-1 text-left font-[inherit] whitespace-normal">
                   <TapLink
                     href={href(day)}
                     prefetch={false}

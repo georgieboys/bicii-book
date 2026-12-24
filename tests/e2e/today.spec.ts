@@ -27,6 +27,7 @@ import {
   anchorDay,
   createJobViaIntake,
   createProduct,
+  isPhone,
   openAttention,
   pickPart,
   readCount,
@@ -353,6 +354,8 @@ test("Several days of history reconcile on Today", async ({ page }) => {
       money(s.cult_commons_share),
     ]);
   }
+  // The smallest iPad held upright; a phone stacks the days.
+  if (!isPhone(page)) await page.setViewportSize({ width: 768, height: 1024 });
   await expectTablesFit(week);
   await expect(
     week

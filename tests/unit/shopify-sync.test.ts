@@ -746,6 +746,7 @@ describe("runProductSync", () => {
       ["the stock location", { shopify_location_id: "gid://shopify/Location/1" }],
       ["Sync now", { last_desired_hash: null }],
       ["no quantity pushed yet", { last_pushed_quantity: null }],
+      ["an inventory item not known", { shopify_inventory_item_id: null }],
     ])("sends all of it when something else changed too: %s", async (_what, change) => {
       const s = shop();
       await s.sync();
@@ -875,6 +876,30 @@ describe("runProductSync", () => {
       expect(s.fake.variants.get(IDS.variantId)?.price).toBe("13.00");
       // The price goes back before the retry, and one is sold: with the old
       // hash that would look like a stock change, and 13.00 would stay.
+      s.change({ sale_price: 12, available_quantity: 49 });
+      expect((await s.sync("shopify_unavailable")).calls).toEqual(whole);
+      expect(s.fake.variants.get(IDS.variantId)?.price).toBe("12.00");
+    });
+
+    it.each<[string, Partial<SyncState>, "upsertProduct" | "updateVariantPrice", string[]]>([
+      ["made in BICII", {}, "upsertProduct", FULL],
+      ["made in Shopify", LINKED, "updateVariantPrice", ["variantsBulkUpdate", ...STOCK]],
+    ])("so is one that Shopify took without answering: %s", async (_what, first, call, whole) => {
+      const s = shop(first);
+      s.fake.seedProduct(IDS, 0, "bicii-p-000032");
+      await s.sync();
+      s.change({ sale_price: 13 });
+      const send = s.fake[call] as (...args: unknown[]) => Promise<unknown>;
+      Object.assign(s.fake, {
+        [call]: async (...args: unknown[]) => {
+          Object.assign(s.fake, { [call]: send });
+          await send(...args);
+          throw new ShopifyError("shopify_unavailable", true, "Shopify did not answer in time.");
+        },
+      });
+      expect((await s.sync()).outcome).toBe("failed");
+      expect(s.fake.variants.get(IDS.variantId)?.price).toBe("13.00");
+      // As above: nothing but the quantity seems to differ, and all of it goes.
       s.change({ sale_price: 12, available_quantity: 49 });
       expect((await s.sync("shopify_unavailable")).calls).toEqual(whole);
       expect(s.fake.variants.get(IDS.variantId)?.price).toBe("12.00");

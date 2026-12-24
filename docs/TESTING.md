@@ -944,8 +944,9 @@ group member; the whole product when its price, name, description,
 photos, brand, SKU, grade, location, status or group changed too, on a
 first push, after a failure and after Sync now, also one pressed while the
 quantity was on its way; an order in flight and a moved count wait as
-before; a push that wrote the product and then failed is sent again whole;
-no `forget_product_push` yet: the push goes on);
+before; a push that wrote the product and then failed, or that Shopify took
+without answering, is sent again whole; no `forget_product_push` yet: the
+push goes on);
 `shopify-webhook-handler.test.ts` (injected deps: 413 by header and by
 size with nothing stored; 503 secret or shop domain unset stored as
 rejected; 401 bad HMAC stored with capped allow-listed headers, size and

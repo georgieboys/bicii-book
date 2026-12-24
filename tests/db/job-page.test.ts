@@ -725,6 +725,23 @@ describe.skipIf(!isolatedDatabase())("the job page in one read (ADR-031)", () =>
       expect(page.requests).toHaveLength(2);
       expect(page.payments).not.toHaveProperty("error");
     });
+
+    it("payments that run out of the caller's time: the page has all the rest", async () => {
+      await inTransaction(conn, async (tx) => {
+        await actAs(tx, MECHANIC2);
+        const whole = await read(tx, w.paidJob);
+        await ownerMode(tx);
+        await tx.query(
+          `create policy slow on public.payments as restrictive for select to authenticated
+           using (pg_catalog.pg_sleep(20) is not null)`,
+        );
+        await actAs(tx, MECHANIC2);
+        await tx.query("set local statement_timeout = '2s'");
+        const page = await read(tx, w.paidJob);
+        await tx.query("set local statement_timeout = 0");
+        expect(page).toEqual({ ...whole, payments: { error: "57014" }, unfitted: null });
+      });
+    });
   });
 
   describe("build packages (D247-D261)", () => {
@@ -803,6 +820,21 @@ describe.skipIf(!isolatedDatabase())("the job page in one read (ADR-031)", () =>
         expect(page.default_consignor === null, who).toBe(
           !["admin", "manager", "mechanic with manage_consignments"].includes(who),
         );
+      });
+    });
+
+    it("is left out when it cannot be read, and takes nothing with it", async () => {
+      await inTransaction(conn, async (tx) => {
+        await actAs(tx, ADMIN);
+        const whole = (await read(tx, w.paidJob))!;
+        expect(whole.default_consignor).not.toBeNull();
+        await ownerMode(tx);
+        await tx.query(
+          `create policy broken on public.consignment_items as restrictive for select to authenticated
+           using (1 / (case when status = 'active' then 0 else 1 end) = 1)`,
+        );
+        await actAs(tx, ADMIN);
+        expect(await read(tx, w.paidJob)).toEqual({ ...whole, default_consignor: null });
       });
     });
 

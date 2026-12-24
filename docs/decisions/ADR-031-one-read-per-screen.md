@@ -45,13 +45,16 @@ efficient. What a page waited for, measured first:
    the function that already checked who may have it.
 3. **One snapshot.** The parts of a page can no longer disagree with each
    other, because one statement's snapshot serves them all.
-4. **A part may fail alone where it could before**, for an error in the part
-   itself. The job's payments and its memo of unfitted parts, and each list
-   on Today, catch their own errors and come back as `{"error": sqlstate}`;
-   the page logs the code, never the text, and shows the rest. Running out of
-   time is not such an error: the parts share one statement and so one time
-   limit (R-141), and Postgres does not let a function catch its own
-   cancelling. Today's figures are a request of their own for that reason.
+4. **A part may fail alone where it could before.** Each list on Today, and
+   on the job page the payments, the memo of unfitted parts and the consignor
+   suggested for a one-off item, catch their own errors and come back as
+   `{"error": sqlstate}` (the suggestion as null); the page logs the code,
+   never the text, and shows the rest. The parts share one statement and so
+   one time limit (R-141). `when others` does not catch running out of it;
+   these handlers name `query_canceled` and return at once with what has been
+   read, because the limit does not come a second time. So the job page reads
+   these parts last, and Today is without the lists after the one it ran out
+   in. Today's figures are a request of their own for the same reason.
 5. **Figures of a day are worked out for the days asked for.**
    `private.shop_day_figures(from, to, …)` is the one definition;
    `reporting.daily_summary`, `public.daily_summary` and `today_dashboard`
@@ -67,6 +70,10 @@ Rules for the next function of this kind:
 - `search_path = ''`, revoked from every role, granted to `authenticated`.
 - Read a part behind a permission only when the caller holds it, so nobody
   waits for what is thrown away.
+- A `security_barrier` view (the `_staff` views, `product_costs`,
+  `inventory_unit_costs`, `inventory_movement_costs`) joined on another
+  table's column is read whole: name the page's own record in the join, or
+  read it by id with `left join lateral (… offset 0)`.
 - A price or a position asked for by many rows is read once for each thing
   that is shown: a materialized list, then `cross join lateral (… offset 0)`.
   A view such as `reporting.consignment_item_position` joined straight to
@@ -128,6 +135,12 @@ Migrations `20261224000100_day_figures`, `…000200_job_page`,
 The last four are from one overloaded laptop, old and new side by side, so
 compare the columns, not the seconds with an earlier bench.
 
-Before the pages changed, old and new were read side by side for nine kinds
-of sign-in on generated data and compared field by field: the job page (3,519
-reads), the searches (2,569), the day figures (5,187 rows) and Today's lists.
+Before the pages changed, old and new were read side by side on generated
+data and compared field by field, for nine kinds of sign-in: the job page
+(1,764 reads), the product and unit pages (1,313), the searches (2,569), the
+day figures (5,187 rows) and Today's lists; for five kinds of staff: the
+consigned item page (74 items), the order page (45 orders) and the consigned
+items list (80 searches). Two things differed: someone who is not active
+staff gets nothing where some of the old reads raised an error (the page
+turns them away first), and a payment issue that is raised an hour after a
+payment appeared between two runs.

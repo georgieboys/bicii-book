@@ -132,6 +132,7 @@ declare
   issues jsonb := empty;
   payment_totals jsonb;
   money jsonb;
+  page jsonb;
   build jsonb;
   packages jsonb;
   build_orders jsonb;
@@ -285,7 +286,13 @@ begin
       left join public.products pr on pr.id = r.product_id and r.kind = 'part'
       left join public.part_request_arrivals(target) ar on ar.request_id = r.id
       left join public.job_part_requests_staff rs on rs.id = r.id and rs.work_order_id = target
-      left join public.product_costs pc on pc.product_id = pr.id
+      -- By id: joined plainly, the view is read for every product.
+      left join lateral (
+        select x.default_direct_cost
+        from public.product_costs x
+        where x.product_id = pr.id
+        offset 0
+      ) pc on true
       left join lateral (
         select sl.on_hand, sl.location_id, loc.name as location_name
         from reporting.stock_levels sl
@@ -305,20 +312,6 @@ begin
       ) uf on true
       where r.work_order_id = target
     ) q;
-
-    -- R-082: a job's requests are in its own currency, so one row. A memo
-    -- under the total, so the page goes on without it when it fails.
-    begin
-      select to_jsonb(u) into unfitted
-      from (
-        select x.item_count, x.quoted_total, x.currency
-        from public.work_order_unfitted_requests x
-        where x.work_order_id = target
-        limit 1
-      ) u;
-    exception when others then
-      unfitted := jsonb_build_object('error', sqlstate);
-    end;
   end if;
 
   select to_jsonb(x) into quote
@@ -331,9 +324,83 @@ begin
     limit 1
   ) x;
 
+  -- The build package and online build orders (D247-D261) --------------------
+  if exists (select 1 from public.work_order_builds b where b.work_order_id = target) then
+    select to_jsonb(x) into build
+    from (
+      select
+        s.build_package_id, s.name, s.kind, s.price, s.labour_amount, s.parts_budget,
+        s.labour_line_id, s.parts_count, s.parts_list_total, s.parts_total, s.labour_total,
+        s.package_total, s.difference, s.currency, s.extras_total,
+        -- Each live line's list price: its price before the first repricing.
+        (
+          select jsonb_object_agg(li.id, coalesce(li.unit_list_price_snapshot, li.unit_sale_price_snapshot))
+          from public.work_order_line_items li
+          where li.work_order_id = target and li.voided_at is null
+        ) as list_prices,
+        (
+          select jsonb_agg(e.line_id)
+          from public.work_order_build_extras e
+          join public.work_order_line_items li on li.id = e.line_id and li.voided_at is null
+          where e.work_order_id = target
+        ) as extra_line_ids
+      from public.work_order_build_summary s
+      where s.work_order_id = target
+    ) x;
+  end if;
+
+  select coalesce(jsonb_agg(to_jsonb(x) order by x.kind, x.sort_order, x.price, x.name), empty)
+  into packages
+  from (
+    select
+      p.id, p.kind, p.name, p.description, p.price, p.price_is_from, p.labour_amount,
+      p.labour_service_id, p.currency, p.public, p.sort_order, p.archived_at, p.publish_online,
+      p.shopify_product_id, p.shopify_variant_id, p.shopify_own_frame_variant_id,
+      p.shopify_donor_variant_id, p.donor_service_id, p.image_url
+    from public.build_packages p
+    where p.archived_at is null
+  ) x;
+
+  -- This job's online build order, then those still waiting for a job that
+  -- could be this customer's.
+  select coalesce(jsonb_agg(to_jsonb(x) order by x.created_at, x.id), empty) into build_orders
+  from (
+    select
+      o.id, o.shopify_order_name, o.build_package_id, o.amount, o.currency, o.customer_id,
+      o.work_order_id, o.created_at, o.frame_source, o.donor_amount, p.name as package_name
+    from public.build_orders o
+    join public.build_packages p on p.id = o.build_package_id
+    where o.work_order_id = target
+       or (o.work_order_id is null and (o.customer_id is null or o.customer_id = customer))
+    order by o.work_order_id nulls last, o.created_at, o.id
+    limit 101
+  ) x;
+
+  -- The three parts left may fail alone and so come last: an error in one,
+  -- or the caller's time running out in it, leaves the page what was read.
+  page := jsonb_build_object(
+    'job', job,
+    'staff', staff,
+    'assignments', assignments,
+    'timeline', timeline,
+    'lines', lines,
+    'totals', totals,
+    'yield', yield,
+    'photos', photos,
+    'locations', locations,
+    'requests', coalesce(requests, empty),
+    'quote', quote,
+    'unfitted', null,
+    'payments', null,
+    'build', build,
+    'packages', packages,
+    'build_orders', build_orders,
+    'default_consignor', null
+  );
+
   -- Customer payments (D151-D161) -------------------------------------------
-  -- A part of the page that may fail alone: the page then hides the card,
-  -- and the database rules hold whatever it shows.
+  -- Without them the page hides the card; the database rules hold whatever
+  -- it shows.
   begin
     if exists (
       select 1 from public.quotes q where q.work_order_id = target and q.deposit_amount is not null
@@ -420,102 +487,60 @@ begin
       'link', link,
       'totals', payment_totals
     );
-  exception when others then
-    money := jsonb_build_object('error', sqlstate);
+  exception
+    when query_canceled then
+      return page || jsonb_build_object('payments', jsonb_build_object('error', sqlstate));
+    when others then
+      money := jsonb_build_object('error', sqlstate);
   end;
 
-  -- The build package and online build orders (D247-D261) --------------------
-  if exists (select 1 from public.work_order_builds b where b.work_order_id = target) then
-    select to_jsonb(x) into build
-    from (
-      select
-        s.build_package_id, s.name, s.kind, s.price, s.labour_amount, s.parts_budget,
-        s.labour_line_id, s.parts_count, s.parts_list_total, s.parts_total, s.labour_total,
-        s.package_total, s.difference, s.currency, s.extras_total,
-        -- Each live line's list price: its price before the first repricing.
-        (
-          select jsonb_object_agg(li.id, coalesce(li.unit_list_price_snapshot, li.unit_sale_price_snapshot))
-          from public.work_order_line_items li
-          where li.work_order_id = target and li.voided_at is null
-        ) as list_prices,
-        (
-          select jsonb_agg(e.line_id)
-          from public.work_order_build_extras e
-          join public.work_order_line_items li on li.id = e.line_id and li.voided_at is null
-          where e.work_order_id = target
-        ) as extra_line_ids
-      from public.work_order_build_summary s
-      where s.work_order_id = target
-    ) x;
+  -- R-082: a job's requests are in its own currency, so one row: the memo
+  -- under the total.
+  if requests is not null then
+    begin
+      select to_jsonb(u) into unfitted
+      from (
+        select x.item_count, x.quoted_total, x.currency
+        from public.work_order_unfitted_requests x
+        where x.work_order_id = target
+        limit 1
+      ) u;
+    exception
+      when query_canceled then
+        return page || jsonb_build_object(
+          'payments', money, 'unfitted', jsonb_build_object('error', sqlstate));
+      when others then
+        unfitted := jsonb_build_object('error', sqlstate);
+    end;
   end if;
-
-  select coalesce(jsonb_agg(to_jsonb(x) order by x.kind, x.sort_order, x.price, x.name), empty)
-  into packages
-  from (
-    select
-      p.id, p.kind, p.name, p.description, p.price, p.price_is_from, p.labour_amount,
-      p.labour_service_id, p.currency, p.public, p.sort_order, p.archived_at, p.publish_online,
-      p.shopify_product_id, p.shopify_variant_id, p.shopify_own_frame_variant_id,
-      p.shopify_donor_variant_id, p.donor_service_id, p.image_url
-    from public.build_packages p
-    where p.archived_at is null
-  ) x;
-
-  -- This job's online build order, then those still waiting for a job that
-  -- could be this customer's.
-  select coalesce(jsonb_agg(to_jsonb(x) order by x.created_at, x.id), empty) into build_orders
-  from (
-    select
-      o.id, o.shopify_order_name, o.build_package_id, o.amount, o.currency, o.customer_id,
-      o.work_order_id, o.created_at, o.frame_source, o.donor_amount, p.name as package_name
-    from public.build_orders o
-    join public.build_packages p on p.id = o.build_package_id
-    where o.work_order_id = target
-       or (o.work_order_id is null and (o.customer_id is null or o.customer_id = customer))
-    order by o.work_order_id nulls last, o.created_at, o.id
-    limit 101
-  ) x;
 
   -- D264: the consignor offered first for a one-off item: the one with the
-  -- most items for sale.
+  -- most items for sale. Only a suggestion, so none when it cannot be read.
   if private.has_permission('manage_consignments') then
-    select jsonb_build_object('id', c.id, 'label', c.display_name) into default_consignor
-    from public.consignors c
-    join (
-      select i.consignor_id, count(*) as active_items
-      from public.consignment_items i
-      where i.status = 'active'
-      group by i.consignor_id
-    ) a on a.consignor_id = c.id
-    where c.archived_at is null
-    order by a.active_items desc, c.display_name, c.id
-    limit 1;
+    begin
+      select jsonb_build_object('id', c.id, 'label', c.display_name) into default_consignor
+      from public.consignors c
+      join (
+        select i.consignor_id, count(*) as active_items
+        from public.consignment_items i
+        where i.status = 'active'
+        group by i.consignor_id
+      ) a on a.consignor_id = c.id
+      where c.archived_at is null
+      order by a.active_items desc, c.display_name, c.id
+      limit 1;
+    exception when query_canceled or others then
+      default_consignor := null;
+    end;
   end if;
 
-  return jsonb_build_object(
-    'job', job,
-    'staff', staff,
-    'assignments', assignments,
-    'timeline', timeline,
-    'lines', lines,
-    'totals', totals,
-    'yield', yield,
-    'photos', photos,
-    'locations', locations,
-    'requests', coalesce(requests, empty),
-    'quote', quote,
-    'unfitted', unfitted,
-    'payments', money,
-    'build', build,
-    'packages', packages,
-    'build_orders', build_orders,
-    'default_consignor', default_consignor
-  );
+  return page || jsonb_build_object(
+    'payments', money, 'unfitted', unfitted, 'default_consignor', default_consignor);
 end;
 $$;
 
 comment on function public.job_page(uuid, integer) is
-  'Active staff: everything the job page shows, read once and from one snapshot (ADR-031), or NULL when there is no such job. SECURITY INVOKER: every part is read as the caller, so the cost figures (lines[].costs, yield, requests[].has_cost) come only to a view_costs holder and requests[].purchase only to a view_costs or manage_purchasing holder (D30, D60, D147). timeline holds up to timeline_rows + 1 events, newest first. payments or unfitted is {"error": sqlstate} when that part could not be read.';
+  'Active staff: everything the job page shows, read once and from one snapshot (ADR-031), or NULL when there is no such job. SECURITY INVOKER: every part is read as the caller, so the cost figures (lines[].costs, yield, requests[].has_cost) come only to a view_costs holder and requests[].purchase only to a view_costs or manage_purchasing holder (D30, D60, D147). timeline holds up to timeline_rows + 1 events, newest first. payments or unfitted is {"error": sqlstate} when that part could not be read, also when the caller''s statement_timeout ran out in it.';
 
 -- ---------------------------------------------------------------------------
 -- Privileges

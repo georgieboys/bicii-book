@@ -49,21 +49,8 @@ comment on function private.first_activity_day() is
   'The shop day the summary series starts on: the earliest check-in, recognised entry, stock movement or appointment, or today when there is none (D35).';
 
 -- ---------------------------------------------------------------------------
--- Appointment counts and job activity: the time zone read once per query
+-- Job activity: the time zone read once per query (appointment counts: below)
 -- ---------------------------------------------------------------------------
-create or replace view reporting.appointment_daily
-with (security_invoker = true)
-as
-  select (a.starts_at at time zone (select private.shop_timezone()))::date as day,
-         (count(*) filter (where a.status <> 'cancelled'))::integer as booked,
-         (count(*) filter (where a.status in ('booked', 'confirmed')))::integer as expected,
-         (count(*) filter (where a.status in ('arrived', 'checked_in', 'completed')))::integer as arrived,
-         (count(*) filter (where a.status in ('checked_in', 'completed')))::integer as checked_in,
-         (count(*) filter (where a.status = 'no_show'))::integer as no_shows,
-         (count(*) filter (where a.status = 'cancelled'))::integer as cancelled
-  from public.appointments a
-  group by 1;
-
 create or replace view reporting.work_order_activity
 with (security_invoker = true)
 as
@@ -363,8 +350,10 @@ begin
       case when p_costs then coalesce(mo.shopify_pending_sales, 0) end::integer,
       case when p_costs then coalesce(mo.shopify_pending_jobs, 0) end::integer
     from (
-      select gs.ts::date as d, gs.ts::date between v_first and v_today as in_series
-      from pg_catalog.generate_series(p_from::timestamp, p_to::timestamp, interval '1 day') gs(ts)
+      -- Counted, not stepped: an infinite date is refused (22008) instead of
+      -- being stepped to forever.
+      select p_from + n as d, p_from + n between v_first and v_today as in_series
+      from pg_catalog.generate_series(0, p_to - p_from) n
     ) g
     left join flows f on g.in_series and f.d = g.d
     left join money mo on g.in_series and mo.d = g.d
@@ -413,6 +402,22 @@ as
     f.consignment_sales_total,
     f.new_consignor_liability
   from private.shop_day_figures(private.first_activity_day(), private.shop_today(), true, true) f;
+
+-- Replaced after the view above, as every reader takes them (Today and the
+-- reports read work_order_activity, then daily_summary, then this one), so
+-- that applying this file cannot deadlock with a page being read.
+create or replace view reporting.appointment_daily
+with (security_invoker = true)
+as
+  select (a.starts_at at time zone (select private.shop_timezone()))::date as day,
+         (count(*) filter (where a.status <> 'cancelled'))::integer as booked,
+         (count(*) filter (where a.status in ('booked', 'confirmed')))::integer as expected,
+         (count(*) filter (where a.status in ('arrived', 'checked_in', 'completed')))::integer as arrived,
+         (count(*) filter (where a.status in ('checked_in', 'completed')))::integer as checked_in,
+         (count(*) filter (where a.status = 'no_show'))::integer as no_shows,
+         (count(*) filter (where a.status = 'cancelled'))::integer as cancelled
+  from public.appointments a
+  group by 1;
 
 -- ---------------------------------------------------------------------------
 -- public.daily_summary: the same checks and columns

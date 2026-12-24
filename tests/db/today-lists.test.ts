@@ -49,7 +49,8 @@ type Lists = {
   arrivals: { expected: number; rows: Json[] };
   low_stock: { rows: Json[]; reorder: boolean };
   counter_review: { total: number; rows: Json[] } | null;
-  payouts: { to_pay: Json | null; owners: Json[] } | null;
+  to_pay: Json | null;
+  owners: Json[] | null;
   my_pay: Json[];
   exceptions: { total: number; rows: Json[] };
 };
@@ -65,7 +66,15 @@ type World = {
 };
 
 const ANY_DAY = ["entries", "adjustments", "activity", "week"];
-const TODAY_ONLY = ["arrivals", "low_stock", "counter_review", "payouts", "my_pay", "exceptions"];
+const TODAY_ONLY = [
+  "arrivals",
+  "low_stock",
+  "counter_review",
+  "to_pay",
+  "my_pay",
+  "owners",
+  "exceptions",
+];
 
 const lists = (tx: Connection, day: string | null = null) =>
   scalar<Lists>(tx, "select public.today_lists($1::date)", [day]);
@@ -305,35 +314,34 @@ describe.skipIf(!isolatedDatabase())("Today in two reads (ADR-031)", () => {
     });
   });
 
-  it("payouts: the month's total for an admin; who is owed for a consignment receiver (D276)", async () => {
+  it("the month's transfers for an admin; who is owed for a consignment receiver (D276)", async () => {
+    const byId = (rows: Json[]) => [...rows].sort((a, b) => (a.id! < b.id! ? -1 : 1));
     await each(async (tx, who) => {
-      const { payouts } = await lists(tx);
-      const owners = () =>
-        readAsOwner(tx, () =>
-          rowsAsJson(
-            tx,
-            `select consignor_id as id, display_name as name, outstanding,
-                    awaiting_settlement_items as items
-               from reporting.consignor_ledger where outstanding > 0 order by consignor_id`,
-          ),
-        );
-      const byId = (rows: Json[]) => [...rows].sort((a, b) => (a.id! < b.id! ? -1 : 1));
+      const { to_pay, owners } = await lists(tx);
       if (who === "admin") {
         const [total] = await rowsAsJson(
           tx,
           "select period_month as month, owed as total, currency from public.payout_summary() where party = 'total'",
         );
-        expect(payouts!.to_pay, who).toEqual(total);
-        expect(byId(payouts!.owners), who).toEqual(await owners());
-      } else if (["manager", "mechanic with manage_consignments"].includes(who)) {
-        expect(payouts!.to_pay, who).toBeNull();
-        expect(byId(payouts!.owners), who).toEqual(await owners());
+        expect(to_pay, who).toEqual(total);
       } else {
-        expect(payouts, who).toBeNull();
+        expect(to_pay, who).toBeNull();
+      }
+      if (!["admin", "manager", "mechanic with manage_consignments"].includes(who)) {
+        expect(owners, who).toBeNull();
         return;
       }
+      const ledger = await readAsOwner(tx, () =>
+        rowsAsJson(
+          tx,
+          `select consignor_id as id, display_name as name, outstanding,
+                  awaiting_settlement_items as items
+             from reporting.consignor_ledger where outstanding > 0 order by consignor_id`,
+        ),
+      );
+      expect(byId(owners!), who).toEqual(ledger);
       expect(
-        payouts!.owners.find((o) => o.id === w.consignorId),
+        owners!.find((o) => o.id === w.consignorId),
         who,
       ).toMatchObject({
         name: "Iris Consigns",
@@ -391,7 +399,50 @@ describe.skipIf(!isolatedDatabase())("Today in two reads (ADR-031)", () => {
     });
   });
 
+  it("who is owed is still there when the month's figures cannot be worked out", async () => {
+    await inTransaction(conn, async (tx) => {
+      await actAs(tx, ADMIN);
+      const { owners } = await lists(tx);
+      await ownerMode(tx);
+      await tx.query("alter function private.payout_figures(date) rename to gone");
+      await actAs(tx, ADMIN);
+      expect(await lists(tx)).toMatchObject({ to_pay: { error: "42883" }, owners });
+    });
+  });
+
+  it("a list that runs out of the caller's time leaves the ones read before it", async () => {
+    await inTransaction(conn, async (tx) => {
+      await actAs(tx, ADMIN);
+      const { day, entries, adjustments } = await lists(tx);
+      await ownerMode(tx);
+      await tx.query(
+        `alter function public.work_order_activity_on(date) rename to gone;
+         create function public.work_order_activity_on(on_day date) returns table (slow text)
+         language plpgsql as $$ begin perform pg_catalog.pg_sleep(20); end $$`,
+      );
+      await actAs(tx, ADMIN);
+      await tx.query("set local statement_timeout = '2s'");
+      const cut = await lists(tx);
+      await tx.query("set local statement_timeout = 0");
+      // And starts none after it: the time limit does not come a second time.
+      expect(cut).toEqual({ day, entries, adjustments, activity: { error: "57014" } });
+    });
+  });
+
   describe("the figures of a day", () => {
+    it("refuse a day without end, instead of counting to it", async () => {
+      await asUser(conn, ADMIN, async (tx) => {
+        for (const day of ["-infinity", "infinity"]) {
+          await failsWith(tx, () => tx.query("select * from public.daily_summary($1, $1)", [day]), {
+            code: "22008",
+          });
+        }
+        await failsWith(tx, () => tx.query("select * from public.today_dashboard('-infinity')"), {
+          code: "22008",
+        });
+      });
+    });
+
     it("are the same read alone or among others, before the first day and after today too", async () => {
       await each(async (tx, who) => {
         const range = await rowsAsJson(tx, "select * from public.daily_summary($1, $2)", [

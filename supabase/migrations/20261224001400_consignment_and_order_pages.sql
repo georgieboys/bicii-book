@@ -413,7 +413,7 @@ begin
           join public.products p on p.id = rl.product_id
           join public.locations l on l.id = rl.location_id
           left join public.purchase_receipt_lines_staff c
-            on see_costs and c.purchase_receipt_line_id = rl.id
+            on see_costs and c.purchase_receipt_id = r.id and c.purchase_receipt_line_id = rl.id
           where rl.purchase_receipt_id = r.id
         )
       )

@@ -234,7 +234,14 @@ begin
   left join public.inventory_units u on u.id = m.inventory_unit_id
   left join public.work_orders w on w.id = m.work_order_id
   left join public.inventory_movements r on r.reversal_of_id = m.id
-  left join public.inventory_movement_costs c on c.movement_id = m.id;
+  -- By id for the rows shown: joined plainly, the view is read for the whole
+  -- ledger.
+  left join lateral (
+    select x.unit_cost_snapshot
+    from public.inventory_movement_costs x
+    where x.movement_id = m.id
+    offset 0
+  ) c on true;
   return movements;
 end;
 $$;

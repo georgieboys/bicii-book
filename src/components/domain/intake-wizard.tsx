@@ -33,10 +33,12 @@ import type { ServiceOption } from "@/lib/domain/services";
 import type { IntakeBike, IntakeOption } from "@/lib/domain/workshop";
 import {
   clearDraft,
+  isQuantityTyped,
   prunedMessage,
   pruneDraft,
   readDraft,
   saveDraft,
+  serviceQuantity,
   type IntakeDraft,
   type IntakeDraftService,
 } from "@/lib/intake-draft";
@@ -152,7 +154,8 @@ function Wizard({ me, staff, services, viewCosts, ccRate, preset, currency }: In
   // offered back before anything else.
   const [offer, setOffer] = useState<IntakeDraft | null>(() => readDraft(me.id));
   const [bikes, setBikes] = useState<BikesState | null>(null);
-  const [customerSheet, setCustomerSheet] = useState(false);
+  // The New customer sheet: closed, or started with what was searched for.
+  const [newCustomer, setNewCustomer] = useState<string | null>(null);
   const [bikeSheet, setBikeSheet] = useState(false);
   const [result, setResult] = useState<ActionResult<unknown> | null>(null);
   const [stepError, setStepError] = useState<string | null>(preset.notice ?? null);
@@ -315,7 +318,7 @@ function Wizard({ me, staff, services, viewCosts, ccRate, preset, currency }: In
             .map((s) => ({
               lineId: s.lineId,
               serviceId: s.serviceId,
-              quantity: s.quantity,
+              quantity: serviceQuantity(s.quantity),
             })),
         }),
       );
@@ -373,7 +376,11 @@ function Wizard({ me, staff, services, viewCosts, ccRate, preset, currency }: In
   }
 
   const selectedServices = draft.services
-    .map((s) => ({ ...s, service: services.find((x) => x.id === s.serviceId) }))
+    .map((s) => ({
+      ...s,
+      quantity: serviceQuantity(s.quantity),
+      service: services.find((x) => x.id === s.serviceId),
+    }))
     .filter((s): s is IntakeDraftService & { service: ServiceOption } => Boolean(s.service));
   const subtotal = sumMoney(
     selectedServices.map((s) => lineTotal(s.quantity, s.service.salePrice, currency)),
@@ -453,7 +460,7 @@ function Wizard({ me, staff, services, viewCosts, ccRate, preset, currency }: In
                 emptyMessage="No customer or bike matches. Add a new customer."
                 action={{
                   label: (q) => `New customer “${q}”`,
-                  onSelect: () => setCustomerSheet(true),
+                  onSelect: (q) => setNewCustomer(q),
                 }}
               />
             </Field>
@@ -461,7 +468,7 @@ function Wizard({ me, staff, services, viewCosts, ccRate, preset, currency }: In
               <Button
                 variant="outline"
                 icon={<PlusIcon className="size-5" />}
-                onClick={() => setCustomerSheet(true)}
+                onClick={() => setNewCustomer("")}
               >
                 New customer
               </Button>
@@ -665,8 +672,9 @@ function Wizard({ me, staff, services, viewCosts, ccRate, preset, currency }: In
       </ActionBar>
 
       <CustomerSheet
-        open={customerSheet}
-        onOpenChange={setCustomerSheet}
+        open={newCustomer !== null}
+        onOpenChange={() => setNewCustomer(null)}
+        typed={newCustomer ?? ""}
         onCreated={chooseCustomer}
       />
       {draft.customer ? (
@@ -863,7 +871,10 @@ function ServicesStep({
           <ul aria-label="Chosen services" className="flex flex-col gap-3">
             {picked.map((s) => (
               <li key={s.serviceId} className="flex flex-wrap items-center justify-between gap-3">
-                <span className="min-w-0 flex-1 font-medium">{s.service.name}</span>
+                {/* On a phone the name has a line of its own. */}
+                <span className="min-w-0 basis-full font-medium sm:flex-1 sm:basis-0">
+                  {s.service.name}
+                </span>
                 <span className="w-44">
                   <NumberInput
                     kind="quantity"
@@ -873,16 +884,19 @@ function ServicesStep({
                     maxValue={MAX_QUANTITY}
                     aria-label={`Quantity of ${s.service.name}`}
                     value={s.quantity}
-                    onValueChange={(v) =>
-                      onQuantity(
-                        s.serviceId,
-                        /^\d{1,2}$/.test(v) && v !== "0" ? String(Number(v)) : "1",
-                      )
-                    }
+                    // Kept as typed ("1." on the way to 1.5) and put right on
+                    // leaving; a key that makes no quantity does nothing.
+                    onValueChange={(v) => {
+                      if (isQuantityTyped(v)) onQuantity(s.serviceId, v);
+                    }}
+                    onBlur={() => onQuantity(s.serviceId, serviceQuantity(s.quantity))}
                   />
                 </span>
                 <span className="w-24 text-right font-semibold tabular-nums">
-                  {formatMoney(lineTotal(s.quantity, s.service.salePrice, currency), currency)}
+                  {formatMoney(
+                    lineTotal(serviceQuantity(s.quantity), s.service.salePrice, currency),
+                    currency,
+                  )}
                 </span>
               </li>
             ))}

@@ -9,11 +9,12 @@ import { PUBLIC_PREVIEW_ID, PublicPreviewPanel } from "@/components/domain/publi
 import { QrLabelUrl } from "@/components/domain/qr-label-url";
 import { RecordSaleButton } from "@/components/domain/record-sale-sheet";
 import { RestockControl } from "@/components/domain/sale-controls";
-import { ShortId } from "@/components/domain/short-id";
+import { ShortId, ShortIdLink } from "@/components/domain/short-id";
 import { StockTransferButton } from "@/components/domain/stock-transfer-sheet";
 import { EditUnitButton, WriteOffUnitControl } from "@/components/domain/unit-sheet";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
+import { RecordHeader } from "@/components/ui/record-header";
 import { StatusPill } from "@/components/ui/status-pill";
 import { canViewConsignmentMoney, hasPermission } from "@/lib/auth/permissions";
 import { requireStaff, requireStaffWith } from "@/lib/auth/session";
@@ -90,96 +91,95 @@ export default async function UnitPage({ params, searchParams }: PageProps<"/uni
 
   return (
     <>
-      <header className="flex flex-col gap-4 pt-6 pb-4 sm:flex-row sm:items-end sm:justify-between">
-        <div className="flex min-w-0 flex-col gap-3">
-          <div className="flex flex-wrap items-center gap-2">
+      <RecordHeader
+        badges={
+          <>
             <ShortId value={unit.shortId} large />
             <StatusPill status={unitStatusTone(unit.status)}>
               {unitStatusLabel(unit.status)}
             </StatusPill>
             {archived ? <Badge tone="waiting">Archived</Badge> : null}
-          </div>
-          <h1 className="text-3xl break-words sm:text-4xl">
-            <Link
-              href={`/products/${unit.product.id}`}
-              className="underline-offset-4 hover:underline"
-            >
-              {unit.product.name}
+          </>
+        }
+        title={
+          <Link
+            href={`/products/${unit.product.id}`}
+            className="underline-offset-4 hover:underline"
+          >
+            {unit.product.name}
+          </Link>
+        }
+        actions={
+          <>
+            {sellable ? (
+              <RecordSaleButton
+                label="Sell"
+                viewCosts={viewCosts}
+                preset={{ q: unit.shortId, unitId: unit.id }}
+              />
+            ) : null}
+            <HeaderPrintLabel
+              kind="unit"
+              entityId={unit.id}
+              shortId={unit.shortId}
+              ctx={labels}
+              preset={preset}
+            />
+            {manage ? (
+              <EditUnitButton
+                unit={{
+                  id: unit.id,
+                  serialNumber: unit.serialNumber,
+                  condition: unit.condition,
+                  ownSalePrice: unit.ownSalePrice,
+                  ...(viewCosts ? { cost: unit.cost ?? null } : {}),
+                  internalNotes: unit.internalNotes,
+                  consigned,
+                  updatedAt: unit.updatedAt,
+                }}
+                viewCosts={viewCosts}
+              />
+            ) : null}
+            {manage && inStock ? (
+              <StockTransferButton
+                size="header"
+                subject={{
+                  kind: "unit",
+                  productId: unit.product.id,
+                  unitId: unit.id,
+                  name: `${unit.shortId} ${unit.product.name}`,
+                  fromLocationId: unit.location.id,
+                  locations: locations.locations.map((l) => ({
+                    locationId: l.id,
+                    name: l.name,
+                    active: l.active,
+                    onHand: l.id === unit.location.id ? 1 : 0,
+                  })),
+                }}
+              />
+            ) : null}
+          </>
+        }
+      >
+        <p className="flex flex-wrap items-center gap-2 text-dust-700">
+          <ShortIdLink href={`/products/${unit.product.id}`} value={unit.product.shortId} />
+          {unit.product.sku ? <span className="font-mono">{unit.product.sku}</span> : null}
+        </p>
+        {unit.job ? (
+          <p className="font-medium">
+            <Link href={`/jobs/${unit.job.id}`} className="tap-area underline">
+              {unit.status === "sold" ? "Sold on job" : "On job"} {unit.job.jobNumber}
             </Link>
-          </h1>
-          <p className="flex flex-wrap items-center gap-2 text-dust-700">
-            <Link
-              href={`/products/${unit.product.id}`}
-              className="underline-offset-2 hover:underline"
-            >
-              <ShortId value={unit.product.shortId} />
-            </Link>
-            {unit.product.sku ? <span className="font-mono">{unit.product.sku}</span> : null}
           </p>
-          {unit.job ? (
-            <p className="font-medium">
-              <Link href={`/jobs/${unit.job.id}`} className="underline">
-                {unit.status === "sold" ? "Sold on job" : "On job"} {unit.job.jobNumber}
-              </Link>
-            </p>
-          ) : null}
-          {sale ? (
-            <p className="font-medium">
-              <Link href={`/sales/${sale.saleId}`} className="underline">
-                Sold on {sale.saleNumber}
-              </Link>
-            </p>
-          ) : null}
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <HeaderPrintLabel
-            kind="unit"
-            entityId={unit.id}
-            shortId={unit.shortId}
-            ctx={labels}
-            preset={preset}
-          />
-          {sellable ? (
-            <RecordSaleButton
-              label="Sell"
-              viewCosts={viewCosts}
-              preset={{ q: unit.shortId, unitId: unit.id }}
-            />
-          ) : null}
-          {manage ? (
-            <EditUnitButton
-              unit={{
-                id: unit.id,
-                serialNumber: unit.serialNumber,
-                condition: unit.condition,
-                ownSalePrice: unit.ownSalePrice,
-                ...(viewCosts ? { cost: unit.cost ?? null } : {}),
-                internalNotes: unit.internalNotes,
-                consigned,
-                updatedAt: unit.updatedAt,
-              }}
-              viewCosts={viewCosts}
-            />
-          ) : null}
-          {manage && inStock ? (
-            <StockTransferButton
-              subject={{
-                kind: "unit",
-                productId: unit.product.id,
-                unitId: unit.id,
-                name: `${unit.shortId} ${unit.product.name}`,
-                fromLocationId: unit.location.id,
-                locations: locations.locations.map((l) => ({
-                  locationId: l.id,
-                  name: l.name,
-                  active: l.active,
-                  onHand: l.id === unit.location.id ? 1 : 0,
-                })),
-              }}
-            />
-          ) : null}
-        </div>
-      </header>
+        ) : null}
+        {sale ? (
+          <p className="font-medium">
+            <Link href={`/sales/${sale.saleId}`} className="tap-area underline">
+              Sold on {sale.saleNumber}
+            </Link>
+          </p>
+        ) : null}
+      </RecordHeader>
 
       <div className="grid gap-6 lg:grid-cols-2">
         <Card title="Details">
@@ -201,7 +201,7 @@ export default async function UnitPage({ params, searchParams }: PageProps<"/uni
               {unit.bike ? (
                 <Link
                   href={`/bikes/${unit.bike.id}`}
-                  className="inline-flex flex-wrap items-center gap-2 underline"
+                  className="tap-area inline-flex flex-wrap items-center gap-2 underline"
                 >
                   <ShortId value={unit.bike.shortId} />
                   {unit.bike.title}
@@ -266,18 +266,16 @@ export default async function UnitPage({ params, searchParams }: PageProps<"/uni
           <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2">
             <dt className="text-sm text-dust-500">Consignment</dt>
             <dd>
-              <Link
+              <ShortIdLink
                 href={`/consignment/items/${consignment.itemId}`}
-                className="inline-flex items-center gap-2 underline"
-              >
-                <ShortId value={consignment.shortId} />
-              </Link>
+                value={consignment.shortId}
+              />
             </dd>
             <dt className="text-sm text-dust-500">Consignor</dt>
             <dd>
               <Link
                 href={`/consignment/consignors/${consignment.consignor.id}`}
-                className="underline"
+                className="tap-area underline"
               >
                 {consignment.consignor.name}
               </Link>
@@ -308,7 +306,7 @@ export default async function UnitPage({ params, searchParams }: PageProps<"/uni
         <div className="flex flex-col gap-4">
           <p className="text-sm text-dust-700">
             {`Listing follows ${unit.product.shortId} (${publicationLabel(unit.product.publicationStatus)}).`}{" "}
-            <Link href={`/products/${unit.product.id}`} className="font-medium underline">
+            <Link href={`/products/${unit.product.id}`} className="tap-area font-medium underline">
               Change it there
             </Link>
             .

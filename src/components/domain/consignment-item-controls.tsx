@@ -42,7 +42,7 @@ export function EditTermsButton({
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Button variant="outline" onClick={() => setOpen(true)}>
+      <Button variant="outline" size="header" onClick={() => setOpen(true)}>
         Edit terms
       </Button>
       {open ? (

@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 
 import { ListPager } from "@/components/domain/adventures/list-pager";
-import { AdventuresSectionNav, PillLink } from "@/components/domain/adventures/section-nav";
+import { AdventuresSectionNav } from "@/components/domain/adventures/section-nav";
 import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ChevronRightIcon, RouteIcon } from "@/components/ui/icons";
+import { LinkSegments } from "@/components/ui/link-segments";
 import { PageHeader } from "@/components/ui/page-header";
 import { RowLink, RowList } from "@/components/ui/row-list";
 import { BOOKING_STATUS_LABELS, PARTICIPATION_LABELS } from "@/lib/adventures";
@@ -50,15 +51,17 @@ export default async function AdventureBookingsPage({
 
   return (
     <>
-      <PageHeader title="Adventures" description="Certified ride bookings." />
+      <PageHeader title="Adventures" about="Certified ride bookings." />
       <AdventuresSectionNav current="/adventures/bookings" />
-      <nav aria-label="Show bookings" className="mb-4 flex flex-wrap gap-2">
-        {FILTERS.map((f) => (
-          <PillLink key={f.value} href={filterHref(f.value)} active={f.value === filter}>
-            {f.label}
-          </PillLink>
-        ))}
-      </nav>
+      <LinkSegments
+        label="Show bookings"
+        options={FILTERS.map((f) => ({
+          key: f.value,
+          text: f.label,
+          href: filterHref(f.value),
+          current: f.value === filter,
+        }))}
+      />
       {bookings.length === 0 ? (
         <EmptyState
           icon={<RouteIcon />}

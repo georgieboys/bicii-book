@@ -38,7 +38,7 @@ export function RegisterTrackerButton() {
   const { open, show, close } = useOpen();
   return (
     <>
-      <Button icon={<PlusIcon className="size-5" />} onClick={show}>
+      <Button size="header" icon={<PlusIcon className="size-5" />} onClick={show}>
         Add tracker
       </Button>
       {open ? (

@@ -1,8 +1,27 @@
 # Current state
 
-Updated: 2026-12-24 SGT (the last round trips; branch `perf/round-two` off
-`main` at `542e037`, migration `20261224001600_booking_slots_clock_change`,
-PR open). **Every staff page starts its reads beside the staff check**
+Updated: 2026-12-24 SGT (the phone and iPad layout; branch
+`perf/phone-layout` off `main` at `f5d3dec`, no migrations, PR open).
+**What somebody opens a page for starts higher on a phone**
+([DESIGN, Phones](docs/DESIGN.md#phones)): the title and its main button
+share a row, every record opens with the same header, a search box says in
+itself what it finds, one row of filters replaces up to three, and a row
+says a thing once. Rare steps moved out of the way: Change owner to a card
+near the end of the product page, the job number into the board's Filters.
+**Fixed buttons stay in reach:** New job, Receive, Reorder, Check in and an
+appointment's actions share one bar above the tabs, which rises with the
+keyboard, and a message never lies on it. On an iPad the report figures
+stand three to a row; six ran out of their boxes. No rule, figure or access
+changes. Verified: twelve pages compared before and after at 390 px, ten on
+an iPad (local production build, test data), with no sideways scroll; CI
+and E2E on the branch (see the pull request). Not verified: a real iPhone
+with its keyboard up. First next action: merge when green, then the
+findings of the phone and iPad audit (sheets, number fields, a lost
+connection).
+Before that,
+Updated: 2026-12-24 SGT (the last round trips; PR #146, merged as `f5d3dec`,
+migration `20261224001600_booking_slots_clock_change`, applied to the hosted
+project by `migrate.yml`). **Every staff page starts its reads beside the staff check**
 instead of after it (ADR-031, point 7): one trip to the database less on
 nearly every tap, about 85 to 100 ms on the hosted app. An adventure, a
 sale, a report's lines and a staff member are read in one round instead of
@@ -15,8 +34,7 @@ by field (735 reads of records for seven kinds of staff sign-in, 70 of
 reports for an admin and a manager); the new
 `page-readers.stack.test.ts` through the real API; CI and E2E on the branch
 (see the pull request). Not verified: how long production's Storage lets a browser
-keep a signed photo. First next action: merge when green, then the findings
-of the phone and iPad audit.
+keep a signed photo.
 Before that,
 Updated: 2026-12-24 SGT (background work; PR #145, merged as `542e037`,
 migration `20261224001500_background_work_due`, applied to the hosted

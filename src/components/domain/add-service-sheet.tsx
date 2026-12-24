@@ -68,11 +68,14 @@ export function AddServiceButton({
       <Button
         variant="outline"
         size="sm"
+        className="max-sm:px-3"
         icon={<PlusIcon className="size-4" />}
         disabled={disabled}
         onClick={() => setSheet("service")}
       >
-        Add service
+        <span>
+          <span className="max-sm:sr-only">Add</span> service
+        </span>
       </Button>
       {sheet === "service" ? (
         <AddServiceSheet

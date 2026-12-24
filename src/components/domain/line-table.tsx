@@ -167,9 +167,23 @@ function LineRow({
             {line.costPending && !line.voided ? <Badge tone="waiting">Cost pending</Badge> : null}
           </span>
           {line.part ? <PartInfo part={line.part} voided={line.voided !== null} /> : null}
-          <span className={cn("text-dust-500", layout.stacked, struck)}>
-            {formatQuantity(line.quantity)} × {money(line.unitSalePrice)}
-          </span>
+          <div className="flex flex-wrap items-center gap-x-2">
+            <span className={cn("text-dust-500", layout.stacked, struck)}>
+              {formatQuantity(line.quantity)} × {money(line.unitSalePrice)}
+            </span>
+            {canVoid ? (
+              // Beside the quantity where the line is stacked; its question,
+              // once open, takes the whole row.
+              <div className="has-[textarea]:w-full">
+                <VoidLineControl
+                  lineId={line.id}
+                  description={line.description}
+                  stockReturn={line.part ? stockReturn(line.part) : undefined}
+                  indent={indent}
+                />
+              </div>
+            ) : null}
+          </div>
           {line.costs ? (
             <span className={cn("text-dust-500", layout.stacked, struck)}>
               Cost {money(line.costs.costTotal)} · Yield {money(line.costs.yieldTotal)} · Cult
@@ -182,14 +196,6 @@ function LineRow({
               {line.voided.byName ? ` by ${line.voided.byName}` : ""}
               {line.voided.reason ? `: “${line.voided.reason}”` : ""}
             </span>
-          ) : null}
-          {canVoid ? (
-            <VoidLineControl
-              lineId={line.id}
-              description={line.description}
-              stockReturn={line.part ? stockReturn(line.part) : undefined}
-              indent={indent}
-            />
           ) : null}
         </div>
       </td>

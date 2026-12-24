@@ -457,10 +457,36 @@
   }
 }
 
+/* A 44px target around something drawn smaller (a chip, a link in a line of
+   text), without moving what is around it. */
+@utility tap-area {
+  position: relative;
+  &::before {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: max(100%, var(--spacing-tap));
+    height: max(100%, var(--spacing-tap));
+    transform: translate(-50%, -50%);
+  }
+}
+
 /* A control whose answer is on its way (TapLink, StatusLink, Scan, the date
    form). It dims at once, so the tap shows, then breathes slowly, always
    dimmed and never below 60%: ink text stays at 5.34:1 on paper. Where
    motion is reduced, the still dimming remains. */
+/* A select's arrow, the same in every browser: iOS and Chrome each draw their
+   own, at a distance from the edge that a round corner cuts off. The caller
+   leaves it room (pr-9). Ink, #050707. */
+@utility select-arrow {
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23050707' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 9l7 7 7-7'/%3E%3C/svg%3E");
+  background-position: right 0.875rem center;
+  background-repeat: no-repeat;
+  background-size: 0.875rem;
+}
+
 @utility pending-look {
   opacity: 0.6;
   animation: pending 1.6s ease-in-out infinite;

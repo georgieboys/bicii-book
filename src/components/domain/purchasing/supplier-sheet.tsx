@@ -210,6 +210,7 @@ export function NewSupplierButton({ variant = "solid" }: { variant?: ButtonVaria
   return (
     <>
       <Button
+        size="header"
         variant={variant}
         icon={<PlusIcon className="size-5" />}
         onClick={() => setOpen(true)}
@@ -225,7 +226,7 @@ export function EditSupplierButton({ supplier }: { supplier: SupplierFields }) {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Button variant="outline" onClick={() => setOpen(true)}>
+      <Button size="header" variant="outline" onClick={() => setOpen(true)}>
         Edit
       </Button>
       <SupplierSheet open={open} onOpenChange={setOpen} supplier={supplier} />

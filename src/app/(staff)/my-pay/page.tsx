@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 
 import { Card } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
+import { StepLabel, StepNav } from "@/components/ui/step-nav";
 import { TapLink } from "@/components/ui/tap-link";
 import { requireStaffWith } from "@/lib/auth/session";
 import { cn } from "@/lib/cn";
@@ -23,9 +24,6 @@ import { createClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "My pay" };
 
-const navLink =
-  "inline-flex min-h-tap items-center rounded-full px-3 font-display text-xs font-bold tracking-wide uppercase";
-
 /**
  * My pay (D277; any active staff member): your own service pay for a month
  * and the payments recorded to you, read-only. Every figure is
@@ -43,7 +41,7 @@ export default async function MyPayPage({ searchParams }: PageProps<"/my-pay">) 
   if (!mine) {
     return (
       <>
-        <PageHeader title="My pay" description="Your service pay at month end." />
+        <PageHeader title="My pay" about="Your service pay at month end." />
         <Card title="You don't have service pay set up">
           <p className="text-sm text-dust-700">
             Service pay is set up by the owner on Payouts. Ask them if you think you should have it.
@@ -64,32 +62,19 @@ export default async function MyPayPage({ searchParams }: PageProps<"/my-pay">) 
     <>
       <PageHeader
         title="My pay"
-        description="Your service pay at month end, and what has been paid to you."
+        about="Your service pay at month end, and what has been paid to you."
       />
 
-      <nav aria-label="Months" className="flex flex-wrap items-center gap-1">
-        {previous ? (
-          <TapLink
-            href={`/my-pay?month=${previous}`}
-            prefetch={false}
-            className={cn(navLink, "hover:bg-dust-100")}
-          >
-            <span aria-hidden="true">‹&nbsp;</span>Previous month
-          </TapLink>
-        ) : null}
-        <span aria-current="page" className={cn(navLink, "bg-ink text-paper")}>
-          {label}
-        </span>
-        {next ? (
-          <TapLink
-            href={`/my-pay?month=${next}`}
-            prefetch={false}
-            className={cn(navLink, "hover:bg-dust-100")}
-          >
-            Next month<span aria-hidden="true">&nbsp;›</span>
-          </TapLink>
-        ) : null}
-      </nav>
+      <StepNav
+        label="Months"
+        previous={{
+          href: previous ? `/my-pay?month=${previous}` : null,
+          label: "Previous month",
+        }}
+        next={{ href: next ? `/my-pay?month=${next}` : null, label: "Next month" }}
+      >
+        <StepLabel>{label}</StepLabel>
+      </StepNav>
 
       {!f ? (
         <Card title={`No service pay for ${label}`}>

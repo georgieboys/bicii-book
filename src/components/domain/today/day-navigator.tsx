@@ -3,12 +3,10 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useTransition } from "react";
 
-import { buttonClasses } from "@/components/ui/button";
-import { TapLink } from "@/components/ui/tap-link";
+import { Button } from "@/components/ui/button";
+import { ButtonLink } from "@/components/ui/button-link";
+import { StepNav } from "@/components/ui/step-nav";
 import { cn } from "@/lib/cn";
-
-const linkClasses =
-  "inline-flex min-h-tap items-center rounded-full px-3 font-display text-xs font-bold tracking-wide uppercase";
 
 /**
  * Moving between shop days on Today: links to the previous day, today and
@@ -49,43 +47,22 @@ export function DayNavigator({
     [],
   );
   return (
-    <div className="flex flex-wrap items-center gap-x-2 gap-y-2">
-      <nav aria-label="Days" className="flex flex-wrap items-center gap-1">
-        {previousHref ? (
-          <TapLink
-            href={previousHref}
-            prefetch={false}
-            className={cn(linkClasses, "hover:bg-dust-100")}
-          >
-            <span aria-hidden="true">‹&nbsp;</span>Previous day
-          </TapLink>
-        ) : (
-          <span role="link" aria-disabled="true" className={cn(linkClasses, "text-dust-500")}>
-            <span aria-hidden="true">‹&nbsp;</span>Previous day
-          </span>
-        )}
-        <TapLink
+    <div className="flex flex-wrap items-center gap-2">
+      <StepNav
+        label="Days"
+        previous={{ href: previousHref, label: "Previous day" }}
+        next={{ href: nextHref, label: "Next day" }}
+      >
+        <ButtonLink
           href="/"
           prefetch={false}
           aria-current={isToday ? "page" : undefined}
-          className={cn(linkClasses, isToday ? "bg-ink text-paper" : "hover:bg-dust-100")}
+          variant={isToday ? "solid" : "outline"}
+          size="sm"
         >
           Today
-        </TapLink>
-        {nextHref ? (
-          <TapLink
-            href={nextHref}
-            prefetch={false}
-            className={cn(linkClasses, "hover:bg-dust-100")}
-          >
-            Next day<span aria-hidden="true">&nbsp;›</span>
-          </TapLink>
-        ) : (
-          <span role="link" aria-disabled="true" className={cn(linkClasses, "text-dust-500")}>
-            Next day<span aria-hidden="true">&nbsp;›</span>
-          </span>
-        )}
-      </nav>
+        </ButtonLink>
+      </StepNav>
       <form
         action="/"
         className={cn("flex items-center gap-2", pending && "pending-look")}
@@ -126,9 +103,10 @@ export function DayNavigator({
           }}
           className="min-h-tap rounded-xl border border-hairline bg-card px-3 text-base tabular-nums"
         />
-        <button type="submit" className={buttonClasses({ variant: "outline", size: "sm" })}>
+        {/* Picking a date is enough once hydrated; a phone has no room for more. */}
+        <Button type="submit" variant="outline" size="sm" className="max-sm:hidden">
           Go
-        </button>
+        </Button>
       </form>
     </div>
   );

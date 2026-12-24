@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useId, useReducer, useRef, useState } from "react";
 
 import { lookupReceipt, receivePurchase } from "@/app/(staff)/purchasing/actions";
+import { ActionBar } from "@/components/ui/action-bar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ButtonLink } from "@/components/ui/button-link";
@@ -632,10 +633,7 @@ export function ReceiveForm({
 
       {/* One row at every width (a two-row footer hid the first line's
           controls on a phone): the summary takes what the button leaves. */}
-      <div
-        data-sticky-footer
-        className="sticky bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-20 flex items-center justify-between gap-3 rounded-2xl border border-hairline bg-paper/95 p-3 backdrop-blur md:bottom-4"
-      >
+      <ActionBar className="flex items-center justify-between gap-3 rounded-2xl border border-hairline p-3">
         <div className="flex min-w-0 flex-1 flex-col">
           <p
             className="text-sm leading-tight font-semibold tabular-nums sm:text-base"
@@ -659,7 +657,7 @@ export function ReceiveForm({
         >
           Receive {itemsText(totals.items)}
         </Button>
-      </div>
+      </ActionBar>
     </div>
   );
 }

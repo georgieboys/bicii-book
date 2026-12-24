@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
 
 import { SearchField } from "@/components/domain/search-field";
-import { LinkSegments } from "@/components/domain/workshop-board";
 import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ChevronRightIcon, ReceiptIcon } from "@/components/ui/icons";
+import { LinkSegments } from "@/components/ui/link-segments";
 import { PageHeader } from "@/components/ui/page-header";
 import { RowLink, RowList } from "@/components/ui/row-list";
 import { StatusPill } from "@/components/ui/status-pill";
@@ -47,14 +47,10 @@ export default async function ShopifyEventsPage({ searchParams }: PageProps<"/sh
       <PageHeader
         eyebrow="Shopify"
         title="Events"
-        description="Webhooks from Shopify as they arrived, with what BICII did with each."
+        about="Webhooks from Shopify as they arrived, with what BICII did with each."
       />
       <div className="mb-4 flex flex-col gap-3">
-        <SearchField
-          label="Search events"
-          hint="Order name like #1042, or a webhook id"
-          placeholder="Search events"
-        />
+        <SearchField label="Search events" placeholder="Order name (#1042) or webhook id" />
         <LinkSegments
           label="Event status"
           options={EVENT_FILTERS.map((f) => ({

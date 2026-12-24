@@ -41,7 +41,7 @@ export function ChangeOwnerButton(props: {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Button variant="outline" onClick={() => setOpen(true)}>
+      <Button variant="outline" size="sm" onClick={() => setOpen(true)}>
         Change owner
       </Button>
       {open ? <ChangeOwnerSheet {...props} onClose={() => setOpen(false)} /> : null}

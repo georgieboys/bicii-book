@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useTransition } from "react";
 
+import { RefreshIcon } from "@/components/ui/icons";
 import { Spinner } from "@/components/ui/spinner";
 
 /** Coming back to the tab refreshes Today when the figures are at least this old. */
@@ -35,7 +36,7 @@ export function RefreshButton({ generatedAt, label }: { generatedAt: string; lab
   }, [router]);
 
   return (
-    <div className="flex items-center gap-2 text-sm text-dust-500">
+    <div className="flex shrink-0 items-center gap-1 text-sm text-dust-500">
       <span aria-live="polite">{pending ? "Updating…" : `Updated ${label}`}</span>
       <button
         type="button"
@@ -45,10 +46,10 @@ export function RefreshButton({ generatedAt, label }: { generatedAt: string; lab
         }}
         disabled={pending}
         aria-busy={pending || undefined}
-        className="inline-flex min-h-tap items-center gap-2 rounded-full px-3 font-display text-xs font-bold tracking-wide text-ink uppercase hover:bg-dust-100 disabled:opacity-60"
+        aria-label="Refresh"
+        className="tap-area inline-flex size-8 cursor-pointer items-center justify-center rounded-full text-ink hover:bg-dust-100 disabled:opacity-60"
       >
-        {pending ? <Spinner className="size-4" /> : null}
-        Refresh
+        {pending ? <Spinner className="size-4" /> : <RefreshIcon className="size-5" />}
       </button>
     </div>
   );

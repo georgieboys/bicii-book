@@ -38,7 +38,7 @@ export function NewProductGroupButton() {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Button icon={<PlusIcon className="size-5" />} onClick={() => setOpen(true)}>
+      <Button size="header" icon={<PlusIcon className="size-5" />} onClick={() => setOpen(true)}>
         New group
       </Button>
       {open ? <GroupSheet group={null} onClose={() => setOpen(false)} /> : null}
@@ -51,7 +51,7 @@ export function EditProductGroupButton({ group }: { group: EditableGroup }) {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Button variant="outline" onClick={() => setOpen(true)}>
+      <Button size="header" variant="outline" onClick={() => setOpen(true)}>
         Edit
       </Button>
       {open ? <GroupSheet group={group} onClose={() => setOpen(false)} /> : null}
@@ -172,6 +172,7 @@ export function ArchiveGroupButton({ id, archived }: { id: string; archived: boo
   const [pending, start] = useTransition();
   return (
     <Button
+      size="header"
       variant="outline"
       pending={pending}
       onClick={() =>

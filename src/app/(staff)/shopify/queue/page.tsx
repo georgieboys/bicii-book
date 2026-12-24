@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 
 import { QueueList } from "@/components/domain/shopify/queue-list";
-import { LinkSegments } from "@/components/domain/workshop-board";
 import { EmptyState } from "@/components/ui/empty-state";
 import { CheckIcon } from "@/components/ui/icons";
+import { LinkSegments } from "@/components/ui/link-segments";
 import { PageHeader } from "@/components/ui/page-header";
 import { requireAdmin, requireStaffWith } from "@/lib/auth/session";
 import { getQueueJob, listQueue } from "@/lib/domain/shopify";
@@ -50,7 +50,7 @@ export default async function ShopifyQueuePage({ searchParams }: PageProps<"/sho
       <PageHeader
         eyebrow="Shopify"
         title="Queue"
-        description="Orders, refunds and product syncs BICII could not finish on its own."
+        about="Orders, refunds and product syncs BICII could not finish on its own."
       />
       <div className="mb-4">
         <LinkSegments

@@ -120,13 +120,13 @@ export default async function AdventureBookingPage({
           <dl className="grid gap-x-4 gap-y-2 text-sm sm:grid-cols-[auto_1fr]">
             <dt className="text-dust-700">Rider</dt>
             <dd>
-              <Link href={`/customers/${booking.customerId}`} className="underline">
+              <Link href={`/customers/${booking.customerId}`} className="tap-area underline">
                 {booking.customerName}
               </Link>
             </dd>
             <dt className="text-dust-700">Route</dt>
             <dd>
-              <Link href={`/adventures/${booking.adventureId}`} className="underline">
+              <Link href={`/adventures/${booking.adventureId}`} className="tap-area underline">
                 {booking.routeName}
               </Link>{" "}
               · version {booking.revisionNumber} · {formatDistance(booking.distanceKm)}
@@ -182,7 +182,7 @@ export default async function AdventureBookingPage({
                 {terms.signature.emergencyContactName} ·{" "}
                 <a
                   href={`tel:${terms.signature.emergencyContactPhone.replace(/[^+0-9]/g, "")}`}
-                  className="underline"
+                  className="tap-area underline"
                 >
                   {terms.signature.emergencyContactPhone}
                 </a>
@@ -262,7 +262,10 @@ export default async function AdventureBookingPage({
             }
           >
             <p className="text-sm">
-              <Link href={`/adventures/departures/${date.departure.id}`} className="underline">
+              <Link
+                href={`/adventures/departures/${date.departure.id}`}
+                className="tap-area underline"
+              >
                 {formatDateTime(date.departure.startsAt)} · {date.departure.meetingPoint}
               </Link>
             </p>
@@ -274,7 +277,7 @@ export default async function AdventureBookingPage({
             title="Tracker hire"
             actions={
               hire.status === "confirmed" ? (
-                <Link href="/adventures/handovers" className="text-sm underline">
+                <Link href="/adventures/handovers" className="tap-area text-sm underline">
                   Open handovers
                 </Link>
               ) : null
@@ -331,7 +334,7 @@ export default async function AdventureBookingPage({
                     {s.submittedAt ? ` · sent ${formatDateTime(s.submittedAt)}` : ""}
                   </span>
                   {verify && s.state !== "draft" ? (
-                    <Link href={`/adventures/reviews/${s.id}`} className="underline">
+                    <Link href={`/adventures/reviews/${s.id}`} className="tap-area underline">
                       {s.state === "submitted" || s.state === "in_review" ? "Review" : "Open"}
                     </Link>
                   ) : null}

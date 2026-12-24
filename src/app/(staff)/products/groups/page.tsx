@@ -30,7 +30,7 @@ export default async function ProductGroupsPage() {
       <PageHeader
         eyebrow="Products"
         title="Groups"
-        description="One style in several colours or sizes. Each product keeps its own stock and labels; online they show as one item with a choice."
+        about="One style in several colours or sizes. Each product keeps its own stock and labels; online they show as one item with a choice."
         actions={manage ? <NewProductGroupButton /> : null}
       />
       {groups.length === 0 ? (

@@ -15,11 +15,13 @@ export const controlClasses = cn(
 export type InputProps = Omit<ComponentPropsWithRef<"input">, "size" | "prefix"> & {
   /** Fixed text before the value (e.g. "$"), not part of the value. */
   prefix?: ReactNode;
+  /** A 20px icon before the value (a search box's), instead of `prefix`. */
+  icon?: ReactNode;
   /** Fixed text after the value (e.g. "pcs"). */
   suffix?: ReactNode;
 };
 
-export function Input({ className, prefix, suffix, ref, ...props }: InputProps) {
+export function Input({ className, prefix, icon, suffix, ref, ...props }: InputProps) {
   const wiring = useFieldControlProps(props);
   const input = (
     <input
@@ -28,22 +30,23 @@ export function Input({ className, prefix, suffix, ref, ...props }: InputProps) 
       {...wiring}
       className={cn(
         controlClasses,
-        "min-h-12",
-        prefix ? "pl-9" : undefined,
+        "min-h-12 placeholder-shown:text-ellipsis",
+        icon ? "pl-11" : prefix ? "pl-9" : undefined,
         suffix ? "pr-14" : undefined,
         className,
       )}
     />
   );
-  if (!prefix && !suffix) return input;
+  const lead = icon ?? prefix;
+  if (!lead && !suffix) return input;
   return (
     <div className="relative">
-      {prefix ? (
+      {lead ? (
         <span
           aria-hidden="true"
           className="pointer-events-none absolute inset-y-0 left-4 flex items-center text-dust-500"
         >
-          {prefix}
+          {lead}
         </span>
       ) : null}
       {input}

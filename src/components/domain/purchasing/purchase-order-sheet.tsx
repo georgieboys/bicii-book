@@ -189,7 +189,7 @@ export function NewPurchaseOrderButton({
   supplier,
   label = "New order",
   variant = "solid",
-  size = "md",
+  size = "header",
   disabled = false,
   wrap = false,
   className,
@@ -226,7 +226,7 @@ export function EditPurchaseOrderButton({ order }: { order: PurchaseOrderFields 
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Button variant="outline" onClick={() => setOpen(true)}>
+      <Button variant="outline" size="header" onClick={() => setOpen(true)}>
         Edit details
       </Button>
       <PurchaseOrderSheet open={open} onOpenChange={setOpen} order={order} />

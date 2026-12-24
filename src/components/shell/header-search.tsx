@@ -52,6 +52,7 @@ export function HeaderSearch() {
     <Form
       action="/search"
       role="search"
+      aria-label="Whole shop"
       className="relative min-w-0 flex-1 md:max-w-md"
       onSubmit={(e) => {
         const q = inputRef.current?.value ?? "";

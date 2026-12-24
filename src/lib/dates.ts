@@ -54,6 +54,11 @@ export function formatDayShort(value: DateInput, zone?: ZoneOptions): string {
   return fmt({ weekday: "short", day: "numeric", month: "short" }, zone).format(toDate(value));
 }
 
+/** "24 Dec": a row's day, in a list of a few weeks that names the period above it. */
+export function formatDayMonth(value: DateInput, zone?: ZoneOptions): string {
+  return fmt({ day: "numeric", month: "short" }, zone).format(toDate(value));
+}
+
 /**
  * The shop-local calendar day as "YYYY-MM-DD". Use it to group by day: the
  * UTC date is wrong for eight hours of every Singapore day.

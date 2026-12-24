@@ -3,7 +3,7 @@ import { cn } from "@/lib/cn";
 import { Spinner } from "./spinner";
 
 export type ButtonVariant = "solid" | "outline" | "accent" | "ghost" | "danger";
-export type ButtonSize = "sm" | "md" | "lg";
+export type ButtonSize = "sm" | "md" | "lg" | "header";
 
 const variants: Record<ButtonVariant, string> = {
   solid: "bg-ink text-paper hover:bg-dust-700",
@@ -19,6 +19,8 @@ const sizes: Record<ButtonSize, string> = {
   sm: "min-h-tap px-4 text-xs",
   md: "min-h-12 px-6 text-sm",
   lg: "min-h-14 px-8 text-base",
+  // Beside a page's title: sm on a phone, so that both fit on one row.
+  header: "min-h-tap px-4 text-xs sm:min-h-12 sm:px-6 sm:text-sm",
 };
 
 /**

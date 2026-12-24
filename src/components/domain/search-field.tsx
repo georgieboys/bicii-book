@@ -19,18 +19,19 @@ import { readQuery, withParam } from "@/lib/search-params";
  * typed while a slow search loads is kept (the field tells its own
  * searches arriving from a change of URL made elsewhere), and a search
  * still waiting to be sent is dropped when staff open a link or leave.
+ *
+ * `placeholder` says what can be typed ("Name, phone digits or email"); the
+ * label, read out but not shown, says what is searched.
  */
 export function SearchField({
   label,
-  hint,
-  placeholder = "Search",
+  placeholder,
   autoFocus = false,
   debounceMs = 300,
   remember = false,
 }: {
   label: string;
-  hint?: string;
-  placeholder?: string;
+  placeholder: string;
   autoFocus?: boolean;
   debounceMs?: number;
   /** Keep a query submitted with Enter in this device's recent searches. */
@@ -103,8 +104,8 @@ export function SearchField({
   };
 
   return (
-    <form role="search" onSubmit={onSubmit} className="flex flex-col">
-      <Field label={label} hideLabel hint={hint}>
+    <form role="search" aria-label={label} onSubmit={onSubmit} className="flex flex-col">
+      <Field label={label} hideLabel>
         <div className="relative">
           <Input
             type="search"
@@ -122,7 +123,7 @@ export function SearchField({
             spellCheck={false}
             enterKeyHint="search"
             placeholder={placeholder}
-            prefix={<SearchIcon className="size-5" />}
+            icon={<SearchIcon className="size-5" />}
           />
           {pending ? (
             <span className="pointer-events-none absolute inset-y-0 right-4 flex items-center text-dust-500">

@@ -37,8 +37,7 @@ export default async function SearchPage({ searchParams }: PageProps<"/search">)
       <PageHeader title="Search" />
       <SearchField
         label="Search customers, bikes, jobs and stock"
-        hint="Name, phone, email, serial number, SKU, or a B-, J-, P- or U- number"
-        placeholder="Search"
+        placeholder="Name, phone, serial, SKU or number"
         autoFocus={!q}
         remember
       />

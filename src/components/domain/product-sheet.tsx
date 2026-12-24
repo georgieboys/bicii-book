@@ -545,7 +545,12 @@ export function NewProductButton(props: {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Button variant="solid" icon={<PlusIcon className="size-5" />} onClick={() => setOpen(true)}>
+      <Button
+        size="header"
+        variant="solid"
+        icon={<PlusIcon className="size-5" />}
+        onClick={() => setOpen(true)}
+      >
         New product
       </Button>
       <ProductSheet open={open} onOpenChange={setOpen} {...props} />
@@ -563,7 +568,7 @@ export function EditProductButton(props: {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Button variant="outline" size="sm" onClick={() => setOpen(true)}>
+      <Button variant="outline" size="header" onClick={() => setOpen(true)}>
         Edit details
       </Button>
       <ProductSheet

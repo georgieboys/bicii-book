@@ -2,10 +2,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 import { ShopSuggestionActions } from "@/components/domain/shop-suggestion-actions";
-import { LinkSegments } from "@/components/domain/workshop-board";
 import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/empty-state";
 import { BagIcon } from "@/components/ui/icons";
+import { LinkSegments } from "@/components/ui/link-segments";
 import { PageHeader } from "@/components/ui/page-header";
 import { RowList } from "@/components/ui/row-list";
 import { StatusPill } from "@/components/ui/status-pill";
@@ -57,7 +57,7 @@ export default async function ShopSuggestionsPage({
     <>
       <PageHeader
         title="Shop suggestions"
-        description="New shops and corrections suggested on bicii.sg/shops by signed-in visitors. Check each one before changing the directory; nothing here is published."
+        about="New shops and corrections suggested on bicii.sg/shops by signed-in visitors. Check each one before changing the directory; nothing here is published."
       />
       <LinkSegments
         label="Which suggestions"
@@ -111,7 +111,7 @@ export default async function ShopSuggestionsPage({
                 <span className="text-sm text-dust-700">
                   From{" "}
                   {s.customer ? (
-                    <Link href={`/customers/${s.customer.id}`} className="underline">
+                    <Link href={`/customers/${s.customer.id}`} className="tap-area underline">
                       {s.customer.label}
                     </Link>
                   ) : (

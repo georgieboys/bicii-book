@@ -38,7 +38,7 @@ export default async function TrackersPage() {
     <>
       <PageHeader
         title="Adventures"
-        description="GPS trackers riders can hire."
+        about="GPS trackers riders can hire."
         actions={manage ? <RegisterTrackerButton /> : null}
       />
       <AdventuresSectionNav current="/adventures/trackers" />
@@ -76,7 +76,10 @@ export default async function TrackersPage() {
                 </span>
                 {d.holder ? (
                   <span className="text-sm">
-                    <Link href={`/adventures/bookings/${d.holder.bookingId}`} className="underline">
+                    <Link
+                      href={`/adventures/bookings/${d.holder.bookingId}`}
+                      className="tap-area underline"
+                    >
                       {d.holder.riderName} ({d.holder.reference})
                     </Link>{" "}
                     since {formatDateTime(d.holder.issuedAt)}

@@ -5,11 +5,13 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
   useSyncExternalStore,
   type ReactNode,
+  type RefObject,
 } from "react";
 import { createPortal } from "react-dom";
 import { cn } from "@/lib/cn";
@@ -90,6 +92,44 @@ const tones: Record<ToastTone, { box: string; icon: ReactNode }> = {
 const subscribeNoop = () => () => {};
 
 /**
+ * Holds the toasts above the buttons a page keeps at the bottom of the
+ * screen (`data-sticky-footer`: ActionBar, the Book button), while any
+ * toast is shown: a "Customer saved" must not lie on the Next it leads to.
+ * Such a bar moves with the scrolling and with what the page shows, so its
+ * place is measured. With room below it (a short form on an iPad), or no
+ * bar, the toasts stay where they always are.
+ */
+function useClearOfActions(ref: RefObject<HTMLElement | null>, showing: boolean): void {
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!showing || !el) return;
+    const place = () => {
+      el.style.removeProperty("--toast-bar-inset");
+      const own = el.getBoundingClientRect();
+      const over = [...document.querySelectorAll("[data-sticky-footer]")]
+        .map((bar) => bar.getBoundingClientRect())
+        .filter((bar) => bar.height > 0 && bar.bottom > own.top && bar.top < own.bottom);
+      if (over.length === 0) return;
+      const top = Math.min(...over.map((bar) => bar.top));
+      el.style.setProperty("--toast-bar-inset", `${Math.round(window.innerHeight - top)}px`);
+    };
+    place();
+    window.addEventListener("scroll", place, { passive: true });
+    window.addEventListener("resize", place);
+    // What the page shows changed (the next step, a list that arrived), or
+    // a sheet gave back its own inset (on the root element).
+    const changes = new MutationObserver(place);
+    changes.observe(document.body, { childList: true, subtree: true });
+    changes.observe(document.documentElement, { attributeFilter: ["style"] });
+    return () => {
+      window.removeEventListener("scroll", place);
+      window.removeEventListener("resize", place);
+      changes.disconnect();
+    };
+  }, [ref, showing]);
+}
+
+/**
  * Toasts confirm what just happened ("Part added, stock 4 → 3") without
  * blocking the next action. Two live regions exist from first render so
  * screen readers announce reliably: polite for confirmations, assertive
@@ -140,17 +180,21 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 
   const polite = items.filter((t) => t.tone !== "error");
   const assertive = items.filter((t) => t.tone === "error");
+  const viewportRef = useRef<HTMLDivElement>(null);
+  useClearOfActions(viewportRef, items.length > 0);
 
   const viewport = (
     <div
+      ref={viewportRef}
       data-sheet-exempt=""
       className={cn(
         // print:hidden: a printed page (label sheets) never carries a toast.
         "pointer-events-none fixed inset-x-0 z-[60] flex flex-col items-center gap-2 px-4 pb-4 md:items-end md:px-6 md:pb-6 print:hidden",
         // Phones: above the tab bar (4rem + the raised Scan disc), so a toast
         // never covers Scan. md+: the rail is on the left, so the corner is
-        // free. An open Sheet moves both above its footer (--toast-inset-bottom).
-        "bottom-[var(--toast-inset-bottom,calc(5.25rem+env(safe-area-inset-bottom)))] md:bottom-[var(--toast-inset-bottom,0px)]",
+        // free. An open Sheet moves both above its footer (--toast-inset-bottom),
+        // a page's own buttons above those (--toast-bar-inset).
+        "bottom-[var(--toast-inset-bottom,var(--toast-bar-inset,calc(5.25rem+env(safe-area-inset-bottom))))] md:bottom-[var(--toast-inset-bottom,var(--toast-bar-inset,0px))]",
       )}
     >
       <ol
@@ -162,11 +206,13 @@ export function ToastProvider({ children }: { children: ReactNode }) {
           <ToastCard key={t.id} item={t} onDismiss={dismiss} />
         ))}
       </ol>
-      <ol role="alert" aria-label="Errors" className="flex w-full max-w-sm flex-col gap-2">
-        {assertive.map((t) => (
-          <ToastCard key={t.id} item={t} onDismiss={dismiss} />
-        ))}
-      </ol>
+      <div role="alert" aria-label="Errors" className="w-full max-w-sm">
+        <ol className="flex flex-col gap-2">
+          {assertive.map((t) => (
+            <ToastCard key={t.id} item={t} onDismiss={dismiss} />
+          ))}
+        </ol>
+      </div>
     </div>
   );
 

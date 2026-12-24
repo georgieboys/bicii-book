@@ -96,7 +96,7 @@ export default async function DeparturePage({ params }: { params: Promise<{ id: 
                   <span className="flex flex-wrap items-center gap-2">
                     <Link
                       href={`/adventures/bookings/${r.bookingId}`}
-                      className="font-medium underline"
+                      className="tap-area font-medium underline"
                     >
                       {r.name}
                     </Link>

@@ -8,6 +8,7 @@ import { ShortId } from "@/components/domain/short-id";
 import { Button } from "@/components/ui/button";
 import { ButtonLink } from "@/components/ui/button-link";
 import { Card } from "@/components/ui/card";
+import { RecordHeader } from "@/components/ui/record-header";
 import { StatusPill } from "@/components/ui/status-pill";
 import { requireStaffWith } from "@/lib/auth/session";
 import { formatDateTime } from "@/lib/dates";
@@ -75,23 +76,26 @@ export default async function PrintJobPage({ params }: PageProps<"/labels/[jobId
 
   return (
     <>
-      <header className="flex flex-col gap-3 pt-6 pb-4">
-        <div className="flex flex-wrap items-center gap-2">
-          <Link href={record} className="underline-offset-2 hover:underline">
-            <ShortId value={job.shortId} large />
-          </Link>
-          <StatusPill status={printStatusTone(job.status)}>
-            {printStatusLabel(job.status)}
-          </StatusPill>
-        </div>
-        <h1 className="text-3xl break-words sm:text-4xl">{job.content.name}</h1>
+      <RecordHeader
+        badges={
+          <>
+            <Link href={record} className="underline-offset-2 hover:underline">
+              <ShortId value={job.shortId} large />
+            </Link>
+            <StatusPill status={printStatusTone(job.status)}>
+              {printStatusLabel(job.status)}
+            </StatusPill>
+          </>
+        }
+        title={job.content.name}
+      >
         <p className="text-sm text-dust-500">
           {LABEL_KIND_NAMES[job.kind]} label ·{" "}
-          <Link href="/labels" className="underline underline-offset-4">
+          <Link href="/labels" className="tap-area underline underline-offset-4">
             Print history
           </Link>
         </p>
-      </header>
+      </RecordHeader>
 
       <div className="grid gap-6 lg:grid-cols-2">
         <Card title="Label">

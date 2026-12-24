@@ -43,11 +43,7 @@ export default async function SuppliersPage({ searchParams }: PageProps<"/purcha
     <>
       <PageHeader title="Suppliers" actions={manage ? <NewSupplierButton /> : null} />
       <div className="flex flex-col gap-3">
-        <SearchField
-          label="Search suppliers"
-          hint="Name, contact, email, account reference or phone digits"
-          placeholder="Search suppliers"
-        />
+        <SearchField label="Search suppliers" placeholder="Name, contact, email or phone digits" />
         <ArchivedFilter
           basePath="/purchasing/suppliers"
           q={q}

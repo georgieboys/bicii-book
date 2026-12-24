@@ -14,10 +14,11 @@ import {
 } from "@/components/domain/purchasing/purchase-order-sheet";
 import { PurchaseOrderStatusPill } from "@/components/domain/purchasing/purchase-order-status-pill";
 import { QuantityProgress } from "@/components/domain/purchasing/quantity-progress";
-import { ShortIdLink } from "@/components/domain/short-id";
+import { ShortId, ShortIdLink } from "@/components/domain/short-id";
 import { Badge } from "@/components/ui/badge";
 import { ButtonLink } from "@/components/ui/button-link";
 import { Card } from "@/components/ui/card";
+import { RecordHeader } from "@/components/ui/record-header";
 import { requireStaff, requireStaffWith } from "@/lib/auth/session";
 import { formatDateTime } from "@/lib/dates";
 import { getPurchaseOrder } from "@/lib/domain/purchasing";
@@ -69,74 +70,78 @@ export default async function PurchaseOrderPage({ params }: PageProps<"/purchasi
 
   return (
     <>
-      <header className="flex flex-col gap-4 pt-6 pb-4 sm:flex-row sm:items-end sm:justify-between">
-        <div className="flex min-w-0 flex-col gap-3">
-          <p className="eyebrow text-dust-500">Purchase order</p>
-          <h1 className="inline-flex w-fit shrink-0 items-center rounded-xl bg-ink px-3 py-1.5 font-mono text-2xl font-bold tracking-wide whitespace-nowrap text-paper tabular-nums sm:text-3xl">
-            {po.poNumber}
-          </h1>
-          <div className="flex flex-wrap items-center gap-2">
+      <RecordHeader
+        badges={
+          <>
+            <h1>
+              <ShortId value={po.poNumber} large />
+            </h1>
             <PurchaseOrderStatusPill status={po.status} />
             {po.overdue ? (
               <Badge tone="danger" emphasis="solid">
                 Overdue
               </Badge>
             ) : null}
-          </div>
-          <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-dust-700">
-            <dt className="text-dust-500">Supplier</dt>
-            <dd>
-              <Link
-                href={`/purchasing/suppliers/${po.supplier.id}`}
-                className="inline-flex min-h-tap items-center font-semibold text-ink underline underline-offset-4"
-              >
-                {po.supplier.name}
-              </Link>
-              {po.supplier.archived ? <Badge className="ml-2">Archived</Badge> : null}
-            </dd>
-            <dt className="text-dust-500">Expected</dt>
-            <dd className={po.overdue ? "font-semibold text-danger-deep" : undefined}>
-              {po.expectedAt ? formatExpected(po.expectedAt) : "No date set"}
-              {po.overdue ? " (overdue)" : ""}
-            </dd>
-            {po.supplierReference ? (
-              <>
-                <dt className="text-dust-500">Their reference</dt>
-                <dd className="font-mono">{po.supplierReference}</dd>
-              </>
-            ) : null}
-          </dl>
-        </div>
-        {canEdit ? (
-          <div className="flex flex-wrap items-center gap-2">
-            {canSubmit ? (
-              <SubmitOrderButton
-                purchaseOrderId={po.id}
-                poNumber={po.poNumber}
-                disabled={po.lines.length === 0}
+          </>
+        }
+        actions={
+          canEdit ? (
+            <>
+              {canSubmit ? (
+                <SubmitOrderButton
+                  purchaseOrderId={po.id}
+                  poNumber={po.poNumber}
+                  disabled={po.lines.length === 0}
+                />
+              ) : null}
+              {canReceive ? (
+                <ButtonLink href={`/purchasing/receive/${po.id}`} size="header">
+                  Receive
+                </ButtonLink>
+              ) : null}
+              {canSubmit ? (
+                <p className="w-full text-sm text-dust-500 sm:order-last sm:text-right">
+                  Submit the order before receiving
+                </p>
+              ) : null}
+              <EditPurchaseOrderButton
+                order={{
+                  id: po.id,
+                  supplier: { id: po.supplier.id, name: po.supplier.name },
+                  supplierEditable: po.status === "draft",
+                  expectedAt: po.expectedAt,
+                  supplierReference: po.supplierReference,
+                  notes: po.notes,
+                }}
               />
-            ) : null}
-            {canReceive ? (
-              <ButtonLink href={`/purchasing/receive/${po.id}`}>Receive</ButtonLink>
-            ) : null}
-            {canSubmit ? (
-              <p className="w-full text-sm text-dust-500 sm:order-last sm:text-right">
-                Submit the order before receiving
-              </p>
-            ) : null}
-            <EditPurchaseOrderButton
-              order={{
-                id: po.id,
-                supplier: { id: po.supplier.id, name: po.supplier.name },
-                supplierEditable: po.status === "draft",
-                expectedAt: po.expectedAt,
-                supplierReference: po.supplierReference,
-                notes: po.notes,
-              }}
-            />
-          </div>
-        ) : null}
-      </header>
+            </>
+          ) : null
+        }
+      >
+        <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-dust-700">
+          <dt className="text-dust-500">Supplier</dt>
+          <dd>
+            <Link
+              href={`/purchasing/suppliers/${po.supplier.id}`}
+              className="tap-area font-semibold text-ink underline underline-offset-4"
+            >
+              {po.supplier.name}
+            </Link>
+            {po.supplier.archived ? <Badge className="ml-2">Archived</Badge> : null}
+          </dd>
+          <dt className="text-dust-500">Expected</dt>
+          <dd className={po.overdue ? "font-semibold text-danger-deep" : undefined}>
+            {po.expectedAt ? formatExpected(po.expectedAt) : "No date set"}
+            {po.overdue ? " (overdue)" : ""}
+          </dd>
+          {po.supplierReference ? (
+            <>
+              <dt className="text-dust-500">Their reference</dt>
+              <dd className="font-mono">{po.supplierReference}</dd>
+            </>
+          ) : null}
+        </dl>
+      </RecordHeader>
 
       {canSubmit && po.lines.length === 0 ? (
         <p className="rounded-xl bg-info-soft p-4 text-info-deep">

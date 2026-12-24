@@ -4,8 +4,8 @@ import { Suspense } from "react";
 
 import { ExportLink, lineDate } from "@/components/domain/reports/report-sections";
 import { SectionLoader, SectionSkeleton } from "@/components/domain/today/section-loader";
-import { ChevronLeftIcon } from "@/components/ui/icons";
 import { TapLink } from "@/components/ui/tap-link";
+import { PageHeader } from "@/components/ui/page-header";
 import { hasPermission } from "@/lib/auth/permissions";
 import { early, requireStaff, requireStaffWith } from "@/lib/auth/session";
 import { shopToday } from "@/lib/dates";
@@ -73,22 +73,12 @@ export default async function ReportLinesPage({ searchParams }: PageProps<"/repo
 
   return (
     <>
-      <header className="flex flex-col gap-3 pt-6 pb-2">
-        <p>
-          <TapLink
-            href={`${reportHref("/reports", params)}#reports-breakdown`}
-            className="inline-flex min-h-tap items-center gap-1 text-sm font-semibold underline"
-          >
-            <ChevronLeftIcon className="size-4" />
-            Reports
-          </TapLink>
-        </p>
-        <p className="eyebrow text-dust-500">
-          {DIMENSIONS[report.by].label} · {formatRangeLabel(report.from, report.to)} ·{" "}
-          {BASES[report.basis].label} basis
-        </p>
-        <h1 className="text-4xl sm:text-5xl">{group.label}</h1>
-        {group.detail ? <p className="text-dust-700">{group.detail}</p> : null}
+      <PageHeader
+        back={{ href: `${reportHref("/reports", params)}#reports-breakdown`, text: "Reports" }}
+        eyebrow={`${DIMENSIONS[report.by].label} · ${formatRangeLabel(report.from, report.to)} · ${BASES[report.basis].label} basis`}
+        title={group.label}
+        description={group.detail}
+      >
         <dl className="flex flex-wrap gap-x-6 gap-y-1 text-sm tabular-nums">
           <div className="flex gap-1">
             <dt className="text-dust-500">Gross</dt>
@@ -118,7 +108,7 @@ export default async function ReportLinesPage({ searchParams }: PageProps<"/repo
             </>
           ) : null}
         </dl>
-      </header>
+      </PageHeader>
 
       <section aria-labelledby="report-lines" className="flex flex-col gap-3">
         <div className="flex flex-wrap items-end justify-between gap-2">

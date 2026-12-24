@@ -33,7 +33,7 @@ export function NewAppointmentTypeButton({ shopCapacity }: { shopCapacity: numbe
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Button icon={<PlusIcon className="size-5" />} onClick={() => setOpen(true)}>
+      <Button size="header" icon={<PlusIcon className="size-5" />} onClick={() => setOpen(true)}>
         New type
       </Button>
       {open ? (

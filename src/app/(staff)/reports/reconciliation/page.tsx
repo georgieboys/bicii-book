@@ -68,7 +68,7 @@ export default async function ReconciliationPage({
     <>
       <PageHeader
         title="Stock reconciliation"
-        description="Stock on hand is always the sum of the movement ledger. This page checks the records that summarise it — each unique item's status and location — against that ledger."
+        about="Stock on hand is always the sum of the movement ledger. This page checks the records that summarise it — each unique item's status and location — against that ledger."
       />
       <div className="mb-6 flex flex-wrap items-center gap-3">
         <ReconciliationScope all={params.all} productId={params.productId} />

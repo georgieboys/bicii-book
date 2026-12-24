@@ -142,9 +142,9 @@ managers.
   figures are under
   the job's total in **Lines** ("Paid $60.00 · Still to pay $85.00"):
   take only what is left at the counter (see "Take payment at
-  collection"). Any other allowed move is under
-  **Change status**, with an optional **Note**; picking **Collected**
-  there shows the same sentences.
+  collection"). Any other allowed move is under **Change status**, beside
+  the status at the top (on a phone it reads **Change**), with an optional
+  **Note**; picking **Collected** there shows the same sentences.
   - Approved indent items come first (D149b): if the job has approved or
     ordered indent items, the button reads **Complete…** and opens
     **Before completing J-…** ("Fit or cancel each approved or ordered
@@ -997,8 +997,9 @@ while an approved or ordered item is neither fitted nor cancelled:
 
 - **Inventory** lists your products, most recently updated first, 30 to a
   page: **Next** and **Previous** under the list walk through all of them,
-  with where you are ("31 to 60 of 132"). **Sort by** changes the order:
-  Recently updated (the default), Name A–Z, Name Z–A or Newest added.
+  with where you are ("31 to 60 of 132"). The menu beside the heading
+  changes the order: Recently updated (the default), Name A–Z, Name Z–A or
+  Newest added.
   **Low stock** and **Archived** page the same way (Low stock is always
   largest shortfall first).
 - To find one, type its P- number, SKU, or a word of its name or brand. A
@@ -1061,7 +1062,8 @@ while an approved or ordered item is neither fitted nor cancelled:
   supplier or listed on Shopify. Its stock is at one location (move it with
   **Transfer** first if not). The consignor exists (Consignment → **New
   consignor**).
-- Steps: open the product → **Change owner**. Choose the **Consignor**,
+- Steps: open the product → the **Owner** card near the end of the page →
+  **Change owner**. Choose the **Consignor**,
   check the **Amount owed to the consignor when it sells** (per item; the
   product's cost to start with, 0 allowed) and the **Asking price** (its
   sale price to start with), the **Received** date, and give a
@@ -1444,7 +1446,8 @@ website's account pages go live when the owner switches them on,
   Started, Completed, Ready for collection, Collected, Cancelled),
   Appointments (arrivals, still expected, arrived), Stock (parts used, low
   stock, significant adjustments), Needs attention, Activity and the Last 7
-  days. Use the day navigator for an earlier day and **Back to today**.
+  days. The arrows and the date field open an earlier day; **Today**,
+  between the arrows, comes back.
 - **To pay this month: $…** (admins, today only): the **Total to
   transfer** of the month Payouts opens on (last month, or the first
   month counted while that is later) (service pay, Cult Commons and the
@@ -1939,8 +1942,8 @@ trackers and handovers needs **Manage adventures**.
   **Total to transfer** or the services reserve.
 - Steps: **More** → **Payouts**. It opens on last month, or on the first
   month Payouts counts (the first service pay month) while last month is
-  before it, so in the first month it opens on this month. Use **Previous
-  month** and **Next month** to change it. **Total to transfer** is what
+  before it, so in the first month it opens on this month. The arrows
+  beside the month change it. **Total to transfer** is what
   you still owe: service pay, Cult Commons and the services reserve
   transfer, earlier months included, plus what consignors are owed today.
   Then, for each:
@@ -1994,7 +1997,7 @@ trackers and handovers needs **Manage adventures**.
   "You don't have service pay set up".
 - Steps: **More** → **My pay**. It opens on the same month as Payouts
   (last month, or the first month Payouts counts while last month is
-  before it). Use **Previous month** and **Next month** to change it. It
+  before it). The arrows beside the month change it. It
   shows the **Service on your jobs** (the jobs you led), **After Cult
   Commons**, the **Top-up from other service**, **Your pay** (with your
   cap, S$3,000 for Bobby), **Paid** and **Still to be paid**, then

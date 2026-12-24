@@ -3,6 +3,8 @@
 import { useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { cn } from "@/lib/cn";
 
+import { segmentClasses, segmentTrackClasses } from "./segment-classes";
+
 export type SegmentOption<V extends string = string> = {
   value: V;
   label: ReactNode;
@@ -40,8 +42,8 @@ export type SegmentedControlProps<V extends string = string> = {
 /**
  * One-of-few choice shown inline (filters, view switches). ARIA radiogroup
  * with roving tabindex: Tab enters at the checked option, arrows move and
- * select, Home/End jump. Scrolls horizontally on narrow screens rather than
- * wrapping.
+ * select, Home/End jump. On a phone the segments share the whole width; when
+ * they still do not fit, it scrolls sideways rather than wrapping.
  */
 export function SegmentedControl<V extends string = string>({
   label,
@@ -111,7 +113,7 @@ export function SegmentedControl<V extends string = string>({
       aria-invalid={invalid || undefined}
       aria-describedby={invalid ? describedBy : undefined}
       className={cn(
-        "inline-flex max-w-full [scrollbar-width:none] gap-1 overflow-x-auto rounded-full border-2 border-ink bg-card p-1",
+        segmentTrackClasses,
         "aria-invalid:border-danger aria-invalid:shadow-[0_0_0_1px_var(--color-danger)]",
         className,
       )}
@@ -132,16 +134,8 @@ export function SegmentedControl<V extends string = string>({
             onClick={() => select(i)}
             onKeyDown={(e) => onKeyDown(e, i)}
             className={cn(
-              // Inset ring: the group scrolls horizontally and so clips.
-              "inline-flex min-h-tap shrink-0 items-center gap-2 rounded-full px-4 font-display text-xs font-bold tracking-wide whitespace-nowrap uppercase focus-inset",
-              "transition-colors duration-150",
-              // One branch per state: cn() does not resolve conflicting
-              // utilities, so stacking them leaves the winner to CSS order.
-              checked
-                ? "cursor-pointer bg-ink text-paper"
-                : option.disabled
-                  ? "cursor-not-allowed text-dust-500"
-                  : "cursor-pointer text-ink hover:bg-dust-100",
+              segmentClasses({ current: checked, disabled: option.disabled }),
+              option.disabled && !checked ? "cursor-not-allowed" : "cursor-pointer",
             )}
           >
             {option.label}

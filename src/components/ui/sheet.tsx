@@ -6,6 +6,7 @@ import { cn } from "@/lib/cn";
 import { IconButton } from "./icon-button";
 import { CloseIcon } from "./icons";
 import { SheetBodyContext } from "./sheet-context";
+import { useKeyboardInset } from "./use-keyboard-inset";
 
 /** CSS variable the toast viewport (toast.tsx) uses as its bottom inset while a sheet is open. */
 export const TOAST_INSET_VAR = "--toast-inset-bottom";
@@ -177,28 +178,10 @@ export function Sheet({
     };
   }, [open, hasFooter, id]);
 
-  // U1-5: an on-screen keyboard (iOS) covers the bottom of the layout
-  // viewport, where a bottom sheet's footer (Save, Record) sits. Lift the
-  // panel by what the visual viewport lost and cap its height to what is
-  // left, so the footer stays above the keyboard. No-op without
-  // visualViewport and on the md+ side panel (its classes win there).
-  useEffect(() => {
-    const vv = typeof window === "undefined" ? undefined : window.visualViewport;
-    const panel = panelRef.current;
-    if (!open || !vv || !panel) return;
-    const update = () => {
-      const inset = Math.max(0, window.innerHeight - vv.height - vv.offsetTop);
-      panel.style.setProperty("--keyboard-inset", `${Math.round(inset)}px`);
-      panel.style.setProperty("--visual-height", `${Math.round(vv.height)}px`);
-    };
-    update();
-    vv.addEventListener("resize", update);
-    vv.addEventListener("scroll", update);
-    return () => {
-      vv.removeEventListener("resize", update);
-      vv.removeEventListener("scroll", update);
-    };
-  }, [open]);
+  // U1-5: the panel rises by what an on-screen keyboard covers and is no
+  // taller than what is left, so its footer (Save, Record) stays in view.
+  // No-op on the md+ side panel (its classes win there).
+  useKeyboardInset(panelRef, open);
 
   if (!open || typeof document === "undefined") return null;
 

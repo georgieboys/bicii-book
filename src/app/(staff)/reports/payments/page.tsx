@@ -9,8 +9,8 @@ import {
 } from "@/components/domain/reports/payment-sections";
 import { ExportLink } from "@/components/domain/reports/report-sections";
 import { SectionLoader, SectionSkeleton } from "@/components/domain/today/section-loader";
-import { ChevronLeftIcon } from "@/components/ui/icons";
 import { TapLink } from "@/components/ui/tap-link";
+import { PageHeader } from "@/components/ui/page-header";
 import { early, requireStaff, requireStaffWith } from "@/lib/auth/session";
 import { shopToday } from "@/lib/dates";
 import { getPaymentItems, getPaymentSummary } from "@/lib/domain/payment-reports";
@@ -86,18 +86,11 @@ export default async function ReportPaymentsPage({ searchParams }: PageProps<"/r
 
   return (
     <>
-      <header className="flex flex-col gap-3 pt-6 pb-2">
-        <p>
-          <TapLink
-            href={`${reportHref("/reports", params)}#reports-payments`}
-            className="inline-flex min-h-tap items-center gap-1 text-sm font-semibold underline"
-          >
-            <ChevronLeftIcon className="size-4" />
-            Reports
-          </TapLink>
-        </p>
-        <p className="eyebrow text-dust-500">{range} · by the day the money moved</p>
-        <h1 className="text-4xl sm:text-5xl">{PAYMENTS_SECTION_TITLE}</h1>
+      <PageHeader
+        back={{ href: `${reportHref("/reports", params)}#reports-payments`, text: "Reports" }}
+        eyebrow={`${range} · by the day the money moved`}
+        title={PAYMENTS_SECTION_TITLE}
+      >
         <dl className="flex flex-wrap gap-x-6 gap-y-1 text-sm tabular-nums">
           {figures.map((f) => (
             <div key={f.label} className="flex gap-1">
@@ -113,7 +106,7 @@ export default async function ReportPaymentsPage({ searchParams }: PageProps<"/r
         <p className="text-sm text-dust-700">
           {PAYMENTS_NOT_SALES_NOTE} {COUNTER_RECORDED_NOTE}
         </p>
-      </header>
+      </PageHeader>
 
       <section aria-labelledby="report-payments" className="flex flex-col gap-3">
         <div className="flex flex-wrap items-end justify-between gap-2">

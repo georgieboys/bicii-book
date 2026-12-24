@@ -1,13 +1,15 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 
 import { searchIntakeOptions } from "@/app/(staff)/jobs/actions";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { ChipRadioGroup } from "@/components/ui/chip";
 import { Field } from "@/components/ui/field";
+import { FilterIcon } from "@/components/ui/icons";
+import { Input } from "@/components/ui/input";
 import { SearchPicker, type PickerOption } from "@/components/ui/search-picker";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Sheet } from "@/components/ui/sheet";
@@ -17,6 +19,7 @@ import {
   CHECKED_IN_PRESETS,
   STATUS_LABELS,
   boardQuery,
+  normalizeJobNumber,
   type AgeFilter,
   type BoardFilters,
   type CheckedInPreset,
@@ -29,8 +32,9 @@ type Picked = { id: string; label: string } | null;
 /**
  * "Filters" on the workshop board: statuses (several, e.g. only "Waiting
  * on parts", which the Waiting group otherwise merges with the customer
- * and paused), mechanic, customer, bike, check-in date and age. Apply
- * writes them to the URL; the board renders on the server.
+ * and paused), mechanic, customer, bike, check-in date, age and job
+ * number. Apply writes them to the URL; the board renders on the server.
+ * On a phone the button is its icon and how many are on, beside the view.
  */
 export function BoardFiltersButton({
   filters,
@@ -48,8 +52,16 @@ export function BoardFiltersButton({
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Button variant="outline" onClick={() => setOpen(true)} aria-haspopup="dialog">
-        Filters{activeCount > 0 ? ` (${activeCount})` : ""}
+      <Button
+        variant="outline"
+        icon={<FilterIcon className="size-5" />}
+        onClick={() => setOpen(true)}
+        aria-haspopup="dialog"
+        aria-label={activeCount > 0 ? `Filters (${activeCount})` : "Filters"}
+        className="max-sm:px-3"
+      >
+        <span className="max-sm:hidden">Filters</span>
+        {activeCount > 0 ? <span className="tabular-nums">{activeCount}</span> : null}
       </Button>
       {open ? (
         <BoardFilterSheet
@@ -76,6 +88,7 @@ function BoardFilterSheet({
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
+  const numberRef = useRef<HTMLInputElement>(null);
   const [statuses, setStatuses] = useState<WorkOrderStatus[]>(filters.statuses);
   const [mechanicId, setMechanicId] = useState<string | null>(filters.mechanicId);
   const [customer, setCustomer] = useState<Picked>(
@@ -86,6 +99,8 @@ function BoardFilterSheet({
   );
   const [checkedIn, setCheckedIn] = useState<CheckedInPreset>(filters.checkedIn);
   const [age, setAge] = useState<AgeFilter>(filters.age);
+  const [number, setNumber] = useState(filters.jobNumber ?? filters.q);
+  const [numberError, setNumberError] = useState<string | undefined>();
 
   const toggleStatus = (s: WorkOrderStatus, on: boolean) =>
     setStatuses((prev) => (on ? [...prev, s] : prev.filter((x) => x !== s)));
@@ -104,6 +119,12 @@ function BoardFilterSheet({
   };
 
   const apply = () => {
+    const jobNumber = normalizeJobNumber(number);
+    if (number.trim() !== "" && jobNumber === null) {
+      setNumberError("Type all six digits, like J-000123.");
+      numberRef.current?.focus();
+      return;
+    }
     const href = `/jobs${boardQuery(filters, {
       statuses,
       mechanicId,
@@ -111,6 +132,7 @@ function BoardFilterSheet({
       bikeId: bike?.id ?? null,
       checkedIn,
       age,
+      q: jobNumber ?? "",
       closedLimit: 0,
     })}`;
     startTransition(() => {
@@ -135,6 +157,8 @@ function BoardFilterSheet({
               setBike(null);
               setCheckedIn("any");
               setAge("any");
+              setNumber("");
+              setNumberError(undefined);
             }}
           >
             Reset
@@ -234,6 +258,26 @@ function BoardFilterSheet({
             Overdue: not completed more than 7 days after check-in.
           </p>
         </div>
+
+        <Field label="Job number" error={numberError}>
+          <Input
+            ref={numberRef}
+            value={number}
+            onChange={(e) => {
+              setNumber(e.target.value);
+              setNumberError(undefined);
+            }}
+            placeholder="J-000123"
+            autoComplete="off"
+            autoCorrect="off"
+            autoCapitalize="characters"
+            spellCheck={false}
+            enterKeyHint="search"
+            onKeyDown={(e) => {
+              if (e.key === "Enter") apply();
+            }}
+          />
+        </Field>
       </div>
     </Sheet>
   );

@@ -3,7 +3,7 @@
 import { useActionState, useId, useState } from "react";
 
 import { transferStock } from "@/app/(staff)/inventory/actions";
-import { Button } from "@/components/ui/button";
+import { Button, type ButtonSize } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { NumberInput } from "@/components/ui/number-input";
 import { SegmentedControl } from "@/components/ui/segmented-control";
@@ -42,14 +42,17 @@ export type TransferSubject =
 export function StockTransferButton({
   subject,
   disabled = false,
+  size = "sm",
 }: {
   subject: TransferSubject;
   disabled?: boolean;
+  /** `header` beside a unit's name, `sm` in a card. */
+  size?: ButtonSize;
 }) {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Button variant="outline" size="sm" disabled={disabled} onClick={() => setOpen(true)}>
+      <Button variant="outline" size={size} disabled={disabled} onClick={() => setOpen(true)}>
         Transfer
       </Button>
       {open ? <StockTransferSheet subject={subject} onClose={() => setOpen(false)} /> : null}

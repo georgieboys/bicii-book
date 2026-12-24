@@ -52,7 +52,7 @@ export default async function ShopifyPage() {
     <>
       <PageHeader
         title="Shopify"
-        description="Online sales come in from Shopify; BICII sends prices and stock out. Problems wait in the queue with what to do."
+        about="Online sales come in from Shopify; BICII sends prices and stock out. Problems wait in the queue with what to do."
       />
 
       {overview.settings.acceptTestOrders ? (

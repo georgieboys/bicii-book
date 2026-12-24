@@ -8,6 +8,7 @@ import {
 import { Card } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
 import { RowLink, RowList } from "@/components/ui/row-list";
+import { StepLabel, StepNav } from "@/components/ui/step-nav";
 import { TapLink } from "@/components/ui/tap-link";
 import { requireAdmin, requireStaffWith } from "@/lib/auth/session";
 import { cn } from "@/lib/cn";
@@ -73,9 +74,6 @@ function CarryOver({
   );
 }
 
-const navLink =
-  "inline-flex min-h-tap items-center rounded-full px-3 font-display text-xs font-bold tracking-wide uppercase";
-
 /**
  * Payouts (admins only, a real 403 for anyone else: no loading.tsx, so the
  * guard runs before anything streams; PLAN D276; ADR-030): what the owner
@@ -119,32 +117,19 @@ export default async function PayoutsPage({ searchParams }: PageProps<"/payouts"
     <>
       <PageHeader
         title="Payouts"
-        description="What you owe at month end, and the payments you have made."
+        about="What you owe at month end, and the payments you have made."
       />
 
-      <nav aria-label="Months" className="flex flex-wrap items-center gap-1">
-        {previous ? (
-          <TapLink
-            href={`/payouts?month=${previous}`}
-            prefetch={false}
-            className={cn(navLink, "hover:bg-dust-100")}
-          >
-            <span aria-hidden="true">‹&nbsp;</span>Previous month
-          </TapLink>
-        ) : null}
-        <span aria-current="page" className={cn(navLink, "bg-ink text-paper")}>
-          {label}
-        </span>
-        {next ? (
-          <TapLink
-            href={`/payouts?month=${next}`}
-            prefetch={false}
-            className={cn(navLink, "hover:bg-dust-100")}
-          >
-            Next month<span aria-hidden="true">&nbsp;›</span>
-          </TapLink>
-        ) : null}
-      </nav>
+      <StepNav
+        label="Months"
+        previous={{
+          href: previous ? `/payouts?month=${previous}` : null,
+          label: "Previous month",
+        }}
+        next={{ href: next ? `/payouts?month=${next}` : null, label: "Next month" }}
+      >
+        <StepLabel>{label}</StepLabel>
+      </StepNav>
 
       {settled && trackedFrom ? (
         <Card title={`${label} counts as settled`}>
@@ -162,9 +147,7 @@ export default async function PayoutsPage({ searchParams }: PageProps<"/payouts"
             {formatMoney(summary.total, c)}
           </p>
           <p className="text-sm text-dust-700">
-            Service pay, Cult Commons and the services reserve transfer still to pay, including
-            earlier months, and what consignors are owed today. Record payment fills in this
-            month&apos;s amount; pay an earlier month from its own page (follow its link below).
+            Service pay, Cult Commons, the services reserve and consignors, earlier months included.
           </p>
         </div>
       </Card>

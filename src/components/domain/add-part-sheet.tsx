@@ -112,11 +112,14 @@ export function AddPartButton({
       <Button
         variant="outline"
         size="sm"
+        className="max-sm:px-3"
         icon={<PlusIcon className="size-4" />}
         disabled={disabled}
         onClick={() => setSheet("part")}
       >
-        Add part
+        <span>
+          <span className="max-sm:sr-only">Add</span> part
+        </span>
       </Button>
       {sheet === "part" ? (
         <AddPartSheet

@@ -50,7 +50,7 @@ export function PaymentSummaryFigures({ summary }: { summary: PaymentSummary }) 
       <div
         role="group"
         aria-label="Customer payment figures"
-        className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-5"
+        className="grid grid-cols-2 gap-3 md:grid-cols-3 2xl:grid-cols-5"
       >
         <MoneyTile
           label="Taken online"

@@ -11,7 +11,7 @@ import {
   type MouseEvent,
 } from "react";
 
-import { Button } from "@/components/ui/button";
+import { Button, type ButtonSize } from "@/components/ui/button";
 import { PrinterIcon } from "@/components/ui/icons";
 import { useToast } from "@/components/ui/toast";
 import type { LabelContent, LabelKind, LabelTemplate, PrinterProfile } from "@/lib/printing/types";
@@ -74,7 +74,7 @@ function preloadSheet() {
 const LOAD_FAILED = "print-label-load";
 
 /**
- * "Print label" (outline, 48 px). Disabled, with the reason beneath it,
+ * "Print label" (outline). Disabled, with the reason beneath it,
  * when the record cannot get a label now (`unavailable`). With `preset`
  * (the page's `?print=1&qty=…&reprint=…`) the sheet opens once by itself;
  * closing it drops those parameters from the address, and printing from
@@ -89,6 +89,7 @@ export function PrintLabelButton({
   setup,
   unavailable,
   preset = null,
+  size = "md",
 }: {
   kind: LabelKind;
   entityId: string;
@@ -97,6 +98,7 @@ export function PrintLabelButton({
   /** Why printing is unavailable (toLabelContext's message) when `setup` is null. */
   unavailable?: string | null;
   preset?: PrintLabelPreset | null;
+  size?: ButtonSize;
 }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -173,6 +175,7 @@ export function PrintLabelButton({
         <div>
           <Button
             variant="outline"
+            size={size}
             icon={<PrinterIcon className="size-5" />}
             disabled
             aria-describedby={unavailable ? describedBy : undefined}
@@ -194,6 +197,7 @@ export function PrintLabelButton({
       <Button
         ref={buttonRef}
         variant="outline"
+        size={size}
         icon={<PrinterIcon className="size-5" />}
         pending={loading}
         onPointerDown={preloadSheet}

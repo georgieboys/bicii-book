@@ -4,16 +4,16 @@ import { RecordSaleButton } from "@/components/domain/record-sale-sheet";
 import { saleShopifyFeeLine } from "@/components/domain/sale-shopify-fees";
 import { SearchField } from "@/components/domain/search-field";
 import { ShortId } from "@/components/domain/short-id";
-import { LinkSegments } from "@/components/domain/workshop-board";
 import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ChevronRightIcon, ReceiptIcon } from "@/components/ui/icons";
+import { LinkSegments } from "@/components/ui/link-segments";
 import { PageHeader } from "@/components/ui/page-header";
 import { RowLink, RowList } from "@/components/ui/row-list";
 import { StatusPill } from "@/components/ui/status-pill";
 import { canViewSaleCosts } from "@/lib/auth/permissions";
 import { requireStaffWith } from "@/lib/auth/session";
-import { formatDayShort, formatShopDay, formatTime } from "@/lib/dates";
+import { formatDate, formatDayMonth, formatShopDay, formatTime } from "@/lib/dates";
 import { listSales } from "@/lib/domain/sales";
 import { formatMoney } from "@/lib/money";
 import {
@@ -54,11 +54,7 @@ export default async function SalesPage({ searchParams }: PageProps<"/sales">) {
     <>
       <PageHeader title="Sales" actions={<RecordSaleButton viewCosts={costs} />} />
       <div className="flex flex-col gap-3">
-        <SearchField
-          label="Search sales"
-          hint="S- number, customer or item"
-          placeholder="Search sales"
-        />
+        <SearchField label="Search sales" placeholder="S- number, customer or item" />
         <LinkSegments
           label="Sales period"
           options={SALE_RANGES.map((r) => ({
@@ -100,43 +96,48 @@ export default async function SalesPage({ searchParams }: PageProps<"/sales">) {
               return (
                 <RowLink key={s.id} href={`/sales/${s.id}`}>
                   <span className="flex min-w-0 flex-1 flex-col gap-1">
-                    <span className="flex flex-wrap items-center gap-2">
-                      <ShortId value={s.saleNumber} />
-                      <span className="text-sm text-dust-500">
-                        <time dateTime={s.recognizedAt}>
-                          {formatDayShort(s.recognizedAt)}, {formatTime(s.recognizedAt)}
-                        </time>
+                    <span className="flex items-start justify-between gap-2">
+                      <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                        <ShortId value={s.saleNumber} />
+                        <span className="text-sm text-dust-500">
+                          <time dateTime={s.recognizedAt}>
+                            {/* A search reaches every year; one day's list needs none. */}
+                            {q
+                              ? `${formatDate(s.recognizedAt)}, `
+                              : day || range === "today"
+                                ? null
+                                : `${formatDayMonth(s.recognizedAt)}, `}
+                            {formatTime(s.recognizedAt)}
+                          </time>
+                        </span>
+                        {refunded ? (
+                          <StatusPill status={saleStatusTone(s.status)}>
+                            {saleStatusLabel(s.status)}
+                          </StatusPill>
+                        ) : null}
+                        {s.restockedLines > 0 ? <Badge tone="info">Restocked</Badge> : null}
+                        {s.hasConsignment ? <Badge>Consigned</Badge> : null}
                       </span>
-                      {refunded ? (
-                        <StatusPill status={saleStatusTone(s.status)}>
-                          {saleStatusLabel(s.status)}
-                        </StatusPill>
-                      ) : null}
-                      {s.restockedLines > 0 ? <Badge tone="info">Restocked</Badge> : null}
-                      {s.hasConsignment ? <Badge>Consigned</Badge> : null}
+                      <span className="shrink-0 font-semibold tabular-nums">
+                        {formatMoney(s.saleTotal)}
+                      </span>
                     </span>
                     <span className="font-medium break-words">
                       {s.firstDescription}
                       {more}
                     </span>
-                    <span className="text-sm text-dust-500">
+                    <span className="text-sm text-dust-700 tabular-nums">
                       {s.customer ? s.customer.label : "Walk-in"}
+                      {costs && s.yieldTotal !== null && s.cultCommons !== null
+                        ? ` · Yield ${formatMoney(s.yieldTotal)} · Cult Commons ${formatMoney(s.cultCommons)}`
+                        : null}
                     </span>
-                    {costs && s.yieldTotal !== null && s.cultCommons !== null ? (
-                      <span className="text-dense text-dust-700 tabular-nums">
-                        Yield {formatMoney(s.yieldTotal)} · Cult Commons{" "}
-                        {formatMoney(s.cultCommons)}
-                      </span>
-                    ) : null}
                     {costs && s.shopifyFees ? (
                       // D274: an online sale's Shopify fees and net Cult Commons.
                       <span className="text-dense text-dust-700 tabular-nums">
                         {saleShopifyFeeLine(s.shopifyFees)}
                       </span>
                     ) : null}
-                  </span>
-                  <span className="shrink-0 font-semibold tabular-nums">
-                    {formatMoney(s.saleTotal)}
                   </span>
                   <ChevronRightIcon className="size-5 shrink-0 text-dust-500" />
                 </RowLink>

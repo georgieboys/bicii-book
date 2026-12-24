@@ -10,13 +10,14 @@ import {
   appointmentsHref,
   type AppointmentsView,
 } from "@/components/domain/appointments/appointment-list";
-import { LinkSegments } from "@/components/domain/workshop-board";
 import { BookAppointmentButton } from "@/components/domain/book-appointment-sheet";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
-import { CalendarIcon, ChevronLeftIcon, ChevronRightIcon, ClockIcon } from "@/components/ui/icons";
+import { CalendarIcon, ClockIcon } from "@/components/ui/icons";
 import { PageHeader } from "@/components/ui/page-header";
 import { ButtonLink } from "@/components/ui/button-link";
+import { LinkSegments } from "@/components/ui/link-segments";
+import { StepNav } from "@/components/ui/step-nav";
 import { weekStart } from "@/lib/appointments/time";
 import { requireStaffWith } from "@/lib/auth/session";
 import {
@@ -90,17 +91,17 @@ export default async function AppointmentsPage({ searchParams }: PageProps<"/app
             },
           ]}
         />
-        <nav aria-label="Dates" className="flex items-center gap-1">
-          <ButtonLink
-            href={appointmentsHref(previous, view)}
-            prefetch={false}
-            aria-label={view === "week" ? "Previous week" : "Previous day"}
-            variant="ghost"
-            size="sm"
-            className="px-3"
-          >
-            <ChevronLeftIcon className="size-5" />
-          </ButtonLink>
+        <StepNav
+          label="Dates"
+          previous={{
+            href: appointmentsHref(previous, view),
+            label: view === "week" ? "Previous week" : "Previous day",
+          }}
+          next={{
+            href: appointmentsHref(next, view),
+            label: view === "week" ? "Next week" : "Next day",
+          }}
+        >
           <ButtonLink
             href={appointmentsHref(today, view)}
             prefetch={false}
@@ -110,17 +111,7 @@ export default async function AppointmentsPage({ searchParams }: PageProps<"/app
           >
             Today
           </ButtonLink>
-          <ButtonLink
-            href={appointmentsHref(next, view)}
-            prefetch={false}
-            aria-label={view === "week" ? "Next week" : "Next day"}
-            variant="ghost"
-            size="sm"
-            className="px-3"
-          >
-            <ChevronRightIcon className="size-5" />
-          </ButtonLink>
-        </nav>
+        </StepNav>
       </div>
 
       <AppointmentWeekStrip days={week.days} selected={date} view={view} today={today} />

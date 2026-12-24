@@ -12,6 +12,7 @@ import { RecordSaleButton } from "@/components/domain/record-sale-sheet";
 import { ShortId, ShortIdLink } from "@/components/domain/short-id";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
+import { RecordHeader } from "@/components/ui/record-header";
 import { StatusPill } from "@/components/ui/status-pill";
 import { canViewConsignmentMoney, canViewSaleCosts, hasPermission } from "@/lib/auth/permissions";
 import { requireStaff, requireStaffWith } from "@/lib/auth/session";
@@ -99,60 +100,63 @@ export default async function ConsignmentItemPage({
 
   return (
     <>
-      <header className="flex flex-col gap-4 pt-6 pb-4 sm:flex-row sm:items-end sm:justify-between">
-        <div className="flex min-w-0 flex-col gap-3">
-          <div className="flex flex-wrap items-center gap-2">
+      <RecordHeader
+        badges={
+          <>
             <ShortId value={item.shortId} large />
             <StatusPill status={pill.tone}>{pill.label}</StatusPill>
-          </div>
-          <h1 className="text-3xl break-words sm:text-4xl">{item.product.name}</h1>
-          <p className="flex flex-wrap items-center gap-x-3 gap-y-2 text-dust-700">
-            <span>
-              Consigned by{" "}
-              <Link
-                href={`/consignment/consignors/${item.consignor.id}`}
-                className="font-medium underline"
-              >
-                {item.consignor.name}
-              </Link>
-            </span>
-            {item.unit ? (
-              <ShortIdLink href={`/units/${item.unit.id}`} value={item.unit.shortId} />
-            ) : (
-              <ShortIdLink href={`/products/${item.product.id}`} value={item.product.shortId} />
-            )}
-            {item.bike ? (
-              <ShortIdLink href={`/bikes/${item.bike.id}`} value={item.bike.shortId} />
-            ) : null}
-          </p>
-        </div>
-        {sellable || (manage && active && st.agreedAmountOwed !== null) ? (
-          <div className="flex flex-wrap items-center gap-2">
-            {sellable ? (
-              <RecordSaleButton
-                label="Sell"
-                viewCosts={costs}
-                preset={
-                  unique && item.unit
-                    ? { q: item.unit.shortId, unitId: item.unit.id }
-                    : {
-                        q: item.shortId,
-                        productId: item.product.id,
-                        consignmentItemId: item.id,
-                      }
-                }
-              />
-            ) : null}
-            {manage && active && st.agreedAmountOwed !== null ? (
-              <EditTermsButton
-                itemId={item.id}
-                agreedAmountOwed={st.agreedAmountOwed}
-                askingPrice={item.askingPrice}
-              />
-            ) : null}
-          </div>
-        ) : null}
-      </header>
+          </>
+        }
+        title={item.product.name}
+        actions={
+          sellable || (manage && active && st.agreedAmountOwed !== null) ? (
+            <>
+              {sellable ? (
+                <RecordSaleButton
+                  label="Sell"
+                  viewCosts={costs}
+                  preset={
+                    unique && item.unit
+                      ? { q: item.unit.shortId, unitId: item.unit.id }
+                      : {
+                          q: item.shortId,
+                          productId: item.product.id,
+                          consignmentItemId: item.id,
+                        }
+                  }
+                />
+              ) : null}
+              {manage && active && st.agreedAmountOwed !== null ? (
+                <EditTermsButton
+                  itemId={item.id}
+                  agreedAmountOwed={st.agreedAmountOwed}
+                  askingPrice={item.askingPrice}
+                />
+              ) : null}
+            </>
+          ) : null
+        }
+      >
+        <p className="flex flex-wrap items-center gap-x-3 gap-y-2 text-dust-700">
+          <span>
+            Consigned by{" "}
+            <Link
+              href={`/consignment/consignors/${item.consignor.id}`}
+              className="tap-area font-medium underline"
+            >
+              {item.consignor.name}
+            </Link>
+          </span>
+          {item.unit ? (
+            <ShortIdLink href={`/units/${item.unit.id}`} value={item.unit.shortId} />
+          ) : (
+            <ShortIdLink href={`/products/${item.product.id}`} value={item.product.shortId} />
+          )}
+          {item.bike ? (
+            <ShortIdLink href={`/bikes/${item.bike.id}`} value={item.bike.shortId} />
+          ) : null}
+        </p>
+      </RecordHeader>
 
       <div className="grid gap-6 lg:grid-cols-2">
         <Card title="Details">
@@ -170,7 +174,7 @@ export default async function ConsignmentItemPage({
               <>
                 <dt className="text-sm text-dust-500">Unit</dt>
                 <dd>
-                  <Link href={`/units/${item.unit.id}`} className="underline">
+                  <Link href={`/units/${item.unit.id}`} className="tap-area underline">
                     {item.unit.shortId}
                   </Link>{" "}
                   · {unitStatusLabel(item.unit.status)}
@@ -202,7 +206,7 @@ export default async function ConsignmentItemPage({
               <>
                 <dt className="text-sm text-dust-500">Bike</dt>
                 <dd>
-                  <Link href={`/bikes/${item.bike.id}`} className="underline">
+                  <Link href={`/bikes/${item.bike.id}`} className="tap-area underline">
                     {item.bike.shortId} {item.bike.title}
                   </Link>
                 </dd>
@@ -226,7 +230,7 @@ export default async function ConsignmentItemPage({
               <ul className="flex flex-col gap-1 text-sm">
                 {liveJobs.map((j) => (
                   <li key={j.id} className="flex flex-wrap items-center gap-2">
-                    <Link href={`/jobs/${j.jobId}`} className="font-medium underline">
+                    <Link href={`/jobs/${j.jobId}`} className="tap-area font-medium underline">
                       Job {j.jobNumber}
                     </Link>
                     <span className="text-dust-700">
@@ -237,7 +241,7 @@ export default async function ConsignmentItemPage({
                 ))}
                 {liveSales.map((s) => (
                   <li key={s.id} className="flex flex-wrap items-center gap-2">
-                    <Link href={`/sales/${s.saleId}`} className="font-medium underline">
+                    <Link href={`/sales/${s.saleId}`} className="tap-area font-medium underline">
                       Sale {s.saleNumber}
                     </Link>
                     <span className="text-dust-700">

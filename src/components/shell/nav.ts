@@ -26,7 +26,7 @@ export type NavItem = {
   href: string;
   label: string;
   icon: ComponentType<SVGProps<SVGSVGElement>>;
-  /** One line for the More list. */
+  /** For the More list: at most about 34 characters, one line on a phone. */
   description?: string;
   /** Other sections this item is active for (Inventory: products and units). */
   also?: readonly string[];
@@ -76,7 +76,7 @@ export const MORE_ITEMS: readonly NavItem[] = [
     href: "/adventures",
     label: "Adventures",
     icon: RouteIcon,
-    description: "Routes, bookings, ride reviews and packs",
+    description: "Routes, bookings, reviews and packs",
     prefetch: false,
   },
   {
@@ -89,7 +89,7 @@ export const MORE_ITEMS: readonly NavItem[] = [
     href: "/sales",
     label: "Sales",
     icon: ReceiptIcon,
-    description: "In-store sales, refunds and restocks",
+    description: "Sales, refunds and restocks",
   },
   {
     href: "/shopify",
@@ -111,7 +111,7 @@ export const MORE_ITEMS: readonly NavItem[] = [
     href: "/shop-suggestions",
     label: "Shop suggestions",
     icon: BagIcon,
-    description: "New shops and corrections from bicii.sg/shops",
+    description: "Sent in from bicii.sg/shops",
     roles: ["admin", "manager"],
   },
   {
@@ -125,7 +125,7 @@ export const MORE_ITEMS: readonly NavItem[] = [
     href: "/payouts",
     label: "Payouts",
     icon: ReceiptIcon,
-    description: "What you owe at month end, and payments made",
+    description: "What you owe and what is paid",
     adminOnly: true,
     prefetch: false,
   },
@@ -134,7 +134,7 @@ export const MORE_ITEMS: readonly NavItem[] = [
     href: "/my-pay",
     label: "My pay",
     icon: UserIcon,
-    description: "Your service pay and what has been paid to you",
+    description: "Your service pay and payments",
     prefetch: false,
   },
   {

@@ -27,7 +27,9 @@ import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { ChevronRightIcon } from "@/components/ui/icons";
 import { RowList } from "@/components/ui/row-list";
+import { RecordHeader } from "@/components/ui/record-header";
 import { StatusPill } from "@/components/ui/status-pill";
+import { TapLink } from "@/components/ui/tap-link";
 import { hasPermission } from "@/lib/auth/permissions";
 import { reconciliationHref } from "@/lib/reconciliation";
 import { requireStaff, requireStaffWith } from "@/lib/auth/session";
@@ -157,9 +159,9 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
 
   return (
     <>
-      <header className="flex flex-col gap-4 pt-6 pb-4 sm:flex-row sm:items-end sm:justify-between">
-        <div className="flex min-w-0 flex-col gap-3">
-          <div className="flex flex-wrap items-center gap-2">
+      <RecordHeader
+        badges={
+          <>
             <ShortId value={product.shortId} large />
             <StatusPill status={publicationTone(product.publicationStatus)}>
               {publicationLabel(product.publicationStatus)}
@@ -167,84 +169,78 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
             {archived ? <Badge tone="waiting">Archived</Badge> : null}
             {!product.active ? <Badge>Inactive</Badge> : null}
             {product.frameGrade ? <Badge tone="info">Grade {product.frameGrade}</Badge> : null}
-          </div>
-          <h1 className="text-3xl break-words sm:text-4xl">{product.name}</h1>
-          {meta.length > 0 ? (
-            <p className="text-dust-700">
-              {product.sku ? <span className="font-mono">{product.sku}</span> : null}
-              {product.sku && others.length > 0 ? " · " : null}
-              {others.join(" · ")}
-            </p>
-          ) : null}
-          <p className="text-sm text-dust-500">
-            {counted ? "Counted by quantity" : "Unique: each item has its own U- number"}
-            {consigned ? " · Consigned stock" : ""}
+          </>
+        }
+        title={product.name}
+        actions={
+          manage || sellable || counted ? (
+            <>
+              {sellable ? (
+                <RecordSaleButton
+                  label="Sell"
+                  viewCosts={viewCosts}
+                  preset={{ q: product.shortId, productId: product.id }}
+                />
+              ) : null}
+              {counted ? (
+                <HeaderPrintLabel
+                  kind="product"
+                  entityId={product.id}
+                  shortId={product.shortId}
+                  ctx={labels}
+                  preset={preset}
+                />
+              ) : null}
+              {manage ? (
+                <EditProductButton
+                  product={{
+                    id: product.id,
+                    name: product.name,
+                    sku: product.sku,
+                    brand: product.brand,
+                    categoryId: product.category?.id ?? null,
+                    description: product.description,
+                    defaultSalePrice: product.defaultSalePrice,
+                    // A consigned product's cost is its consignments' amount
+                    // owed (D44, Edit terms), so it offers no Cost field.
+                    ...(viewCosts && !consigned ? { cost: product.cost ?? null } : {}),
+                    reorderPoint: product.reorderPoint,
+                    active: product.active,
+                    trackingType: product.trackingType,
+                    frameGrade: product.frameGrade,
+                    updatedAt: product.updatedAt,
+                  }}
+                  consigned={consigned}
+                  frameGrades={frameGrades}
+                  categories={
+                    // An archived category stays choosable for a product
+                    // already filed under it, so saving keeps it.
+                    product.category && !categories.some((c) => c.id === product.category?.id)
+                      ? [
+                          ...categories,
+                          { id: product.category.id, name: `${product.category.name} (archived)` },
+                        ]
+                      : categories
+                  }
+                  viewCosts={viewCosts && !consigned}
+                />
+              ) : null}
+            </>
+          ) : null
+        }
+      >
+        {meta.length > 0 ? (
+          <p className="text-dust-700">
+            {product.sku ? <span className="font-mono">{product.sku}</span> : null}
+            {product.sku && others.length > 0 ? " · " : null}
+            {others.join(" · ")}
           </p>
-        </div>
-        {manage || sellable || counted || changeOwner ? (
-          <div className="flex flex-wrap items-center gap-2">
-            {counted ? (
-              <HeaderPrintLabel
-                kind="product"
-                entityId={product.id}
-                shortId={product.shortId}
-                ctx={labels}
-                preset={preset}
-              />
-            ) : null}
-            {sellable ? (
-              <RecordSaleButton
-                label="Sell"
-                viewCosts={viewCosts}
-                preset={{ q: product.shortId, productId: product.id }}
-              />
-            ) : null}
-            {manage ? (
-              <EditProductButton
-                product={{
-                  id: product.id,
-                  name: product.name,
-                  sku: product.sku,
-                  brand: product.brand,
-                  categoryId: product.category?.id ?? null,
-                  description: product.description,
-                  defaultSalePrice: product.defaultSalePrice,
-                  // A consigned product's cost is its consignments' amount
-                  // owed (D44, Edit terms), so it offers no Cost field.
-                  ...(viewCosts && !consigned ? { cost: product.cost ?? null } : {}),
-                  reorderPoint: product.reorderPoint,
-                  active: product.active,
-                  trackingType: product.trackingType,
-                  frameGrade: product.frameGrade,
-                  updatedAt: product.updatedAt,
-                }}
-                consigned={consigned}
-                frameGrades={frameGrades}
-                categories={
-                  // An archived category stays choosable for a product
-                  // already filed under it, so saving keeps it.
-                  product.category && !categories.some((c) => c.id === product.category?.id)
-                    ? [
-                        ...categories,
-                        { id: product.category.id, name: `${product.category.name} (archived)` },
-                      ]
-                    : categories
-                }
-                viewCosts={viewCosts && !consigned}
-              />
-            ) : null}
-            {changeOwner ? (
-              <ChangeOwnerButton
-                productId={product.id}
-                productName={product.name}
-                stock={product.stock}
-                cost={viewCosts ? (product.cost ?? null) : null}
-                salePrice={product.defaultSalePrice}
-              />
-            ) : null}
-          </div>
         ) : null}
-      </header>
+        <p className="text-sm text-dust-500">
+          {counted ? "Counted by quantity" : "Unique: each item has its own U- number"}
+          {consigned ? " · Consigned stock" : ""}
+        </p>
+      </RecordHeader>
 
       <div className="grid gap-6 lg:grid-cols-2">
         <Card
@@ -252,14 +248,6 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
           actions={
             counted && !archived && (canAdjust || manage) ? (
               <>
-                {canAdjust && manage && !consigned ? (
-                  <SplitToUniqueButton
-                    sourceProductId={product.id}
-                    productName={product.name}
-                    defaultSalePrice={product.defaultSalePrice}
-                    stock={sheetStock}
-                  />
-                ) : null}
                 {canAdjust && !consigned ? (
                   <AdjustStockButton
                     productId={product.id}
@@ -277,6 +265,14 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
                       name: product.name,
                       stock: sheetStock,
                     }}
+                  />
+                ) : null}
+                {canAdjust && manage && !consigned ? (
+                  <SplitToUniqueButton
+                    sourceProductId={product.id}
+                    productName={product.name}
+                    defaultSalePrice={product.defaultSalePrice}
+                    stock={sheetStock}
                   />
                 ) : null}
               </>
@@ -426,25 +422,32 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
             <ul aria-label="Units" className="-mx-2 flex flex-col">
               {product.units.map((u) => (
                 <li key={u.id}>
-                  <Link
+                  <TapLink
                     href={`/units/${u.id}`}
-                    className="flex min-h-tap flex-wrap items-center gap-x-3 gap-y-1 rounded-xl px-2 py-2 hover:bg-dust-100"
+                    className="flex min-h-tap items-center gap-3 rounded-xl px-2 py-2 hover:bg-dust-100"
                   >
-                    <ShortId value={u.shortId} />
-                    <StatusPill status={unitStatusTone(u.status)}>
-                      {unitStatusLabel(u.status)}
-                    </StatusPill>
-                    <span className="flex min-w-24 flex-1 flex-col text-sm">
-                      <span>{u.location.name}</span>
-                      {u.serialNumber ? (
-                        <span className="truncate font-mono text-dust-500">
-                          S/N {u.serialNumber}
-                        </span>
-                      ) : null}
+                    <span className="flex min-w-0 flex-1 flex-col gap-1">
+                      <span className="flex flex-wrap items-center gap-2">
+                        <ShortId value={u.shortId} />
+                        <StatusPill status={unitStatusTone(u.status)}>
+                          {unitStatusLabel(u.status)}
+                        </StatusPill>
+                      </span>
+                      <span className="truncate text-sm text-dust-700">
+                        {u.location.name}
+                        {u.serialNumber ? (
+                          <>
+                            {" · S/N "}
+                            <span className="font-mono">{u.serialNumber}</span>
+                          </>
+                        ) : null}
+                      </span>
                     </span>
-                    <span className="text-sm tabular-nums">{money(u.salePrice)}</span>
+                    <span className="shrink-0 text-sm font-semibold tabular-nums">
+                      {money(u.salePrice)}
+                    </span>
                     <ChevronRightIcon className="size-5 shrink-0 text-dust-500" />
-                  </Link>
+                  </TapLink>
                 </li>
               ))}
             </ul>
@@ -634,6 +637,22 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
       {product.description ? (
         <Card title="Description">
           <p className="whitespace-pre-line text-dust-700">{product.description}</p>
+        </Card>
+      ) : null}
+
+      {changeOwner ? (
+        <Card title="Owner">
+          <p className="mb-3 text-sm text-dust-700">
+            BICII owns this stock. If it was entered as the shop&apos;s but belongs to a consignor,
+            change whose it is here.
+          </p>
+          <ChangeOwnerButton
+            productId={product.id}
+            productName={product.name}
+            stock={product.stock}
+            cost={viewCosts ? (product.cost ?? null) : null}
+            salePrice={product.defaultSalePrice}
+          />
         </Card>
       ) : null}
 

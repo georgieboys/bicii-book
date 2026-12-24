@@ -30,6 +30,7 @@ export function SubmitOrderButton({
   const armed = useArmedAfter(purchaseOrderId);
   return (
     <Button
+      size="header"
       pending={pending}
       pendingLabel="Submitting…"
       disabled={disabled || !armed}

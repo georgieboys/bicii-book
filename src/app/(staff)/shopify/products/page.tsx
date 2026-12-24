@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
 
 import { ShortId } from "@/components/domain/short-id";
-import { LinkSegments } from "@/components/domain/workshop-board";
 import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/empty-state";
 import { BoxIcon, ChevronRightIcon } from "@/components/ui/icons";
+import { LinkSegments } from "@/components/ui/link-segments";
 import { PageHeader } from "@/components/ui/page-header";
 import { RowLink, RowList } from "@/components/ui/row-list";
 import { StatusPill } from "@/components/ui/status-pill";
@@ -41,7 +41,7 @@ export default async function ShopifyProductsPage({
 
   return (
     <>
-      <PageHeader eyebrow="Shopify" title="Products" description="What BICII sends to Shopify." />
+      <PageHeader eyebrow="Shopify" title="Products" about="What BICII sends to Shopify." />
       <div className="mb-4">
         <LinkSegments
           label="Sync status"

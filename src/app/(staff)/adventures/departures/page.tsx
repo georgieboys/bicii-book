@@ -55,7 +55,7 @@ export default async function DeparturesPage() {
     <>
       <PageHeader
         title="Adventures"
-        description="Group and supported ride dates."
+        about="Group and supported ride dates."
         actions={manage ? <CreateDepartureButton routes={routes} /> : null}
       />
       <AdventuresSectionNav current="/adventures/departures" />

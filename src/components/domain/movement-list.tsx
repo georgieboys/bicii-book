@@ -6,17 +6,17 @@ import type { HistoryEntry, Movement } from "@/lib/domain/inventory";
 import { movementLabel, signedQuantity } from "@/lib/inventory";
 import { formatMoney } from "@/lib/money";
 
-import { ShortId, ShortIdLink } from "./short-id";
+import { ShortIdLink } from "./short-id";
 
 /**
- * Stock movements, newest first (SPEC §12, §23): when (Singapore time),
- * what (movementLabel), the product (linked; the unit too), the signed
- * quantity (green in, red out, tabular), where, who, why, the job (J-
- * link) and the reversal links ("Reverses #12", "Reversed by #15"), which
- * jump to the other row when it is on the page (each row is
- * `#movement-{id}`) and otherwise open the movements list before it. The
- * unit cost only when the DTO carries it (view_costs holders). Server
- * Component.
+ * Stock movements, newest first (SPEC §12, §23): the signed quantity
+ * (green in, red out, tabular), the product (linked), what happened
+ * (movementLabel) with the job and unit it concerns, then when (Singapore
+ * time), where and who in one line, why, and the reversal links ("Reverses
+ * #12", "Reversed by #15"), which jump to the other row when it is on the
+ * page (each row is `#movement-{id}`) and otherwise open the movements list
+ * before it. The unit cost only when the DTO carries it (view_costs
+ * holders). Server Component.
  */
 export function MovementList({
   movements,
@@ -40,62 +40,69 @@ export function MovementList({
             key={m.id}
             id={`movement-${m.id}`}
             aria-label={`${label} ${signedQuantity(m.quantity)}`}
-            className="flex scroll-mt-24 gap-3 py-3 first:pt-0 last:pb-0 target:bg-waiting-soft"
+            className="flex scroll-mt-24 gap-3 py-2.5 first:pt-0 last:pb-0 target:bg-waiting-soft"
           >
             <span
               className={cn(
-                "w-14 shrink-0 text-right text-lg font-bold tabular-nums",
+                "min-w-10 shrink-0 text-right text-lg font-bold tabular-nums",
                 m.quantity >= 0 ? "text-done-deep" : "text-danger-deep",
               )}
             >
               {signedQuantity(m.quantity)}
             </span>
-            <span className="flex min-w-0 flex-1 flex-col gap-0.5 text-sm">
+            <span className="flex min-w-0 flex-1 flex-col gap-1 text-sm">
+              {showProduct ? (
+                <Link
+                  href={`/products/${m.product.id}`}
+                  className="tap-area w-fit max-w-full text-base leading-snug font-medium break-words underline underline-offset-4"
+                >
+                  {m.product.name}
+                </Link>
+              ) : null}
               <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                <span className="text-base font-medium">{label}</span>
+                <span className={showProduct ? undefined : "text-base font-medium"}>{label}</span>
                 {m.job ? <ShortIdLink href={`/jobs/${m.job.id}`} value={m.job.jobNumber} /> : null}
+                {m.unit ? (
+                  <ShortIdLink href={`/units/${m.unit.id}`} value={m.unit.shortId} />
+                ) : showProduct ? (
+                  <span className="font-mono text-dust-700">{m.product.shortId}</span>
+                ) : null}
                 <span className="text-dust-500">#{m.id}</span>
               </span>
-              {showProduct ? (
-                <span className="flex flex-wrap items-center gap-2">
-                  <Link href={`/products/${m.product.id}`} className="font-medium underline">
-                    {m.product.name}
-                  </Link>
-                  <ShortId value={m.product.shortId} />
-                  {m.unit ? (
-                    <ShortIdLink href={`/units/${m.unit.id}`} value={m.unit.shortId} />
-                  ) : null}
-                </span>
-              ) : m.unit ? (
-                <span>
-                  <ShortIdLink href={`/units/${m.unit.id}`} value={m.unit.shortId} />
-                </span>
-              ) : null}
               <span className="text-dust-700">
+                <time dateTime={m.at}>{formatDateTime(m.at)}</time>
+                {" · "}
                 {m.location.name}
                 {" · "}
                 {m.actorName ?? "Recorded outside the app"}
-                {" · "}
-                <time dateTime={m.at}>{formatDateTime(m.at)}</time>
+                {m.unitCost !== undefined ? (
+                  <>
+                    {" · "}
+                    <span className="tabular-nums">
+                      Unit cost {m.unitCost !== null ? formatMoney(m.unitCost, m.currency) : "—"}
+                    </span>
+                  </>
+                ) : null}
               </span>
               {m.reason ? <span className="text-dust-700">“{m.reason}”</span> : null}
               {m.reversesId !== null || m.reversedById !== null ? (
-                <span className="flex flex-wrap gap-3">
+                <span className="flex flex-wrap gap-x-4">
                   {m.reversesId !== null ? (
-                    <a href={anchor(m.reversesId)} className="font-medium underline">
+                    <a
+                      href={anchor(m.reversesId)}
+                      className="tap-area font-medium underline underline-offset-4"
+                    >
                       Reverses #{m.reversesId}
                     </a>
                   ) : null}
                   {m.reversedById !== null ? (
-                    <a href={anchor(m.reversedById)} className="font-medium underline">
+                    <a
+                      href={anchor(m.reversedById)}
+                      className="tap-area font-medium underline underline-offset-4"
+                    >
                       Reversed by #{m.reversedById}
                     </a>
                   ) : null}
-                </span>
-              ) : null}
-              {m.unitCost !== undefined ? (
-                <span className="text-dust-500 tabular-nums">
-                  Unit cost {m.unitCost !== null ? formatMoney(m.unitCost, m.currency) : "—"}
                 </span>
               ) : null}
             </span>

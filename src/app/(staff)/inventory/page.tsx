@@ -4,14 +4,15 @@ import { NewProductButton } from "@/components/domain/product-sheet";
 import { SearchField } from "@/components/domain/search-field";
 import { ShortId } from "@/components/domain/short-id";
 import { StockBadge } from "@/components/domain/stock-badge";
-import { LinkSegments } from "@/components/domain/workshop-board";
 import { Badge } from "@/components/ui/badge";
 import { ButtonLink } from "@/components/ui/button-link";
 import { EmptyState } from "@/components/ui/empty-state";
 import { BoxIcon, ChevronRightIcon } from "@/components/ui/icons";
+import { LinkSegments } from "@/components/ui/link-segments";
 import { PageHeader } from "@/components/ui/page-header";
 import { PageNav, pageRange } from "@/components/ui/page-nav";
 import { RowLink, RowList } from "@/components/ui/row-list";
+import { SortSelect } from "@/components/ui/sort-select";
 import { StatusPill } from "@/components/ui/status-pill";
 import { hasPermission } from "@/lib/auth/permissions";
 import { early, requireStaff } from "@/lib/auth/session";
@@ -118,38 +119,23 @@ export default async function InventoryPage({ searchParams }: PageProps<"/invent
       ? "Low stock"
       : filter === "archived"
         ? "Archived products"
-        : sort === "recent"
-          ? "Recently updated"
-          : "All products";
+        : "All products";
 
   return (
     <>
       <PageHeader
         title="Inventory"
-        actions={
-          <>
-            {/* The primary action first (U1-7); the two read-only reports after it. */}
-            {newButton}
-            {/* D241: styles sold as one item online, one product per colour or size. */}
-            <ButtonLink href="/products/groups" variant="outline">
-              Groups
-            </ButtonLink>
-            <ButtonLink href="/inventory/movements" variant="outline">
-              Movements
-            </ButtonLink>
-            {/* Phase 9 (D106): the ledger against the unit records, read only. */}
-            <ButtonLink href="/reports/reconciliation" variant="outline">
-              Reconcile stock
-            </ButtonLink>
-          </>
-        }
+        actions={newButton}
+        links={[
+          // D241: styles sold as one item online, one product per colour or size.
+          { href: "/products/groups", text: "Groups" },
+          { href: "/inventory/movements", text: "Movements" },
+          // Phase 9 (D106): the ledger against the unit records, read only.
+          { href: "/reports/reconciliation", text: "Reconcile stock" },
+        ]}
       />
       <div className="flex flex-col gap-3">
-        <SearchField
-          label="Search products"
-          hint="P- number, SKU, name or brand"
-          placeholder="Search products"
-        />
+        <SearchField label="Search products" placeholder="P- number, SKU, name or brand" />
         <LinkSegments
           label="Which products"
           options={FILTERS.map((f) => ({
@@ -164,17 +150,6 @@ export default async function InventoryPage({ searchParams }: PageProps<"/invent
           }))}
         />
       </div>
-      {sortable ? (
-        <LinkSegments
-          label="Sort by"
-          options={PRODUCT_SORTS.map((s) => ({
-            key: s.key,
-            text: s.text,
-            href: pageHref(filter, 1, s.key),
-            current: s.key === sort,
-          }))}
-        />
-      ) : null}
       <section aria-labelledby="product-results" className="flex flex-col gap-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 id="product-results" className="eyebrow text-dust-500">
@@ -185,6 +160,17 @@ export default async function InventoryPage({ searchParams }: PageProps<"/invent
             <ButtonLink href="/purchasing/reorder" variant="outline" size="sm">
               Reorder
             </ButtonLink>
+          ) : null}
+          {sortable ? (
+            <SortSelect
+              label="Sort by"
+              options={PRODUCT_SORTS.map((s) => ({
+                key: s.key,
+                text: s.text,
+                href: pageHref(filter, 1, s.key),
+                current: s.key === sort,
+              }))}
+            />
           ) : null}
         </div>
         {more && q ? (
@@ -236,15 +222,15 @@ export default async function InventoryPage({ searchParams }: PageProps<"/invent
                     <span className="line-clamp-2 font-medium break-words">{p.name}</span>
                     {p.archived ? <Badge>Archived</Badge> : null}
                     {!p.active && !p.archived ? <Badge>Inactive</Badge> : null}
+                  </span>
+                  <span className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-sm text-dust-500">
+                    <ShortId value={p.shortId} />
+                    {p.sku ? <span className="font-mono">{p.sku}</span> : null}
                     {p.publicationStatus === "public" || p.publicationStatus === "sold" ? (
                       <StatusPill status={publicationTone(p.publicationStatus)}>
                         {publicationLabel(p.publicationStatus)}
                       </StatusPill>
                     ) : null}
-                  </span>
-                  <span className="flex flex-wrap items-center gap-2 text-sm text-dust-500">
-                    <ShortId value={p.shortId} />
-                    {p.sku ? <span className="font-mono">{p.sku}</span> : null}
                     <StockBadge
                       onHand={p.onHand}
                       reorderPoint={p.reorderPoint}

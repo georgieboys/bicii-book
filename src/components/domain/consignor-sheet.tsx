@@ -235,6 +235,7 @@ export function NewConsignorButton({ variant = "outline" }: { variant?: "solid" 
   return (
     <>
       <Button
+        size="header"
         variant={variant}
         icon={<PlusIcon className="size-5" />}
         onClick={() => setOpen(true)}
@@ -250,7 +251,7 @@ export function EditConsignorButton({ consignor }: { consignor: ConsignorFields 
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Button variant="outline" onClick={() => setOpen(true)}>
+      <Button size="header" variant="outline" onClick={() => setOpen(true)}>
         Edit
       </Button>
       <ConsignorSheet open={open} onOpenChange={setOpen} consignor={consignor} />

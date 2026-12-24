@@ -1499,6 +1499,18 @@ nor is a page's link to itself for another month or search.
 link that expired before the page became interactive is still renewed,
 once.
 
+What a phone shows (2026-12-24). `step-and-sort.test.tsx`: an arrow that
+leads nowhere keeps its place and its name; the sort menu shows the choice
+at once and opens its address. `action-bar.test.tsx`: a message sits above
+a page's fixed buttons, follows them, stays where it is when there is room
+under it and comes back down when they go; the buttons rise with an
+on-screen keyboard and not with a two-finger zoom. The unit project waits
+up to 5 s for what a test looks for and 20 s for a test
+(`tests/unit/setup.ts`, `vitest.config.mts`), so that a busy computer does
+not fail one that is only slow. That a page's buttons can be pressed while
+a message shows is E2E's: New job's Next in `consignment.spec.ts`,
+`indent.spec.ts` and `payments.spec.ts` follows a "saved" message.
+
 What a phone downloads (2026-12-24). `client-imports.test.ts` follows the
 imports of every `"use client"` file, and of what those files load later
 with `import()`, and fails, printing the chain, when a heavy module (zod,

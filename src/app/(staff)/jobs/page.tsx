@@ -1,16 +1,11 @@
 import type { Metadata } from "next";
 
 import { BoardFiltersButton } from "@/components/domain/board-filter-sheet";
-import { SearchField } from "@/components/domain/search-field";
-import {
-  ActiveFilterChips,
-  GroupChips,
-  JobRow,
-  LinkSegments,
-} from "@/components/domain/workshop-board";
+import { ActiveFilterChips, JobRow } from "@/components/domain/workshop-board";
 import { ButtonLink } from "@/components/ui/button-link";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PlusIcon, WrenchIcon } from "@/components/ui/icons";
+import { GroupChips, LinkSegments } from "@/components/ui/link-segments";
 import { PageHeader } from "@/components/ui/page-header";
 import { RowList } from "@/components/ui/row-list";
 import { requireStaff, requireStaffWith } from "@/lib/auth/session";
@@ -158,7 +153,6 @@ export default async function JobsPage({ searchParams }: PageProps<"/jobs">) {
         ]
       : []),
   ];
-  const sheetCount = chips.filter((c) => c.key !== "q").length;
   const shown = board.sections.filter((s) => s.jobs.length > 0);
   const empty = emptyCopy(filters);
 
@@ -166,86 +160,68 @@ export default async function JobsPage({ searchParams }: PageProps<"/jobs">) {
     <>
       <PageHeader
         title="Jobs"
-        description="The workshop board: every bike in the shop, longest waiting first."
+        about="The workshop board: every bike in the shop, longest waiting first."
         actions={
-          <ButtonLink
-            href="/jobs/new"
-            size="lg"
-            icon={<PlusIcon className="size-5" />}
-            className="max-md:hidden"
-          >
+          <ButtonLink href="/jobs/new" size="header" icon={<PlusIcon className="size-5" />}>
             New job
           </ButtonLink>
         }
       />
-      <ButtonLink
-        href="/jobs/new"
-        size="lg"
-        fullWidth
-        icon={<PlusIcon className="size-5" />}
-        className="md:hidden"
-      >
-        New job
-      </ButtonLink>
 
-      <LinkSegments
-        label="Show jobs"
-        options={BOARD_VIEWS.map((v) => ({
-          key: v.value,
-          text: v.label,
-          href: href(filters, { view: v.value }),
-          current: filters.view === v.value,
-        }))}
-      />
-
-      <div className="flex flex-wrap items-end gap-3">
-        <div className="min-w-0 flex-1 basis-56">
-          <SearchField
-            label="Job number"
-            placeholder="J-000123"
-            hint="The whole number: J-000123, j000123 or 000123"
+      <div className="flex flex-col gap-3">
+        <div className="flex items-center gap-2 sm:gap-3">
+          <div className="min-w-0 max-sm:flex-1">
+            <LinkSegments
+              label="Show jobs"
+              options={BOARD_VIEWS.map((v) => ({
+                key: v.value,
+                text: v.label,
+                href: href(filters, { view: v.value }),
+                current: filters.view === v.value,
+              }))}
+            />
+          </div>
+          <BoardFiltersButton
+            filters={filters}
+            staff={activeStaff}
+            labels={{ customer: labels.customer, bike: labels.bike }}
+            activeCount={chips.length}
           />
         </div>
-        <BoardFiltersButton
-          filters={filters}
-          staff={activeStaff}
-          labels={{ customer: labels.customer, bike: labels.bike }}
-          activeCount={sheetCount}
+
+        <ActiveFilterChips chips={chips} clearHref={href(filters, CLEAR_ALL)} />
+
+        <GroupChips
+          label="Board groups"
+          options={[
+            {
+              key: "open",
+              text: "All open",
+              href: href(filters, { group: null }),
+              current: filters.group === null,
+            },
+            ...BOARD_GROUPS.map((g) => ({
+              key: g.id,
+              text: g.label,
+              href: href(filters, { group: g.id }),
+              current: filters.group === g.id,
+              count: board.counts[g.id],
+            })),
+          ]}
         />
       </div>
 
-      <ActiveFilterChips chips={chips} clearHref={href(filters, CLEAR_ALL)} />
-
-      <GroupChips
-        label="Board groups"
-        options={[
-          {
-            key: "open",
-            text: "All open",
-            href: href(filters, { group: null }),
-            current: filters.group === null,
-          },
-          ...BOARD_GROUPS.map((g) => ({
-            key: g.id,
-            text: g.label,
-            href: href(filters, { group: g.id }),
-            current: filters.group === g.id,
-            count: board.counts[g.id],
-          })),
-        ]}
-      />
-
       {board.invalidQuery ? (
         <p role="status" className="rounded-xl bg-waiting-soft p-3 text-waiting-deep">
-          “{filters.q}” is not a job number. Type all six digits, like J-000123, or use Search for
-          names, phones and bikes.
+          “{filters.q}” is not a job number: it needs all six digits, like J-000123. To find a job
+          by name, phone or bike, use the search at the top.
         </p>
       ) : null}
 
       {board.truncated ? (
         <p className="text-sm text-dust-700">
           There are more open jobs than this. Counts cover the newest {BOARD_OPEN_CAP} open jobs.
-          Filter by status, mechanic or date, or type a job number, to find an older one.
+          Use Filters to find an older one, or type its job number in the search at the top.
         </p>
       ) : null}
 

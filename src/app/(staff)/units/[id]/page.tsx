@@ -16,7 +16,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { StatusPill } from "@/components/ui/status-pill";
 import { canViewConsignmentMoney, hasPermission } from "@/lib/auth/permissions";
-import { requireStaff } from "@/lib/auth/session";
+import { requireStaff, requireStaffWith } from "@/lib/auth/session";
 import { CONSIGNED_STOCK_NOTE } from "@/lib/consignment";
 import { formatDateTime } from "@/lib/dates";
 import { resolvePrintPreset } from "@/lib/domain/labels";
@@ -61,15 +61,11 @@ export default async function UnitPage({ params, searchParams }: PageProps<"/uni
     await requireStaff();
     notFound();
   }
-  // One read holds the whole page (ADR-031), started alongside the staff
-  // check: it runs as the caller, so it finds nothing for someone who is
-  // not active staff, and the check still answers first.
-  const reading = getUnitPage(supabase, id);
+  // One read holds the whole page (ADR-031). The preset is awaited only for
+  // a unit that exists: an unknown id is a 404, never the preset's error.
   const presetQuery = resolvePrintPreset(supabase, "unit", id, parsePrintParams(query));
-  reading.catch(() => {});
   presetQuery.catch(() => {});
-  const staff = await requireStaff();
-  const page = await reading;
+  const [staff, page] = await requireStaffWith(getUnitPage(supabase, id));
   if (!page) notFound();
   const { unit, locations, labels, qr, consignment, sale } = page;
   const preset = await presetQuery;

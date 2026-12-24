@@ -2,7 +2,7 @@ import "server-only";
 
 import { bikeTitle } from "@/lib/bikes";
 import type { Database } from "@/lib/database.types";
-import { BUSINESS_ERRORS, unwrap } from "@/lib/db-errors";
+import { mapDbError, unwrap } from "@/lib/db-errors";
 import { customerLabel } from "@/lib/people";
 import type { ServerSupabase } from "@/lib/supabase/server";
 import {
@@ -14,7 +14,6 @@ import {
   groupBoardJobs,
   isClosedStatus,
   isOpenStatus,
-  transitionRule,
   visibleGroups,
   WORK_ORDER_STATUSES,
   type BoardFilters,
@@ -305,40 +304,35 @@ export async function createWorkOrder(
 
 /**
  * Moves a job along the status machine (RPC set_work_order_status, D15,
- * D16). Checks the move first for a precise message; the RPC checks again
- * under a lock. The same status is a replay and changes nothing.
+ * D16), which alone decides, under its lock. The same status is a replay
+ * and changes nothing.
  */
 export async function setWorkOrderStatus(
   supabase: ServerSupabase,
   input: { workOrderId: string; status: WorkOrderStatus; note: string | null },
 ): Promise<{ status: WorkOrderStatus }> {
-  const current = unwrap(
-    await supabase.from("work_orders").select("status").eq("id", input.workOrderId).maybeSingle(),
-  );
-  if (!current) throw new DomainError(NOT_FOUND);
-  if (current.status === input.status) return { status: current.status };
-  const rule = transitionRule(current.status, input.status);
-  if (rule === null) throw new DomainError(BUSINESS_ERRORS.work_order_transition_invalid);
-  const note = input.note?.trim() || null;
-  if (rule === "reason_required" && !note) {
-    const message =
-      input.status === "cancelled"
-        ? "Say why the job is being cancelled."
-        : "Say why the job is being reopened.";
-    throw new DomainError(message, { note: [message] });
-  }
   try {
     const row = unwrap(
       await supabase.rpc("set_work_order_status", {
         work_order_id: input.workOrderId,
         status: input.status,
-        note: note ?? undefined,
+        note: input.note?.trim() || undefined,
       }),
     );
     if (!row) throw new DomainError(NOT_FOUND);
     return { status: row.status };
   } catch (err) {
-    rethrowOnField(err, { reason_required: "note", reason_too_long: "note" });
+    const { code, reason } = mapDbError(err);
+    if (code === "P0002") throw new DomainError(NOT_FOUND);
+    // Only cancelling and reopening need a reason (D15, D16).
+    if (reason === "reason_required") {
+      const message =
+        input.status === "cancelled"
+          ? "Say why the job is being cancelled."
+          : "Say why the job is being reopened.";
+      throw new DomainError(message, { note: [message] });
+    }
+    rethrowOnField(err, { reason_too_long: "note" });
   }
 }
 
@@ -449,26 +443,26 @@ export async function searchIntakeOptions(
   });
 }
 
-/** Open jobs (not collected or cancelled) for these bikes, by bike id. */
-async function openJobsFor(
-  supabase: ServerSupabase,
-  bikeIds: string[],
-): Promise<Map<string, { id: string; jobNumber: string }>> {
-  const jobs = new Map<string, { id: string; jobNumber: string }>();
-  if (bikeIds.length === 0) return jobs;
-  const rows =
-    unwrap(
-      await supabase
-        .from("work_orders")
-        .select("id, job_number, bike_id, checked_in_at")
-        .in("bike_id", bikeIds)
-        .not("status", "in", CLOSED)
-        .order("checked_in_at", { ascending: false }),
-    ) ?? [];
-  for (const r of rows) {
-    if (!jobs.has(r.bike_id)) jobs.set(r.bike_id, { id: r.id, jobNumber: r.job_number });
-  }
-  return jobs;
+/** Intake's bike, with the newest job (not collected or cancelled) it is in the shop for. */
+const INTAKE_BIKE =
+  "id, short_id, brand, model, variant, colour, open_jobs:work_orders!work_orders_bike_id_fkey(id, job_number)";
+/** What goes with INTAKE_BIKE: only open jobs, the newest one. */
+const OPEN_JOBS = { referencedTable: "open_jobs" } as const;
+
+type IntakeBikeRow = Pick<
+  Tables["bikes"]["Row"],
+  "id" | "short_id" | "brand" | "model" | "variant" | "colour"
+> & { open_jobs: { id: string; job_number: string }[] };
+
+function toIntakeBike(r: IntakeBikeRow): IntakeBike {
+  const [job] = r.open_jobs;
+  return {
+    id: r.id,
+    shortId: r.short_id,
+    title: bikeTitle(r),
+    colour: r.colour,
+    openJob: job ? { id: job.id, jobNumber: job.job_number } : null,
+  };
 }
 
 /**
@@ -483,22 +477,15 @@ export async function customerBikesForIntake(
     unwrap(
       await supabase
         .from("bikes")
-        .select("id, short_id, brand, model, variant, colour")
+        .select(INTAKE_BIKE)
         .eq("customer_id", customerId)
         .is("archived_at", null)
-        .order("created_at", { ascending: true }),
+        .order("created_at", { ascending: true })
+        .not("open_jobs.status", "in", CLOSED)
+        .order("checked_in_at", { ...OPEN_JOBS, ascending: false })
+        .limit(1, OPEN_JOBS),
     ) ?? [];
-  const jobs = await openJobsFor(
-    supabase,
-    rows.map((r) => r.id),
-  );
-  return rows.map((r) => ({
-    id: r.id,
-    shortId: r.short_id,
-    title: bikeTitle(r),
-    colour: r.colour,
-    openJob: jobs.get(r.id) ?? null,
-  }));
+  return rows.map(toIntakeBike);
 }
 
 /**
@@ -515,42 +502,43 @@ export async function intakePreset(
   bike: IntakeBike | null;
   notice: string | null;
 }> {
+  const [bikeRow, customerRow] = await Promise.all([
+    bikeId
+      ? supabase
+          .from("bikes")
+          .select(
+            `${INTAKE_BIKE}, archived_at, customer:customers(id, first_name, last_name, display_name, email, phone, archived_at)`,
+          )
+          .eq("id", bikeId)
+          .not("open_jobs.status", "in", CLOSED)
+          .order("checked_in_at", { ...OPEN_JOBS, ascending: false })
+          .limit(1, OPEN_JOBS)
+          .maybeSingle()
+          .then(unwrap)
+      : null,
+    customerId
+      ? supabase
+          .from("customers")
+          .select("id, first_name, last_name, display_name, email, phone, archived_at")
+          .eq("id", customerId)
+          .maybeSingle()
+          .then(unwrap)
+      : null,
+  ]);
   let customer: { id: string; label: string } | null = null;
   let bike: IntakeBike | null = null;
   let notice: string | null = null;
-  if (bikeId) {
-    const row = unwrap(
-      await supabase
-        .from("bikes")
-        .select(
-          "id, short_id, brand, model, variant, colour, archived_at, customer:customers(id, first_name, last_name, display_name, email, phone, archived_at)",
-        )
-        .eq("id", bikeId)
-        .maybeSingle(),
-    );
-    if (row && row.archived_at === null && row.customer && row.customer.archived_at !== null) {
-      notice = archivedOwnerMessage({ shortId: row.short_id }, { label: labelOf(row.customer) });
-    } else if (row && row.archived_at === null) {
-      const jobs = await openJobsFor(supabase, [row.id]);
-      bike = {
-        id: row.id,
-        shortId: row.short_id,
-        title: bikeTitle(row),
-        colour: row.colour,
-        openJob: jobs.get(row.id) ?? null,
-      };
-      if (row.customer) customer = { id: row.customer.id, label: labelOf(row.customer) };
+  if (bikeRow && bikeRow.archived_at === null) {
+    const owner = bikeRow.customer;
+    if (owner && owner.archived_at !== null) {
+      notice = archivedOwnerMessage({ shortId: bikeRow.short_id }, { label: labelOf(owner) });
+    } else {
+      bike = toIntakeBike(bikeRow);
+      if (owner) customer = { id: owner.id, label: labelOf(owner) };
     }
   }
-  if (!customer && customerId) {
-    const row = unwrap(
-      await supabase
-        .from("customers")
-        .select("id, first_name, last_name, display_name, email, phone, archived_at")
-        .eq("id", customerId)
-        .maybeSingle(),
-    );
-    if (row && row.archived_at === null) customer = { id: row.id, label: labelOf(row) };
+  if (!customer && customerRow && customerRow.archived_at === null) {
+    customer = { id: customerRow.id, label: labelOf(customerRow) };
   }
   return { customer, bike, notice };
 }

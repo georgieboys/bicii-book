@@ -27,7 +27,13 @@ vi.mock("next/headers", () => ({ headers: async () => requestHeaders, cookies: v
 const createClient = vi.fn();
 vi.mock("@/lib/supabase/server", () => ({ createClient: () => createClient() }));
 
-import { authorizeStaff, forgetStaff, requireAdmin, requireStaff } from "@/lib/auth/session";
+import {
+  authorizeStaff,
+  forgetStaff,
+  requireAdmin,
+  requireStaff,
+  requireStaffWith,
+} from "@/lib/auth/session";
 import type { ServerSupabase } from "@/lib/supabase/server";
 
 const USER = "c0000000-0000-4000-8000-000000000001";
@@ -113,6 +119,32 @@ describe("requireStaff and requireAdmin (pages)", () => {
     await expect(requireStaff()).rejects.toBeInstanceOf(Forbidden);
     createClient.mockResolvedValue(client(profile({ role: "admin", active: false })));
     await expect(requireAdmin()).rejects.toBeInstanceOf(Forbidden);
+  });
+});
+
+describe("requireStaffWith (a page whose read already started)", () => {
+  it("hands over the staff record and what was read", async () => {
+    createClient.mockResolvedValue(client(profile()));
+    await expect(requireStaffWith(Promise.resolve("page"))).resolves.toEqual([
+      expect.objectContaining({ staffId: STAFF_ID }),
+      "page",
+    ]);
+  });
+
+  it("lets the guard answer first, even when the read fails before it", async () => {
+    createClient.mockResolvedValue(client(profile(), false));
+    await expect(requireStaffWith(Promise.resolve("page"))).rejects.toThrow(new Redirect("/login"));
+    createClient.mockResolvedValue(client(profile({ active: false })));
+    await expect(requireStaffWith(Promise.reject(new Error("refused")))).rejects.toBeInstanceOf(
+      Forbidden,
+    );
+  });
+
+  it("reports a failed read to someone who may see the page", async () => {
+    createClient.mockResolvedValue(client(profile()));
+    await expect(requireStaffWith(Promise.reject(new Error("database down")))).rejects.toThrow(
+      "database down",
+    );
   });
 });
 

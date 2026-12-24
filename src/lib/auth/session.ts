@@ -154,6 +154,20 @@ export async function requireStaff(permission?: PermissionKey): Promise<StaffDTO
   return guard(await getSession(), await getStaff(), { permission });
 }
 
+/**
+ * requireStaff() for a page whose read has already started. A read goes to
+ * the database as the caller, where RLS and the functions check the same
+ * rules, so it need not wait for the guard (ADR-031). The guard still
+ * answers first: whoever may not see the page gets the sign-in or the 403
+ * screen, and nothing that was read, nor its failure, is used.
+ */
+export async function requireStaffWith<T>(reading: Promise<T>): Promise<[StaffDTO, T]> {
+  // Nobody awaits it when the guard leaves first.
+  reading.catch(() => {});
+  const staff = await requireStaff();
+  return [staff, await reading];
+}
+
 /** requireStaff() plus role admin. */
 export async function requireAdmin(): Promise<StaffDTO> {
   return guard(await getSession(), await getStaff(), { admin: true });

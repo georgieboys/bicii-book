@@ -358,13 +358,9 @@ function toListItem(r: ListRow, config: ScheduleConfig | null): AppointmentListI
   };
 }
 
-async function listBetween(
-  supabase: ServerSupabase,
-  from: Date,
-  to: Date,
-  config: ScheduleConfig,
-): Promise<AppointmentListItem[]> {
-  const rows =
+/** Appointments starting in [from, to), in time order. */
+async function rowsBetween(supabase: ServerSupabase, from: Date, to: Date): Promise<ListRow[]> {
+  return (
     unwrap(
       await supabase
         .from("appointments")
@@ -374,77 +370,74 @@ async function listBetween(
         .order("starts_at")
         .order("created_at")
         .limit(1000),
-    ) ?? [];
-  return rows.flatMap((r) => toListItem(r, config) ?? []);
+    ) ?? []
+  );
 }
 
-/**
- * One shop day for the day view: its hours (closed, custom hours, open
- * stretches), every appointment starting that day in time order with its
- * D38 warning, the capacity windows and, for a closed day, the next open
- * day within 14 days.
- */
-export async function listDay(
-  supabase: ServerSupabase,
-  day: string = shopToday(),
-): Promise<DaySchedule> {
-  const from = dayStart(day);
-  const to = dayStart(shiftShopDay(day, 1));
-  // Closures far enough ahead to find the next open day.
-  const config = await loadConfig(supabase, from, dayStart(shiftShopDay(day, 15)));
-  const appointments = await listBetween(supabase, from, to, config);
-  const hours = dayHours(day, config);
-  let nextOpenDay: string | null = null;
-  if (hours.closedAllDay) {
-    nextOpenDay =
-      daysFrom(shiftShopDay(day, 1), 14).find((d) => openStretches(d, config).length > 0) ?? null;
-  }
-  return {
-    ...hours,
-    settings: config.settings,
-    appointments,
-    windows: windowUsage(day, { ...config, appointments }),
-    nextOpenDay,
-  };
-}
+/** How far past a closed day the next open one is looked for. */
+const NEXT_OPEN_DAYS = 14;
 
 /**
- * The Monday-to-Sunday week around `day` for the week strip and the week
- * view: each day's hours, appointments and counts by status bucket.
+ * The Monday-to-Sunday week around `day`, and `day` itself, from one read
+ * of the schedule and one of the week's appointments.
+ *
+ * `week`: each day's hours, appointments and counts by status bucket (the
+ * week strip and the week view). `day`: its hours (closed, custom hours,
+ * open stretches), every appointment starting that day in time order with
+ * its D38 warning, the capacity windows and, for a closed day, the next
+ * open day within NEXT_OPEN_DAYS.
  */
-export async function listWeek(
+export async function listSchedule(
   supabase: ServerSupabase,
   day: string = shopToday(),
-): Promise<WeekSchedule> {
+): Promise<{ week: WeekSchedule; day: DaySchedule }> {
   const first = weekStart(day);
   const from = dayStart(first);
   const to = dayStart(shiftShopDay(first, 7));
-  const config = await loadConfig(supabase, from, to);
-  const appointments = await listBetween(supabase, from, to, config);
+  const [config, rows] = await Promise.all([
+    // `day` is in the week, so its next open days reach past the week's end.
+    loadConfig(supabase, from, dayStart(shiftShopDay(day, NEXT_OPEN_DAYS + 1))),
+    rowsBetween(supabase, from, to),
+  ]);
   const byDay = new Map<string, AppointmentListItem[]>();
-  for (const a of appointments) {
-    const key = shopToday(a.startsAt);
-    byDay.set(key, [...(byDay.get(key) ?? []), a]);
+  for (const row of rows) {
+    const item = toListItem(row, config);
+    if (!item) continue;
+    const key = shopToday(item.startsAt);
+    byDay.set(key, [...(byDay.get(key) ?? []), item]);
   }
+  const days = daysFrom(first, 7).map((d) => {
+    const appointments = byDay.get(d) ?? [];
+    const counts: Record<StatusBucket, number> = {
+      expected: 0,
+      here: 0,
+      done: 0,
+      missed: 0,
+      cancelled: 0,
+    };
+    for (const a of appointments) counts[statusBucket(a.status)] += 1;
+    return {
+      ...dayHours(d, config),
+      appointments,
+      scheduled: appointments.length - counts.cancelled,
+      counts,
+    };
+  });
+  const appointments = byDay.get(day) ?? [];
+  const hours = dayHours(day, config);
   return {
-    from: first,
-    days: daysFrom(first, 7).map((d) => {
-      const list = byDay.get(d) ?? [];
-      const counts: Record<StatusBucket, number> = {
-        expected: 0,
-        here: 0,
-        done: 0,
-        missed: 0,
-        cancelled: 0,
-      };
-      for (const a of list) counts[statusBucket(a.status)] += 1;
-      return {
-        ...dayHours(d, config),
-        appointments: list,
-        scheduled: list.length - counts.cancelled,
-        counts,
-      };
-    }),
+    week: { from: first, days },
+    day: {
+      ...hours,
+      settings: config.settings,
+      appointments,
+      windows: windowUsage(day, { ...config, appointments }),
+      nextOpenDay: hours.closedAllDay
+        ? (daysFrom(shiftShopDay(day, 1), NEXT_OPEN_DAYS).find(
+            (d) => openStretches(d, config).length > 0,
+          ) ?? null)
+        : null,
+    },
   };
 }
 
@@ -635,12 +628,17 @@ export async function getAppointment(
   const r = unwrap(rowResult);
   if (!r || !r.customer || !r.type) return null;
   const names = new Map((unwrap(staffResult) ?? []).map((s) => [s.id, s.display_name]));
-  const startsDay = shopToday(r.starts_at);
-  const config = await loadConfig(
-    supabase,
-    dayStart(startsDay),
-    dayStart(shiftShopDay(startsDay, 1)),
-  );
+  // The schedule only decides the warning, and only a live booking has one.
+  let warning: ScheduleWarning | null = null;
+  if (isActiveStatus(r.status)) {
+    const startsDay = shopToday(r.starts_at);
+    const config = await loadConfig(
+      supabase,
+      dayStart(startsDay),
+      dayStart(shiftShopDay(startsDay, 1)),
+    );
+    warning = scheduleWarning({ startsAt: r.starts_at, endsAt: r.ends_at }, config);
+  }
   const job = r.work_orders[0] ?? null;
   return {
     id: r.id,
@@ -661,9 +659,7 @@ export async function getAppointment(
     hasCustomerNote: Boolean(r.customer_note),
     hasInternalNote: Boolean(r.internal_note),
     job: job ? { id: job.id, jobNumber: job.job_number, status: job.status } : null,
-    scheduleWarning: isActiveStatus(r.status)
-      ? scheduleWarning({ startsAt: r.starts_at, endsAt: r.ends_at }, config)
-      : null,
+    scheduleWarning: warning,
     customerNote: r.customer_note,
     internalNote: r.internal_note,
     cancellationReason: r.cancellation_reason,

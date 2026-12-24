@@ -505,7 +505,9 @@ review, on `feat/staff-roles` in the second worktree, database
   `requireStaff` and `requireAdmin` answer 403 for an inactive person
   whose session still verifies, even with no permission required and even
   for an inactive admin; a login with no staff row is 403, a signed-out
-  caller goes to `/login`, active staff pass.
+  caller goes to `/login`, active staff pass. A page whose read started
+  first (`requireStaffWith`, ADR-031): the guard still answers before it,
+  even when the read has already failed.
 - Label rendering (Phase 8 step 2, below): the QR decodes to exactly the
   job's database payload.
 - Shopify payload mapping (variant → product; unmapped → structured error):
@@ -625,6 +627,25 @@ review, on `feat/staff-roles` in the second worktree, database
   0's messages kept; since D275, inside a frame a denied camera says the
   camera doesn't work inside Shopify, and `isFramed` tells a framed window
   from a top-level one).
+
+- Fewer requests, and searching without waiting (ADR-031).
+  `fake-database.ts` stands in for the Supabase client: it answers each
+  request and keeps what was asked, so a test can say which requests a
+  screen makes. `appointments-schedule.test.ts`: the Appointments page reads
+  the schedule once and the week's appointments once for both the week and
+  the day (counts, warnings, windows, and a closed day's next open day past
+  the end of the week); one appointment reads the schedule only while it is
+  live. `workshop-reads.test.ts`: intake reads a customer's bikes with the
+  newest open job of each in one request, a preset bike's owner wins over
+  another customer, an archived owner leaves the bike out and says why; a
+  status change is one call, a missing reason lands on the note in the words
+  for the move, and a job that is gone says so. `search-picker.test.tsx`:
+  one search at a time (an answer to older text is dropped, text typed over
+  is never searched), the last results stay in place but cannot be chosen
+  while the next search runs, Enter before the answer takes the match only
+  when it is the only one, and a short list offered whole (`minChars` 0).
+  `service-picker.test.tsx`: the services are read once and narrowed in the
+  browser.
 
 - Phase 5 (M1.5) app: shop days for people (`dates.test.ts`: today
   flips at 16:00:00Z, `shopDayToDate` is noon Singapore time and reads back
@@ -1225,13 +1246,14 @@ the back-forward cache; the return drops `?deposit=returned` once the
 check settles it or the minute is up, and its last sentence depends on
 whether Stripe is on; a paid deposit refunded in part keeps the Paid
 badge and reads "Deposit of $120.00 paid. $20.00 of your deposit was
-refunded.", nothing refunded keeps the thank-you, U2-11); `job-payments.test.ts` (`getJobPayments` over a
-stub client: the five reads filtered by the job, money formatted as
-Postgres sent it, `heldOverTotal` included, processing, unknown states
-and a missing totals row, and null with the error's code logged when a
-read fails); `unfitted-summary.test.ts` (R-082: `getUnfittedSummary` over
-a stub client returns Postgres's count and total for the job, null for
-none, and null with the error's code logged when the read fails);
+refunded.", nothing refunded keeps the thank-you, U2-11); `job-payments.test.ts` (`toJobPayments`, the
+payments part of `job_page` as the card and the order sheet show it:
+money formatted as Postgres sent it, `heldOverTotal` included, processing,
+unknown states and figures that do not apply); `job-page.test.ts`
+(`getJobPage` over a stub client, ADR-031: the whole page from one
+request, costs only where the document holds them, the memo of approved
+items not on the bill (R-082) or the payments card missing on its own,
+with the error's code logged, when that part failed);
 `docs-links.test.ts` (the runbook link is `georgieboys/bicii-book` and
 names headings the runbook has); `job-status-actions.test.tsx` (the
 Collected button's confirmation says what was paid online and what to
@@ -1563,7 +1585,7 @@ Each invariant from SPEC §23 has at least one test, named after it:
 | A manager prints labels but is not a labels admin (Phase 8 under the staff roles; D91) | `labels.test.ts` "a manager prints labels but writes no template, printer or QR address (D91)": the seeded manager creates a print job (`requested_by` = the manager) and marks it printed, reads the three templates, and gets 42501 inserting a template or a printer, 0 rows renaming a template, 42501 from both `set_default_*` RPCs and from `update_shop_settings(public_site_url)`; the merge of `main` into `feat/p8-labels` added it |
 | Customers and anonymous visitors read nothing about labels (Phase 8; SPEC §4.2) | `labels.test.ts`: a linked customer reads 0 rows from `label_templates`, `printer_profiles`, `print_jobs` and gets 42501 from the five label RPCs; anon has no privilege on the tables and cannot execute the functions (also `meta.test.ts`'s allow-lists). |
 | Labels under concurrency (Phase 8; SPEC §25) | `labels-concurrency.test.ts` (committed, real connections; each case proves the second call waits on a lock): the same print job from two devices → one job, the second returns the first's row; another quantity → `print_job_conflict`, one row; two admins making different templates (and printers) default → exactly one default, the second's target, no 23505; printed and failed at once → one wins, the other `print_job_transition_invalid`; a print naming no printer (no template) while an admin moves the default waits on `set_default_*`'s row locks and then uses the NEW default (adapter `pdf`; the new template's snapshot), which only `create_print_job`'s two-attempt `for share` read makes pass (checked by cutting the loop to one attempt: both cases fail). |
-| The labels domain module against the devstack (Phase 8 step 2) | `labels-domain.stack.test.ts` (skips without the devstack unless `BICII_REQUIRE_STACK=1`): `getPrintJob` maps the seeded queued job from its snapshots (payload `${SHOP.publicSiteUrl}/q/P-000011`, PDF printer, 58 × 40 template, requester), keeps the failed job's reason and the reprint link; `listPrintJobs` filters To confirm, Failed, a short ID (any case) and a name, and pages by `(created_at, id)` without gaps; `listJobsFor` returns two jobs the test creates (and confirms) on `BIKE.tanTarmac` newest first, and the seeded unit's two jobs in order within a limit of 50: nothing assumes the seeded jobs are a record's newest, so jobs that E2E runs leave in `bicii_dev` cannot turn it red (they did, until the Phase 8 review); `getLabelContext` offers the counted product (default template and printer first, last printed price), and returns `unique_product`, `archived` and, for an id that does not exist, `not_found` without throwing, and `publication: null` for a bike; `getReprintPreset` only for the same record (with the reprinted job's price); `resolvePrintPreset` turns `?print=1&qty=…&reprint=…` into the sheet's preset (null without `print=1`; another record's job opens the sheet without the link); one job created replay-safely as mechanic2, marked rendered then printed, and refused failed afterwards. |
+| The labels domain module against the devstack (Phase 8 step 2) | `labels-domain.stack.test.ts` (skips without the devstack unless `BICII_REQUIRE_STACK=1`): `getPrintJob` maps the seeded queued job from its snapshots (payload `${SHOP.publicSiteUrl}/q/P-000011`, PDF printer, 58 × 40 template, requester), keeps the failed job's reason and the reprint link; `listPrintJobs` filters To confirm, Failed, a short ID (any case) and a name, and pages by `(created_at, id)` without gaps; `getBikeLabels` returns two jobs the test creates (and confirms) on `BIKE.tanTarmac` newest first: nothing assumes the seeded jobs are a record's newest, so jobs that E2E runs leave in `bicii_dev` cannot turn it red (they did, until the Phase 8 review); the labels part of `getProductPage` and `getUnitPage` offers the counted product (default template and printer first, last printed price) and the unit, and returns `unique_product` and `archived` without throwing; `getBikeLabels` returns `not_found` for an id that does not exist, and `publication: null` for a bike; `getReprintPreset` only for the same record (with the reprinted job's price); `resolvePrintPreset` turns `?print=1&qty=…&reprint=…` into the sheet's preset (null without `print=1`; another record's job opens the sheet without the link); one job created replay-safely as mechanic2, marked rendered then printed, and refused failed afterwards. |
 | Unmapped variants go to the retry queue, nothing partial (Phase 10; SPEC §17.1, §26) | `shopify-webhooks.test.ts`: one mapped and one unmapped line → no sale, line or movement, stock unchanged, the event `failed` `shopify_variant_unmapped` with a message naming the line and variant and `result.unmapped_lines` exactly that line, the job `needs_attention`; a custom line likewise (variant null); `link_shopify_variant` + `retry_integration_job` + claim + process → one sale with both lines. |
 | Online sales use the shared sale-line writer (Phase 10; P6 `sell_line`) | `shopify-webhooks.test.ts`: an online line's description, price, cost, payout, rate and totals equal `record_retail_sale`'s for the same product, price and instant; `online_sale` vs `retail_sale` movements; no `private.write_sale_line`; an in-store line with a Shopify line id → `sale_line_invalid`, with a part but no line id → 23514 `sale_lines_shopify_line_part_check`. P6's `sales.test.ts` is unchanged and green. |
 | Zero is a known price and cost online (Phase 10; D24 amended) | `shopify-webhooks.test.ts`: a fully discounted line at 0.00 with Cult Commons 0.00; a product costing 0 recorded at 0.00; a NULL cost → `shopify_sale_refused` quoting `sale_cost_missing`'s message, nothing written. |

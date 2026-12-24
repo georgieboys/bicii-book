@@ -18,7 +18,7 @@ import { CalendarIcon, ChevronLeftIcon, ChevronRightIcon, ClockIcon } from "@/co
 import { PageHeader } from "@/components/ui/page-header";
 import { buttonClasses } from "@/components/ui/button";
 import { weekStart } from "@/lib/appointments/time";
-import { requireStaff } from "@/lib/auth/session";
+import { requireStaffWith } from "@/lib/auth/session";
 import {
   formatShopDay,
   formatShopDayLong,
@@ -27,7 +27,7 @@ import {
   shiftShopDay,
   shopToday,
 } from "@/lib/dates";
-import { listDay, listWeek } from "@/lib/domain/appointments";
+import { listSchedule } from "@/lib/domain/appointments";
 import { createClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "Appointments" };
@@ -44,16 +44,11 @@ const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v
  * staff can book (the button on md+, the floating Book on phones).
  */
 export default async function AppointmentsPage({ searchParams }: PageProps<"/appointments">) {
-  await requireStaff();
-  const params = await searchParams;
+  const [params, supabase] = await Promise.all([searchParams, createClient()]);
   const today = shopToday();
   const date = parseShopDay(first(params.date)) ?? today;
   const view: AppointmentsView = first(params.view) === "week" ? "week" : "day";
-  const supabase = await createClient();
-  const [week, day] = await Promise.all([
-    listWeek(supabase, date),
-    view === "day" ? listDay(supabase, date) : Promise.resolve(null),
-  ]);
+  const [, { week, day }] = await requireStaffWith(listSchedule(supabase, date));
   const now = new Date();
   const step = view === "week" ? 7 : 1;
   const previous = shiftShopDay(view === "week" ? weekStart(date) : date, -step);
@@ -122,7 +117,7 @@ export default async function AppointmentsPage({ searchParams }: PageProps<"/app
 
       <AppointmentWeekStrip days={week.days} selected={date} view={view} today={today} />
 
-      {day ? (
+      {view === "day" ? (
         <DayView day={day} now={now} />
       ) : (
         <WeekAgenda days={week.days} today={today} now={now} />
@@ -146,7 +141,13 @@ function HoursLink() {
   );
 }
 
-function DayView({ day, now }: { day: Awaited<ReturnType<typeof listDay>>; now: Date }) {
+function DayView({
+  day,
+  now,
+}: {
+  day: Awaited<ReturnType<typeof listSchedule>>["day"];
+  now: Date;
+}) {
   const active = day.appointments.filter((a) => a.status !== "cancelled");
   const cancelled = day.appointments.filter((a) => a.status === "cancelled");
   return (

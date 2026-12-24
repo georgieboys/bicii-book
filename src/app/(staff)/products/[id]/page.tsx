@@ -30,7 +30,7 @@ import { RowList } from "@/components/ui/row-list";
 import { StatusPill } from "@/components/ui/status-pill";
 import { hasPermission } from "@/lib/auth/permissions";
 import { reconciliationHref } from "@/lib/reconciliation";
-import { requireStaff } from "@/lib/auth/session";
+import { requireStaff, requireStaffWith } from "@/lib/auth/session";
 import {
   CONSIGNED_LOW_STOCK_NOTE,
   CONSIGNED_PRICE_NOTE,
@@ -95,15 +95,11 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
     await requireStaff();
     notFound();
   }
-  // One read holds the whole page (ADR-031). It starts alongside the staff
-  // check, not after it: it runs as the caller, so it finds nothing for
-  // someone who is not active staff, and the check still answers first.
-  const reading = getProductPage(supabase, id);
+  // One read holds the whole page (ADR-031). The preset is awaited only for
+  // a product that exists: an unknown id is a 404, never the preset's error.
   const presetQuery = resolvePrintPreset(supabase, "product", id, parsePrintParams(query));
-  reading.catch(() => {});
   presetQuery.catch(() => {});
-  const staff = await requireStaff();
-  const page = await reading;
+  const [staff, page] = await requireStaffWith(getProductPage(supabase, id));
   if (!page) notFound();
   const {
     product,

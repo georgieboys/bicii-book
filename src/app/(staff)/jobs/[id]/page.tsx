@@ -34,7 +34,7 @@ import {
   canVoidCounterPayment,
   hasPermission,
 } from "@/lib/auth/permissions";
-import { requireStaff } from "@/lib/auth/session";
+import { requireStaff, requireStaffWith } from "@/lib/auth/session";
 import { formatDateTime, shopDaysBetween } from "@/lib/dates";
 import { getJobPage } from "@/lib/domain/job-page";
 import { TIMELINE_ALL_ROWS, type WorkOrderDetail } from "@/lib/domain/workshop";
@@ -112,13 +112,10 @@ export default async function JobPage({ params, searchParams }: PageProps<"/jobs
   }
   const intake = query.intake === "photos";
   const allEvents = query.events === "all";
-  // One read holds the whole page (ADR-031). It starts alongside the staff
-  // check, not after it: it runs as the caller, so it finds nothing for
-  // someone who is not active staff, and the check still answers first.
-  const reading = getJobPage(supabase, id, allEvents ? { timelineRows: TIMELINE_ALL_ROWS } : {});
-  reading.catch(() => {});
-  const staff = await requireStaff();
-  const page = await reading;
+  // One read holds the whole page (ADR-031).
+  const [staff, page] = await requireStaffWith(
+    getJobPage(supabase, id, allEvents ? { timelineRows: TIMELINE_ALL_ROWS } : {}),
+  );
   if (!page) notFound();
   const {
     job,

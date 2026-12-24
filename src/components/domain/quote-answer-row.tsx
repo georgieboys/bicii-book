@@ -5,10 +5,11 @@ import type { PartRequestStatus, QuoteState } from "@/lib/indent";
 import type { EventDescription } from "@/lib/workshop-timeline";
 
 /**
- * The customer's answer to the quote, under the status buttons of an open
+ * The customer's answer to a quote, under the status buttons of an open
  * job, while it leaves something to do: an approved item is not ordered,
  * fitted or cancelled yet; or nothing was approved, until the declined
- * items are cancelled or another quote is sent. It leads down to the card.
+ * items are cancelled or another quote is sent. Of several quotes' answers,
+ * the newest that does. It leads down to the card.
  */
 export function QuoteAnswerRow({
   entries,
@@ -22,12 +23,12 @@ export function QuoteAnswerRow({
     quote: { state: QuoteState } | null;
   };
 }) {
-  const answer = entries.find((e) => e.answer)?.answer;
+  const left = (status: PartRequestStatus) => requests.some((r) => r.status === status);
+  const answers = entries.flatMap((e) => e.answer ?? []);
+  const allDeclined = answers[0]?.approved === 0 && quote?.state === "answered" && left("declined");
+  const answer = allDeclined ? answers[0] : left("approved") && answers.find((a) => a.approved > 0);
   if (!answer) return null;
   const { approved, declined } = answer;
-  const left = (status: PartRequestStatus) => requests.some((r) => r.status === status);
-  const allDeclined = approved === 0 && quote?.state === "answered" && left("declined");
-  if (!left("approved") && !allDeclined) return null;
   return (
     <a
       href="#indent-parts"

@@ -8,7 +8,10 @@ import { describeEvent } from "@/lib/workshop-timeline";
 const answered = (approved: number, declined: number) =>
   describeEvent({ type: "quote_answered", payload: { name: "Wei Tan", approved, declined } });
 
-/** The row, or null, for the last answer, the job's items and its newest quote as they are now. */
+/**
+ * The row, or null, for the last answer (after an older one that approved 5
+ * items), the job's items and its newest quote as they are now.
+ */
 const row = (
   answer: [approved: number, declined: number] | null,
   items: PartRequestStatus[],
@@ -45,6 +48,13 @@ describe("QuoteAnswerRow", () => {
     expect(shown?.link).toHaveClass("bg-waiting-soft");
     expect(row([0, 2], ["cancelled", "proposed"])).toBeNull();
     expect(row([0, 2], ["declined", "quoted"], "open")).toBeNull();
+  });
+
+  it("goes back to an older answer whose approved item waits, once the newest leaves nothing", () => {
+    expect(row([0, 1], ["approved", "declined"])?.text).toContain("0 approved, 1 declined");
+    const older = row([0, 1], ["approved", "cancelled"]);
+    expect(older?.text).toContain("5 approved, 5 declined");
+    expect(older?.link).toHaveClass("bg-done-soft");
   });
 
   it("says nothing before the customer has answered", () => {

@@ -122,6 +122,8 @@ describe("a new customer who is on file already", () => {
   it("is found by the whole email address; on Customers their page opens", async () => {
     const other = { id: "c2", label: "Ana Lim", description: "ana.seng@example.com" };
     searchCustomers.mockResolvedValue({ ok: true, data: [other, SENG] });
+    let arrive = () => {};
+    push.mockImplementation(() => new Promise<void>((resolve) => (arrive = resolve)));
     await openOnCustomers();
     type("Email", "Seng@Example.com");
     const use = await screen.findByRole("button", { name: "Use Skeptic Seng" });
@@ -130,6 +132,9 @@ describe("a new customer who is on file already", () => {
     await waitFor(() => expect(use).toBeEnabled());
     await press("Use Skeptic Seng");
     expect(push).toHaveBeenCalledWith("/customers/c1");
+    // The tap shows until the page is there.
+    expect(use).toBeDisabled();
+    await act(async () => arrive());
     // Another address: nobody is named any more.
     type("Email", "mei@example.com");
     expect(screen.queryByText(/already has/)).toBeNull();
@@ -190,6 +195,30 @@ describe("a new customer who is on file already", () => {
     expect(push).toHaveBeenCalledTimes(1);
     await pause();
     expect(searchCustomers).toHaveBeenCalledTimes(1);
+  });
+
+  it("is looked for one search at a time: Create customer never waits behind several", async () => {
+    let answer: (result: unknown) => void = () => {};
+    searchCustomers.mockImplementation(() => new Promise((resolve) => (answer = resolve)));
+    const found = () => act(async () => answer({ ok: true, data: [SENG] }));
+    await openOnCustomers();
+    // Read out slowly: a number from its eighth digit on.
+    for (const typed of ["+65 9123 45", "+65 9123 456", "+65 9123 4567"]) {
+      type("Phone", typed);
+      await pause();
+    }
+    type("Email", "seng@example.com");
+    await pause();
+    expect(searchCustomers.mock.calls).toEqual([[{ q: "65912345" }]]);
+    // Then what stands there now, not what was typed past.
+    await found();
+    expect(screen.queryByText(/already has/)).toBeNull();
+    expect(searchCustomers.mock.calls.slice(1)).toEqual([[{ q: "91234567" }]]);
+    await found();
+    expect(screen.getByText("Skeptic Seng already has this number.")).toBeInTheDocument();
+    expect(searchCustomers.mock.calls.slice(2)).toEqual([[{ q: "seng@example.com" }]]);
+    await found();
+    expect(screen.getByText("Skeptic Seng already has this email address.")).toBeInTheDocument();
   });
 
   it("is not looked for once the sheet is closed, nor when a customer is edited", async () => {

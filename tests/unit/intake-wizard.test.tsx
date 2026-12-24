@@ -158,6 +158,17 @@ describe("IntakeWizard skips what is answered", () => {
     expect(screen.getByText("Step 3 of 5")).toBeInTheDocument();
   });
 
+  it("keeps what the work step says when the owner's only bike comes in later", async () => {
+    let answer: (bikes: unknown) => void = () => {};
+    listIntakeBikes.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    openWizard();
+    await pick(asBike);
+    press("Next");
+    expect(screen.getByText("Say what the customer wants done.")).toBeInTheDocument();
+    await act(async () => answer(ok([BROMPTON])));
+    expect(screen.getByText("Say what the customer wants done.")).toBeInTheDocument();
+  });
+
   it("leaves the choice between two bikes to staff, and says when they cannot be loaded", async () => {
     listIntakeBikes.mockResolvedValueOnce({ ok: false, error: "Not now." });
     listIntakeBikes.mockResolvedValue(ok([BROMPTON, MOULTON]));

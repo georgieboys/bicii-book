@@ -1,22 +1,16 @@
 // @vitest-environment node
 /**
- * Workshop reads and the status change (src/lib/domain/workshop.ts): what a
- * row of the board holds, which requests intake and a status button make,
- * and what the staff member is told when the database refuses. The rules
- * are the database's (tests/db/work-orders.test.ts).
+ * Workshop reads and the status change (src/lib/domain/workshop.ts): which
+ * requests intake and a status button make, and what the staff member is
+ * told when the database refuses. The rules are the database's
+ * (tests/db/work-orders.test.ts).
  */
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
 
 import { DomainError } from "@/lib/domain/errors";
-import {
-  customerBikesForIntake,
-  intakePreset,
-  listWorkOrders,
-  setWorkOrderStatus,
-} from "@/lib/domain/workshop";
-import { DEFAULT_BOARD_FILTERS } from "@/lib/workshop";
+import { customerBikesForIntake, intakePreset, setWorkOrderStatus } from "@/lib/domain/workshop";
 
 import { fakeDatabase, type Answer, type Asked } from "./fake-database";
 
@@ -131,67 +125,6 @@ describe("intakePreset", () => {
     expect(result).toMatchObject({ customer: null, bike: null });
     expect(result.notice).toContain("B-000001");
     expect(result.notice).toContain("Wei Tan");
-  });
-});
-
-describe("listWorkOrders", () => {
-  const LEAD = "11111111-7777-4888-9999-000000000000";
-  const ROW = {
-    id: JOB,
-    job_number: "J-000123",
-    status: "received",
-    checked_in_at: "2026-12-21T04:00:00Z",
-    status_changed_at: "2026-12-21T04:00:00Z",
-    requested_work: "Full service",
-    lead_mechanic_id: LEAD,
-    customer: WEI,
-    bike: YUKON,
-    approved: [],
-  };
-  const board = async (row: object) => {
-    const db = fakeDatabase(({ name, calls }) => ({
-      data:
-        name === "staff_directory"
-          ? [{ id: LEAD, display_name: "Nur Aisyah", active: true }]
-          : // The open jobs; the closed ones are only counted.
-            calls.some(([method]) => method === "not")
-            ? [row]
-            : [],
-    }));
-    const { sections } = await listWorkOrders(db.client, DEFAULT_BOARD_FILTERS, {
-      me: async () => LEAD,
-    });
-    return { job: sections.flatMap((s) => s.jobs)[0], open: db.asked[0] };
-  };
-
-  it("says what is to be done: the first line of the requested work, cut to a row's length", async () => {
-    const work = async (requested_work: string) => (await board({ ...ROW, requested_work })).job;
-    await expect(work("Full service \nRing first")).resolves.toMatchObject({
-      jobNumber: "J-000123",
-      customerLabel: "Wei Tan",
-      bikeTitle: "Giant Yukon",
-      leadName: "Nur Aisyah",
-      work: "Full service",
-      toFit: false,
-    });
-    expect((await work("x".repeat(80))).work).toBe("x".repeat(80));
-    expect((await work("x".repeat(81))).work).toBe(`${"x".repeat(79)}…`);
-  });
-
-  it("marks an open job with an item the customer approved, not ordered or fitted yet", async () => {
-    const approved = [{ id: "r1" }];
-    const { job, open } = await board({ ...ROW, approved });
-    expect(job.toFit).toBe(true);
-    // One of them is enough, and a job without any stays on the board (no !inner).
-    expect(open.calls).toEqual(
-      expect.arrayContaining([
-        ["select", expect.stringContaining("approved:job_part_requests(id)"), {}],
-        ["eq", "approved.status", "approved"],
-        ["limit", 1, { referencedTable: "approved" }],
-      ]),
-    );
-    // Completed before its items had to be settled first (R-082): nothing can be fitted.
-    expect((await board({ ...ROW, approved, status: "completed" })).job.toFit).toBe(false);
   });
 });
 

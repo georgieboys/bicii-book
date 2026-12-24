@@ -588,7 +588,10 @@ review, on `feat/staff-roles` in the second worktree, database
   defaults out), the Singapore check-in presets and the Over 3 days /
   Overdue windows (`checkedInSince`, `checkedInBefore`, the overdue window
   agreeing with `isOverdue`),
-  `groupBoardJobs` and `visibleGroups`; Cult Commons rates typed as
+  `groupBoardJobs` and `visibleGroups`; a row of the list, from the
+  database's answer to what it says (`workshop-board.test.tsx`: the first
+  line of the work, cut to 80 characters, no lead, Overdue, and an approved
+  item to fit, asked for in the same request); Cult Commons rates typed as
   percentages (`cult-commons.test.ts`: `percentToRate` exact to 4 dp and
   refusing anything else, `formatRate`, `classifyRates` current / scheduled /
   past / cancelled as `private.cult_commons_rate_at` reads them);
@@ -641,10 +644,7 @@ review, on `feat/staff-roles` in the second worktree, database
   the schedule once and the week's appointments once for both the week and
   the day (counts, warnings, windows, and a closed day's next open day past
   the end of the week); one appointment reads the schedule only while it is
-  live. `workshop-reads.test.ts`: a row of the board holds the first line of
-  the requested work, cut to a row's length, and whether an open job has an
-  approved indent item to fit, in the same request (`workshop-board.test.tsx`:
-  what the row then says); intake reads a customer's bikes with the
+  live. `workshop-reads.test.ts`: intake reads a customer's bikes with the
   newest open job of each in one request, a preset bike's owner wins over
   another customer, an archived owner leaves the bike out and says why; a
   status change is one call, a missing reason lands on the note in the words

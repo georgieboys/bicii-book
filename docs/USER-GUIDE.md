@@ -147,6 +147,20 @@ managers.
   timeline.
 - If it fails: "Only active staff can be assigned to a job."
 
+### Write a note on a job
+
+- Before you start: open the job, in any status.
+- Steps: press **Add note** under the **Requested work**, type it, then
+  **Add note**. What you found on the bike can go in as a diagnosis: **Add
+  diagnosis** on the **Notes** card.
+- Success looks like: a toast "Note added" and the note under the requested
+  work, with who wrote it and when. The newest two notes or diagnoses show
+  there, three lines of each at most; the **Timeline** has them all in
+  full. **Tell the customer** leaves a note too, so a colleague sees there
+  that the customer was told.
+- If it fails: what you typed stays in the sheet, to send again. A note
+  can't be changed or removed later: add another one.
+
 ### Move a job through its statuses
 
 - Before you start: open the job (Jobs, search, or scan its label).

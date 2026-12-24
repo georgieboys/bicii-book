@@ -233,20 +233,24 @@ test("a new service reaches a new job; the lead is reassigned and a note added",
   await expect(people.getByRole("list", { name: "Lead" })).toContainText("Nur Aisyah");
   await expect(people).not.toContainText("Marcus Tan");
 
-  // A note.
-  await page.getByRole("button", { name: "Add note" }).click();
+  // A note, from under the requested work, where it then shows.
+  const requested = section(page, "Requested work");
+  await requested.getByRole("button", { name: "Add note" }).click();
   const noteSheet = page.getByRole("dialog", { name: "Add note" });
   await noteSheet.getByLabel("Note").fill(`Tagged note ${tag}`);
   await noteSheet.getByRole("button", { name: "Add note" }).click();
   await expect(noteSheet).toBeHidden();
   await expect(toast(page, "Note added")).toBeVisible();
+  await expect(requested.getByRole("list", { name: "Latest notes" })).toContainText(
+    `Tagged note ${tag}`,
+  );
 
   // The customer approved the extra work (applies at once).
   await page.getByRole("switch", { name: "Customer approved extra work" }).click();
   await expect(toast(page, "Marked as approved by the customer")).toBeVisible();
 
   // Details: a blank requested work is refused and what was typed stays.
-  await section(page, "Requested work").getByRole("button", { name: "Edit" }).click();
+  await requested.getByRole("button", { name: "Edit" }).click();
   const details = page.getByRole("dialog", { name: "Edit job details" });
   await details.getByLabel("Requested work").fill("");
   await details.getByLabel("Internal notes").fill(`Seat post seized ${tag}`);

@@ -8,6 +8,7 @@ import { AssignmentsCard, JobLead } from "@/components/domain/assignments-card";
 import { DiscountButton } from "@/components/domain/discount-sheet";
 import { JobBuildPanel } from "@/components/domain/build-package-controls";
 import { IndentCard } from "@/components/domain/indent-card";
+import { LatestNotes } from "@/components/domain/job-latest-notes";
 import { ApprovalSwitch, EditDetailsButton, NoteButtons } from "@/components/domain/job-notes";
 import { PaymentsCard } from "@/components/domain/payments-card";
 import { Timeline } from "@/components/domain/job-timeline";
@@ -347,6 +348,7 @@ export default async function JobPage({ params, searchParams }: PageProps<"/jobs
                 <p className="mt-1 whitespace-pre-line text-dust-700">{job.intakeNotes}</p>
               </>
             ) : null}
+            <LatestNotes workOrderId={job.id} entries={job.timeline} now={now} />
           </Card>
 
           <Card

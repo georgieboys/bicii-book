@@ -576,7 +576,8 @@ review, on `feat/staff-roles` in the second worktree, database
   hidden while a cancel reason is open, "Keep job" beside "Cancel job"
   (`job-status-actions.test.tsx`, action mocked); the job's lead under the
   customer, **Take this job** assigning only when pressed, and "Me" first
-  in Assign (`assignments-card.test.tsx`, action mocked); the timeline
+  in Assign (`assignments-card.test.tsx`, action mocked); the newest two
+  notes under the requested work (`job-latest-notes.test.tsx`); the timeline
   saying when earlier events were left out (`job-timeline.test.tsx`); decimal
   quantities and fraction-keeping steppers (`number-input.test.tsx`);
   `ChipRadioGroup`'s single Tab stop and Arrow / Home / End
@@ -2122,7 +2123,8 @@ for it lists Jobs first and opens J-000004, which Chloe's Giant's
 Service history also lists. On a tagged service and job: the service
 created in settings is offered in the job's Add service; the lead is
 reassigned from Marcus Tan to Nur Aisyah in the Assign sheet (which says
-Marcus leaves the job); a note, the approval switch and a details edit
+Marcus leaves the job); a note (which then shows under the requested
+work), the approval switch and a details edit
 (a blank requested work refused with the typed internal note kept); the
 timeline shows both lead assignments, "Marcus Tan removed from the job",
 the note, "Marked customer-approved" and the details change; the board

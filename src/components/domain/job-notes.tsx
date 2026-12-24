@@ -125,12 +125,18 @@ const NOTE_COPY: Record<NoteKind, { button: string; title: string; label: string
     },
   };
 
-/** "Add note" and "Add diagnosis": each goes into the timeline, in any status. */
-export function NoteButtons({ workOrderId }: { workOrderId: string }) {
+/** "Add note" and "Add diagnosis" (or only `kinds`): each goes into the timeline, in any status. */
+export function NoteButtons({
+  workOrderId,
+  kinds = ["note", "diagnosis"],
+}: {
+  workOrderId: string;
+  kinds?: readonly NoteKind[];
+}) {
   const [open, setOpen] = useState<NoteKind | null>(null);
   return (
     <div className="flex flex-wrap gap-2">
-      {(["note", "diagnosis"] as const).map((kind) => (
+      {kinds.map((kind) => (
         <Button
           key={kind}
           variant="outline"

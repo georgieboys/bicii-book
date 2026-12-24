@@ -1035,6 +1035,10 @@ while an approved or ordered item is neither fitted nor cancelled:
   red). For a unique product it counts the units you can sell ("1 available
   at Shop floor") and shows the lowest and the highest price where they
   differ. A unit's page says its price and "At Shop floor".
+- With View costs, **Cost and yield** on the Prices card opens what the shop
+  paid, the yield and the Cult Commons share. It starts closed, because the
+  customer may see the screen; this device remembers how you left it. On a
+  consigned unit, **What we pay the consignor** opens with it.
 
 ### Add a product you already stock
 
@@ -1102,11 +1106,11 @@ while an approved or ordered item is neither fitted nor cancelled:
 - Success looks like: toast "C-000123 received from …" and the new
   consignment item's page. The product keeps its P- number, labels,
   photos and count; its page says "Consigned stock", shows the **Amount
-  owed per item** where the cost was (change it with **Edit terms** on
-  the item; the product's old cost is no longer used), and its stock now
-  moves only the consignment way (sell, use on a job, return to the
-  consignor, transfer). With no stock, only the owner changes ("Now
-  consigned stock").
+  owed per item** under **Cost and yield**, where the cost was (change it
+  with **Edit terms** on the item; the product's old cost is no longer
+  used), and its stock now moves only the consignment way (sell, use on a
+  job, return to the consignor, transfer). With no stock, only the owner
+  changes ("Now consigned stock").
 - If it fails: "This product has been sold, used on a job, ordered or
   linked, so it can't change owner." (count its stock out, archive it and
   [receive the items](#receive-a-consigned-item) as a consignment

@@ -2099,8 +2099,10 @@ table, its per-kind unique name and its RLS are Phase 3's and Phase 4's
 The pages of a product and a unit (2026-12-24, phone and iPad; in the
 tests above and below). `inventory.spec.ts`: the counted product's header
 reads "$12.00 Out of stock", then "$12.00 10 at Shop floor", in view
-without scrolling; the unique item's "$900.00 1 available at Shop floor",
-and on its unit's page, once it is on a job, "$900.00 At Shop floor".
+without scrolling; its $7.00 yield shows only once "Cost and yield" is
+opened (`change-owner.spec.ts` opens it for the amount owed); the unique
+item's header reads "$900.00 1 available at Shop floor", and on its unit's
+page, once it is on a job, "$900.00 At Shop floor".
 
 Phase 4 Step 4 (`inventory-publish.spec.ts` and `scan.spec.ts`, phone and
 iPad). Publication: the admin creates a tagged counted product with stock

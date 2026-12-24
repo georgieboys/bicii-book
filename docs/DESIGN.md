@@ -493,13 +493,15 @@ upload itself, below).
 - **Cost and yield gating.** Products, units and movements have no column
   grant on their costs. `product_page`, `unit_page` and `stock_movements`
   (ADR-031) add cost, expected yield and Cult Commons for view_costs holders
-  only; the document, and so the DTO, otherwise has no such key. Product and unit pages show
-  them under "Cost and yield (staff with cost access only)". A consigned
-  product's row reads "Amount owed per item" (`effective_cost`: the amount
-  owed on the consignment that sells next, D44) with "The cost of each
-  sale: what the consignor is owed on the consignment that sells next.
-  Change it with Edit terms on the item.", and its Edit details has no
-  Cost field.
+  only; the document, and so the DTO, otherwise has no such key. Product and
+  unit pages keep them in `CostDetails` on the Prices card, closed, because
+  a customer reads these pages too; "No cost yet: this product can't go on a
+  job until it has one." stays in sight, since it is work to do and no
+  figure. A consigned product's row reads "Amount owed per item"
+  (`effective_cost`: the amount owed on the consignment that sells next,
+  D44) with "The cost of each sale: what the consignor is owed on the
+  consignment that sells next. Change it with Edit terms on the item.", and
+  its Edit details has no Cost field.
 - **Selling prices** shown anywhere come from `public.selling_prices`
   (`private.selling_price`), never recomputed in TS, so Phase 6's
   consignment price flows through; edit forms edit the product default and
@@ -616,8 +618,10 @@ consigned product or unit hides Adjust stock, Split, Add unit and Write
 off and says "Consigned stock changes through sale, restock, a job or
 return to the consignor." (D50); a consigned unit's Edit details keeps
 its price and cost (they are the consignment's terms) and the unit page
-gains a Consignment card; a consigned product lists its consignments; a
-job's consigned part links "Consigned · <consignor>" to its item.
+gains a Consignment card, with the agreed amount owed in a closed
+`CostDetails` ("What we pay the consignor"); a consigned product lists its
+consignments; a job's consigned part links "Consigned · <consignor>" to
+its item.
 
 #### Sales (Phase 6)
 

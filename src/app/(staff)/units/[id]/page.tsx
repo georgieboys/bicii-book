@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
+import { CostDetails } from "@/components/domain/cost-details";
 import { HeaderPrintLabel, LabelsCard } from "@/components/domain/labels-card";
 import { HistoryList, MovementList } from "@/components/domain/movement-list";
 import { PhotoGrid } from "@/components/domain/photo-grid";
@@ -251,13 +252,7 @@ export default async function UnitPage({ params, searchParams }: PageProps<"/uni
             <p className="mt-1 text-sm text-dust-500">The product&apos;s price.</p>
           ) : null}
           {viewCosts ? (
-            <section aria-labelledby="unit-cost-and-yield" className="mt-4 flex flex-col gap-2">
-              <h3
-                id="unit-cost-and-yield"
-                className="font-display text-xs font-bold tracking-wide uppercase"
-              >
-                Cost and yield (staff with cost access only)
-              </h3>
+            <CostDetails className="mt-4">
               <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 text-sm tabular-nums">
                 <dt>Cost</dt>
                 <dd className="text-right">
@@ -269,7 +264,7 @@ export default async function UnitPage({ params, searchParams }: PageProps<"/uni
                 <dt>Cult Commons share</dt>
                 <dd className="text-right">{money(unit.expectedCultCommons)}</dd>
               </dl>
-            </section>
+            </CostDetails>
           ) : null}
         </Card>
       </div>
@@ -293,15 +288,17 @@ export default async function UnitPage({ params, searchParams }: PageProps<"/uni
                 {consignment.consignor.name}
               </Link>
             </dd>
-            {seesConsignmentMoney && consignment.agreedAmountOwed !== null ? (
-              <>
-                <dt className="text-sm text-dust-500">Agreed amount owed</dt>
-                <dd className="tabular-nums">
+          </dl>
+          {seesConsignmentMoney && consignment.agreedAmountOwed !== null ? (
+            <CostDetails label="What we pay the consignor" className="mt-3">
+              <dl className="grid grid-cols-[1fr_auto] gap-x-4 text-sm tabular-nums">
+                <dt>Agreed amount owed</dt>
+                <dd className="text-right">
                   {formatMoney(consignment.agreedAmountOwed, consignment.currency)}
                 </dd>
-              </>
-            ) : null}
-          </dl>
+              </dl>
+            </CostDetails>
+          ) : null}
           <p className="mt-3 text-sm text-dust-700">{CONSIGNED_STOCK_NOTE}</p>
         </Card>
       ) : null}

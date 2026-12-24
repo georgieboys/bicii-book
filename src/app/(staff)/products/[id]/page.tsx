@@ -10,6 +10,7 @@ import { PhotoGrid } from "@/components/domain/photo-grid";
 import { ChangeOwnerButton } from "@/components/domain/change-owner-sheet";
 import { ReceiveItemButton } from "@/components/domain/consignment-intake-sheet";
 import { ConsignmentItemRow } from "@/components/domain/consignment-item-row";
+import { CostDetails } from "@/components/domain/cost-details";
 import { HeaderPrintLabel, LabelsCard } from "@/components/domain/labels-card";
 import { ProductGroupButton } from "@/components/domain/product-group-controls";
 import { EditProductButton } from "@/components/domain/product-sheet";
@@ -397,33 +398,30 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
           </dl>
           {consigned ? <p className="mt-2 text-sm text-dust-700">{CONSIGNED_PRICE_NOTE}</p> : null}
           {viewCosts ? (
-            <section aria-labelledby="cost-and-yield" className="mt-4 flex flex-col gap-2">
-              <h3
-                id="cost-and-yield"
-                className="font-display text-xs font-bold tracking-wide uppercase"
-              >
-                Cost and yield (staff with cost access only)
-              </h3>
-              <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 text-sm tabular-nums">
-                <dt>{consigned ? "Amount owed per item" : "Cost"}</dt>
-                <dd className="text-right">{money(product.effectiveCost)}</dd>
-                <dt>Expected yield</dt>
-                <dd className="text-right">{money(product.expectedYield)}</dd>
-                <dt>Cult Commons share</dt>
-                <dd className="text-right">{money(product.expectedCultCommons)}</dd>
-              </dl>
-              {consigned ? (
-                <p className="text-sm text-dust-700">
-                  The cost of each sale: what the consignor is owed on the consignment that sells
-                  next. Change it with Edit terms on the item.
-                </p>
-              ) : null}
+            <>
+              <CostDetails className="mt-4">
+                <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 text-sm tabular-nums">
+                  <dt>{consigned ? "Amount owed per item" : "Cost"}</dt>
+                  <dd className="text-right">{money(product.effectiveCost)}</dd>
+                  <dt>Expected yield</dt>
+                  <dd className="text-right">{money(product.expectedYield)}</dd>
+                  <dt>Cult Commons share</dt>
+                  <dd className="text-right">{money(product.expectedCultCommons)}</dd>
+                </dl>
+                {consigned ? (
+                  <p className="mt-2 text-sm text-dust-700">
+                    The cost of each sale: what the consignor is owed on the consignment that sells
+                    next. Change it with Edit terms on the item.
+                  </p>
+                ) : null}
+              </CostDetails>
+              {/* Work to do, and no figure: it stays in sight. */}
               {product.cost === null && !consigned ? (
-                <p className="text-sm text-waiting-deep">
+                <p className="mt-3 text-sm text-waiting-deep">
                   No cost yet: this product can&apos;t go on a job until it has one.
                 </p>
               ) : null}
-            </section>
+            </>
           ) : null}
         </Card>
       </div>

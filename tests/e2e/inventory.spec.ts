@@ -49,6 +49,12 @@ test("journey 3: a product is stocked, used on a job, returned to stock and used
   // Under the name, what a customer asks first: the price and where it is.
   const header = page.locator("header").filter({ has: page.getByRole("heading", { level: 1 }) });
   await expect(header).toContainText("$12.00 Out of stock");
+  // What the shop paid and earns stays closed until staff open it, because
+  // the customer may be looking on: the yield is 12.00 less 5.00.
+  const prices = section(page, "Prices");
+  await expect(prices.getByText("$7.00")).toBeHidden();
+  await prices.getByText("Cost and yield", { exact: true }).click();
+  await expect(prices.getByText("$7.00")).toBeVisible();
 
   // 2. Opening stock: 10 at the Shop floor.
   await stock.getByRole("button", { name: "Adjust stock" }).click();

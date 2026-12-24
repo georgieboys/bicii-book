@@ -1198,9 +1198,11 @@ while an approved or ordered item is neither fitted nor cancelled:
     **Supplier reference** and an expected date; **Create order** opens
     the draft.
   - **Add line**: search the product (each option shows on hand and on
-    order), then **Quantity** and **Unit cost**, prefilled from the
-    supplier's last cost or the product's cost when there is one;
-    **Add line**. Change a line with its **Change line** button.
+    order), type the **Quantity** and check the **Unit cost**, prefilled
+    from the supplier's last cost or the product's cost when there is one;
+    **Add line**. "Added 6 × …" shows at the top and the sheet is ready for
+    the next product; after the last one press **Done**. Change a line with
+    its **Change line** button.
   - **Submit order** when it is sent to the supplier.
 - Success looks like: the order's `PO-` number and the status Submitted;
   the product page's **Suppliers & orders** card shows "On order".

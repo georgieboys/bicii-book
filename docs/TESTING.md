@@ -698,6 +698,11 @@ review, on `feat/staff-roles` in the second worktree, database
   `receive-form-view.test.tsx`: the message after a part delivery leads to
   its labels, the one of a finished order only when it was dated back; the
   lines are a list, each item a group of fields named by its product.
+  `purchasing-components.test.tsx`: Add line says what was added and stands
+  empty for the next, with a new id, the product just added not offered
+  again; a chosen product puts the cursor in the quantity; a line added
+  before its last cost is there takes it along, never the cost of a product
+  chosen by mistake; a refused line is sent again under the same id.
 
 - Phase 5 (M1.5) app: shop days for people (`dates.test.ts`: today
   flips at 16:00:00Z, `shopDayToDate` is noon Singapore time and reads back
@@ -2376,8 +2381,9 @@ sale, no "$26.00", no Record refund) and the stock drops by one.
 Phase 7 (`purchasing.spec.ts`, phone and iPad; suppliers, products and
 orders tagged with `tagFor`, the seeded orders `PURCHASE_ORDER` only read;
 helpers in `tests/e2e/purchasing-helpers.ts`: `createSupplier`,
-`startOrderFromSupplier`, `addOrderLine`, `submitOrder`,
-`createSubmittedOrder`, `openReceive`, `receiveLine` and
+`startOrderFromSupplier`, `addOrderLine` (the sheet stays after Add line,
+Done closes it), `submitOrder`, `createSubmittedOrder`, `openReceive`,
+`receiveLine` and
 `interceptReceiveActions`, which drops the receive page's Server Action
 POSTs (`next-action` header) on purpose). Suppliers and orders: a buyer
 adds a supplier (tel: and https links), orders from it with the supplier

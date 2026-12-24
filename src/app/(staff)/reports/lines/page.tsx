@@ -2,13 +2,9 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
-import {
-  CultCommonsHeading,
-  ExportLink,
-  MoneyCell,
-  lineDate,
-} from "@/components/domain/reports/report-sections";
+import { ExportLink, MoneyCell, lineDate } from "@/components/domain/reports/report-sections";
 import { SectionLoader, SectionSkeleton } from "@/components/domain/today/section-loader";
+import { CultCommonsHeading } from "@/components/domain/today/stat-tile";
 import { TapLink } from "@/components/ui/tap-link";
 import { PageHeader } from "@/components/ui/page-header";
 import { hasPermission } from "@/lib/auth/permissions";

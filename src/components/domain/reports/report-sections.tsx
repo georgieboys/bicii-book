@@ -1,6 +1,11 @@
 import type { ReactNode } from "react";
 
-import { MoneyTile, moneySizeClass, StatTile } from "@/components/domain/today/stat-tile";
+import {
+  CultCommonsHeading,
+  MoneyTile,
+  moneySizeClass,
+  StatTile,
+} from "@/components/domain/today/stat-tile";
 import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/empty-state";
 import { GroupChips } from "@/components/ui/link-segments";
@@ -504,16 +509,6 @@ export function BreakdownView({
         </table>
       </div>
     </div>
-  );
-}
-
-/** "CC" over a narrow column, read out in full. */
-export function CultCommonsHeading() {
-  return (
-    <>
-      <span aria-hidden="true">CC</span>
-      <span className="sr-only">Cult Commons</span>
-    </>
   );
 }
 

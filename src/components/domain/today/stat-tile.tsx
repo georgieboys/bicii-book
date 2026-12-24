@@ -159,6 +159,16 @@ export function MoneyTile({
   );
 }
 
+/** "CC" over a narrow column, read out in full. */
+export function CultCommonsHeading() {
+  return (
+    <>
+      <span aria-hidden="true">CC</span>
+      <span className="sr-only">Cult Commons</span>
+    </>
+  );
+}
+
 /** A grid of tiles: two columns on a phone, three or four from md. */
 export function TileGrid({
   columns = 4,

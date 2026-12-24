@@ -1,9 +1,10 @@
-import { CultCommonsHeading } from "@/components/domain/reports/report-sections";
 import { TapLink } from "@/components/ui/tap-link";
 import { cn } from "@/lib/cn";
 import { formatShopDayShort } from "@/lib/dates";
 import { formatMoney } from "@/lib/money";
 import type { WeekStripDay } from "@/lib/reports";
+
+import { CultCommonsHeading } from "./stat-tile";
 
 /**
  * "Last 7 days" ending at the day shown (server): per day, the jobs

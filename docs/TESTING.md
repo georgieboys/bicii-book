@@ -1423,8 +1423,8 @@ modifier key, or on a 403 that stands on Today itself, stays the
 browser's; the root's error screen and the 401 load afresh;
 the staff area's error screen keeps the shell, waits visibly on Try again
 and goes away with another filter or its own menu entry tapped again; a
-failed read of who is signed in does not take the shell down, while the
-redirect and the 403 still go through;
+failed read of who is signed in does not take the shell down and is made
+again with the next page, while the redirect and the 403 still go through;
 and no script of these screens imports `next/link` or `next/image`, which
 every page would then load twice), and `tap-feedback.test.tsx` (every
 shared control made of links carries the pending mark, with no box and no

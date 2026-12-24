@@ -3,6 +3,8 @@ import { unstable_rethrow } from "next/navigation";
 
 import { requireStaff } from "@/lib/auth/session";
 
+import { RefreshOnNextPage } from "./refresh-on-next-page";
+
 export function initials(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean);
   const letters = parts.length > 1 ? [parts[0], parts[parts.length - 1]] : parts;
@@ -15,16 +17,24 @@ export function initials(name: string): string {
  * hold back the rest of the shell; it is also the layout's staff gate
  * (redirect to /login or 403). Pages still check for themselves.
  *
- * A read that fails leaves the chip empty. The page makes the same read and
- * shows the error inside the shell ((staff)/error.tsx); thrown from here it
- * would replace the shell, with the photos still uploading.
+ * A read that fails leaves the chip empty until the next page. The page
+ * makes the same read and shows the error inside the shell
+ * ((staff)/error.tsx); thrown from here it would replace the shell, with
+ * the photos still uploading.
  */
 export async function ProfileChip() {
   const staff = await requireStaff().catch((error: unknown) => {
     unstable_rethrow(error); // the redirect and the 403
     return null;
   });
-  if (!staff) return <ProfileChipSkeleton />;
+  if (!staff) {
+    return (
+      <>
+        <ProfileChipSkeleton />
+        <RefreshOnNextPage />
+      </>
+    );
+  }
   return (
     <Link
       href="/settings/profile"

@@ -14,6 +14,7 @@ import { Suspense, use, useState, type ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const push = vi.fn();
+const refresh = vi.fn();
 let address = "/jobs";
 /** Opens an address, for the hooks and for the window alike. */
 function goTo(to: string) {
@@ -22,7 +23,7 @@ function goTo(to: string) {
 }
 vi.mock("next/navigation", async (original) => ({
   ...(await original<typeof import("next/navigation")>()),
-  useRouter: () => ({ push }),
+  useRouter: () => ({ push, refresh }),
   usePathname: () => address.split("?")[0],
   useSearchParams: () => new URLSearchParams(address.split("?")[1]),
 }));
@@ -38,11 +39,12 @@ import ErrorPage from "@/app/error";
 import Forbidden from "@/app/forbidden";
 import NotFound from "@/app/not-found";
 import Unauthorized from "@/app/unauthorized";
-import { ProfileChip, ProfileChipSkeleton } from "@/components/shell/profile-chip";
+import { ProfileChip } from "@/components/shell/profile-chip";
 import { StaffSideRail } from "@/components/shell/staff-side-rail";
 
 beforeEach(() => {
   push.mockReset();
+  refresh.mockReset();
   readStaff.mockReset();
   goTo("/jobs");
 });
@@ -222,8 +224,27 @@ describe("a staff page that failed", () => {
 describe("the shell's own reads", () => {
   it("one that fails leaves the chip empty and the rail without the admin's entries", async () => {
     readStaff.mockRejectedValue(new Error("my_staff_profile failed"));
-    expect((await ProfileChip()).type).toBe(ProfileChipSkeleton);
+    render(await ProfileChip());
+    expect(screen.queryByRole("link")).toBeNull();
     expect((await StaffSideRail()).props).toEqual({ role: null });
+  });
+
+  // The layout is not rendered again for the next page, so nothing else
+  // would bring the chip and the entries back before a reload.
+  it("one that failed is made again with the next page, once for each", async () => {
+    readStaff.mockRejectedValue(new Error("my_staff_profile failed"));
+    const { rerender } = render(await ProfileChip());
+    const move = async (to: string) => {
+      goTo(to);
+      rerender(await ProfileChip());
+      rerender(await ProfileChip());
+    };
+    await move("/jobs?view=mine");
+    expect(refresh).not.toHaveBeenCalled();
+    await move("/bikes");
+    expect(refresh).toHaveBeenCalledTimes(1);
+    await move("/customers");
+    expect(refresh).toHaveBeenCalledTimes(2);
   });
 
   it("one that answers shows who is signed in", async () => {

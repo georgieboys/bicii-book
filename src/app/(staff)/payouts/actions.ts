@@ -4,7 +4,7 @@ import { refresh } from "next/cache";
 
 import { staffAction } from "@/lib/actions";
 import { recordPayout, reversePayout, setServicePayRule } from "@/lib/domain/payouts";
-import { recordPayoutSchema, reversePayoutSchema, servicePayRuleSchema } from "@/lib/payouts";
+import { recordPayoutSchema, reversePayoutSchema, servicePayRuleSchema } from "@/lib/payout-forms";
 
 /**
  * Month-end payouts (D276; src/lib/domain/payouts.ts). Admins only, as the

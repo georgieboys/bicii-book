@@ -1,6 +1,7 @@
 import type { ActionResult } from "@/lib/actions";
 import type { PhotoTarget } from "@/lib/attachments";
 import type { ToastOptions } from "@/components/ui/toast";
+import { MAX_UPLOAD_LINKS } from "@/lib/images";
 
 import { PhotoRejected, type PreparedPhoto } from "./prepare-photo";
 
@@ -12,7 +13,8 @@ import { PhotoRejected, type PreparedPhoto } from "./prepare-photo";
  *
  *   preparing  decode, orient, downscale, re-encode (prepare-photo.ts)
  *   uploading  the server mints a signed upload URL for a new attachment
- *              id; the browser uploads straight to Storage, with progress
+ *              id (one request for all of a record's waiting photos); the
+ *              browser uploads straight to Storage, with progress
  *   saving     the server records it (record_attachment checks the object)
  *   done       recorded; the record's page refreshes once its queue drains
  *              (not once per photo: every refresh re-signs every photo)
@@ -93,10 +95,22 @@ export type UploadUi = {
   refresh: () => void;
 };
 
+/** A signed upload URL, and when it was asked for. */
+type Link = UploadTargetInfo & { mintedAt: number };
+
+/** The links one request asked for, for the photos of one record. */
+type LinkBatch = {
+  links: Promise<Link[]>;
+  mintedAt: number;
+  /** How many it asked for, and how many photos have come for theirs. */
+  size: number;
+  taken: number;
+};
+
 type Job = {
   file: File;
   prepared?: PreparedPhoto;
-  upload?: UploadTargetInfo & { mintedAt: number };
+  upload?: Link;
   /** The object is in Storage (uploaded, or Storage said it already was). */
   uploaded: boolean;
   running: boolean;
@@ -106,6 +120,8 @@ type Job = {
 export const UPLOAD_URL_MAX_AGE_MS = 90 * 60 * 1000;
 /** Photos processed at once (decode and upload); Server Actions queue anyway. */
 const CONCURRENCY = 2;
+/** What preparing makes of every photo the browser can decode. */
+const JPEG = "image/jpeg";
 
 const CONNECTION = "The upload did not go through. Check the connection.";
 
@@ -157,6 +173,7 @@ export class UploadStore {
   private readonly listeners = new Set<() => void>();
   private readonly watchers = new Map<string, number>();
   private readonly counters = new Map<string, number>();
+  private readonly batches = new Map<string, LinkBatch>();
   private ui: UploadUi | null = null;
 
   constructor(private readonly deps: UploadDeps) {}
@@ -235,20 +252,27 @@ export class UploadStore {
   }
 
   retry(key: string) {
-    const job = this.jobs.get(key);
-    if (!job || job.running || this.queue.includes(key)) return;
     const it = this.item(key);
-    if (!it || it.status !== "failed" || !it.retryable) return;
-    this.patch(key, { status: job.prepared ? "uploading" : "preparing", error: null });
-    this.queue.push(key);
+    if (!it || !this.requeue(it)) return;
     this.notifyFailures(it.targetKey);
     this.pump();
   }
 
   retryAll(targetKey: string) {
-    for (const it of this.items) {
-      if (it.targetKey === targetKey && it.status === "failed" && it.retryable) this.retry(it.key);
-    }
+    // All of them first, so that they ask for their upload links together.
+    for (const it of this.items) if (it.targetKey === targetKey) this.requeue(it);
+    this.notifyFailures(targetKey);
+    this.pump();
+  }
+
+  /** Puts a failed photo back in the queue, unless trying again cannot help. */
+  private requeue(it: PendingUpload): boolean {
+    const job = this.jobs.get(it.key);
+    if (!job || job.running || this.queue.includes(it.key)) return false;
+    if (it.status !== "failed" || !it.retryable) return false;
+    this.patch(it.key, { status: job.prepared ? "uploading" : "preparing", error: null });
+    this.queue.push(it.key);
+    return true;
   }
 
   /** Forget a failed photo (staff chose to). */
@@ -286,6 +310,69 @@ export class UploadStore {
     }
   }
 
+  private usable(link: { mintedAt: number } | undefined): boolean {
+    return link !== undefined && this.deps.now() - link.mintedAt <= UPLOAD_URL_MAX_AGE_MS;
+  }
+
+  private async askForLinks(
+    target: PhotoTarget,
+    mediaTypes: PreparedPhoto["mediaType"][],
+  ): Promise<Link[]> {
+    const mintedAt = this.deps.now();
+    const minted = await this.deps.prepareUploads({ ...target, mediaTypes });
+    if (!minted.ok) throw new UploadFailed(minted.error);
+    return minted.data.map((link) => ({ ...link, mintedAt }));
+  }
+
+  /**
+   * The record's request for links that still has one to give; else a new
+   * one, for every photo of the record that needs a link now. One that is
+   * not prepared yet counts as the JPEG it most likely becomes.
+   */
+  private batchFor(target: PhotoTarget): LinkBatch {
+    const tk = targetKeyOf(target);
+    const last = this.batches.get(tk);
+    if (last && last.taken < last.size && this.usable(last)) return last;
+    const waiting = this.items.filter((it) => {
+      if (it.targetKey !== tk || it.status === "failed") return false;
+      const job = this.jobs.get(it.key);
+      if (!job || job.uploaded || this.usable(job.upload)) return false;
+      return (job.prepared?.mediaType ?? JPEG) === JPEG;
+    });
+    const size = Math.min(waiting.length, MAX_UPLOAD_LINKS);
+    const batch: LinkBatch = {
+      links: this.askForLinks(target, Array<typeof JPEG>(size).fill(JPEG)),
+      mintedAt: this.deps.now(),
+      size,
+      taken: 0,
+    };
+    this.batches.set(tk, batch);
+    return batch;
+  }
+
+  /**
+   * A signed upload URL for one photo. Server Actions run one at a time, so
+   * a request per photo would keep every other button waiting: a record's
+   * photos share one. A link is for one type of file, so a photo that is
+   * not a JPEG asks for its own, and so does one the answer left out.
+   */
+  private async linkFor(target: PhotoTarget, mediaType: PreparedPhoto["mediaType"]): Promise<Link> {
+    if (mediaType === JPEG) {
+      const batch = this.batchFor(target);
+      const mine = batch.taken++;
+      try {
+        const link = (await batch.links)[mine];
+        if (link) return link;
+      } catch (error) {
+        // Only the photos waiting for it fail; the next one to need a link
+        // asks again, Retry included.
+        batch.size = 0;
+        throw error;
+      }
+    }
+    return (await this.askForLinks(target, [mediaType]))[0];
+  }
+
   private async run(key: string): Promise<void> {
     const job = this.jobs.get(key);
     const it = this.item(key);
@@ -301,17 +388,9 @@ export class UploadStore {
 
       // A new upload URL only for an object that has not landed: once it
       // is in Storage, only recording is retried.
-      if (
-        !job.uploaded &&
-        (!job.upload || this.deps.now() - job.upload.mintedAt > UPLOAD_URL_MAX_AGE_MS)
-      ) {
+      if (!job.uploaded && !this.usable(job.upload)) {
         this.patch(key, { status: "uploading", error: null, progress: 0 });
-        const minted = await this.deps.prepareUploads({
-          ...target,
-          mediaTypes: [prepared.mediaType],
-        });
-        if (!minted.ok) throw new UploadFailed(minted.error);
-        job.upload = { ...minted.data[0], mintedAt: this.deps.now() };
+        job.upload = await this.linkFor(target, prepared.mediaType);
         this.patch(key, { attachmentId: job.upload.attachmentId });
       }
       const upload = job.upload!;
@@ -328,7 +407,10 @@ export class UploadStore {
         }
         // Already there: an earlier attempt landed even if its answer was lost.
         if (result.error && !isAlreadyThere(result.error)) {
-          throw uploadFailure(result.error, job);
+          const failure = uploadFailure(result.error, job);
+          // A refused link: the rest of its request may be refused too.
+          if (!job.upload) this.batches.delete(it.targetKey);
+          throw failure;
         }
         job.uploaded = true;
       }

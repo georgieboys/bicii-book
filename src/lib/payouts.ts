@@ -1,7 +1,8 @@
 /**
  * Month-end payouts (PLAN D276; ADR-030; DATA-MODEL §19 "Month-end payouts"): the vocabulary,
- * the month model of /payouts, the DTOs the page reads and the input
- * schemas of its Server Actions. Pure and client-safe.
+ * the month model of /payouts and the DTOs the page reads. Pure and
+ * client-safe: the input schemas of its Server Actions are in
+ * src/lib/payout-forms.ts, so the sheets do not bring zod to the browser.
  *
  * Money: every amount was computed by Postgres (payout_summary) and arrives
  * here as a fixed-2 string. Nothing here adds money up; the only arithmetic
@@ -10,13 +11,9 @@
  * Months are "YYYY-MM" in the URL and "YYYY-MM-01" for the database, shop
  * months (Asia/Singapore, D35), with UTC calendar maths on the strings.
  */
-import { z } from "zod";
-
 import type { Database } from "@/lib/database.types";
 import { shopToday } from "@/lib/dates";
-import { money } from "@/lib/inventory-forms";
-import { formatMoney, parseMoney, toDecimal } from "@/lib/money";
-import { REASON_MAX_LENGTH } from "@/lib/reasons";
+import { formatMoney, toDecimal } from "@/lib/money";
 
 export type PayoutKind = Database["public"]["Enums"]["payout_kind"];
 
@@ -261,80 +258,3 @@ export function carryOverMonth(carry: string, carryFrom: string | null): string 
 export function prefillAmount(outstanding: string): string {
   return toDecimal(outstanding).greaterThan(0) ? toDecimal(outstanding).toFixed(2) : "";
 }
-
-// ---------------------------------------------------------------------------
-// Input schemas (the Server Actions; the RPCs check everything again)
-// ---------------------------------------------------------------------------
-
-const text = (max: number, what: string) =>
-  z
-    .string()
-    .trim()
-    .max(max, { error: `Keep the ${what} under ${max.toLocaleString("en-SG")} characters.` })
-    .nullish()
-    .transform((v) => (v ? v : null));
-
-const positive = (what: string) =>
-  money(what).refine((v) => parseMoney(v)!.greaterThan(0), {
-    error: `The ${what} must be more than 0.`,
-  });
-
-const monthField = z
-  .string()
-  .regex(/^\d{4}-(0[1-9]|1[0-2])-01$/, { error: "Choose the month." })
-  .nullish()
-  .transform((v) => v ?? null);
-
-export const recordPayoutSchema = z
-  .object({
-    id: z.guid({ error: "Start the payment again." }),
-    kind: z.enum(["mechanic_pay", "cult_commons", "reserve_labour", "reserve_transfer"], {
-      error: "Unknown kind of payment.",
-    }),
-    amount: positive("amount paid"),
-    month: monthField,
-    staffId: z
-      .union([z.guid({ error: "Unknown staff member." }), z.literal(""), z.null()])
-      .optional()
-      .transform((v) => v || null),
-    payeeName: text(200, "name"),
-    paidAt: z.iso
-      .datetime({ offset: true, error: "Choose the date it was paid." })
-      .nullish()
-      .transform((v) => v ?? null),
-    reference: text(200, "reference"),
-    notes: text(2_000, "notes"),
-  })
-  .superRefine((v, ctx) => {
-    if (v.kind !== "reserve_labour" && !v.month) {
-      ctx.addIssue({ code: "custom", path: ["month"], message: "Choose the month." });
-    }
-    if (v.kind === "mechanic_pay" && !v.staffId) {
-      ctx.addIssue({ code: "custom", path: ["staffId"], message: "Choose the mechanic." });
-    }
-    if (v.kind === "reserve_labour" && !v.staffId === !v.payeeName) {
-      ctx.addIssue({
-        code: "custom",
-        path: ["payeeName"],
-        message: "Choose a staff member or type a name, not both.",
-      });
-    }
-  });
-
-export const reversePayoutSchema = z.object({
-  payoutId: z.guid({ error: "Unknown payment." }),
-  reason: z
-    .string({ error: "Say why the payment is reversed." })
-    .trim()
-    .min(1, { error: "Say why the payment is reversed." })
-    .max(REASON_MAX_LENGTH, { error: `Keep the reason under ${REASON_MAX_LENGTH} characters.` }),
-});
-
-export const servicePayRuleSchema = z.object({
-  staffId: z.guid({ error: "Choose the mechanic." }),
-  monthlyCap: money("monthly cap"),
-  effectiveFrom: z
-    .string({ error: "Choose the month it starts." })
-    .regex(/^\d{4}-(0[1-9]|1[0-2])$/, { error: "Choose the month it starts." })
-    .transform((v) => `${v}-01`),
-});

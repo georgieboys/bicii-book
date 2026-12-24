@@ -18,7 +18,7 @@ import {
   type PhotoChange,
   type UploadTarget,
 } from "@/lib/domain/attachments";
-import { MAX_PHOTO_BYTES, PHOTO_MEDIA_TYPES } from "@/lib/images";
+import { MAX_PHOTO_BYTES, MAX_UPLOAD_LINKS, PHOTO_MEDIA_TYPES } from "@/lib/images";
 import { REASON_MAX_LENGTH } from "@/lib/reasons";
 
 import type { Logger } from "pino";
@@ -27,10 +27,11 @@ export type { Photo, PhotoChange, UploadTarget };
 
 /**
  * Photo actions (src/lib/domain/attachments.ts). Uploads go from the phone
- * straight to Storage: prepareUploads mints the signed URLs, the browser
- * uploads, recordPhoto records each one. recordPhoto does not refresh the
- * page: a batch of photos would re-render it (and re-sign every photo on
- * it) once per photo, so the upload queue refreshes once when it drains.
+ * straight to Storage: prepareUploads mints the signed URLs (one request
+ * for all of a record's waiting photos), the browser uploads, recordPhoto
+ * records each one. recordPhoto does not refresh the page: a batch of
+ * photos would re-render it (and re-sign every photo on it) once per
+ * photo, so the upload queue refreshes once when it drains.
  */
 
 const target = {
@@ -49,7 +50,7 @@ const reporter =
 export const prepareUploads = staffAction(
   z.object({
     ...target,
-    mediaTypes: z.array(z.enum(PHOTO_MEDIA_TYPES)).min(1).max(20),
+    mediaTypes: z.array(z.enum(PHOTO_MEDIA_TYPES)).min(1).max(MAX_UPLOAD_LINKS),
   }),
   { name: "attachments.prepare_uploads" },
   async ({ mediaTypes, ...t }, { supabase }) => prepare(supabase, t, mediaTypes),

@@ -1,4 +1,4 @@
-import { Constants, type Database } from "@/lib/database.types";
+import type { Database } from "@/lib/database.types";
 
 /**
  * Permission vocabulary and resolution for the UI and Server Actions. The
@@ -9,7 +9,19 @@ import { Constants, type Database } from "@/lib/database.types";
 export type PermissionKey = Database["public"]["Enums"]["permission_key"];
 export type StaffRole = Database["public"]["Enums"]["staff_role"];
 
-export const PERMISSIONS: readonly PermissionKey[] = Constants.public.Enums.permission_key;
+/** Every permission, in the database's order (tests/unit/enum-lists.test.ts compares them). */
+export const PERMISSIONS: readonly PermissionKey[] = [
+  "view_costs",
+  "manage_inventory",
+  "adjust_stock",
+  "manage_consignments",
+  "manage_purchasing",
+  "manage_staff",
+  "view_financial_reports",
+  "manage_adventures",
+  "verify_adventures",
+  "facilitate_adventures",
+];
 
 export const PERMISSION_LABELS: Record<PermissionKey, { label: string; description: string }> = {
   view_costs: {
@@ -58,7 +70,7 @@ export function isPermissionKey(value: unknown): value is PermissionKey {
   return typeof value === "string" && (PERMISSIONS as readonly string[]).includes(value);
 }
 
-export const STAFF_ROLES: readonly StaffRole[] = Constants.public.Enums.staff_role;
+export const STAFF_ROLES: readonly StaffRole[] = ["admin", "manager", "mechanic"];
 
 /**
  * What each role implies (PLAN D91 ROLE-PERMISSIONS), mirroring

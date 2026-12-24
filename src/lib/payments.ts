@@ -1,4 +1,4 @@
-import { Constants, type Database } from "@/lib/database.types";
+import type { Database } from "@/lib/database.types";
 import { formatDate, shiftShopDay, shopDateKey, shopDayToDate } from "@/lib/dates";
 import { escapeHtml } from "@/lib/indent";
 import { formatMoney, parseMoney, toDecimal } from "@/lib/money";
@@ -411,11 +411,15 @@ export const REFUND_STATUS_LABELS: Readonly<Record<StripeRefundStatus, string>> 
 export type CounterMethod = Enums["counter_payment_method"];
 export type CounterVoidKind = Enums["counter_void_kind"];
 
-/** How the shop took the money (D161b), in the order the sheet offers them. */
-export const COUNTER_METHODS: readonly CounterMethod[] =
-  Constants.public.Enums.counter_payment_method;
-export const COUNTER_VOID_KINDS: readonly CounterVoidKind[] =
-  Constants.public.Enums.counter_void_kind;
+/** How the shop took the money (D161b), in the order the sheet offers them: the database's. */
+export const COUNTER_METHODS: readonly CounterMethod[] = [
+  "cash",
+  "card",
+  "paynow",
+  "bank_transfer",
+  "other",
+];
+export const COUNTER_VOID_KINDS: readonly CounterVoidKind[] = ["recorded_in_error", "given_back"];
 
 /**
  * The largest counter payment (counter_payments_amount_check), for the

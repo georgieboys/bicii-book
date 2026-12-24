@@ -20,7 +20,7 @@ import { useToast } from "@/components/ui/toast";
 import { useFocusFirstInvalid } from "@/components/ui/use-focus-invalid";
 import type { ActionResult } from "@/lib/actions";
 import { callAction } from "@/lib/call-action";
-import { OPTION_NAME_MAX, OPTION_VALUE_MAX } from "@/lib/product-group-forms";
+import { OPTION_NAME_MAX, OPTION_VALUE_MAX } from "@/lib/form-limits";
 import { newId } from "@/lib/uuid";
 
 export type EditableGroup = {

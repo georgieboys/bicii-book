@@ -4,7 +4,7 @@ import { refresh } from "next/cache";
 
 import { staffAction } from "@/lib/actions";
 import { saveAppointmentType as storeType } from "@/lib/domain/schedule";
-import { appointmentTypeSchema } from "@/lib/schedule";
+import { appointmentTypeSchema } from "@/lib/schedule-forms";
 
 /**
  * Appointment types (SPEC §6; Settings → Appointment types; PLAN D2, D37,

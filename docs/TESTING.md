@@ -795,7 +795,7 @@ review, on `feat/staff-roles` in the second worktree, database
   nothing, submits nothing and keeps one Tab stop on the first enabled
   segment.
 - Period reports (Phase 9 step 2; D100–D105): `period-reports.test.ts`
-  checks the vocabulary built from the generated enums and the cost-gated
+  checks the vocabulary of the generated enums and the cost-gated
   columns (D30); ISO Monday–Sunday weeks (a Sunday anchor included),
   month ends (29 February 2028), year boundaries, `shiftPeriod` by the
   first of the month (31 January → 1 February), `shiftRange`, the
@@ -877,7 +877,10 @@ creator "BICII Admin", no producer; "Café 自転車 🚲" does not throw;
 status machine for all 16 pairs of `tests/fixtures/print-transitions.ts`,
 labels and tones, D56's caps, `labelUnavailable`'s four codes, the links.
 `metrics.test.ts`: WinAnsi replacement, Courier widths, word wrap,
-ellipsis and cutting an over-long word. `qr-base.test.ts`: `isValidQrBase`
+ellipsis and cutting an over-long word. `font-widths.test.ts`: the label
+fonts' own width table draws and measures every Unicode character as
+`@pdf-lib/standard-fonts` does, in all three fonts, so a label breaks its
+lines at the same place on screen and in the PDF. `qr-base.test.ts`: `isValidQrBase`
 agrees with every case of `tests/fixtures/qr-bases.ts` (and the payload
 base), counts characters like Postgres; `mergeScanBases` order and
 de-duplication, and the retired bases (R-013) scan.
@@ -915,6 +918,12 @@ manual print pushes; the printers are a radio list (never a sideways
 segmented row), each described by its hint; a 0.00 price draws `$0.00` and
 a NULL price no price line; the not-public hint and a refusal kept with
 its field error; a conflict mints a new id and links the record's jobs.
+`print-label-loading.test.tsx` (the sheet's download held back by the test):
+the button is busy until the sheet opens and has the focus back when it
+closes; the download starts while the finger is down and the tap uses that
+one; a failed one is a toast, gives the button its focus back and the next
+tap downloads again, a reprint link still opening its reprint; a failed
+early download says nothing.
 `number-input.test.tsx` "NumberInput decimal stepper": 0.5 steps through 0
 to negatives, from empty, rounding to the step and clamping to ±5, a whole
 step, no buttons without `stepper`. `printing/schemas.test.ts`:
@@ -1442,6 +1451,39 @@ status element, and a page already settled asks Stripe nothing). The
 e2e `indent.spec.ts` checks the quote refusal names both items, marks
 both groups invalid and focuses the first, and that the thank-you takes
 focus.
+
+What a phone downloads (2026-12-24). `client-imports.test.ts` follows the
+imports of every `"use client"` file, and of what those files load later
+with `import()`, and fails, printing the chain, when a heavy module (zod,
+`db-errors.ts`, the generated `Constants`, `decimal.js`, the whole of ZXing,
+the Supabase client) reaches a file that is not on its list; an entry
+nothing needs any more fails too.
+`enum-lists.test.ts`: each list of an enum's values that the browser uses
+equals the generated one, value by value and in order.
+`supabase-browser.test.ts`: the browser's Supabase client reads the
+project's address and key by name, trimmed, without `env.ts`.
+`today-components.test.tsx` adds Today's counter payments to review: the
+row's words, the count and "N more after these", Looks right sends that
+payment, a failure says so and leaves the button working.
+`qr-reader.test.tsx`: the Scan screen's own QR reader gives the same answer
+as `@zxing/browser`'s `BrowserQRCodeReader`, a text or nothing, for about
+125 pictures of rendered labels: turned any way, near and far, leaning, out
+of focus, grainy, faded, in shade, several of these at once, and for other
+shops' codes. `scanner.test.tsx` (the camera, video and canvas stood in
+for): that reader downloads while "Allow camera" waits, once, and never for
+a blocked camera or a browser with its own; a label read opens `/q/…`; the
+page has 166 ms to itself after each look, however long the look took; a
+failed download, or no picture for 5 seconds, says the camera would not
+start, and Try again works.
+`capture-button.test.tsx`: the photo upload client downloads when Take photo
+or Choose photos is pressed, or with a photo picked before that, once, never
+with the page; a download that failed starts again with the photo.
+`upload-store.test.ts`: a record's waiting photos share one request for
+upload links, a link each and at most 20; a photo that is not a JPEG asks
+for its own; a failed request fails only the photos waiting for it, and
+Retry all asks once more; a link over 90 minutes old, or from a request with
+a refused link, is not used. `photo-urls.test.ts` adds that recording a
+photo answers with its id and signs no links.
 
 ### Database (SPEC §27.2 and §23)
 

@@ -234,8 +234,8 @@ linking back (D40). Domain modules: `src/lib/domain/appointments.ts`
 each affects, `getClosure`, `listAppointmentTypes`, `affectedBySchedule`,
 and the admin writes `updateShopSettings`, `setShopHours`, `saveClosure`,
 `deleteClosure`, `saveAppointmentType`); the pure `src/lib/schedule.ts`
-(wording and the form schemas mirroring the database checks) and
-`src/lib/appointments/`. Actions: `appointments/actions.ts`,
+(wording), `src/lib/schedule-forms.ts` (the form schemas mirroring the
+database checks) and `src/lib/appointments/`. Actions: `appointments/actions.ts`,
 `settings/schedule/actions.ts` and `settings/appointment-types/actions.ts`
 (admin). Components: `BookAppointmentSheet` / `BookAppointmentButton`, the
 appointment list, actions, edit and check-in components, `LeadPicker`,
@@ -507,7 +507,8 @@ permission boundary), `inventory-publish.spec.ts` (publication,
 locations, split, bike link), `scan.spec.ts` (manual entry, /q, the camera
 stub, foreign codes, the header jump) and journey 1 complete with its part
 line. New dependency: `@zxing/browser` with its `@zxing/library` peer,
-loaded only by the scanner's fallback.
+loaded only by the scanner's fallback (since 2026-12-24 four files of
+`@zxing/library`, in `src/lib/qr-reader.ts`).
 
 ### Phase 5 — Financial engine
 

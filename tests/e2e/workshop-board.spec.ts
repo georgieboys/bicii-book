@@ -292,4 +292,11 @@ test("a new service reaches a new job; the lead is reassigned and a note added",
   const row = page.getByRole("link", { name: new RegExp(`^${jobNumber}`) });
   await expect(row).toContainText("Gears slipping, index both derailleurs");
   await expect(row).toContainText("Nur Aisyah");
+
+  // Without a lead, one tap at the top of the job takes it.
+  await row.click();
+  await people.getByRole("button", { name: "Remove Nur Aisyah" }).click();
+  await page.getByRole("button", { name: "Take this job" }).click();
+  await expect(toast(page, `You lead ${jobNumber}`)).toBeVisible();
+  await expect(page.getByText("Lead: Asha Admin", { exact: true })).toBeVisible();
 });

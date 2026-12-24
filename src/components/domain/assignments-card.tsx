@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 
-import { assignStaff, unassignStaff } from "@/app/(staff)/jobs/actions";
+import { assignStaff, takeJob, unassignStaff } from "@/app/(staff)/jobs/actions";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ChipRadioGroup } from "@/components/ui/chip";
@@ -140,14 +140,11 @@ export function JobLead({
   workOrderId,
   jobNumber,
   assignments,
-  me,
   editable,
 }: {
   workOrderId: string;
   jobNumber: string;
   assignments: Person[];
-  /** The signed-in person's staff id. */
-  me: string;
   editable: boolean;
 }) {
   const { toast } = useToast();
@@ -165,13 +162,13 @@ export function JobLead({
 
   const take = () =>
     startTransition(async () => {
-      const result = await callAction(() =>
-        assignStaff({ workOrderId, staffId: me, role: "lead" }),
-      );
+      const result = await callAction(() => takeJob({ workOrderId }));
       toast(
-        result.ok
-          ? { title: `You lead ${jobNumber}`, tone: "success" }
-          : { title: "Not assigned", description: result.error, tone: "error" },
+        !result.ok
+          ? { title: "Not assigned", description: result.error, tone: "error" }
+          : result.data.taken
+            ? { title: `You lead ${jobNumber}`, tone: "success" }
+            : { title: `${jobNumber} already has a lead` },
       );
     });
 

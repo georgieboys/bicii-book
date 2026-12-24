@@ -576,7 +576,8 @@ review, on `feat/staff-roles` in the second worktree, database
   hidden while a cancel reason is open, "Keep job" beside "Cancel job"
   (`job-status-actions.test.tsx`, action mocked); the job's lead under the
   customer, **Take this job** assigning only when pressed, and "Me" first
-  in Assign (`assignments-card.test.tsx`, action mocked); the newest two
+  in Assign (`assignments-card.test.tsx`, action mocked), and a job that a
+  colleague took meanwhile staying theirs (`take-job.test.ts`); the newest two
   notes under the requested work (`job-latest-notes.test.tsx`); the timeline
   saying when earlier events were left out (`job-timeline.test.tsx`); decimal
   quantities and fraction-keeping steppers (`number-input.test.tsx`);
@@ -2136,7 +2137,8 @@ work), the approval switch and a details edit
 (a blank requested work refused with the typed internal note kept); the
 timeline shows both lead assignments, "Marcus Tan removed from the job",
 the note, "Marked customer-approved" and the details change; the board
-finds the job by number with the new work and Nur as lead.
+finds the job by number with the new work and Nur as lead; Nur removed,
+the admin leads it with **Take this job**.
 
 Phase 5 (`today.spec.ts`, phone and iPad; today's values asserted as
 deltas read just before acting, past days only from `seedAnchor()` /

@@ -1,9 +1,10 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const assignStaff = vi.fn();
+const takeJob = vi.fn();
 vi.mock("@/app/(staff)/jobs/actions", () => ({
-  assignStaff: (...args: unknown[]) => assignStaff(...args),
+  assignStaff: vi.fn(),
+  takeJob: (...args: unknown[]) => takeJob(...args),
   unassignStaff: vi.fn(),
 }));
 
@@ -18,8 +19,8 @@ const marcusLeads: Assignments = [{ staffId: MARCUS.id, name: MARCUS.name, role:
 const nurHelps: Assignments = [{ staffId: NUR.id, name: NUR.name, role: "additional" }];
 
 beforeEach(() => {
-  assignStaff.mockReset();
-  assignStaff.mockResolvedValue({ ok: true, data: { role: "lead" } });
+  takeJob.mockReset();
+  takeJob.mockResolvedValue({ ok: true, data: { taken: true } });
 });
 
 describe("JobLead", () => {
@@ -29,7 +30,6 @@ describe("JobLead", () => {
         workOrderId={JOB}
         jobNumber="J-000028"
         assignments={assignments}
-        me={NUR.id}
         editable={editable}
       />
     </ToastProvider>
@@ -43,18 +43,26 @@ describe("JobLead", () => {
     expect(container).toHaveTextContent("Lead: Marcus Tan");
   });
 
-  it("offers a job without a lead to whoever is signed in, helper or not", async () => {
+  it("offers a job without a lead, also to somebody who helps on it", async () => {
     render(ui(nurHelps));
     expect(screen.getByText("No lead")).toBeInTheDocument();
     // Nobody is assigned until the button is pressed: service pay follows the lead (D276).
-    expect(assignStaff).not.toHaveBeenCalled();
+    expect(takeJob).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Take this job" }));
     expect(await screen.findByText("You lead J-000028")).toBeInTheDocument();
-    expect(assignStaff.mock.calls).toEqual([[{ workOrderId: JOB, staffId: NUR.id, role: "lead" }]]);
+    expect(takeJob.mock.calls).toEqual([[{ workOrderId: JOB }]]);
+  });
+
+  it("says so when a colleague took it while the page was open", async () => {
+    takeJob.mockResolvedValue({ ok: true, data: { taken: false } });
+    render(ui([]));
+    fireEvent.click(screen.getByRole("button", { name: "Take this job" }));
+    expect(await screen.findByText("J-000028 already has a lead")).toBeInTheDocument();
+    expect(screen.queryByText("You lead J-000028")).toBeNull();
   });
 
   it("says why it was refused and stays there to press again", async () => {
-    assignStaff.mockResolvedValue({ ok: false, error: "This job is closed." });
+    takeJob.mockResolvedValue({ ok: false, error: "This job is closed." });
     render(ui([]));
     fireEvent.click(screen.getByRole("button", { name: "Take this job" }));
     expect(await screen.findByText("Not assigned")).toBeInTheDocument();

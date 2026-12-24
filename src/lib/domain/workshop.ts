@@ -904,6 +904,27 @@ export async function assignStaff(
   }
 }
 
+/**
+ * "Take this job": `staffId` leads a job that has no lead. Not taken when a
+ * colleague leads it by now (an older page): service pay follows the lead
+ * (D276), so only Assign, which names whom it replaces, takes it from them.
+ */
+export async function takeJob(
+  supabase: ServerSupabase,
+  input: { workOrderId: string; staffId: string },
+): Promise<{ taken: boolean }> {
+  const job = unwrap(
+    await supabase
+      .from("work_orders")
+      .select("lead_mechanic_id")
+      .eq("id", input.workOrderId)
+      .maybeSingle(),
+  );
+  if (job?.lead_mechanic_id && job.lead_mechanic_id !== input.staffId) return { taken: false };
+  await assignStaff(supabase, { ...input, role: "lead" });
+  return { taken: true };
+}
+
 /** Takes someone off a job (RPC unassign_staff). False when they were not on it. */
 export async function unassignStaff(
   supabase: ServerSupabase,

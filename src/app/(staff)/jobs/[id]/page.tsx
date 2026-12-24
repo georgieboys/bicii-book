@@ -258,7 +258,6 @@ export default async function JobPage({ params, searchParams }: PageProps<"/jobs
           workOrderId={job.id}
           jobNumber={job.jobNumber}
           assignments={job.assignments}
-          me={staff.staffId}
           editable={!closed}
         />
         <p className="text-sm text-dust-500">

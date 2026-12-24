@@ -248,7 +248,9 @@ managers.
 - Success looks like: a toast ("You lead J-…", "… is now the lead", "… added
   to the job" or "… removed from the job"), and the change in the
   timeline.
-- If it fails: "Only active staff can be assigned to a job."
+- If it fails: "Only active staff can be assigned to a job." After **Take
+  this job**, "J-… already has a lead": a colleague took it while you had
+  it open, and the job now shows who.
 
 ### Write a note on a job
 

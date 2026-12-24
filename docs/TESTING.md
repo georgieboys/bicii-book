@@ -706,6 +706,8 @@ review, on `feat/staff-roles` in the second worktree, database
   390 × 844 (the page never scrolls sideways, so nothing else catches a
   figure running into the next card), that "Right now" says "Awaiting
   collection", and that a `?day=` before `EARLIEST_SHOP_DAY` shows today.
+  It also books an arrival for today for a customer with a name of 31
+  letters, and the page must not scroll sideways.
 - OTP phase, the devstack mail catcher: `mail-parse.test.ts` (pure:
   folded headers, RFC 2047 B and Q words, quoted-printable with soft
   breaks, nested multipart with base64 and iso-8859-1 parts, attachments

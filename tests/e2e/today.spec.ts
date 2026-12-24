@@ -1,19 +1,28 @@
+import { randomUUID } from "node:crypto";
 import path from "node:path";
 
 import { expect, test, type Page } from "@playwright/test";
 
 import { jobEconomics } from "../../src/lib/cult-commons";
-import { EARLIEST_SHOP_DAY, formatShopDay, formatShopDayShort } from "../../src/lib/dates";
+import {
+  EARLIEST_SHOP_DAY,
+  formatShopDay,
+  formatShopDayShort,
+  shopToday,
+} from "../../src/lib/dates";
 import { Decimal, formatMoney } from "../../src/lib/money";
 import { OVERDUE_AFTER_DAYS } from "../../src/lib/workshop";
 import {
+  APPOINTMENT_TYPE,
   PRODUCT,
   PRODUCT_SHORT_ID,
   REPORT_JOB,
   REPORT_JOB_NUMBER,
   REPORT_PRODUCT_SHORT_ID,
+  STAFF_EMAIL,
 } from "../fixtures/ids";
 import { SEED_DAYS, type SeedDay } from "../fixtures/reporting";
+import { insert, rpc, signInApi } from "./api";
 import {
   anchorDay,
   createJobViaIntake,
@@ -27,6 +36,7 @@ import {
   tagFor,
   toast,
 } from "./helpers";
+import { expectNoSideScroll } from "./purchasing-helpers";
 
 /**
  * M1.5 Today, on a phone and an iPad (PLAN §3 exit criteria; SPEC §27.3
@@ -407,6 +417,42 @@ test("Money tiles keep their amounts inside the card on a phone and an iPad", as
       await expect(moneySection(page)).toContainText("BICII after Cult Commons");
       expect(await moneyOverflow(page), `${size.width}px ${url}`).toEqual([]);
     }
+  }
+});
+
+test("a long name among the arrivals does not widen the page", async ({ page }) => {
+  const token = await signInApi(STAFF_EMAIL.admin);
+  const day = shopToday();
+  const [customer, hours, appointment] = [randomUUID(), randomUUID(), randomUUID()];
+  await insert(token, "customers", {
+    id: customer,
+    first_name: "Venkatasubramanian",
+    last_name: "Krishnamurthy",
+  });
+  // Open until midnight, so today's last half hour can be booked whatever the time is.
+  await rpc(token, "save_closure_override", {
+    closure_id: hours,
+    is_new: true,
+    kind: "custom_hours",
+    first_day: day,
+    last_day: day,
+    reason: "E2E open until midnight",
+    from_time: "00:00",
+    to_time: "24:00",
+  });
+  try {
+    await rpc(token, "book_appointment", {
+      appointment_id: appointment,
+      customer_id: customer,
+      appointment_type_id: APPOINTMENT_TYPE.serviceDropOff,
+      starts_at: `${day}T23:30:00+08:00`,
+    });
+    await signIn(page, "admin", "/");
+    await expect(page.locator(`a[href="/appointments/${appointment}"]`)).toBeVisible();
+    await expectNoSideScroll(page);
+    await rpc(token, "cancel_appointment", { appointment_id: appointment, reason: "E2E cleanup" });
+  } finally {
+    await rpc(token, "delete_closure_override", { closure_id: hours, reason: "E2E cleanup" });
   }
 });
 

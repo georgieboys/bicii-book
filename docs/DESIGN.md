@@ -123,6 +123,10 @@ came for starts as high on the screen as it can:
   where they are, so stepping five times is one thumb in one place.
 - **A row says a thing once**: name first, then one line of facts; the
   number of lines is the length of the list.
+- **No word widens the page.** A grid that has columns only from an iPad up
+  may not grow with its longest word on a phone: `globals.css` gives every
+  `.grid` `grid-auto-columns: minmax(0, 1fr)`, so a long name inside it ends
+  in dots as its `truncate` says. A code without spaces breaks (`break-all`).
 
 `tests/e2e` runs every flow at 390px (iPhone 13) and on an iPad.
 
@@ -810,10 +814,8 @@ consignor liability" (view_financial_reports and view_costs, D30) to
   readers, the low-stock "See all" pattern) opens `/reports/exceptions`,
   and the capped-list note ("Showing the 20 most urgent of 45") is a link
   there too. Nothing else on Today changed: the same `ExceptionList`, the
-  same 20 rows, no second tile. The Activity and Stock grids are
-  `grid-cols-1` on phones (with `min-w-0` items), so a long customer or
-  bike name truncates instead of widening the page (found in Phase 9 step
-  4's E2E run).
+  same 20 rows, no second tile. A long customer or bike name ends in dots
+  in every list and never widens the page ([Phones](#phones)).
 - **Streaming.** Two reads, sent together (ADR-031): the dashboard row
   (`today_dashboard`), which shows first, and every list with the day's
   figures (`today_lists`). Each list is a `SectionPart` (async) over its

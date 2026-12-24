@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * The pure words and rules of Phase 14 step 3's staff screens
  * (src/lib/payments.ts; D156, D161; step3-critique C15, C19): the counter

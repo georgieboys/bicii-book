@@ -15,9 +15,9 @@ its row of PLAN.md pass in CI.
 | Static | `next typegen` + `tsc --noEmit`, `eslint`, `prettier --check` | — | `npm run check` |
 | Generated DB types | `supabase gen types` from a throwaway database built from the migrations, then `git diff --exit-code -- src/lib/database.types.ts` | Postgres (devstack cache) | `npm run check:types` |
 
-`npm test` = unit + db. CI runs `check` (with `check:types`), `test`, then
-`build` (`ci.yml`); E2E runs on a nightly schedule and on PRs labelled
-`e2e` (`e2e.yml`).
+`npm test` = unit + db. CI runs `check` (with `check:types`), `unit`, `db`
+and `build` side by side (`ci.yml`); E2E runs in four shards on a nightly
+schedule and on PRs labelled `e2e` (`e2e.yml`).
 
 ## Database test harness
 
@@ -1613,7 +1613,8 @@ seeded admin can sign in through the gateway and call `my_staff_profile`
 (with an email code: the service-role admin API generates it, Auth
 verifies it, no email is sent) and the mail catcher answers `GET /health`
 (skipped for `E2E_EXTERNAL_STACK=1` unless `BICII_MAIL_KIND` is set).
-Tests run serially (one shared database). The browser is
+Tests run serially (one shared database); CI splits the files over four
+machines, each with its own ([CI](#ci)). The browser is
 `PLAYWRIGHT_CHROMIUM_EXECUTABLE` when set, else `/opt/pw-browsers/chromium`
 when it exists (the build agent's container, where browsers are never
 downloaded), else Playwright's own Chromium, installed once with
@@ -2760,17 +2761,24 @@ pinned versions, or built by `npm run devstack:setup`). Every job that needs
 a database gets a `postgres:16` service container and reaches it through
 `PGHOST`/`PGPORT`/`PGUSER`/`PGPASSWORD`; the scripts need only a superuser
 login (no sudo, no `pg_ctlcluster`, no particular superuser name, SSL off is
-fine).
+fine). `ci.yml` and `e2e.yml` also set `PGOPTIONS="-c jit=off"`: Postgres
+otherwise compiles every plan it prices high, on each call, which costs far
+more than it saves on a database this small. `payouts.test.ts` took 90 to
+125 s in CI and the next slowest file 4 s; that JIT is the cause is inferred
+(its plans are priced far above the threshold, and on a Postgres built
+without JIT it is an ordinary file), so check that file's time in the first
+run with the setting.
 
 - `check` (every PR and push to `main`): `npm run check` (typegen + `tsc`,
   `eslint`, `prettier --check`), `npm run tokens:contrast`, then
   `npm run check:types` (`db:types --fresh` from a throwaway database built
   from the migrations, and `git diff --exit-code -- src/lib/database.types.ts`).
-- `test` (every PR and push): `npm run db:reset` and `npm run
-  devstack:start`, then `npm test` (unit + db; the db project builds its own
-  template: roles → Auth → Storage → migrations → seed). With
-  `BICII_REQUIRE_STACK=1` the live-stack tests fail instead of skipping if
-  the gateway is down.
+- `unit` (every PR and push): `npm run test:unit`. No database and no
+  devstack: a unit test that reaches for one fails here.
+- `db` (every PR and push): `npm run db:reset` and `npm run
+  devstack:start`, then `npm run test:db` (it builds its own template: roles
+  → Auth → Storage → migrations → seed). With `BICII_REQUIRE_STACK=1` the
+  live-stack tests fail instead of skipping if the gateway is down.
 - `build` (every PR and push): `next build` with placeholder public env.
 - `e2e` (its own workflow, `e2e.yml`: manual dispatch, nightly at 02:23
   Singapore time, and PRs labelled `e2e`; `ci.yml` never runs on `labeled`,
@@ -2781,6 +2789,20 @@ fine).
   local codes only) are uploaded as an artifact. `devstack:start` brings the
   mail catcher up in both workflows; `ci.yml`'s "Devstack logs" step prints
   `mail.log` with the others.
+
+  Four machines share the suite, each with its own Postgres, devstack, seed
+  and build, and a red one does not stop the others. `--shard=n/4` deals out
+  whole files in Playwright's order: the phone's files from A to Z, then the
+  iPad's. So a spec file must pass alone on a fresh seed: it uses the seed or
+  makes what it needs, and never counts on an earlier file or on the phone's
+  run of itself. Try one with `npm run test:e2e -- tests/e2e/<file>
+  --project=tablet`. By the logs of 30 nightly runs in one piece (about 34
+  minutes each) the four parts hold about 11, 6.5, 8 and 6 minutes of tests,
+  after about 2 minutes of setting up on each machine.
+
+`watch-main.yml` runs after CI or E2E finishes on `main` and opens an issue,
+or comments on the open one, when a push CI run or a nightly E2E run ended
+in anything but success ([RUNBOOK "CI"](RUNBOOK.md#ci)).
 
 Secrets in CI: none. E2E runs against the devstack (real Supabase Auth,
 PostgREST and Storage with the local demo keys), not staging, so it works

@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * Adventure emails (D183-D184): every email's words and links, and the
  * sending loop's rules (RISKS R-100): rows it does not reach before its

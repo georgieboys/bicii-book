@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * The words and states the payment screens share (Phase 14 step 2;
  * D151, D157, D159; src/lib/payments.ts): every enum value has words and

@@ -195,7 +195,7 @@ document is corrected.
   printed `71|20261014001500` (every file applied). The same 71 are on
   the hosted project since 2026-10-17 SGT (below).
 - CI: the `check` job diffs the generated types against a throwaway
-  database built from the migrations, and the `test` and E2E jobs run
+  database built from the migrations, and the `db` and E2E jobs run
   `npm run db:reset` (migrations, then the seed) before testing
   ([TESTING.md](TESTING.md#ci)).
 - Hosted: `migrate.yml` prints the history before and after each push

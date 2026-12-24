@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from "vitest";
 
 import { buildPackageSchema, jobBuildSchema, repriceLineSchema } from "@/lib/build-package-forms";

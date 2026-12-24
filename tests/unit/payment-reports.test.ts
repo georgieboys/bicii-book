@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * Customer payments on Reports, in words (Phase 14 step 3; PLAN D154a–e;
  * src/lib/payment-reports.ts): the movement, kind and method labels, the

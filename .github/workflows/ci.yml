@@ -3,18 +3,21 @@
 #   check  npm ci, typecheck + eslint + prettier, colour contrast, and a
 #          type-drift check: regenerate src/lib/database.types.ts from a
 #          throwaway database built from supabase/migrations and fail on diff.
-#   test   unit + db Vitest projects against a Postgres 16 service container,
+#   unit   the unit Vitest project. It needs no database and no devstack, so
+#          it gets neither: a unit test that reaches for one fails here.
+#   db     the db Vitest project against a Postgres 16 service container,
 #          with the real Supabase Auth/PostgREST/Storage from the devstack
 #          (so the live-stack smoke test runs too).
 #   build  next build with placeholder public env.
 #
-# These three should be the required checks on `main` (RUNBOOK "CI"; branch
+# These four should be the required checks on `main` (RUNBOOK "CI"; branch
 # protection is the owner's setting). migrate.yml applies migrations to
-# production only after this workflow succeeds for a push to `main`. Playwright
-# lives in e2e.yml: this workflow never runs on `labeled`, because a run
-# triggered by a label would post SKIPPED `check`/`test`/`build` check runs
-# on the head commit, and GitHub counts a skipped required check as passing,
-# which could make a PR with a failed test mergeable.
+# production only after this whole workflow succeeds for a push to `main`;
+# when it does not, watch-main.yml opens an issue. Playwright lives in
+# e2e.yml: this workflow never runs on `labeled`, because a run triggered by
+# a label would post SKIPPED `check`/`unit`/`db`/`build` check runs on the
+# head commit, and GitHub counts a skipped required check as passing, which
+# could make a PR with a failed test mergeable.
 #
 # No Docker beyond the Postgres service container, and no secrets: the
 # devstack uses the well-known Supabase local demo JWT secret and keys.
@@ -43,6 +46,12 @@ env:
   PGPORT: "5432"
   PGUSER: postgres
   PGPASSWORD: postgres
+  # No JIT: Postgres compiles every plan it prices high, on each call, and on
+  # a database this small that costs far more than it saves. One test file,
+  # tests/db/payouts.test.ts, took 90-125 s here; the next slowest takes 4 s.
+  # (If it is still slow with this set, the cause is another one.) libpq and
+  # node-postgres, so the tests' own connections too, read this variable.
+  PGOPTIONS: "-c jit=off"
   NEXT_TELEMETRY_DISABLED: "1"
 
 jobs:
@@ -94,8 +103,18 @@ jobs:
             exit 1
           fi
 
-  test:
-    name: test (unit + db)
+  unit:
+    name: unit
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ./.github/actions/prepare
+      - name: Unit tests
+        run: npm run test:unit
+
+  db:
+    name: db
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     services:
@@ -121,8 +140,8 @@ jobs:
         run: |
           npm run db:reset
           npm run devstack:start
-      - name: Unit and database tests
-        run: npm test
+      - name: Database tests
+        run: npm run test:db
         env:
           # The smoke test fails instead of skipping if the stack is down.
           BICII_REQUIRE_STACK: "1"

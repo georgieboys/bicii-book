@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * Links from screens to the runbook (src/lib/docs-links.ts): the
  * repository's current address, never the one it moved from.

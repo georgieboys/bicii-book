@@ -36,7 +36,9 @@ export default defineConfig({
   testDir: "tests/e2e",
   globalSetup: "./tests/e2e/global-setup.mts",
   // One shared seeded database: run serially so permission changes made by
-  // one test are not seen by another mid-flight.
+  // one test are not seen by another mid-flight. CI splits the files (never
+  // one file) over four machines, each with a database of its own
+  // (e2e.yml), so a file must pass alone on a fresh seed.
   fullyParallel: false,
   workers: 1,
   forbidOnly: Boolean(process.env.CI),

@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * The quote form's refusal names the items still unanswered
  * (src/lib/quote-answer.ts; U2-1).

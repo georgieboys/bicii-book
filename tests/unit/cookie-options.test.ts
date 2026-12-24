@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * Session cookies (src/lib/supabase/cookie-options.ts; audit 2026-10-18,
  * D275): on Vercel they are Secure, SameSite=None and Partitioned, under

@@ -50,7 +50,7 @@ function ReceivedRow({ item }: { item: ReceivedOnUse }) {
   return (
     <li className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-card p-3">
       <span className="flex min-w-0 flex-col">
-        <Link href={`/consignment/items/${item.id}`} className="font-medium underline">
+        <Link href={`/consignment/items/${item.id}`} className="tap-area font-medium underline">
           {item.quantity} × {item.productName}
         </Link>
         <span className="text-sm text-dust-700">

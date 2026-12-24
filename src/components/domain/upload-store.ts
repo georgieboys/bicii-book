@@ -123,7 +123,9 @@ const CONCURRENCY = 2;
 /** What preparing makes of every photo the browser can decode. */
 const JPEG = "image/jpeg";
 
-const CONNECTION = "The upload did not go through. Check the connection.";
+/** The server was not reached; the photo goes again by itself (retryUnsent). */
+export const NO_CONNECTION =
+  "No connection. The photo is kept here and sent when the connection is back.";
 
 class UploadFailed extends Error {
   constructor(
@@ -162,7 +164,9 @@ function uploadFailure(error: StorageError, job: Job): UploadFailed {
     job.upload = undefined;
     return new UploadFailed("The upload link was refused. Retry to get a new one.");
   }
-  return new UploadFailed(CONNECTION);
+  return new UploadFailed(
+    status === null ? NO_CONNECTION : "The upload did not go through. Try again.",
+  );
 }
 
 export class UploadStore {
@@ -262,6 +266,13 @@ export class UploadStore {
     // All of them first, so that they ask for their upload links together.
     for (const it of this.items) if (it.targetKey === targetKey) this.requeue(it);
     this.notifyFailures(targetKey);
+    this.pump();
+  }
+
+  /** Once more, every photo that failed for want of a connection, whatever its record. */
+  retryUnsent() {
+    const again = this.items.filter((it) => it.error === NO_CONNECTION && this.requeue(it));
+    for (const tk of new Set(again.map((it) => it.targetKey))) this.notifyFailures(tk);
     this.pump();
   }
 
@@ -403,7 +414,7 @@ export class UploadStore {
             this.patch(key, { progress }),
           );
         } catch {
-          throw new UploadFailed(CONNECTION);
+          throw new UploadFailed(NO_CONNECTION);
         }
         // Already there: an earlier attempt landed even if its answer was lost.
         if (result.error && !isAlreadyThere(result.error)) {

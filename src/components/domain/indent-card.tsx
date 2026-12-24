@@ -893,6 +893,7 @@ function QuoteSentSheet({
     <Sheet
       open
       onOpenChange={(next) => (next ? null : onClose())}
+      guarded
       title="Quote ready to send"
       description="This link is shown only now. If it is lost, send the quote again for a new one."
       footer={

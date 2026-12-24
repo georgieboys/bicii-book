@@ -121,6 +121,11 @@ export type SheetProps = {
    * focus goes back to where it was.
    */
   dismissible?: boolean;
+  /**
+   * Closing it would lose something from the start (a link that is shown
+   * only now, a kept draft), before anything is typed or chosen in it.
+   */
+  guarded?: boolean;
   className?: string;
 };
 
@@ -147,6 +152,7 @@ export function Sheet({
   footer,
   initialFocus,
   dismissible = true,
+  guarded = false,
   className,
 }: SheetProps) {
   const id = useId();
@@ -156,7 +162,7 @@ export function Sheet({
   const footerRef = useRef<HTMLElement>(null);
   const onOpenChangeRef = useRef(onOpenChange);
   const dismissibleRef = useRef(dismissible);
-  // Something was typed or chosen since the sheet opened.
+  // Closing it would lose something, typed or chosen since it opened if not `guarded`.
   const edited = useRef(false);
   const lastFocus = useRef<HTMLElement | null>(null);
 
@@ -185,7 +191,7 @@ export function Sheet({
     if (!panel || !portal) return;
 
     const opener = document.activeElement as HTMLElement | null;
-    edited.current = false;
+    edited.current = guarded;
     lastFocus.current = null;
 
     const previousOverflow = document.body.style.overflow;
@@ -276,7 +282,7 @@ export function Sheet({
       outside.forEach((el) => el.removeAttribute("inert"));
       if (opener && document.contains(opener)) opener.focus({ preventScroll: true });
     };
-  }, [open, initialFocus]);
+  }, [open, initialFocus, guarded]);
 
   // The button that saves is disabled while it does, which drops the focus
   // on the page. A refusal puts it back; a field marked wrong takes it next.

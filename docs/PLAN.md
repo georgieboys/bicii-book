@@ -1247,6 +1247,10 @@ agent's recommendation comes first.
 6. Should **Start work** on a job without a lead make you its lead?
    Recommended: yes, and the message says so. Service pay follows the lead
    (D276), and a job without one counts as nobody's. Today it assigns nobody.
+7. Should a job's cost and yield start folded away, as on a sale and on an
+   item's page? Recommended: yes; staff open them once per device. Today they
+   stand open on the job page for whoever may see costs (SPEC §22 asks for
+   them there), and a customer at the counter can read them.
 
 | ID | Decision | Default in plan | Used from | Status (2026-10-05) | Record |
 |---|---|---|---|---|---|

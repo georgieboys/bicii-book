@@ -37,7 +37,7 @@ export function Badge({ tone = "neutral", emphasis = "soft", children, className
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 font-display text-[0.6875rem] leading-5 font-bold tracking-wider whitespace-nowrap uppercase tabular-nums",
+        "inline-flex w-fit items-center gap-1 rounded-full px-2.5 py-0.5 font-display text-[0.6875rem] leading-5 font-bold tracking-wider whitespace-nowrap uppercase tabular-nums",
         toneClasses(tone, emphasis),
         className,
       )}

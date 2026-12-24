@@ -1424,8 +1424,9 @@ channels and replaces line, live or already expired,
 `BalanceLinkSentSheet`'s alerts, `CounterPaymentSheet`'s choices, fixed
 deposit amount, prefill, warnings, a payment that looks recorded twice
 named in the form and in the question, two-step commit and dates, the cap
-before the confirm step and focus on the first invalid field after a
-refusal); `payment-step3.test.ts` (labels, warnings, the same amount the
+before the confirm step, focus on the first invalid field after a refusal,
+and the recorded deposit's amount once the page no longer offers it);
+`payment-step3.test.ts` (labels, warnings, the same amount the
 same way within 15 minutes among them, notes, `linkLine`, `payPath`,
 `canSendLink`, the message and email, `counterReceivedAt`,
 `depositBadge`); `balance-email.test.ts` (the key

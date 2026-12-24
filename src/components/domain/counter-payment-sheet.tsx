@@ -110,7 +110,9 @@ export function CounterPaymentSheet({
   const formRef = useRef<HTMLFormElement>(null);
   const wasConfirming = useRef(false);
 
-  const deposit = choices.find((d) => d.quoteId === choice) ?? null;
+  // Among all of them: once it is paid the refreshed page no longer offers it,
+  // and what was chosen must not turn into the bill's amount.
+  const deposit = deposits.find((d) => d.quoteId === choice) ?? null;
   const dueDeposit = choices.find((d) => d.state === "due") ?? null;
   const sent = deposit ? deposit.amount : amount;
   const parsed = parseMoney(sent, { currency });

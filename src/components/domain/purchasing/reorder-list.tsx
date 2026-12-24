@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 
 import { createPurchaseOrderFromLowStock } from "@/app/(staff)/purchasing/actions";
+import { ActionBar } from "@/components/ui/action-bar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -211,10 +212,7 @@ export function ReorderList({
       ) : null}
 
       {items.length > 0 ? (
-        <div
-          data-sticky-footer
-          className="sticky bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-20 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-hairline bg-paper/95 p-3 backdrop-blur md:bottom-4"
-        >
+        <ActionBar className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-hairline p-3">
           <p className="text-sm text-dust-700">
             {supplier ? `For ${supplier.name}` : "Choose a supplier first."}
           </p>
@@ -229,7 +227,7 @@ export function ReorderList({
           >
             Create draft order ({n} {n === 1 ? "product" : "products"})
           </Button>
-        </div>
+        </ActionBar>
       ) : null}
     </div>
   );

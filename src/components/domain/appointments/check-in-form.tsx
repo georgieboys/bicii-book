@@ -7,6 +7,7 @@ import { checkInAppointment } from "@/app/(staff)/appointments/actions";
 import { BikeSheet } from "@/components/domain/bike-sheet";
 import { LeadPicker } from "@/components/domain/lead-picker";
 import { ShortId } from "@/components/domain/short-id";
+import { ActionBar } from "@/components/ui/action-bar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
@@ -258,11 +259,11 @@ export function CheckInForm({
           )}
         </fieldset>
 
-        <div className="sticky bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-20 -mx-1 rounded-full bg-paper/95 p-1 backdrop-blur md:static md:mx-0 md:bg-transparent md:p-0">
+        <ActionBar className="-mx-1 rounded-full p-1 md:static md:mx-0 md:bg-transparent md:p-0">
           <Button type="submit" size="lg" fullWidth pending={pending} pendingLabel="Checking in…">
             {linkJob ? `Check in and link ${linkJob.jobNumber}` : "Check in and open job"}
           </Button>
-        </div>
+        </ActionBar>
       </form>
 
       <BikeSheet

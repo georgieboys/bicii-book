@@ -14,6 +14,7 @@ import {
 
 import { cancelAppointment, markAppointmentStatus } from "@/app/(staff)/appointments/actions";
 import { ReasonConfirm } from "@/components/domain/reason-confirm";
+import { ActionBar } from "@/components/ui/action-bar";
 import { Button } from "@/components/ui/button";
 import { ButtonLink } from "@/components/ui/button-link";
 import { StatusPill } from "@/components/ui/status-pill";
@@ -129,10 +130,10 @@ export function AppointmentActionBar({
 
   if (!primary && !hasSecondary) return null;
   return (
-    <div
+    <ActionBar
       role="group"
       aria-label="Appointment actions"
-      className="sticky bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-20 -mx-1 flex max-h-[60dvh] flex-col gap-3 overflow-y-auto rounded-3xl bg-paper/95 p-1 backdrop-blur md:static md:mx-0 md:max-h-none md:overflow-visible md:bg-transparent md:p-0"
+      className="-mx-1 flex max-h-[60dvh] flex-col gap-3 overflow-y-auto rounded-3xl p-1 md:static md:mx-0 md:max-h-none md:overflow-visible md:bg-transparent md:p-0"
     >
       <div className="flex flex-wrap items-center gap-2">
         {primary === "arrive" ? (
@@ -211,7 +212,7 @@ export function AppointmentActionBar({
           Cancelling frees its place. To move it, cancel and book the new time.
         </ReasonConfirm>
       ) : null}
-    </div>
+    </ActionBar>
   );
 }
 

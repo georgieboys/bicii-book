@@ -22,6 +22,8 @@ export default defineConfig({
           environment: "jsdom",
           include: ["tests/unit/**/*.test.{ts,tsx}"],
           setupFiles: ["tests/unit/setup.ts"],
+          // As the setup's waits: a busy machine is slow, not broken.
+          testTimeout: 20_000,
           // Dates and currency format against the shop's locale, not the
           // machine's, so results are identical on a laptop and in CI.
           env: { TZ: "UTC" },

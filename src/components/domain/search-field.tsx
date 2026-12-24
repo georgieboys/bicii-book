@@ -104,7 +104,7 @@ export function SearchField({
   };
 
   return (
-    <form role="search" onSubmit={onSubmit} className="flex flex-col">
+    <form role="search" aria-label={label} onSubmit={onSubmit} className="flex flex-col">
       <Field label={label} hideLabel>
         <div className="relative">
           <Input

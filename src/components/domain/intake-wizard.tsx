@@ -12,6 +12,7 @@ import {
 } from "react";
 
 import { createWorkOrder, listIntakeBikes, searchIntakeOptions } from "@/app/(staff)/jobs/actions";
+import { ActionBar } from "@/components/ui/action-bar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -398,7 +399,7 @@ function Wizard({ me, staff, services, viewCosts, ccRate, preset, currency }: In
   return (
     // Enter advances the wizard (SPEC §22: keyboard on desktop/iPad); every
     // control keeps its own keys.
-    <div className="flex flex-col gap-5" onKeyDown={onKeyDown}>
+    <div className="flex flex-1 flex-col gap-5" onKeyDown={onKeyDown}>
       <nav aria-label="Intake steps" className="flex flex-col gap-2">
         <p className="eyebrow text-dust-500">
           {step === REVIEW ? "Review" : `Step ${step + 1} of ${REVIEW}`}
@@ -648,7 +649,9 @@ function Wizard({ me, staff, services, viewCosts, ccRate, preset, currency }: In
         ) : null}
       </section>
 
-      <div className="sticky bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-20 -mx-1 flex justify-between gap-3 rounded-full bg-paper/95 p-1 backdrop-blur md:bottom-4">
+      {/* On a phone at the bottom of the screen on every step, however
+          short: Next is where the thumb left it. */}
+      <ActionBar className="-mx-1 flex justify-between gap-3 rounded-full p-1 max-md:mt-auto">
         <Button variant="outline" disabled={step === 0 || creating} onClick={() => goTo(step - 1)}>
           Back
         </Button>
@@ -659,7 +662,7 @@ function Wizard({ me, staff, services, viewCosts, ccRate, preset, currency }: In
         ) : (
           <Button onClick={next}>Next</Button>
         )}
-      </div>
+      </ActionBar>
 
       <CustomerSheet
         open={customerSheet}

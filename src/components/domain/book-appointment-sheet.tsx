@@ -635,6 +635,7 @@ export function BookAppointmentButton({
           size="lg"
           icon={<PlusIcon className="size-5" />}
           onClick={() => setOpen(true)}
+          data-sticky-footer
           className="fixed right-[max(1rem,env(safe-area-inset-right))] bottom-[calc(6rem+env(safe-area-inset-bottom))] z-30 shadow-lg md:hidden"
         >
           Book

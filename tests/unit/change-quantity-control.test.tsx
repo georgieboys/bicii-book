@@ -67,7 +67,8 @@ describe("a line's quantity", () => {
     expect(screen.getByRole("group", { name: "Quantity of Labour" })).toHaveFocus();
     press("Increase");
     expect(screen.getByText(/2 × \$45\.00 =/)).toHaveTextContent("2 × $45.00 = $90.00");
-    await pressLater("Change to 2");
+    // Within the guard's 400 ms: a changed number saves at once.
+    press("Change to 2");
     await waitFor(() =>
       expect(changeLineQuantity).toHaveBeenCalledWith({
         lineId: line().id,
@@ -82,6 +83,9 @@ describe("a line's quantity", () => {
     table([line({ quantity: "1.50" })]);
     fireEvent.click(start()!);
     expect(screen.getByRole("textbox", { name: /How many/ })).toHaveValue("1.5");
+    // The second tap of a double tap on "Quantity…" lands here: it must not close it again.
+    press("Change");
+    expect(screen.getByRole("textbox", { name: /How many/ })).toBeInTheDocument();
     await pressLater("Change");
     expect(changeLineQuantity).not.toHaveBeenCalled();
     expect(start()).toHaveFocus();

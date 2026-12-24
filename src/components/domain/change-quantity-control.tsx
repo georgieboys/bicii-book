@@ -76,7 +76,8 @@ export function ChangeQuantityControl({ line }: { line: Line }) {
   const missing = here === null ? 0 : more - Math.max(here, 0);
 
   const save = () => {
-    if (!armed) return;
+    // A double tap on "Quantity…" must not close it; a number once changed saves at once.
+    if (!armed && more === 0) return;
     if (quantity === null) {
       setError(part ? "Enter a whole number from 1 to 999." : "Enter a quantity like 1 or 1.5.");
       return;

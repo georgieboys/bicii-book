@@ -130,9 +130,8 @@ function TellCustomerSheet({
         {note ? (
           <p className="rounded-xl bg-waiting-soft p-3 text-sm text-waiting-deep">{note}</p>
         ) : null}
-        <Field label="Message">
+        <Field label="Message" id="tell-customer-message">
           <Textarea
-            id="tell-customer-message"
             rows={6}
             maxLength={2000}
             value={message}

@@ -162,6 +162,7 @@ describe("BookAppointmentSheet with a booking to make again", () => {
 
     fireEvent.click(sheet.getByRole("radio", { name: /^Bike fit/ }));
     expect(sheet.queryByText(gone)).toBeNull();
+    expect(sheet.queryByText("Choose the type of appointment.")).toBeNull();
     fireEvent.click(sheet.getByRole("radio", { name: /^10:00/ }));
     await book();
     await waitFor(() => expect(bookAppointment).toHaveBeenCalledTimes(1));

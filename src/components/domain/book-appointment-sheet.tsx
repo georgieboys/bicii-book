@@ -226,7 +226,8 @@ function BookAppointmentBody({
     if (pending) return;
     const missing: Record<string, string[]> = {};
     if (!customer) missing.customerId = ["Choose the customer."];
-    if (!type) missing.appointmentTypeId = ["Choose the type of appointment."];
+    // A type that is gone says so itself, and only until another is chosen.
+    if (!type && !goneType) missing.appointmentTypeId = ["Choose the type of appointment."];
     if (!chosenSlot) missing.startsAt = ["Choose a time."];
     if (Object.keys(missing).length > 0) {
       setState({ ok: false, error: "Check the highlighted fields.", fieldErrors: missing });

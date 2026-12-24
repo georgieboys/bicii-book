@@ -116,6 +116,8 @@ function BookAppointmentBody({
   const [internalNote, setInternalNote] = useState(again?.internalNote ?? "");
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [bikes, setBikes] = useState<BikesLoaded | null>(null);
+  // Bumped by "Try again" to fetch the bikes again.
+  const [bikesAttempt, setBikesAttempt] = useState(0);
   const [state, setState] = useState<ActionResult<unknown> | null>(null);
   const [pending, startTransition] = useTransition();
   const formRef = useFocusFirstInvalid(state);
@@ -164,7 +166,7 @@ function BookAppointmentBody({
     return () => {
       live = false;
     };
-  }, [customerId]);
+  }, [customerId, bikesAttempt]);
 
   const schedule = loaded && loaded.key === scheduleKey && "data" in loaded ? loaded : null;
   const scheduleError =
@@ -473,9 +475,21 @@ function BookAppointmentBody({
           {!customerId ? (
             <p className="text-sm text-dust-500">Choose the customer to pick one of their bikes.</p>
           ) : bikesError ? (
-            <p role="alert" className="text-sm text-danger-deep">
-              {bikesError}
-            </p>
+            <div className="flex flex-wrap items-center gap-3">
+              <p role="alert" className="text-sm text-danger-deep">
+                {bikesError}
+              </p>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  setBikes(null);
+                  setBikesAttempt((n) => n + 1);
+                }}
+              >
+                Try again
+              </Button>
+            </div>
           ) : !customerBikes ? (
             <LoadingLine>Loading bikes…</LoadingLine>
           ) : (

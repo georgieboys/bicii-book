@@ -748,7 +748,9 @@ review, on `feat/staff-roles` in the second worktree, database
   (`book-appointment-sheet.test.tsx`, actions mocked): the old booking's
   day, type, bike and notes are there and one time books it; a type that
   is gone is named and nothing is booked until another is chosen; a bike
-  that left the customer is sent as none. Zone helpers
+  that left the customer is sent as none. Bikes that could not be loaded
+  are read again in place, there and in the Change bike sheet
+  (`appointment-edit.test.tsx`). Zone helpers
   (`appointment-time.test.ts`): Singapore wall times, '24:00' as the next
   midnight, London and New York across daylight saving, `weekStart`
   (Monday), HH:MM parsing including Postgres's seconds.

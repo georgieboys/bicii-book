@@ -908,7 +908,9 @@ slot functions exactly, `status.ts`, `history.ts`, `time.ts`,
   submits through `onSubmit` with controlled state (nothing typed is ever
   reset); a slot refusal is the Time field's error (focus and scroll go
   there, an error toast says it too), reloads the times and keeps the
-  rest. The free times are computed against the server's clock
+  rest. Times or bikes that could not be loaded say so where they would
+  stand, each with its own "Try again" (the Change bike sheet's too). The
+  free times are computed against the server's clock
   (`ScheduleData.asOf` plus the time since the load), not the device's.
 - **The detail page** wraps its content in `AppointmentStatusScope`
   (`useOptimistic` status shared by `AppointmentStatusPill` in the header

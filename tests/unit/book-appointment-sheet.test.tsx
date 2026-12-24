@@ -176,4 +176,14 @@ describe("BookAppointmentSheet with a booking to make again", () => {
     await waitFor(() => expect(bookAppointment).toHaveBeenCalledTimes(1));
     expect(bookAppointment.mock.calls[0][0].bikeId).toBeNull();
   });
+
+  it("reads the bikes again when they could not be loaded, and still has the booking's", async () => {
+    listIntakeBikes.mockRejectedValueOnce(new Error("offline"));
+    const sheet = openSheet(AGAIN);
+    const bikes = within(sheet.getByRole("group", { name: "Bike" }));
+    expect(await bikes.findByText("Couldn't load the bikes.")).toBeInTheDocument();
+    fireEvent.click(bikes.getByRole("button", { name: "Try again" }));
+    expect(await bikes.findByRole("radio", { name: /^Giant TCR/ })).toBeChecked();
+    expect(bikes.queryByText("Couldn't load the bikes.")).toBeNull();
+  });
 });

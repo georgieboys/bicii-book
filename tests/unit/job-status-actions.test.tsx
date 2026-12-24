@@ -2,8 +2,10 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const setWorkOrderStatus = vi.fn();
+const voidLine = vi.fn();
 vi.mock("@/app/(staff)/jobs/actions", () => ({
   setWorkOrderStatus: (...args: unknown[]) => setWorkOrderStatus(...args),
+  voidLine: (...args: unknown[]) => voidLine(...args),
 }));
 const refresh = vi.fn();
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh, push: vi.fn() }) }));
@@ -16,12 +18,17 @@ vi.mock("@/app/(staff)/jobs/indent-actions", () => ({
 import { JobStatusActions } from "@/components/domain/job-status-actions";
 import type { SettleContext } from "@/components/domain/settle-items-sheet";
 import { ToastProvider } from "@/components/ui/toast";
+import { CONFIRM_GUARD_MS } from "@/components/ui/use-armed";
 import type { PartRequest } from "@/lib/domain/indent";
+import type { Line } from "@/lib/domain/lines";
+import { collectedNotes } from "@/lib/payments";
 import type { WorkOrderStatus } from "@/lib/workshop";
 
 beforeEach(() => {
   setWorkOrderStatus.mockReset();
   setWorkOrderStatus.mockResolvedValue({ ok: true, data: null });
+  voidLine.mockReset();
+  voidLine.mockResolvedValue({ ok: true, data: null });
   refresh.mockReset();
 });
 
@@ -41,8 +48,33 @@ const brakePad: PartRequest = {
   order: null,
 };
 
+const chainLine: Line = {
+  id: "00000000-0000-4000-8000-0000000000c1",
+  type: "inventory",
+  description: "Chain",
+  quantity: "2.00",
+  unitSalePrice: "40.00",
+  saleTotal: "80.00",
+  currency: "SGD",
+  createdAt: "2026-10-15T02:00:00Z",
+  createdByName: "Marcus Tan",
+  voided: null,
+  costPending: false,
+  part: {
+    productId: "00000000-0000-4000-8000-0000000000b2",
+    unitId: null,
+    shortId: "P-000002",
+    quantity: 2,
+    locationId: null,
+    locationName: "Shop floor",
+    onHandAtLocation: 5,
+  },
+};
+
 const settleWith = (items: PartRequest[], extra: Partial<SettleContext> = {}): SettleContext => ({
   items,
+  lines: [],
+  indentLines: {},
   quote: null,
   quotedItems: 0,
   purchaseData: false,
@@ -64,26 +96,38 @@ const withItems = (status: WorkOrderStatus, settle: SettleContext) => (
   </ToastProvider>
 );
 
-const ui = (status: WorkOrderStatus) => (
+const TOTALS = {
+  currency: "SGD",
+  netPaid: "60.00",
+  netPaidOnline: "60.00",
+  paidAtCounter: "0.00",
+  processingOnline: "0.00",
+  balanceDue: "85.00",
+  paidAhead: "0.00",
+};
+const UNPAID = { ...TOTALS, netPaid: "0.00", netPaidOnline: "0.00", balanceDue: "145.00" };
+
+const ui = (status: WorkOrderStatus, emptyBill = false) => (
   <ToastProvider>
     <JobStatusActions
       workOrderId="00000000-0000-4000-8000-000000000001"
       jobNumber="J-000123"
       customerLabel="Priya Raman"
       status={status}
+      emptyBill={emptyBill}
     />
   </ToastProvider>
 );
 
-/** A job ready for collection whose customer already paid something (paidSummary). */
-const withPaid = (paid: Parameters<typeof JobStatusActions>[0]["paid"]) => (
+/** A job ready for collection and its money, as work_order_payment_totals has it. */
+const withTotals = (totals: Parameters<typeof collectedNotes>[0]) => (
   <ToastProvider>
     <JobStatusActions
       workOrderId="00000000-0000-4000-8000-000000000001"
       jobNumber="J-000123"
       customerLabel="Priya Raman"
       status="ready_for_collection"
-      paid={paid}
+      collectedNotes={collectedNotes(totals)}
     />
   </ToastProvider>
 );
@@ -124,17 +168,7 @@ describe("JobStatusActions", () => {
   });
 
   it("says what the customer already paid, so staff take only what is left (D154, D161)", async () => {
-    const summary = {
-      paid: "$60.00",
-      source: "online" as const,
-      online: null,
-      counter: null,
-      stillToPay: "$85.00",
-      paidAhead: null,
-      moreThanBill: null,
-      processing: null,
-    };
-    const { unmount } = render(withPaid(summary));
+    const { unmount } = render(withTotals(TOTALS));
     const collected = screen.getByRole("button", { name: "Collected…" });
     await waitFor(() => expect(collected).toBeEnabled());
     fireEvent.click(collected);
@@ -143,7 +177,13 @@ describe("JobStatusActions", () => {
     unmount();
 
     const second = render(
-      withPaid({ ...summary, paid: "$120.00", stillToPay: "$0.00", paidAhead: "$35.00" }),
+      withTotals({
+        ...TOTALS,
+        netPaid: "120.00",
+        netPaidOnline: "120.00",
+        balanceDue: "0.00",
+        paidAhead: "35.00",
+      }),
     );
     const again = screen.getByRole("button", { name: "Collected…" });
     await waitFor(() => expect(again).toBeEnabled());
@@ -155,12 +195,13 @@ describe("JobStatusActions", () => {
 
     // A job paid only at the counter, with a payment Stripe is still confirming.
     render(
-      withPaid({
-        ...summary,
-        paid: "$45.00",
-        source: "counter",
-        stillToPay: "$100.00",
-        processing: "$100.00",
+      withTotals({
+        ...TOTALS,
+        netPaid: "45.00",
+        netPaidOnline: "0.00",
+        paidAtCounter: "45.00",
+        balanceDue: "100.00",
+        processingOnline: "100.00",
       }),
     );
     const third = screen.getByRole("button", { name: "Collected…" });
@@ -176,18 +217,7 @@ describe("JobStatusActions", () => {
   });
 
   it("names no amount to take when the only money is still being confirmed by Stripe", async () => {
-    render(
-      withPaid({
-        paid: null,
-        source: "online",
-        online: null,
-        counter: null,
-        stillToPay: "$200.00",
-        paidAhead: null,
-        moreThanBill: null,
-        processing: "$150.00",
-      }),
-    );
+    render(withTotals({ ...UNPAID, balanceDue: "200.00", processingOnline: "150.00" }));
     const collected = screen.getByRole("button", { name: "Collected…" });
     await waitFor(() => expect(collected).toBeEnabled());
     fireEvent.click(collected);
@@ -200,16 +230,11 @@ describe("JobStatusActions", () => {
 
   it("says take nothing on a job paid in full, never 'Take only $0.00.'", async () => {
     render(
-      withPaid({
-        paid: "$135.00",
-        source: "online",
-        online: null,
-        counter: null,
-        stillToPay: "$0.00",
-        paidAhead: null,
-        moreThanBill: null,
-        processing: null,
-        nothingLeft: true,
+      withTotals({
+        ...TOTALS,
+        netPaid: "135.00",
+        netPaidOnline: "135.00",
+        balanceDue: "0.00",
       }),
     );
     const collected = screen.getByRole("button", { name: "Collected…" });
@@ -222,12 +247,63 @@ describe("JobStatusActions", () => {
     expect(group).not.toHaveTextContent("Take only");
   });
 
-  it("says nothing about online payments when there are none", async () => {
-    render(ui("ready_for_collection"));
+  it("says that nothing is on the bill once completed, by either way, and before Collected", async () => {
+    const note = "Nothing is on its bill yet.";
+    const first = render(ui("in_progress", true));
+    const complete = screen.getByRole("button", { name: "Complete" });
+    await waitFor(() => expect(complete).toBeEnabled());
+    await act(async () => {
+      fireEvent.click(complete);
+    });
+    expect(screen.getByText("J-000123: Completed")).toBeInTheDocument();
+    expect(screen.getByText(note)).toBeInTheDocument();
+    first.unmount();
+
+    const second = render(ui("in_progress", true));
+    const change = async (to: string) => {
+      fireEvent.click(screen.getByRole("button", { name: "Change status" }));
+      const sheet = screen.getByRole("dialog", { name: "Change status" });
+      fireEvent.click(within(sheet).getByRole("radio", { name: to }));
+      await act(async () => {
+        fireEvent.click(within(sheet).getByRole("button", { name: "Change status" }));
+      });
+      expect(screen.queryByRole("dialog")).toBeNull();
+    };
+    // Only a finished job needs its bill.
+    await change("Waiting on parts");
+    expect(screen.getByText("J-000123: Waiting on parts")).toBeInTheDocument();
+    expect(screen.queryByText(note)).toBeNull();
+    await change("Completed");
+    expect(screen.getByText("J-000123: Completed")).toBeInTheDocument();
+    expect(screen.getByText(note)).toBeInTheDocument();
+    second.unmount();
+
+    render(ui("ready_for_collection", true));
     const collected = screen.getByRole("button", { name: "Collected…" });
     await waitFor(() => expect(collected).toBeEnabled());
     fireEvent.click(collected);
+    expect(screen.getByRole("group")).toHaveTextContent(note);
+  });
+
+  it("says that nothing is recorded as paid and what to take, on both ways to Collected", async () => {
+    const note = "Nothing is recorded as paid. Take $145.00.";
+    render(withTotals(UNPAID));
+    fireEvent.click(screen.getByRole("button", { name: "Change status" }));
+    const sheet = screen.getByRole("dialog", { name: "Change status" });
+    expect(sheet).not.toHaveTextContent(note);
+    fireEvent.click(within(sheet).getByRole("radio", { name: "Collected" }));
+    expect(sheet).toHaveTextContent(note);
+    fireEvent.click(within(sheet).getAllByRole("button", { name: "Close" })[0]);
+
+    const collected = screen.getByRole("button", { name: "Collected…" });
+    await waitFor(() => expect(collected).toBeEnabled());
+    fireEvent.click(collected);
+    expect(screen.getByRole("group")).toHaveTextContent(note);
     expect(screen.getByRole("group")).not.toHaveTextContent("paid online");
+    // Words only: Mark collected waits for nothing but its guard.
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Mark collected" })).toBeEnabled(),
+    );
   });
 
   it("Back leaves the job as it is", async () => {
@@ -267,6 +343,24 @@ describe("Change status sheet", () => {
     expect(within(sheet).getByRole("button", { name: "Change status" })).toBeInTheDocument();
   });
 
+  it("reopens with a ready reason, nothing typed", async () => {
+    render(ui("completed"));
+    fireEvent.click(screen.getByRole("button", { name: "Change status" }));
+    const sheet = screen.getByRole("dialog", { name: "Change status" });
+    fireEvent.click(within(sheet).getByRole("button", { name: "Reopen job…" }));
+    expect(within(sheet).getByRole("button", { name: "Completed by mistake" })).toHaveFocus();
+    fireEvent.click(within(sheet).getByRole("button", { name: "More work found" }));
+    await new Promise((resolve) => setTimeout(resolve, CONFIRM_GUARD_MS + 20));
+    await act(async () => {
+      fireEvent.click(within(sheet).getByRole("button", { name: "Reopen job" }));
+    });
+    expect(setWorkOrderStatus).toHaveBeenCalledWith({
+      workOrderId: "00000000-0000-4000-8000-000000000001",
+      status: "in_progress",
+      note: "More work found",
+    });
+  });
+
   it("warns that Collected is final when it is picked", () => {
     render(ui("completed"));
     fireEvent.click(screen.getByRole("button", { name: "Change status" }));
@@ -277,6 +371,22 @@ describe("Change status sheet", () => {
     expect(within(sheet).queryByText(/paid online/)).toBeNull();
   });
 });
+
+/** Gives a reason and confirms past the reason step's double-tap guard. */
+const confirmCancel = async (container: HTMLElement) => {
+  fireEvent.change(within(container).getByRole("textbox", { name: /Why is this job/ }), {
+    target: { value: "Customer withdrew" },
+  });
+  const later = Date.now() + 1_000;
+  const clock = vi.spyOn(Date, "now").mockReturnValue(later);
+  try {
+    await act(async () => {
+      fireEvent.click(within(container).getByRole("button", { name: "Cancel job" }));
+    });
+  } finally {
+    clock.mockRestore();
+  }
+};
 
 describe("settle before closing (D149b, D149c)", () => {
   it("Complete with approved items opens the checklist and changes nothing", async () => {
@@ -350,6 +460,61 @@ describe("settle before closing (D149b, D149c)", () => {
     );
     expect(within(sheet).getByRole("button", { name: "Cancel job…" })).toBeDisabled();
     expect(setWorkOrderStatus).not.toHaveBeenCalled();
+  });
+
+  it("Cancel job lists the lines on the bill too, and is settled only without either", () => {
+    const { rerender } = render(
+      withItems("in_progress", settleWith([brakePad], { lines: [chainLine] })),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Change status" }));
+    fireEvent.click(screen.getByRole("button", { name: "Cancel job…" }));
+    const sheet = screen.getByRole("dialog", { name: "Before cancelling J-000123" });
+    expect(sheet).toHaveTextContent("Cancel each approved or ordered item and void each line");
+    const bill = within(sheet).getByRole("list", { name: "On the bill" });
+    expect(within(bill).getByRole("listitem", { name: "Chain" })).toHaveTextContent(
+      "2 × Chain · $80.00",
+    );
+
+    // The item cancelled: a line still stops the cancel, so nothing says settled.
+    rerender(withItems("in_progress", settleWith([], { lines: [chainLine] })));
+    expect(sheet).toHaveTextContent("Void each line first.");
+    expect(within(sheet).queryByRole("list", { name: "Items to settle" })).toBeNull();
+    expect(sheet).not.toHaveTextContent("All settled.");
+    expect(within(sheet).getByRole("button", { name: "Cancel job…" })).toBeDisabled();
+
+    rerender(withItems("in_progress", settleWith([])));
+    expect(sheet).toHaveTextContent("All settled.");
+    expect(within(sheet).getByRole("button", { name: "Cancel job…" })).toBeEnabled();
+  });
+
+  it("Cancel job opens the checklist for lines alone, and voids one in it", async () => {
+    render(withItems("in_progress", settleWith([], { lines: [chainLine] })));
+    fireEvent.click(screen.getByRole("button", { name: "Change status" }));
+    fireEvent.click(screen.getByRole("button", { name: "Cancel job…" }));
+    const sheet = screen.getByRole("dialog", { name: "Before cancelling J-000123" });
+    fireEvent.click(within(sheet).getByRole("button", { name: "Void Chain" }));
+    expect(sheet).toHaveTextContent("Voiding returns 2 to Shop floor");
+    fireEvent.click(within(sheet).getByRole("button", { name: "Customer changed their mind" }));
+    await new Promise((resolve) => setTimeout(resolve, CONFIRM_GUARD_MS + 20));
+    await act(async () => {
+      fireEvent.click(within(sheet).getByRole("button", { name: "Void line" }));
+    });
+    expect(voidLine).toHaveBeenCalledWith({
+      lineId: chainLine.id,
+      reason: "Customer changed their mind",
+    });
+    expect(setWorkOrderStatus).not.toHaveBeenCalled();
+  });
+
+  it("the lines stop a cancel only: Complete goes on", async () => {
+    render(withItems("in_progress", settleWith([], { lines: [chainLine] })));
+    const complete = screen.getByRole("button", { name: "Complete" });
+    await waitFor(() => expect(complete).toBeEnabled());
+    await act(async () => {
+      fireEvent.click(complete);
+    });
+    expect(setWorkOrderStatus).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 
   it("a job completed before the guard: Collected lists the items, to reopen and fit or to cancel", async () => {
@@ -493,21 +658,6 @@ describe("settle before closing (D149b, D149c)", () => {
       error: "Fit or cancel the job's approved and ordered items first.",
       code: "work_order_has_unfitted_requests",
     });
-    // Confirms past the reason step's double-tap guard.
-    const confirmCancel = async (container: HTMLElement) => {
-      fireEvent.change(within(container).getByRole("textbox", { name: /Why is this job/ }), {
-        target: { value: "Customer withdrew" },
-      });
-      const later = Date.now() + 1_000;
-      const clock = vi.spyOn(Date, "now").mockReturnValue(later);
-      try {
-        await act(async () => {
-          fireEvent.click(within(container).getByRole("button", { name: "Cancel job" }));
-        });
-      } finally {
-        clock.mockRestore();
-      }
-    };
     render(withItems("in_progress", settleWith([])));
     // Change status: the page showed nothing to settle.
     fireEvent.click(screen.getByRole("button", { name: "Change status" }));
@@ -521,16 +671,32 @@ describe("settle before closing (D149b, D149c)", () => {
     ).toBeInTheDocument();
     expect(screen.queryByText(/Fit or cancel the job's/)).toBeNull();
     const sheet = screen.getByRole("dialog", { name: "Before cancelling J-000123" });
-    // The checklist's own Cancel job, still stale: the same sentence.
+    // The checklist's own Cancel job, still stale: the same sentence, in place.
     fireEvent.click(within(sheet).getByRole("button", { name: "Cancel job…" }));
     await confirmCancel(sheet);
     expect(setWorkOrderStatus).toHaveBeenCalledTimes(2);
-    await waitFor(() =>
-      expect(
-        screen.getAllByText("Cancel the job's approved and ordered items before cancelling it."),
-      ).toHaveLength(2),
+    expect(await within(sheet).findByRole("alert")).toHaveTextContent(
+      "Job not cancelled. Cancel the job's approved and ordered items before cancelling it.",
     );
     expect(screen.queryByText(/Fit or cancel the job's/)).toBeNull();
+  });
+
+  it("a stale Cancel job refused for a line opens the checklist, which then lists it", async () => {
+    setWorkOrderStatus.mockResolvedValue({
+      ok: false,
+      error: "Void the job's lines before cancelling it. Voiding a part returns it to stock.",
+      code: "work_order_has_lines",
+    });
+    const { rerender } = render(withItems("in_progress", settleWith([])));
+    fireEvent.click(screen.getByRole("button", { name: "Change status" }));
+    const change = screen.getByRole("dialog", { name: "Change status" });
+    fireEvent.click(within(change).getByRole("button", { name: "Cancel job…" }));
+    await confirmCancel(change);
+    expect(refresh).toHaveBeenCalled();
+    expect(await screen.findByText(/^Void the job's lines before cancelling it\./)).toBeVisible();
+    rerender(withItems("in_progress", settleWith([], { lines: [chainLine] })));
+    const sheet = screen.getByRole("dialog", { name: "Before cancelling J-000123" });
+    expect(within(sheet).getByRole("button", { name: "Void Chain" })).toBeInTheDocument();
   });
 
   it("a stale page refused by the database toasts, refreshes and opens the checklist", async () => {

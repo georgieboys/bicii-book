@@ -1,5 +1,5 @@
 import type { Database } from "@/lib/database.types";
-import { formatDate, shiftShopDay, shopDateKey, shopDayToDate } from "@/lib/dates";
+import { formatDate, formatTime, shiftShopDay, shopDateKey, shopDayToDate } from "@/lib/dates";
 import { escapeHtml } from "@/lib/indent";
 import { formatMoney, parseMoney, toDecimal } from "@/lib/money";
 import type { StatusTone, WorkOrderStatus } from "@/lib/workshop";
@@ -178,18 +178,7 @@ export const PAYMENT_STATUS_TONES: Readonly<Record<PaymentStatus, StatusTone>> =
  * ahead, so Collected says "take nothing" rather than "Take only $0.00.".
  * Formatting and comparisons only: every figure is Postgres's.
  */
-export function paidSummary(
-  totals: {
-    currency: string;
-    netPaid: string;
-    netPaidOnline: string;
-    paidAtCounter: string;
-    processingOnline: string;
-    balanceDue: string | null;
-    paidAhead: string | null;
-    heldOverTotal?: string | null;
-  } | null,
-): PaidSummary | null {
+export function paidSummary(totals: PaidTotals | null): PaidSummary | null {
   if (!totals) return null;
   const nonZero = (v: string | null | undefined): v is string => v != null && Number(v) !== 0;
   if (!nonZero(totals.netPaid) && !nonZero(totals.processingOnline)) return null;
@@ -212,6 +201,18 @@ export function paidSummary(
   };
 }
 
+/** The figures of work_order_payment_totals that paidSummary reads. */
+type PaidTotals = {
+  currency: string;
+  netPaid: string;
+  netPaidOnline: string;
+  paidAtCounter: string;
+  processingOnline: string;
+  balanceDue: string | null;
+  paidAhead: string | null;
+  heldOverTotal?: string | null;
+};
+
 export type PaidSummary = {
   /** net_paid formatted; null when 0 (only Stripe money being confirmed). */
   paid: string | null;
@@ -230,8 +231,8 @@ export type PaidSummary = {
   nothingLeft?: boolean;
 };
 
-/** "online", "at the counter", or "($A online, $B at the counter)", for "$X was paid …". */
-function paidHow(summary: PaidSummary): string {
+/** "online", "at the counter", or "($A online, $B at the counter)", for "$X paid …". */
+export function paidHow(summary: PaidSummary): string {
   if (summary.source === "both")
     return `(${summary.online} online, ${summary.counter} at the counter)`;
   return summary.source === "counter" ? "at the counter" : "online";
@@ -246,7 +247,10 @@ export function processingSentence(amount: string): string {
  * The Collected confirmation's sentences, on both paths (the Collected
  * button and Change status), before "Collected is final" (D154, D161):
  * what was paid, online, at the counter or both, and what to take, or that
- * nothing is left to take.
+ * nothing is left to take. With nothing recorded it says that and what is
+ * due; the money may well be taken as the bike leaves (D161e). Without the
+ * totals (null: they could not be read) it says so, since taking the whole
+ * bill then could charge the customer twice.
  *
  * While Stripe is still confirming a payment (processing_online, PayNow)
  * it names no amount to take: that money is never in net_paid or
@@ -257,8 +261,14 @@ export function processingSentence(amount: string): string {
  * the plain "being confirmed" one. Approved indent items never reach it:
  * they are fitted or cancelled first (D149b, the settle checklist).
  */
-export function collectedNotes(summary: PaidSummary | null): string[] {
-  if (!summary) return [];
+export function collectedNotes(totals: PaidTotals | null): string[] {
+  if (!totals) return ["Couldn't load what is paid. Refresh before you take or give back money."];
+  const summary = paidSummary(totals);
+  if (!summary) {
+    return totals.balanceDue !== null && Number(totals.balanceDue) > 0
+      ? [`Nothing is recorded as paid. Take ${formatMoney(totals.balanceDue, totals.currency)}.`]
+      : [];
+  }
   const notes: string[] = [];
   const takeNothing = summary.paidAhead
     ? `That is ${summary.paidAhead} more than the job total; take nothing more.`
@@ -504,15 +514,18 @@ export function counterPrefill(balanceDue: string | null): string {
   return balanceDue !== null && Number(balanceDue) > 0 ? balanceDue : "";
 }
 
+/** How soon the same amount paid the same way looks like one payment recorded twice. */
+const TWICE_WITHIN_MS = 15 * 60_000;
+
 /** A job status that is not open: completed or ready for collection (the bill is final). */
 const BILL_FINAL: ReadonlySet<WorkOrderStatus> = new Set(["completed", "ready_for_collection"]);
 
 /**
  * The counter payment sheet's warnings (step3-critique C19). They never
- * refuse: the database decides. `amount` is what the admin typed (any
- * text), `balanceDue` and `jobTotal` Postgres's figures; the comparison is
- * a Decimal one on display only, and the difference shown is formatted
- * from it (nothing is stored or sent from it).
+ * refuse: the database decides. `amount` is what would be recorded (any
+ * text while it is typed), `balanceDue` and `jobTotal` Postgres's figures;
+ * the comparison is a Decimal one on display only, and the difference shown
+ * is formatted from it (nothing is stored or sent from it).
  */
 export function counterWarnings(input: {
   choice: "deposit" | "bill";
@@ -525,9 +538,34 @@ export function counterWarnings(input: {
   dueDeposit: { amount: string; currency: string } | null;
   balanceDue: string | null;
   jobTotal: string | null;
+  method: CounterMethod;
+  /** What was recorded on this job before, oldest first. */
+  recorded: readonly {
+    amount: string;
+    method: CounterMethod;
+    createdAt: string;
+    recordedBy: string;
+    voided: unknown;
+  }[];
+  /** When the sheet opened (ms). */
+  now: number;
 }): { warnings: string[]; info: string | null } {
   const warnings: string[] = [];
   let info: string | null = null;
+  const amount = parseMoney(input.amount, { currency: input.currency });
+  // By createdAt: "Paid on" (receivedAt) is only a day.
+  const twin = input.recorded.findLast(
+    (p) =>
+      amount?.equals(p.amount) &&
+      p.method === input.method &&
+      !p.voided &&
+      input.now - Date.parse(p.createdAt) < TWICE_WITHIN_MS,
+  );
+  if (twin) {
+    warnings.push(
+      `${formatMoney(twin.amount, input.currency)} ${COUNTER_METHOD_PHRASES[twin.method]} was already recorded on this job at ${formatTime(twin.createdAt)} by ${twin.recordedBy}.`,
+    );
+  }
   const final = BILL_FINAL.has(input.jobStatus);
   if (input.dueDeposit && input.choice === "bill" && input.jobOpen) {
     warnings.push(
@@ -539,8 +577,7 @@ export function counterWarnings(input: {
       "The deposit stays 'due' on this card, and is asked online again if the job is reopened, unless you record it as the deposit.",
     );
   }
-  const typed =
-    input.choice === "bill" ? parseMoney(input.amount, { currency: input.currency }) : null;
+  const typed = input.choice === "bill" ? amount : null;
   if (typed && typed.greaterThan(0) && input.balanceDue !== null) {
     const due = toDecimal(input.balanceDue);
     if (final && typed.greaterThan(due)) {

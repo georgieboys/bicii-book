@@ -17,6 +17,7 @@ export function Chip({
   role,
   label,
   tabIndex,
+  disabled,
   onKeyDown,
   ref,
 }: {
@@ -27,6 +28,7 @@ export function Chip({
   role?: "radio";
   label?: string;
   tabIndex?: number;
+  disabled?: boolean;
   onKeyDown?: (e: KeyboardEvent<HTMLButtonElement>) => void;
   ref?: Ref<HTMLButtonElement>;
 }) {
@@ -39,10 +41,12 @@ export function Chip({
       aria-pressed={role === "radio" ? undefined : pressed}
       aria-label={label}
       tabIndex={tabIndex}
+      disabled={disabled}
       onClick={onClick}
       onKeyDown={onKeyDown}
       className={cn(
         "inline-flex min-h-12 cursor-pointer items-center gap-2 rounded-full border-2 px-4 text-sm font-semibold transition-colors",
+        "disabled:cursor-not-allowed disabled:opacity-50",
         pressed ? "border-ink bg-ink text-paper" : "border-hairline bg-card hover:border-ink",
       )}
     >
@@ -69,12 +73,15 @@ export function ChipRadioGroup<T extends string | null>({
   options,
   onChange,
   labelledBy,
+  disabled,
 }: {
   value: T | undefined;
   options: readonly ChipRadioOption<T>[];
   onChange: (value: T) => void;
   /** The id of the group's visible label. */
   labelledBy: string;
+  /** The whole choice, e.g. while the form's confirm step is open. */
+  disabled?: boolean;
 }) {
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
   const checkedIndex = options.findIndex((o) => o.value === value);
@@ -118,6 +125,7 @@ export function ChipRadioGroup<T extends string | null>({
           pressed={i === checkedIndex}
           label={option.label}
           tabIndex={i === focusable ? 0 : -1}
+          disabled={disabled}
           onClick={() => onChange(option.value)}
           onKeyDown={(e) => onKeyDown(e, i)}
         >

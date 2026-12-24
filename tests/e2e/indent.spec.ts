@@ -19,10 +19,11 @@ import { createSupplier } from "./purchasing-helpers";
  * it (R-082). Then (D149a, D149b, D149c): Complete opens a checklist of the
  * approved items, where a part never ordered in BICII is fitted as bought
  * outside BICII at the cost the admin enters (the stock count does not
- * change); and Cancel job lists them with Cancel only, naming the open
- * quote it withdraws. D160: voiding the line a fitted item became puts the
- * item back to approved, with Fit and Cancel, and it is fitted again from
- * the stock the void returned. Every record carries tagFor(testInfo).
+ * change); and Cancel job lists them with Cancel only and the job's lines
+ * with Void, naming the open quote it withdraws. D160: voiding the line a
+ * fitted item became puts the item back to approved, with Fit and Cancel,
+ * and it is fitted again from the stock the void returned. Every record
+ * carries tagFor(testInfo).
  */
 
 /** Sends the job's proposed items as a quote and returns the link (shown once). */
@@ -331,7 +332,12 @@ test("Cancel job lists the approved items with Cancel only, and withdraws the op
   test.setTimeout(240_000);
   const tag = tagFor(testInfo);
   await signIn(page, "admin");
-  const job = await createJobViaIntake(page, { tag, requestedWork: "Wheel check" });
+  // With a line on its bill, which a cancelled job can't keep either (D16).
+  const job = await createJobViaIntake(page, {
+    tag,
+    requestedWork: "Wheel check",
+    services: ["Full Service"],
+  });
   const card = section(page, "Indent parts and quote");
   const propose = async (service: string) => {
     await card.getByRole("button", { name: "Propose service" }).click();
@@ -355,7 +361,7 @@ test("Cancel job lists the approved items with Cancel only, and withdraws the op
   await change.getByRole("button", { name: "Cancel job…" }).click();
   const checklist = page.getByRole("dialog", { name: `Before cancelling ${job.jobNumber}` });
   await expect(checklist).toContainText(
-    "Cancel each approved or ordered item first. A cancelled job can't keep items waiting.",
+    "Cancel each approved or ordered item and void each line first.",
   );
   await expect(checklist).toContainText("Cancelling the job withdraws the quote sent");
   await expect(checklist).toContainText("its item goes back to Proposed.");
@@ -368,6 +374,14 @@ test("Cancel job lists the approved items with Cancel only, and withdraws the op
   await cancelItem.getByLabel(/^Reason/).fill("Customer took the bike elsewhere");
   await cancelItem.getByRole("button", { name: "Cancel item" }).click();
   await expect(cancelItem).toBeHidden();
+  // Not settled yet: the line, voided in the same sheet.
+  await expect(checklist).toContainText("Void each line first.");
+  await expect(checklist).not.toContainText("All settled.");
+  const line = checklist.getByRole("listitem", { name: "Full Service" });
+  await line.getByRole("button", { name: "Void Full Service" }).click();
+  await line.getByRole("button", { name: "Customer changed their mind" }).click();
+  await page.waitForTimeout(500); // the confirm button ignores presses for 400 ms
+  await line.getByRole("button", { name: "Void line" }).click();
   await expect(checklist).toContainText("All settled.");
 
   await checklist.getByRole("button", { name: "Cancel job…" }).click();
@@ -425,7 +439,7 @@ test("Voiding a fitted indent part puts it back to approved, with Fit and Cancel
 
   // Void its line: the confirmation says the item goes back to approved.
   const partLine = page.getByRole("row", { name: new RegExp(partName) });
-  await partLine.getByRole("button", { name: "Void…" }).click();
+  await partLine.getByRole("button", { name: `Void ${partName}` }).click();
   await expect(partLine).toContainText(
     `Voiding puts ${partName} back to approved: fit it again or cancel it before completing the job.`,
   );

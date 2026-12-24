@@ -166,6 +166,7 @@ describe("Tell the customer", () => {
     firstName: "Angelo",
     jobNumber: "J-000005",
     bikeTitle: "Bianchi Specialissima",
+    jobTotal: "180.50",
     currency: "SGD",
   };
 
@@ -189,6 +190,10 @@ describe("Tell the customer", () => {
     const unknown = readyMessage({ ...base, firstName: null, balanceDue: null });
     expect(unknown.startsWith("Hi, your")).toBe(true);
     expect(unknown).not.toMatch(/due|paid/);
+  });
+
+  it("never says 'all paid' about a bill of 0: nothing was billed", () => {
+    expect(readyMessage({ ...base, jobTotal: "0.00", balanceDue: "0.00" })).not.toMatch(/due|paid/);
   });
 
   it("builds a mailto with subject and body, or none without an address", () => {
@@ -237,10 +242,12 @@ describe("Tell the customer", () => {
           phone={null}
           email={null}
           message="Hi"
+          note="Nothing on the bill yet."
         />
       </ToastProvider>,
     );
     fireEvent.click(screen.getByRole("button", { name: "Tell the customer" }));
+    expect(screen.getByText("Nothing on the bill yet.")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Copy message" })).toBeTruthy();
     expect(screen.getByText(/no WhatsApp number or email on file/)).toBeTruthy();
   });

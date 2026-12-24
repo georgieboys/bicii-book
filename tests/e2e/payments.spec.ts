@@ -857,6 +857,8 @@ test("a payment link: sent on a completed job, the bill without serials, paid th
   await expect(totals).toContainText(/Still to pay\s*\$0\.00/);
   await expect(payments.getByRole("button", { name: "Send payment link" })).toHaveCount(0);
   await expect(section(page, "Lines").getByRole("link", { name: "Paid $135.00" })).toBeVisible();
+  await expect(page.getByText("Paid in full, $135.00", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Record payment", exact: true })).toHaveCount(0);
   await expect(timeline).toContainText("Balance of $135.00 paid online");
 
   // 9. Collected says what was paid and takes nothing; it stops the link.
@@ -935,6 +937,15 @@ test("an admin records a deposit taken at the counter, the part can be ordered, 
   );
   const timeline = section(page, "Timeline");
   await expect(timeline).toContainText("Deposit of $120.00 taken at the counter (PayNow)");
+  // The same amount the same way again, minutes later: the sheet says so, and nothing is recorded.
+  await payments.getByRole("button", { name: "Record counter payment" }).click();
+  await sheet.getByRole("textbox", { name: /^Amount/ }).fill("120");
+  await sheet.getByRole("radio", { name: "PayNow" }).click();
+  await expect(sheet.getByRole("list", { name: "Before you record it" })).toContainText(
+    "$120.00 by PayNow was already recorded on this job at",
+  );
+  await sheet.getByRole("button", { name: "Cancel" }).click();
+  await expect(sheet).toBeHidden();
 
   // 4. The order sheet no longer holds the part back, and the customer's page says it is paid.
   const indent = section(page, "Indent parts and quote");

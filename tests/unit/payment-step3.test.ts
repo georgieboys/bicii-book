@@ -119,8 +119,42 @@ describe("the counter payment sheet's warnings, which never refuse (C19)", () =>
     dueDeposit: null,
     balanceDue: "145.00",
     jobTotal: "145.00",
+    method: "cash" as const,
+    recorded: [],
+    now: Date.parse("2026-12-24T14:10:00Z"),
   };
   const due = { amount: "300.00", currency: "SGD" };
+
+  it("the same amount the same way minutes ago: when, and by whom", () => {
+    const paid = {
+      amount: "80.00",
+      method: "paynow" as const,
+      createdAt: "2026-12-24T14:08:00Z",
+      recordedBy: "Marcus Tan",
+      voided: null,
+    };
+    const again = { ...base, amount: "80", method: "paynow" as const, recorded: [paid] };
+    const said = ["$80.00 by PayNow was already recorded on this job at 10:08 pm by Marcus Tan."];
+    expect(counterWarnings(again).warnings).toEqual(said);
+    // Also as the deposit, whose amount is fixed.
+    expect(counterWarnings({ ...again, choice: "deposit", amount: "80.00" }).warnings).toEqual(
+      said,
+    );
+    // The latest, when there are two already.
+    const earlier = { ...paid, createdAt: "2026-12-24T14:01:00Z", recordedBy: "Nur Aisyah" };
+    expect(counterWarnings({ ...again, recorded: [earlier, paid] }).warnings).toEqual(said);
+
+    // Another amount or way, a voided one, or one from more than 15 minutes ago: nothing.
+    for (const other of [
+      { ...again, amount: "80.50" },
+      { ...again, amount: "" },
+      { ...again, method: "cash" as const },
+      { ...again, recorded: [{ ...paid, voided: { kind: "recorded_in_error" } }] },
+      { ...again, recorded: [{ ...paid, createdAt: "2026-12-24T13:54:00Z" }] },
+    ]) {
+      expect(counterWarnings(other).warnings).toEqual([]);
+    }
+  });
 
   it("towards the bill while a deposit is due on an open job: the quote page still asks it", () => {
     expect(counterWarnings({ ...base, dueDeposit: due }).warnings).toEqual([

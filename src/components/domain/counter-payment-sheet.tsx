@@ -4,10 +4,10 @@ import { useEffect, useId, useRef, useState, useTransition, type ReactNode } fro
 
 import { recordCounterPaymentAction } from "@/app/(staff)/jobs/payment-actions";
 import { Button } from "@/components/ui/button";
+import { ChipRadioGroup } from "@/components/ui/chip";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { NumberInput } from "@/components/ui/number-input";
-import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Sheet } from "@/components/ui/sheet";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/components/ui/toast";
@@ -15,7 +15,7 @@ import { useArmed } from "@/components/ui/use-armed";
 import type { ActionResult } from "@/lib/actions";
 import { cn } from "@/lib/cn";
 import { shopToday } from "@/lib/dates";
-import type { JobDeposit } from "@/lib/domain/payments";
+import type { CounterPayment, JobDeposit } from "@/lib/domain/payments";
 import { formatMoney, parseMoney } from "@/lib/money";
 import {
   COUNTER_MAX,
@@ -47,16 +47,16 @@ const BILL = "bill";
  * (Cash, Card, PayNow, Bank transfer, Other: never Stripe), the day it was
  * paid (today sends nothing, the database stamps now; an earlier day is
  * noon that day, never before the check-in or the quote's answer, and at
- * most 29 days back), a reference and a note. Warnings never refuse: a
- * deposit still asked online, a deposit left due on a final bill, an
- * amount above what is left. The commit is two steps that repeat the
- * amount and the method ("Record $3,800.00 cash…" in the footer, then
- * "Record $3,800.00" at the top of the form, clear of the toasts at the
- * bottom of a phone's screen, focus on Back), disabled for 400 ms. The id
- * is made when the sheet opens and every value is held in state, so a
- * retry records once. Works with Stripe off. When the job's open online
- * Checkout could not be expired or was paid meanwhile, the sheet stays
- * open and says so.
+ * most 29 days back), a reference and a note. Warnings never refuse: the
+ * same amount recorded the same way minutes ago, a deposit still asked
+ * online, a deposit left due on a final bill, an amount above what is left.
+ * The commit is two steps that repeat the amount and the method ("Record
+ * $3,800.00 cash…" in the footer, then "Record $3,800.00" at the top of the
+ * form, clear of the toasts at the bottom of a phone's screen, with the
+ * warnings, focus on Back), disabled for 400 ms. The id is made when the
+ * sheet opens and every value is held in state, so a retry records once.
+ * Works with Stripe off. When the job's open online Checkout could not be
+ * expired or was paid meanwhile, the sheet stays open and says so.
  */
 export function CounterPaymentSheet({
   workOrderId,
@@ -65,6 +65,7 @@ export function CounterPaymentSheet({
   jobOpen,
   checkedInAt,
   deposits,
+  counterPayments,
   balanceDue,
   jobTotal,
   currency,
@@ -77,6 +78,8 @@ export function CounterPaymentSheet({
   jobOpen: boolean;
   checkedInAt: string;
   deposits: readonly JobDeposit[];
+  /** The job's, to say when one looks recorded twice. */
+  counterPayments: readonly CounterPayment[];
   /** What is left to pay (null once collected, or outside SGD). */
   balanceDue: string | null;
   jobTotal: string | null;
@@ -87,6 +90,7 @@ export function CounterPaymentSheet({
   const formId = useId();
   const [id] = useState(newId);
   const [today] = useState(() => shopToday());
+  const [openedAt] = useState(() => Date.now());
   const choices = counterDepositChoices(deposits, jobStatus);
   const [choice, setChoice] = useState<string>(BILL);
   const [amount, setAmount] = useState(() => counterPrefill(balanceDue));
@@ -122,14 +126,28 @@ export function CounterPaymentSheet({
   const paidDay = day < range.min ? range.min : day;
   const { warnings, info } = counterWarnings({
     choice: deposit ? "deposit" : "bill",
-    amount,
+    amount: sent,
     currency,
     jobStatus,
     jobOpen,
     dueDeposit,
     balanceDue,
     jobTotal,
+    method,
+    // Not this one, once the page shows it.
+    recorded: counterPayments.filter((p) => p.id !== id),
+    now: openedAt,
   });
+  const warningList =
+    warnings.length > 0 ? (
+      <ul aria-label="Before you record it" className="flex flex-col gap-2">
+        {warnings.map((w) => (
+          <li key={w} className="rounded-xl bg-waiting-soft p-3 text-sm text-waiting-deep">
+            {w}
+          </li>
+        ))}
+      </ul>
+    ) : null;
   const errors = result && !result.ok ? result.fieldErrors : undefined;
   const recorded = result?.ok ? result.data : null;
 
@@ -255,6 +273,8 @@ export function CounterPaymentSheet({
               {labels.start.replace(/…$/, "")} {deposit ? "as the deposit" : "towards the bill"} on{" "}
               {jobNumber}? A wrong entry is corrected by voiding it.
             </p>
+            {/* Here while it asks: the form's end is below a phone's screen. */}
+            {warningList}
             <div className="flex flex-wrap gap-2">
               <Button
                 key="back"
@@ -344,17 +364,18 @@ export function CounterPaymentSheet({
         )}
 
         <div className="flex flex-col gap-2">
-          <span className="font-display text-xs font-bold tracking-wide uppercase">Paid by</span>
-          <SegmentedControl
-            label="Paid by"
-            name="method"
+          <span
+            id={`${formId}-method`}
+            className="font-display text-xs font-bold tracking-wide uppercase"
+          >
+            Paid by
+          </span>
+          <ChipRadioGroup
+            labelledBy={`${formId}-method`}
             value={method}
-            onValueChange={(v) => setMethod(v as CounterMethod)}
-            options={COUNTER_METHODS.map((m) => ({
-              value: m,
-              label: COUNTER_METHOD_LABELS[m],
-              disabled: confirming,
-            }))}
+            onChange={setMethod}
+            disabled={confirming}
+            options={COUNTER_METHODS.map((m) => ({ value: m, children: COUNTER_METHOD_LABELS[m] }))}
           />
           <p className="text-sm text-dust-500">
             Card is the shop&apos;s own terminal and PayNow its own QR. Online payments through
@@ -399,15 +420,7 @@ export function CounterPaymentSheet({
           />
         </Field>
 
-        {warnings.length > 0 ? (
-          <ul aria-label="Before you record it" className="flex flex-col gap-2">
-            {warnings.map((w) => (
-              <li key={w} className="rounded-xl bg-waiting-soft p-3 text-sm text-waiting-deep">
-                {w}
-              </li>
-            ))}
-          </ul>
-        ) : null}
+        {confirming ? null : warningList}
         {info ? (
           <p role="note" className="rounded-xl bg-info-soft p-3 text-sm text-info-deep">
             {info}

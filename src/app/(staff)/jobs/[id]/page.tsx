@@ -10,6 +10,7 @@ import { JobBuildPanel } from "@/components/domain/build-package-controls";
 import { IndentCard } from "@/components/domain/indent-card";
 import { ApprovalSwitch, EditDetailsButton, NoteButtons } from "@/components/domain/job-notes";
 import { PaymentsCard } from "@/components/domain/payments-card";
+import { RefreshPageButton } from "@/components/domain/refresh-page-button";
 import { Timeline } from "@/components/domain/job-timeline";
 import { JobStatusActions } from "@/components/domain/job-status-actions";
 import { LineTable } from "@/components/domain/line-table";
@@ -17,6 +18,8 @@ import { ManualLineButton } from "@/components/domain/manual-line-sheet";
 import { PhotoGrid } from "@/components/domain/photo-grid";
 import { ShortId } from "@/components/domain/short-id";
 import { TellCustomerButton } from "@/components/domain/tell-customer";
+import { ToPayRow } from "@/components/domain/to-pay-row";
+import { SectionError } from "@/components/domain/today/section-loader";
 import { TotalsSummary } from "@/components/domain/totals-summary";
 import { TabTitle } from "@/components/shell/tab-title";
 import { Badge } from "@/components/ui/badge";
@@ -40,7 +43,7 @@ import { formatDateTime, shopDaysBetween } from "@/lib/dates";
 import { getJobPage } from "@/lib/domain/job-page";
 import { TIMELINE_ALL_ROWS, type WorkOrderDetail } from "@/lib/domain/workshop";
 import { fittedIndentLines, isUnfitted, unfittedMemo } from "@/lib/indent";
-import { canSendLink, paidSummary, showsPaymentsCard } from "@/lib/payments";
+import { canSendLink, collectedNotes, paidSummary, showsPaymentsCard } from "@/lib/payments";
 import { telHref } from "@/lib/people";
 import { canTellCustomer, readyMessage } from "@/lib/ready-message";
 import { createClient } from "@/lib/supabase/server";
@@ -93,17 +96,19 @@ function sharedRate(job: WorkOrderDetail): string | null {
  * parts and quote (Phase 13), the Customer payments card once a deposit,
  * an online payment or a counter payment exists, or when a payment link
  * can be sent or a counter payment recorded (Phase 14, D154, D270,
- * D156, D161; hidden if its read fails), what was paid (online and at the
- * counter) and what is left under the total, approved indent items not on
+ * D156, D161; it says so if its read fails), what was paid (online and at
+ * the counter) and what is left under the total, approved indent items not on
  * the bill as a memo under the total, never in it, and what a closed job
  * holds above its bill (R-082); Complete and the
  * other moves out of the open statuses settle those items first (D149b),
  * and voiding a line a fitted indent item became puts it back among them
  * (D160),
  * photos, the people on it, notes and the timeline. A job checked in from an
- * appointment (D40) links back to it under the header. Straight after intake (`?intake=photos`) the intake photos come first: the job
- * has to exist before a photo can be recorded against it. The timeline
- * shows its newest events; `?events=all` shows up to TIMELINE_ALL_ROWS.
+ * appointment (D40) links back to it under the header. Straight after
+ * intake (`?intake=photos`), until the work starts, the intake photos come
+ * first: the job has to exist before a photo can be recorded against it.
+ * The timeline shows its newest events; `?events=all` shows up to
+ * TIMELINE_ALL_ROWS.
  */
 export default async function JobPage({ params, searchParams }: PageProps<"/jobs/[id]">) {
   const [{ id }, query, supabase] = await Promise.all([params, searchParams, createClient()]);
@@ -111,7 +116,6 @@ export default async function JobPage({ params, searchParams }: PageProps<"/jobs
     await requireStaff();
     notFound();
   }
-  const intake = query.intake === "photos";
   const allEvents = query.events === "all";
   // One read holds the whole page (ADR-031).
   const [staff, page] = await requireStaffWith(
@@ -154,6 +158,9 @@ export default async function JobPage({ params, searchParams }: PageProps<"/jobs
     defaultLocationId: locations.defaultLocationId,
   };
   const closed = isClosedStatus(job.status);
+  // Over once the work starts: the address keeps `?intake` until Done.
+  const intake =
+    query.intake === "photos" && (job.status === "received" || job.status === "diagnosing");
   const overdue = isOverdue({ status: job.status, checkedInAt: job.stamps.checkedInAt }, now);
   const tel = telHref(job.customer.phone);
   const stripeOn = stripeIsOn();
@@ -161,6 +168,14 @@ export default async function JobPage({ params, searchParams }: PageProps<"/jobs
   // shown by the total and on Collected, with what Stripe is confirming.
   const paid = paidSummary(payments?.totals ?? null);
   const canRecordCounter = canRecordCounterPayment(staff);
+  const emptyBill = job.totals.lineCount === 0;
+  const paymentsJob = {
+    id: job.id,
+    jobNumber: job.jobNumber,
+    status: job.status,
+    open,
+    checkedInAt: job.stamps.checkedInAt,
+  };
   const showPayments =
     payments !== null &&
     showsPaymentsCard({
@@ -183,10 +198,14 @@ export default async function JobPage({ params, searchParams }: PageProps<"/jobs
   const memo = unfittedMemo(unfitted, open);
   const defaultLocationName =
     locations.locations.find((l) => l.id === locations.defaultLocationId)?.name ?? null;
+  const indentLines = fittedIndentLines(indent.requests);
   // D149b, D149c: what the settle checklist lists before the job leaves the
-  // open statuses (approved and ordered items) and the quote it withdraws.
+  // open statuses (approved and ordered items; for a cancel the live lines
+  // too, D16) and the quote it withdraws.
   const settle = {
     items: indent.requests.filter((r) => isUnfitted(r.status)),
+    lines: job.lines.filter((l) => !l.voided),
+    indentLines,
     quote: indent.quote,
     quotedItems: indent.requests.filter((r) => r.status === "quoted").length,
     purchaseData,
@@ -213,7 +232,8 @@ export default async function JobPage({ params, searchParams }: PageProps<"/jobs
         customerLabel={job.customer.label}
         status={job.status}
         heldUnits={heldUnits}
-        paid={paid}
+        collectedNotes={collectedNotes(payments?.totals ?? null)}
+        emptyBill={emptyBill}
         settle={settle}
         badges={
           <>
@@ -273,9 +293,24 @@ export default async function JobPage({ params, searchParams }: PageProps<"/jobs
       </JobStatusActions>
 
       {canTellCustomer(job.status) ? (
-        // The bike is ready: the counter tells the customer in place, with
-        // what is left to pay (balance_due) and where to collect it.
-        <div className="flex flex-wrap items-center gap-2 pb-2">
+        // The bike is ready: what the counter takes first, then telling the
+        // customer in place, with what is left to pay (balance_due) and
+        // where to collect it.
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 pb-2">
+          <ToPayRow
+            job={paymentsJob}
+            payments={payments}
+            emptyBill={emptyBill}
+            canRecord={canRecordCounter}
+          />
+          {emptyBill ? (
+            <AddServiceButton
+              workOrderId={job.id}
+              viewCosts={viewCosts}
+              currency={job.currency}
+              afterComplete={afterComplete}
+            />
+          ) : null}
           <TellCustomerButton
             workOrderId={job.id}
             jobNumber={job.jobNumber}
@@ -286,8 +321,16 @@ export default async function JobPage({ params, searchParams }: PageProps<"/jobs
               jobNumber: job.jobNumber,
               bikeTitle: job.bike.title,
               balanceDue: payments?.totals.balanceDue ?? null,
+              jobTotal: job.totals.saleTotal,
               currency: payments?.totals.currency ?? job.currency,
             })}
+            note={
+              emptyBill
+                ? "Nothing on the bill yet."
+                : payments
+                  ? null
+                  : "The amount to pay couldn't be loaded, so it is not in the message."
+            }
           />
         </div>
       ) : null}
@@ -383,7 +426,7 @@ export default async function JobPage({ params, searchParams }: PageProps<"/jobs
               canVoid={open}
               // D160: voiding a line a fitted indent item became puts the
               // item back to approved or ordered; the confirmation says so.
-              indentLines={fittedIndentLines(indent.requests)}
+              indentLines={indentLines}
               labourLineId={build?.labourLineId}
             />
             <div className="mt-3">
@@ -509,13 +552,7 @@ export default async function JobPage({ params, searchParams }: PageProps<"/jobs
           {payments && showPayments ? (
             <PaymentsCard
               id="customer-payments"
-              job={{
-                id: job.id,
-                jobNumber: job.jobNumber,
-                status: job.status,
-                open,
-                checkedInAt: job.stamps.checkedInAt,
-              }}
+              job={paymentsJob}
               payments={payments}
               canCheck={stripeOn}
               canOpenStripe={canRecordRefund(staff)}
@@ -530,6 +567,17 @@ export default async function JobPage({ params, searchParams }: PageProps<"/jobs
               emailEnabled={balanceEmailEnabled()}
             />
           ) : null}
+          {payments ? null : (
+            // The read failed: on any job, since what is paid isn't known.
+            <Card
+              title="Customer payments"
+              id="customer-payments"
+              className="scroll-mt-4"
+              actions={<RefreshPageButton />}
+            >
+              <SectionError />
+            </Card>
+          )}
 
           {intake ? null : (
             <Card title="Photos">

@@ -1,13 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useId, useMemo, useState } from "react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Sheet } from "@/components/ui/sheet";
 import type { ActionResult } from "@/lib/actions";
 import type { JobQuote, PartRequest } from "@/lib/domain/indent";
+import type { Line } from "@/lib/domain/lines";
 import type { JobDeposit } from "@/lib/domain/payments";
 import {
   canFit,
@@ -16,18 +17,25 @@ import {
   settleDescription,
   settleTitle,
   type ClosingStatus,
+  type FittedIndentLine,
 } from "@/lib/indent";
 import { formatMoney, formatQuantity } from "@/lib/money";
 import { depositStates } from "@/lib/payments";
 import type { WorkOrderStatus } from "@/lib/workshop";
 
 import { CancelSheet, DepositBadge, FitSheet } from "./indent-sheets";
+import { stockReturn } from "./line-table";
 import { ReasonConfirm } from "./reason-confirm";
+import { VoidLineControl } from "./void-line-control";
 
 /** What the checklist needs from the job page (D149b, D149c). */
 export type SettleContext = {
   /** The job's approved and ordered requests (isUnfitted). */
   items: readonly PartRequest[];
+  /** The job's live lines: a cancelled job keeps none (D16). */
+  lines: readonly Line[];
+  /** The job's fitted indent items by line id (D160, fittedIndentLines). */
+  indentLines: Readonly<Record<string, FittedIndentLine>>;
   /** The job's latest quote (an open one is withdrawn by the move, D149c(2)). */
   quote: JobQuote | null;
   /** How many requests are on that quote, waiting for the customer. */
@@ -55,9 +63,11 @@ const CONTINUE_LABELS: Record<Exclude<ClosingStatus, "cancelled">, string> = {
  * that, D16), and on a job that is no longer open (completed or ready
  * before the guard, R-082's residual), where Fit needs a reopen. The move's
  * own button stays disabled until none is left; the list comes from the
- * page, so each Fit or Cancel refreshes it. An open quote is named, because
- * the move withdraws it (D149c(2)). The database refuses the move anyway
- * (work_order_has_unfitted_requests).
+ * page, so each Fit or Cancel refreshes it. Cancelling the job also lists
+ * the lines on its bill, each with Void… (D16), so nothing has to be done on
+ * the page behind. An open quote is named, because the move withdraws it
+ * (D149c(2)). The database refuses the move anyway
+ * (work_order_has_unfitted_requests, work_order_has_lines).
  */
 export function SettleItemsSheet({
   jobNumber,
@@ -85,9 +95,11 @@ export function SettleItemsSheet({
   onCancelled: () => void;
 }) {
   const [sheet, setSheet] = useState<null | { fit: PartRequest } | { cancel: PartRequest }>(null);
+  const linesId = useId();
   const jobOpen = jobStatus !== "completed" && jobStatus !== "ready_for_collection";
   const items = settle.items;
-  const settled = items.length === 0;
+  const lines = target === "cancelled" ? settle.lines : [];
+  const settled = items.length === 0 && lines.length === 0;
   const depositByRequest = useMemo(() => depositStates(settle.deposits), [settle.deposits]);
   const quoteNote = quoteWithdrawNote(settle.quote, target, settle.quotedItems);
   const close = () => setSheet(null);
@@ -99,7 +111,7 @@ export function SettleItemsSheet({
         onOpenChange={(next) => (next ? null : onBack())}
         dismissible={!pending}
         title={settleTitle(target, jobNumber)}
-        description={settleDescription(target)}
+        description={settleDescription(target, { items: items.length, lines: lines.length })}
         footer={
           <>
             <Button variant="outline" onClick={onBack} disabled={pending}>
@@ -123,7 +135,8 @@ export function SettleItemsSheet({
             <p role="status" className="rounded-xl bg-done-soft p-3 text-sm text-done-deep">
               All settled.
             </p>
-          ) : (
+          ) : null}
+          {items.length > 0 ? (
             <ul aria-label="Items to settle" className="flex flex-col divide-y divide-hairline">
               {items.map((r) => (
                 <li key={r.id} aria-label={r.description} className="flex flex-col gap-2 py-3">
@@ -171,7 +184,37 @@ export function SettleItemsSheet({
                 </li>
               ))}
             </ul>
-          )}
+          ) : null}
+          {lines.length > 0 ? (
+            <div>
+              <h3 id={linesId} className="font-display text-xs font-bold tracking-wide uppercase">
+                On the bill
+              </h3>
+              <ul aria-labelledby={linesId} className="flex flex-col divide-y divide-hairline">
+                {lines.map((line) => (
+                  <li
+                    key={line.id}
+                    aria-label={line.description}
+                    className="flex flex-wrap items-center gap-x-2 py-2"
+                  >
+                    <span className="min-w-0 flex-1 font-medium break-words">
+                      {formatQuantity(line.quantity)} × {line.description} ·{" "}
+                      {formatMoney(line.saleTotal, line.currency)}
+                    </span>
+                    {/* Its question, once open, takes the whole row (LineTable). */}
+                    <div className="has-[textarea]:w-full">
+                      <VoidLineControl
+                        lineId={line.id}
+                        description={line.description}
+                        stockReturn={line.part ? stockReturn(line.part) : undefined}
+                        indent={settle.indentLines[line.id] ?? null}
+                      />
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
           {quoteNote ? <p className="text-sm text-dust-700">{quoteNote}</p> : null}
           {target === "cancelled" ? (
             <ReasonConfirm

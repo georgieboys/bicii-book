@@ -240,7 +240,7 @@ function LineRow({
 }
 
 /** "2 to Shop floor", "U-000001 to Shop floor"; null when the location is unknown. */
-function stockReturn(part: NonNullable<Line["part"]>): string | null {
+export function stockReturn(part: NonNullable<Line["part"]>): string | null {
   if (!part.locationName) return null;
   return `${part.unitId ? part.shortId : part.quantity} to ${part.locationName}`;
 }

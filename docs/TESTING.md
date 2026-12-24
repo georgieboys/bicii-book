@@ -592,7 +592,7 @@ review, on `feat/staff-roles` in the second worktree, database
   (`job-status-actions.test.tsx`, action mocked); the timeline saying when
   earlier events were left out (`job-timeline.test.tsx`); decimal
   quantities and fraction-keeping steppers (`number-input.test.tsx`);
-  `ChipRadioGroup`'s single Tab stop and Arrow / Home / End
+  `ChipRadioGroup`'s single Tab stop, Arrow / Home / End and `disabled`
   (`chip.test.tsx`).
   Step 4: the board's filters from the URL (`workshop.test.ts`: defaults,
   every filter read, unknown views, groups, statuses, dates, ages and limits
@@ -1136,16 +1136,27 @@ with items reads **Complete…**, opens "Before completing J-…" and calls
 nothing; **Complete job** is disabled until the page's list is empty, then
 completes; Change status opens the same checklist; Cancel job offers only
 **Cancel item…** (an ordered part's PO link for Manage purchasing) and its
-own **Cancel job…** waits; a job completed before the guard lists its
-items with "Reopen the job…" on Collected; after the checklist Collected…
-still asks for the confirmation; the open-quote note; a stale
-`work_order_has_unfitted_requests` toasts, refreshes and opens the
+own **Cancel job…** waits; it lists the lines on the bill too, or alone,
+voids one in the sheet, and says "All settled." only without items and
+lines, while Complete goes straight on with lines; a job completed before
+the guard lists its items with "Reopen the job…" on Collected; after the
+checklist Collected… still asks for the confirmation; the open-quote note;
+a stale `work_order_has_unfitted_requests` toasts, refreshes and opens the
 checklist; a stale Cancel job, from Change status or from the checklist's
 own, says "Cancel the job's approved and ordered items before cancelling
-it." and never "Fit or cancel"; the Change status note reaches the move
-after the checklist (Complete job) and after the Collected confirmation,
-and Back drops it. The Collected confirmation's sentence is the paid-online one
-only (`collectedNotes` in `payments.test.ts`). `tests/unit/indent-sheets.test.tsx`
+it." and never "Fit or cancel"; one refused for a line
+(`work_order_has_lines`) opens the checklist with that line; the Change
+status note reaches the move after the checklist (Complete job) and after
+the Collected confirmation, and Back drops it. The Collected
+confirmation and Change status say the money's sentences (`collectedNotes`
+in `payments.test.ts`), with nothing paid "Nothing is recorded as paid.
+Take $145.00.". `tests/unit/to-pay-row.test.tsx`: the amount to pay with
+what was paid and how, **Record payment** with it filled in, a paid or
+empty bill without the button (the sheet stays while it has news of an
+online payment), no amount while Stripe confirms one, nor when the payments
+could not be read (**Refresh** instead). A job without a line says so on
+Complete, by either way, and before Collected.
+`tests/unit/indent-sheets.test.tsx`
 (the Fit sheet): **Bought outside BICII** only for `canBuyOutside`, the
 cost prefilled from the expected cost with its hint and the total; never
 for an ordered part, a service or without the permission; **Record and
@@ -1163,8 +1174,10 @@ voided", or ordered; the bought-outside detail); `indent.test.ts` D160's
 plain-words notes; `void-line-control.test.tsx` the void confirmation: a
 part line's stock sentence alone, a fitted indent line's "Voiding puts
 <part> back to approved: fit it again or cancel it before completing the
-job." before it, "back to ordered" for an ordered item, and the toast
-"<item> is back to ordered"; `sheet.test.tsx` that a sheet over another puts the outer sheet's
+job." before it, "back to ordered" for an ordered item, the toast
+"<item> is back to ordered", a ready reason in one tap (the focus on the
+first, never in the field) or a typed one, and a refusal above the reason,
+which stays, until the next try; `sheet.test.tsx` that a sheet over another puts the outer sheet's
 toast inset back when it closes.
 
 The customer's quote page and quote emails (Phase 13 step 3, D142–D144):
@@ -1321,12 +1334,12 @@ money formatted as Postgres sent it, `heldOverTotal` included, processing,
 unknown states and figures that do not apply); `job-page.test.ts`
 (`getJobPage` over a stub client, ADR-031: the whole page from one
 request, costs only where the document holds them, the memo of approved
-items not on the bill (R-082) or the payments card missing on its own,
-with the error's code logged, when that part failed);
+items not on the bill (R-082) or the payments missing on their own, with
+the error's code logged, when that part failed);
 `docs-links.test.ts` (the runbook link is `georgieboys/bicii-book` and
 names headings the runbook has); `job-status-actions.test.tsx` (the
 Collected button's confirmation says what was paid online and what to
-take, and nothing about payments when there were none; Change status warns
+take, or that nothing is recorded as paid; Change status warns
 that Collected is final when it is picked. Neither names approved items
 not on the bill any more (R-082): since D149b the settle checklist comes
 first, below);
@@ -1426,11 +1439,13 @@ and none with nothing open, the two notes; void: admin only,
 nothing expired); `payment-sheets.test.tsx` (`SendBalanceLinkSheet`'s
 channels and replaces line, live or already expired,
 `BalanceLinkSentSheet`'s alerts, `CounterPaymentSheet`'s choices, fixed
-deposit amount, prefill, warnings, two-step commit and dates, the cap
+deposit amount, prefill, warnings, a payment that looks recorded twice
+named in the form and in the question, two-step commit and dates, the cap
 before the confirm step and focus on the first invalid field after a
-refusal); `payment-step3.test.ts` (labels, warnings,
-notes, `linkLine`, `payPath`, `canSendLink`, the message and email,
-`counterReceivedAt`, `depositBadge`); `balance-email.test.ts` (the key
+refusal); `payment-step3.test.ts` (labels, warnings, the same amount the
+same way within 15 minutes among them, notes, `linkLine`, `payPath`,
+`canSendLink`, the message and email, `counterReceivedAt`,
+`depositBadge`); `balance-email.test.ts` (the key
 `balance-<link id>`, off sends nothing, the failure log holds no token,
 address or amount); `payment-reports.test.ts` (labels, copy,
 `movementCount`, `heldGroups`' order and exact display totals, the cursor);
@@ -1446,7 +1461,8 @@ names, the live link without its hash, counter issues),
 `payments.test.ts` (`paidSummary`, the renamed `paidOnlineSummary`, for
 counter-only, mixed and processing jobs, and `nothingLeft` only when
 balance_due is 0 with nothing paid ahead; `collectedNotes`, with "Nothing
-is left to pay; take nothing." and no "Take only" while Stripe is
+is left to pay; take nothing.", what is due when nothing is recorded, that
+what is paid could not be read, and no "Take only" while Stripe is
 confirming a payment, also when nothing else is paid);
 `heldOverSentence` by source), `payments-card.test.tsx` (the render rule,
 header actions, totals, the link line, "Part of the balance", issue keys,
@@ -2053,13 +2069,18 @@ card, the fixture photo uploads and shows, Done drops `?intake`; People
 lists both; Wheel True × 2 gives $270.00, cost $0.00, yield $270.00, Cult
 Commons $81.00, after Cult Commons $189.00; a manual "Valve core" 1 × $5.00
 costing $2.00 (after Phase 4's part line) gives $284.00 and $83.46; voiding
-it with "Not needed" (two steps, 400 ms guard) brings $279.00 back and the voided line shows its
-reason; Start work → Complete (Add service now disabled with the lock
-explanation) → Ready for collection → Collected, with Completed and
+it with the ready reason "Not needed" (two steps, 400 ms guard) brings $279.00 back and the voided line shows its
+reason; Start work (no Intake photos card after it, even with
+`?intake=photos` in the address) → Complete (Add service now disabled with the lock
+explanation; To pay $279.00, which Record payment fills in) → Ready for
+collection → Collected, which says to take it, with Completed and
 Collected as separate dated rows; the timeline lists check-in, both
 assignments, the photo, the four lines, the part's stock use, the void and its reason, work
 started, completed, ready for collection and collected. Collected is the
-second step of "Collected…" (the job named, focus on Back). A reload mid-intake
+second step of "Collected…" (the job named, focus on Back). A job completed
+with nothing on its bill says so in the toast, under the status buttons and
+in Tell the customer, whose message names no money; **Add service** beside
+the words adds Wheel True, and it reads To pay $35.00. A reload mid-intake
 offers the draft back (Continue restores step and customer; Discard starts
 afresh). mechanic2 (no view_costs) opens J-000002 and sees its $300.00 total
 but no cost, yield or Cult Commons, and the page's data holds no cost key.
@@ -2584,13 +2605,15 @@ completes the job, the part is in Lines and the timeline reads "Bought
 outside BICII · Bike Hub receipt 4471"; the product's Recent movements
 are exactly "Bought outside BICII +1" and "Used on job". Test 3, "Cancel
 job lists the approved items with Cancel only, and withdraws the open
-quote" (D149c): Wheel True approved on one quote, Basic Service on a
-second, open one; **Change status** says to cancel the approved and
-ordered indent items too, and its **Cancel job…** opens "Before cancelling
-J-…" ("Cancel each approved or ordered item first…", "Cancelling the job
-withdraws the quote sent …", "its item goes back to Proposed.") with no
-**Add to job** and its own **Cancel job…** disabled; **Cancel item…**
-with a reason, then "All settled.", **Cancel job…** with a reason (after
+quote" (D149c): Full Service on the bill, Wheel True approved on one
+quote, Basic Service on a second, open one; **Change status** says to
+cancel the approved and ordered indent items too, and its **Cancel job…**
+opens "Before cancelling J-…" ("Cancel each approved or ordered item and
+void each line first…", "Cancelling the job withdraws the quote sent …",
+"its item goes back to Proposed.") with no **Add to job** and its own
+**Cancel job…** disabled; **Cancel item…** with a reason, then "Void each
+line first…", **Void…** on Full Service with a ready reason in the same
+sheet, then "All settled.", **Cancel job…** with a reason (after
 the 400 ms confirm guard), the toast "J-… cancelled", the header
 Cancelled, the quote line "The last quote was withdrawn." and Basic
 Service back to Proposed. Test 4, "Voiding a fitted indent part puts it
@@ -2732,7 +2755,8 @@ $120.00 by PayNow…**, then the group "Record $120.00 by PayNow?" (focus
 on Back, "as the deposit on J-…?") and **Record $120.00**; the toast;
 Deposit paid, the "At the counter" row "Deposit $120.00, PayNow" with
 "Ref …" and "recorded by", Paid at the counter $120.00, the timeline
-"Deposit of $120.00 taken at the counter (PayNow)"; the part no longer
+"Deposit of $120.00 taken at the counter (PayNow)"; the sheet opened again
+for $120.00 by PayNow says it was already recorded (cancelled); the part no longer
 "Deposit due" and the order sheet lists it ticked with **Add to order**
 enabled and no callout (cancelled without ordering); the customer's page
 "Deposit of $120.00 paid. Thank you." with no Pay. **Given back…** hides

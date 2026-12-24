@@ -134,6 +134,8 @@ managers.
   6. Services: tap the services to include, and set how many (1.5 for an
      hour and a half). **Next**, check the review, then **Create job**.
   7. The job opens on **Intake photos**: **Choose photos**, then **Done**.
+     Or press **Start work** at once: the photos go on uploading and are
+     then in the **Photos** card.
 - Success looks like: the job page with its J- number, the photos, the
   people and the totals; its timeline starts "Checked in as J-…".
 - If it fails: an interrupted intake offers "Continue the intake you
@@ -150,23 +152,23 @@ managers.
 - Steps: use the large buttons for the usual next step: **Start work**,
   **Diagnose**, **Waiting on parts**, **Pause**, **Resume**, **Complete**,
   **Ready for collection**, then **Collected…** and **Mark collected**
-  (Collected is final, so it asks again). When the customer paid online
-  or an admin recorded money taken at the counter, the confirmation says
-  so first ("$60.00 was paid online. Take only $85.00.", "$45.00 was paid
-  at the counter. Take only $100.00." or "$345.00 was paid ($300.00
-  online, $45.00 at the counter). Take only $35.00."), or "Nothing is
-  left to pay; take nothing." when the bill is paid. While Stripe is
-  still confirming a payment (PayNow can take a while) it names no amount
-  to take: "Stripe is still confirming $Z paid online, so $Y still to pay
-  may already be covered. Press Check with Stripe before taking
-  anything." Press **Check with Stripe** on the Customer payments card
-  first and take nothing until the payment shows **Paid**. The same
-  figures are under
-  the job's total in **Lines** ("Paid $60.00 · Still to pay $85.00"):
-  take only what is left at the counter (see "Take payment at
-  collection"). Any other allowed move is under **Change status**, beside
-  the status at the top (on a phone it reads **Change**), with an optional
-  **Note**; picking **Collected** there shows the same sentences.
+  (Collected is final, so it asks again). The confirmation first says
+  what is recorded as paid and what to take ("Nothing is recorded as
+  paid. Take $145.00.", "$60.00 was paid online. Take only $85.00.",
+  "$45.00 was paid at the counter. Take only $100.00." or "$345.00 was
+  paid ($300.00 online, $45.00 at the counter). Take only $35.00."), or
+  "Nothing is left to pay; take nothing." when the bill is paid. While
+  Stripe is still confirming a payment (PayNow can take a while) it names
+  no amount to take: "Stripe is still confirming $Z paid online, so $Y
+  still to pay may already be covered. Press Check with Stripe before
+  taking anything." Press **Check with Stripe** on the Customer payments
+  card first and take nothing until the payment shows **Paid**. The same
+  figures are under the job's total in **Lines** ("Paid $60.00 · Still to
+  pay $85.00") and, once the job is completed, under the status buttons
+  (**To pay**, see "Take payment at collection"). Any other allowed move
+  is under **Change status**, beside the status at the top (on a phone it
+  reads **Change**), with an optional **Note**; picking **Collected**
+  there shows the same sentences.
   - Approved indent items come first (D149b): if the job has approved or
     ordered indent items, the button reads **Complete…** and opens
     **Before completing J-…** ("Fit or cancel each approved or ordered
@@ -185,32 +187,40 @@ managers.
     before this rule may still have such items: its checklist says to
     reopen the job to fit them, or cancel them.
   - Reopen a completed job (or one ready for collection): **Change
-    status** → **Reopen job…**, answer "Why are you reopening this job?",
-    then **Reopen job**. A unique item sold on the job goes back on hold
+    status** → **Reopen job…**, answer "Why are you reopening this job?"
+    (tap **Completed by mistake** or **More work found**, or type), then
+    **Reopen job**. A unique item sold on the job goes back on hold
     for it. (Reopen is not covered by an E2E spec.)
   - Cancel an open job: **Change status** → **Cancel job…**, answer "Why
-    is this job being cancelled?", then **Cancel job**. With approved or
-    ordered indent items, **Cancel job…** opens **Before cancelling J-…**
-    ("Cancel each approved or ordered item first. A cancelled job can't
-    keep items waiting."): press **Cancel item…** on each (no Fit: a line
-    would stop the cancel), then **Cancel job…** in that sheet.
+    is this job being cancelled?", then **Cancel job**. A cancelled job
+    keeps nothing on its bill, so with lines on it, or approved or ordered
+    indent items, **Cancel job…** opens **Before cancelling J-…**, which
+    lists them: press **Cancel item…** on each item (no Fit: a line would
+    stop the cancel) and **Void…** on each line under **On the bill** (a
+    part goes back to stock). Once it says "All settled.", press **Cancel
+    job…** in that sheet.
 - Success looks like: a toast "J-…: <new status>" and the status in the
-  timeline. A completed job still takes new lines without a reopen (D269,
-  see [add lines](#add-services-parts-and-other-lines-to-a-job)); voiding
-  a line still needs a reopen. A collected or cancelled job says "This job
+  timeline. A job completed with nothing on its bill says so in the toast
+  ("Nothing is on its bill yet."), under the status buttons (**Nothing on
+  the bill yet**, with **Add service** beside it) and before Collected;
+  nothing is refused, so free work goes on. A completed job still takes
+  new lines without a reopen (D269, see
+  [add lines](#add-services-parts-and-other-lines-to-a-job)); voiding a
+  line still needs a reopen. A collected or cancelled job says "This job
   is closed, so its lines can't change."
 - **Tell the customer** (completed and ready-for-collection jobs): the
   button under the status buttons opens a message, ready to change: "Hi
   <first name>, your <bike> is ready for collection at BICII (job J-…).",
   "Balance due on collection: $…." (or "It is all paid, nothing is due on
-  collection.") and "Collect it at <the shop's address>.". **Open
-  WhatsApp** (with the customer's phone) or **Email** (with their email)
-  opens your own app with it filled in, and leaves a note in the job's
-  timeline ("Told the customer the bike is ready (opened WhatsApp with
-  this message): …"); **Copy message** copies it. Without a phone or
-  email on file the sheet says "The customer has no WhatsApp number or
-  email on file. Copy the message and send it another way, or add their
-  phone or email on their customer page." BICII sends nothing itself.
+  collection."; no word about money while the bill is $0.00) and "Collect
+  it at <the shop's address>.". **Open WhatsApp** (with the customer's
+  phone) or **Email** (with their email) opens your own app with it filled
+  in, and leaves a note in the job's timeline ("Told the customer the bike
+  is ready (opened WhatsApp with this message): …"); **Copy message**
+  copies it. Without a phone or email on file the sheet says "The customer
+  has no WhatsApp number or email on file. Copy the message and send it
+  another way, or add their phone or email on their customer page." BICII
+  sends nothing itself.
 - If it fails: "A job can't move to that status from where it is now."
   "Give a reason for this change." "Void the job's lines before cancelling
   it. Voiding a part returns it to stock." "Fit or cancel the job's
@@ -296,10 +306,12 @@ managers.
     with "Quantity 1 to 2" as its reason and the new one stands at the end
     of the list; a part's stock follows. A unique item, a part fitted from
     a quote and a build's labour line have no **Quantity…**: void those.
-  - To remove a line: **Void…** on its row, give the reason, **Void line**.
-    Nothing is deleted; **Show voided** lists them. Voiding a part returns
-    it to stock. Voiding the line a fitted indent item became puts the
-    item back to approved or ordered, to fit again or cancel (D160, see
+  - To remove a line: **Void…** on its row, tap a reason (**Wrong part**,
+    **Wrong quantity**, **Not needed** or **Customer changed their mind**)
+    or type one, **Void line**. Nothing is deleted; **Show voided** lists
+    them. Voiding a part returns it to stock. Voiding the line a fitted
+    indent item became puts the item back to approved or ordered, to fit
+    again or cancel (D160, see
     [indent parts](#quote-and-order-a-part-the-shop-doesnt-stock-indent-part)).
 - Success looks like: a toast such as "Added 1 × <part>. 39 left at Shop
   floor." (a unique item: "It is on hold for this job."), and the totals
@@ -2176,30 +2188,38 @@ trackers and handovers needs **Manage adventures**.
 ### Take payment at collection
 
 - Before you start: the job is **Ready for collection** (or completed).
-  Read the Customer payments card and the line under **Lines**: they say
-  what was paid, online and at the counter, and what is left.
+  Under its status buttons it says **To pay** with the amount, and what
+  was paid already ("$50.00 paid at the counter"), or "Paid in full,
+  $250.00". The Customer payments card has the details.
 - Steps, by how the customer pays:
   - Through Stripe on their phone: **Send payment link** (any staff
     member, above), the customer pays on the page, and the card shows the
     balance **Paid** (press **Check with Stripe** if it doesn't after a
     minute). Then **Collected…**: it says "$… was paid online. Nothing
     is left to pay; take nothing.", and **Mark collected**.
-  - Cash, the shop's card terminal or the shop's own PayNow: take what
-    **Collected…** says ("Take only $…") and **Mark collected**. Nothing
-    needs recording: money taken as the bike leaves is not recorded in
-    BICII (D161e). Record a counter payment only for
-    money that came in **before** collection (a deposit, or part of the
-    bill on an earlier visit), so the page, the link and Collected ask the
-    right amount.
+  - Cash, the shop's card terminal or the shop's own PayNow: take the
+    amount under **To pay** (**Collected…** says it again) and **Mark
+    collected**. Nothing needs recording: money taken as the bike leaves
+    need not be in BICII (D161e). If you want it there, **Record payment**
+    beside the amount opens the sheet with it filled in. Do record money
+    that came in **before** collection (a deposit, or part of the bill on
+    an earlier visit), so the page, the link and Collected ask the right
+    amount.
 - While Stripe is still confirming a payment, **Collected…** says
   "Stripe is still confirming $Z paid online, so $Y still to pay may
   already be covered. Press Check with Stripe before taking anything."
-  and names no amount to take. Press **Check with Stripe** on the
+  and names no amount to take; the line under the status buttons says the
+  same instead of **To pay**. Press **Check with Stripe** on the
   Customer payments card first, and take nothing until the payment shows
   **Paid**; then **Collected…** says what is left, if anything. BICII
   does not stop you marking the job collected meanwhile
   ([R-093](RISKS.md#r-093--mark-collected-is-allowed-while-stripe-is-confirming-a-payment)).
   Collected stops any payment link.
+- If it fails: "Couldn't load what is paid. Refresh before you take or
+  give back money." instead of **To pay** (rare: the rest of the page
+  loaded, the payments did not). Press **Refresh** beside it, or on the
+  Customer payments card. Until then **Collected…** says the same, and
+  **Tell the customer** leaves the amount out of its message and says so.
 
 ### Record a counter payment
 
@@ -2210,7 +2230,8 @@ trackers and handovers needs **Manage adventures**.
   manager to check (see "Review counter payments (admins and managers)").
   One an admin or manager records needs no check (D272).
 - Steps: on the job's **Customer payments** card press **Record counter
-  payment**. Under **What it is for** choose a deposit that is due (or
+  payment** (on a completed job also **Record payment** beside the amount
+  to pay). Under **What it is for** choose a deposit that is due (or
   was refunded in Stripe), "Record the $120.00 deposit for the quote
   answered …" (its amount is fixed: the deposit's), or **Towards the
   bill** (any amount, prefilled with what is left to pay, also before the
@@ -2222,12 +2243,14 @@ trackers and handovers needs **Manage adventures**.
   or PayNow reference) and a **Note** if useful. Press **Record $… cash…**
   (or "by card…", "by PayNow…"), check the question that repeats the
   amount and method, then **Record $…**.
-- Warnings, which never stop you: "The customer's quote page still asks
-  the full $… deposit online. Record the deposit instead if this money is
-  for it."; "The deposit stays 'due' on this card, and is asked online
-  again if the job is reopened, unless you record it as the deposit.";
-  "This is $… more than still to pay; it will show as paid above the
-  bill."
+- Warnings, which never stop you: "$10.00 by PayNow was already recorded
+  on this job at 10:08 pm by Marcus Tan." (the same amount, paid the same
+  way, in the last 15 minutes: check that it is not the same money); "The
+  customer's quote page still asks the full $… deposit online. Record the
+  deposit instead if this money is for it."; "The deposit stays 'due' on
+  this card, and is asked online again if the job is reopened, unless you
+  record it as the deposit."; "This is $… more than still to pay; it will
+  show as paid above the bill."
 - Success looks like: a toast "Recorded $… at the counter on J-…", the
   row under **At the counter** ("Deposit · PayNow", the amount, "Paid …
   · Ref … · recorded by …"), **Paid at the counter** in the totals and the
@@ -2265,9 +2288,10 @@ trackers and handovers needs **Manage adventures**.
     $380 bill), record the $400 as **Given back…**, then record the $380
     kept as a new counter payment dated today, not back-dated, or that
     day counts twice.
-  Answer "Why was it recorded in error?" or "Why was it given back?",
-  then **Void payment** or **Record as given back** (or **Keep payment**
-  to leave it).
+  Answer "Why was it recorded in error?" (tap **Recorded twice**, **Wrong
+  amount** or **Wrong job**, or type) or "Why was it given back?", then
+  **Void payment** or **Record as given back** (or **Keep payment** to
+  leave it).
 - Success looks like: a toast "$… voided: recorded in error" or "$…
   recorded as given back"; the row struck through with "Recorded in error:
   …" or "Given back: …", who and when; the timeline "Counter payment of $…

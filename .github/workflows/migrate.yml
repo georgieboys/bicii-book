@@ -1,7 +1,7 @@
 # Apply supabase/migrations to the hosted Supabase project (docs/RUNBOOK.md
 # "Applying migrations to a hosted project").
 #
-# Runs after the CI workflow (check, test, build) finishes GREEN for a
+# Runs after the CI workflow (check, unit, db, build) finishes GREEN for a
 # push to `main`, and on manual dispatch from `main` only. A red or cancelled
 # CI run applies nothing, and watch-main.yml opens an issue saying so. Every
 # run prints the migration history, shows what a push would apply (--dry-run),

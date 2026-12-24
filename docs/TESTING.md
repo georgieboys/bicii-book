@@ -15,9 +15,9 @@ its row of PLAN.md pass in CI.
 | Static | `next typegen` + `tsc --noEmit`, `eslint`, `prettier --check` | — | `npm run check` |
 | Generated DB types | `supabase gen types` from a throwaway database built from the migrations, then `git diff --exit-code -- src/lib/database.types.ts` | Postgres (devstack cache) | `npm run check:types` |
 
-`npm test` = unit + db. CI runs `check` (with `check:types`), `test`, then
-`build` (`ci.yml`); E2E runs on a nightly schedule and on PRs labelled
-`e2e` (`e2e.yml`).
+`npm test` = unit + db. CI runs `check` (with `check:types`), `unit`, `db`
+and `build` side by side (`ci.yml`); E2E runs on a nightly schedule and on
+PRs labelled `e2e` (`e2e.yml`).
 
 ## Database test harness
 
@@ -2772,11 +2772,12 @@ run with the setting.
   `eslint`, `prettier --check`), `npm run tokens:contrast`, then
   `npm run check:types` (`db:types --fresh` from a throwaway database built
   from the migrations, and `git diff --exit-code -- src/lib/database.types.ts`).
-- `test` (every PR and push): `npm run db:reset` and `npm run
-  devstack:start`, then `npm test` (unit + db; the db project builds its own
-  template: roles → Auth → Storage → migrations → seed). With
-  `BICII_REQUIRE_STACK=1` the live-stack tests fail instead of skipping if
-  the gateway is down.
+- `unit` (every PR and push): `npm run test:unit`. No database and no
+  devstack: a unit test that reaches for one fails here.
+- `db` (every PR and push): `npm run db:reset` and `npm run
+  devstack:start`, then `npm run test:db` (it builds its own template: roles
+  → Auth → Storage → migrations → seed). With `BICII_REQUIRE_STACK=1` the
+  live-stack tests fail instead of skipping if the gateway is down.
 - `build` (every PR and push): `next build` with placeholder public env.
 - `e2e` (its own workflow, `e2e.yml`: manual dispatch, nightly at 02:23
   Singapore time, and PRs labelled `e2e`; `ci.yml` never runs on `labeled`,

@@ -354,7 +354,7 @@ from the code:
   documentation question in the
   [pull request template](../.github/pull_request_template.md).
 
-Pull requests: CI runs `check`, `test (unit + db)` and `build` on every
+Pull requests: CI runs `check`, `unit`, `db` and `build` on every
 pull request; add the `e2e` label to run Playwright
 ([RUNBOOK "CI"](RUNBOOK.md#ci)). Production runs on Vercel from `main`,
 and merging migrations runs `migrate.yml` against the hosted project; the

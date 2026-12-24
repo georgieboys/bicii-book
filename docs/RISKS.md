@@ -337,10 +337,9 @@ URLs, or customer data in this file.
 - Trigger: a pull request merged without the `e2e` label.
 - Impact: `.github/workflows/e2e.yml` runs Playwright only on pull requests
   labelled `e2e`, nightly and on manual dispatch, so a PR can pass `check`,
-  `test (unit + db)` and `build` with a broken journey, and the nightly run
-  is the first to see it, after it is live. RUNBOOK "CI" asks for branch
-  protection on `main` requiring those three checks; it is not set (updates
-  below).
+  `unit`, `db` and `build` with a broken journey, and the nightly run is the
+  first to see it, after it is live. RUNBOOK "CI" asks for branch protection
+  on `main` requiring those four checks; it is not set (updates below).
 - Evidence and confidence: CI check runs on 2026-10-05: PR #1 (7f04f99) has
   none (it predates CI); PRs #2–#7 heads (9106a01, 74fff3e, 8763e6b,
   9922441, d3e2101, b34bbcd) all show `check`, `test (unit + db)`, `build`
@@ -361,7 +360,7 @@ URLs, or customer data in this file.
   merge applied migrations to production without waiting for CI.
   `migrate.yml` now runs only after CI succeeds for a push to `main`, from
   `main` only, in the `production-db` environment. Still owner actions:
-  protect `main` (require a pull request and `check`, `test (unit + db)`,
+  protect `main` (require a pull request and `check`, `unit`, `db`,
   `build`; block force pushes), restrict `production-db` to `main` and move
   `SUPABASE_DB_URL` into it, optionally gate Vercel production on `db push`.
 - Update (2026-12-24): the nightly run works, and nobody was told when it

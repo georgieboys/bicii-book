@@ -2352,12 +2352,12 @@ it, and "What the public sees" shows it Available at $1,000.00 with no
 "S-…"; the sale page shows $1,000.00 and, only once "Cost and yield" is
 opened, Direct cost (incl. consignor payout) $500.00, Yield $500.00, Cult
 Commons (30% of positive yield) $150.00 and BICII after Cult Commons
-$350.00 with "owed $500.00, paid separately"; the public preview then
-reads Sold (D26); the consignor shows Outstanding $500.00 with the item
-under Awaiting payment; mechanic2 sees $1,000.00 but no "Yield", "Cult
-Commons", "Direct cost" or "$500.00" on the sale, and no "Outstanding",
-"Owed", "$500.00", Record payment or Show payout details on the consignor
-(D48); $200.00 ("PayNow <tag>") leaves $300.00 and $300.00
+$350.00 with "owed $500.00, paid separately"; the
+public preview then reads Sold (D26); the consignor shows Outstanding
+$500.00 with the item under Awaiting payment; mechanic2 sees $1,000.00 but
+no "Yield", "Cult Commons", "Direct cost" or "$500.00" on the sale, and no
+"Outstanding", "Owed", "$500.00", Record payment or Show payout details on
+the consignor (D48); $200.00 ("PayNow <tag>") leaves $300.00 and $300.00
 settles it ("Settled", D47); Today's "Consignment sales" tile is at least
 $1,000.00, says "sales or jobs with consigned items", and opens
 `/sales?day=<today>`, which lists the sale. `sales.spec.ts`: an

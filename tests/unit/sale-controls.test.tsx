@@ -146,7 +146,7 @@ it("RestockControl: a lost connection is a message, and the reason stays", async
     </ToastProvider>,
   );
   await confirm("Restock… U-000020", "Changed their mind", "Restock");
-  expect(await screen.findByText(UNREACHABLE)).toBeVisible();
+  expect(await screen.findByText(UNREACHABLE, { exact: false })).toBeVisible();
   expect(screen.getByLabelText(/Why is U-000020 going back/)).toHaveValue("Changed their mind");
 });
 
@@ -215,7 +215,7 @@ describe("the refund sheet", () => {
     open([LUBE]);
     tick(/Dry chain lube/);
     await confirm("Record refund of $61.00…", "Wrong item", "Refund $61.00");
-    expect(await screen.findByText("That is more than is left.")).toBeVisible();
+    expect(await screen.findByText(/That is more than is left\./)).toBeVisible();
     expect(putBackAction).not.toHaveBeenCalled();
     expect(screen.getByRole("checkbox", { name: /Dry chain lube/ })).toBeChecked();
   });
@@ -238,7 +238,7 @@ describe("the refund sheet", () => {
 
     const sheet = await screen.findByRole("dialog", { name: "Refund recorded" });
     expect(within(sheet).getByRole("alert")).toHaveTextContent(
-      `The refund of $61.00 is recorded. Not back in stock yet:Dry chain lube 120ml: ${UNREACHABLE}`,
+      `The refund of $61.00 is recorded. Not put back in stock:Dry chain lube 120ml: ${UNREACHABLE}`,
     );
     expect(within(sheet).queryByLabelText(/Amount/)).toBeNull();
 

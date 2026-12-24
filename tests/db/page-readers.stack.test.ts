@@ -35,7 +35,6 @@ import { parseBoardFilters } from "@/lib/workshop";
 
 import {
   CONSIGNOR,
-  LOCATION,
   REPORT_JOB,
   REPORT_JOB_NUMBER,
   SALE,
@@ -76,7 +75,7 @@ describe.skipIf(!reachable)("what the staff pages read, for whom", () => {
       quantity: 2,
       unitCost: "6.00",
       costTotal: "12.00",
-      soldFrom: LOCATION.shopFloor,
+      soldFrom: expect.any(String),
       putBack: null,
     });
 

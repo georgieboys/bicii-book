@@ -1011,7 +1011,7 @@ while an approved or ordered item is neither fitted nor cancelled:
   with consigned stock counted by quantity says "A returned consigned item
   can't be restocked yet; keep it aside and tell a manager.": of consigned
   stock only units can be restocked.
-- If it fails: "The refund of $x is recorded. Not back in stock yet:"
+- If it fails: "The refund of $x is recorded. Not put back in stock:"
   means that the money is done and only the items it names are not: press
   **Put back in stock** to try those again, or **Close** and put them back
   from the sale later. "That's more than is left to refund on this sale." The

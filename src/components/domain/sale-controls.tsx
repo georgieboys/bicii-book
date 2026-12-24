@@ -77,6 +77,7 @@ function HowMany({
         </>
       }
       error={cameBack(line, value) ? undefined : countError(line)}
+      className="max-w-60"
     >
       <NumberInput
         kind="quantity"
@@ -245,7 +246,7 @@ function RefundSheet({
       >
         <div role="alert" className="rounded-xl bg-danger-soft p-3 text-sm text-danger-deep">
           <p className="font-medium">
-            The refund of {left.refund} is recorded. Not back in stock yet:
+            The refund of {left.refund} is recorded. Not put back in stock:
           </p>
           <ul className="mt-1 flex flex-col gap-1">
             {left.lines.map(({ line, error }) => (

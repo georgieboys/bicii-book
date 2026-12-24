@@ -1,10 +1,9 @@
-import Link from "next/link";
-
 import { lineDate } from "@/components/domain/reports/report-sections";
 import { MoneyTile } from "@/components/domain/today/stat-tile";
 import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/empty-state";
 import { RowLink, RowList } from "@/components/ui/row-list";
+import { TapLink } from "@/components/ui/tap-link";
 import { cn } from "@/lib/cn";
 import { formatMoney } from "@/lib/money";
 import {
@@ -113,9 +112,12 @@ export function PaymentSummaryFigures({ summary }: { summary: PaymentSummary }) 
       {other ? (
         <p role="note" className="text-sm font-medium text-waiting-deep">
           {other}{" "}
-          <Link href="/reports/exceptions" className="inline-flex min-h-tap items-center underline">
+          <TapLink
+            href="/reports/exceptions"
+            className="inline-flex min-h-tap items-center underline"
+          >
             See exceptions
-          </Link>
+          </TapLink>
         </p>
       ) : null}
     </div>
@@ -205,9 +207,9 @@ export function recordedLine(
 
 function JobLink({ item }: { item: PaymentItem }) {
   return (
-    <Link href={item.jobHref} className="font-semibold underline-offset-2 hover:underline">
+    <TapLink href={item.jobHref} className="font-semibold underline-offset-2 hover:underline">
       {item.jobNumber}
-    </Link>
+    </TapLink>
   );
 }
 

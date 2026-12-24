@@ -6,7 +6,7 @@ import { ShortId } from "@/components/domain/short-id";
 import { StockBadge } from "@/components/domain/stock-badge";
 import { LinkSegments } from "@/components/domain/workshop-board";
 import { Badge } from "@/components/ui/badge";
-import { ButtonLink } from "@/components/ui/button";
+import { ButtonLink } from "@/components/ui/button-link";
 import { EmptyState } from "@/components/ui/empty-state";
 import { BoxIcon, ChevronRightIcon } from "@/components/ui/icons";
 import { PageHeader } from "@/components/ui/page-header";

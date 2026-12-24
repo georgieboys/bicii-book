@@ -1450,7 +1450,28 @@ never an icon), and extend `deposit-components.test.tsx` and
 status element, and a page already settled asks Stripe nothing). The
 e2e `indent.spec.ts` checks the quote refusal names both items, marks
 both groups invalid and focuses the first, and that the thank-you takes
-focus.
+focus. The shell's own screens add `status-screens.test.tsx` (Go to Today
+on the 403 and 404 screens goes through the router, but a tap with a
+modifier key, or on a 403 that stands on Today itself, stays the
+browser's; the root's error screen and the 401 load afresh;
+the staff area's error screen keeps the shell, waits visibly on Try again
+and goes away with another filter or its own menu entry tapped again; a
+failed read of who is signed in does not take the shell down and is made
+again with the next page, while the redirect and the 403 still go through;
+and no script of these screens imports `next/link` or `next/image`, which
+every page would then load twice), and `tap-feedback.test.tsx` (every
+shared control made of links carries the pending mark, with no box and no
+words; the filters, days and tabs of the open page fetch nothing ahead;
+the date form, a short ID in the header and Go to Today wait in a
+transition and show it; a picked date opens once, after its pause or at
+once with Enter or Go).
+`nav-prefetch.test.tsx` holds what the menus fetch ahead against the
+`loading.tsx` files: a page without one is never fetched, every other is;
+nor is a page's link to itself for another month or search.
+`picture.test.tsx` covers what a plain `<img>` had to keep from
+`next/image`: the alt text shows only once the picture failed, and a photo
+link that expired before the page became interactive is still renewed,
+once.
 
 What a phone downloads (2026-12-24). `client-imports.test.ts` follows the
 imports of every `"use client"` file, and of what those files load later
@@ -2028,7 +2049,9 @@ board; Unassigned lists J-000007; the Overdue age filter lists J-000006
 with its Overdue badge (D20) and not J-000002 (ready for collection, so
 never overdue however old the seed is, as with `E2E_RESET=0`); the status filter "Waiting on parts" lists
 J-000005 and not J-000006 and its chip removes it; "j000004" in the job
-number box finds J-000004. On J-000002 she sees Total $300.00 and no
+number box finds J-000004. With the server's answer held back, a tap on My
+jobs marks and dims the link at once over the old board, and the mark is
+gone when the answer is in. On J-000002 she sees Total $300.00 and no
 "Cost", "Yield" or "Cult Commons" anywhere; on /settings/services prices
 but no cost, no New service, no Edit and no Cult Commons card. mechanic1
 sees Cult Commons $52.80 and BICII yield after Cult Commons $123.20 on

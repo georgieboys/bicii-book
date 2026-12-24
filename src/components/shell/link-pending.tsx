@@ -6,10 +6,10 @@ import type { ReactNode } from "react";
 import { cn } from "@/lib/cn";
 
 /**
- * Wraps part of a nav <Link>'s content and marks it while that navigation
- * is pending, so a tap is acknowledged at once even before the route's
- * loading.tsx fallback arrives (slow shop Wi-Fi). Must be rendered inside
- * the <Link>. Styling only changes colour/opacity, never layout.
+ * Wraps part of a <Link>'s content and marks only that part while the
+ * navigation is pending: the tab bar's icons. Every other link dims as a
+ * whole (TapLink). Must be rendered inside the <Link>. Styling only changes
+ * colour/opacity, never layout.
  */
 export function LinkPending({
   className,

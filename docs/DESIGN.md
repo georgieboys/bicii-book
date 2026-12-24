@@ -63,7 +63,7 @@ Server components unless they need state or browser APIs.
 
 | Component | Notes |
 |---|---|
-| `Button`, `ButtonLink`, `SubmitButton` | solid / outline / accent / ghost / danger; sm / md / lg; `pending` sets aria-busy, disables, shows a spinner; press-compress. Labels never wrap unless `wrap` is set (a long label in a phone-width footer or card, e.g. with `w-full sm:w-auto`), so a long label never widens the page. `SubmitButton` (client) reads `useFormStatus`. |
+| `Button`, `ButtonLink`, `SubmitButton` | solid / outline / accent / ghost / danger; sm / md / lg; `pending` sets aria-busy, disables, shows a spinner; press-compress. Labels never wrap unless `wrap` is set (a long label in a phone-width footer or card, e.g. with `w-full sm:w-auto`), so a long label never widens the page. `SubmitButton` (client) reads `useFormStatus`. `ButtonLink` has its own file (`button-link.tsx`), and `button.tsx` never imports `next/link`: the status screens, `SignOutButton` and the customers' pages load it. |
 | `IconButton` | `aria-label` is required by type. |
 | `Field` (client) | Label, hint, error, required marker. Provides context so the control inside gets `id`, `aria-describedby` (error, hint), `aria-invalid`, `required`. |
 | `Input`, `Textarea`, `NumberInput` (client) | `NumberInput` is `type="text"` + `inputMode` (decimal for money, numeric for a whole-number quantity); values stay strings — parse with `lib/money`. Optional −/+ steppers. A quantity with `decimals` (job lines and intake services take 2, for 1.5 hours of labour) gets the decimal keypad, and its steppers add or take 1 in decimal arithmetic, keeping the fraction. Kind `decimal` with `stepper` moves by `step` (default 1; printer offsets use 0.5 mm), rounded to the step's decimals, clamped to `minValue`/`maxValue`, never "-0": the steppers are how an iPhone enters a negative value (its decimal keypad has no minus key). |
@@ -73,6 +73,8 @@ Server components unless they need state or browser APIs.
 | `Badge`, `StatusPill` | Tone = the status tokens; pills always carry text. |
 | `Card`, `EmptyState`, `Skeleton`, `Spinner`, `PageHeader` | Layout and feedback. `Card` never clips (no `overflow-hidden`), so pickers, menus and focus rings inside it can extend past its edge; flush content rounds its own corners. Its header wraps: an action too wide to sit beside the title (a half-width card on iPad) moves under it rather than squeezing it, and several actions wrap among themselves (a job's Add service, Add part, Add manual line on a phone). |
 | `RowList`, `RowLink` | Edge-to-edge list of tappable rows (More, Settings, Staff; later jobs, products, customers). Rows use the inset focus ring and round their own first/last corners; the list does not clip. |
+| `TapLink` (client) | A `next/link` that dims from the tap until the page it opens is there ([Loading](#loading)). `RowLink`, `ButtonLink` and every segment, chip, tile, arrow, strip and section link are one; a link inside a record's text may stay a plain `Link`. |
+| `Picture` (client) | Photos and the mark: a plain `<img>` with its size, lazy unless `loading="eager"` (the mark). Not `next/image` (ESLint refuses it): it would resize nothing here and add its script to every page. The alt text shows only once the picture failed, and `onError` also hears a failure from before the page became interactive ([Photos and images](#photos-and-images)). |
 | `SearchPicker` (client) | ARIA 1.2 combobox + listbox; `search(query)` returns a promise (may be a Server Action) or, for a list already in the browser, the matches themselves, which show at once. Debounce; one search at a time (Next.js queues a tab's Server Actions, so a second search would only wait behind the first, and so would the save after it): what was typed meanwhile is searched when the answer is back, and the older answer is dropped. The last matches stay in place, dimmed and not choosable, until the new ones are there, so the list does not jump. ↑/↓/Enter/Escape; Enter on a highlighted row takes that row and never submits the form with it; Enter before the answer is there chooses the match when it arrives and is the only one (a scanner's Enter), and pressing it again meanwhile does not submit the form with that choice (`LATE_CHOICE_GUARD_MS`); a double press or a held key never does. An input method's own Enter (Chinese, Japanese) is left to it. "Searching…" shows in words and is read out, as are the number of results, an error and the choice made. A tap within `CONFIRM_GUARD_MS` of an answer replacing the rows chooses nothing: it was aimed at the row that stood there. Hidden input for forms; `onQueryChange` gives the text as typed (what a new one-off item starts with). `action` adds a last option ("Create new customer") reached with the arrows and Enter like any result. Optional pickers (`clearable`, default `!required`) can go back to nothing: a 44px clear button, emptying the field and leaving it, or Escape on an empty field; `onSelect(null)` reports it. Inside a `Sheet` (`SheetBodyContext`, `src/components/ui/sheet-context.ts`) the results take space in the flow, because the sheet body clips an absolute popup behind its footer when the sheet is short (Add part on a phone): the body scrolls them, with the field pinned at its top, and closing the list puts the body back where it was. Leaving the field with a tap closes that list only once the tap has gone through, so nothing moves under the finger; a refused field gets the focus back without its list, which would hide the message. Elsewhere the results float under the input. SPEC §22: use it instead of any large `<select>`. |
 | `Chip`, `ChipRadioGroup` (client) | A 48px choice chip: a toggle button (`aria-pressed`) for several choices. `ChipRadioGroup` for one choice (the intake's lead, Assign's who, the board's mechanic filter): a radio group with one Tab stop (the chosen chip, or the first) and Arrow / Home / End moving and choosing, like `SegmentedControl`. |
 | `Select` (client) | A native select styled like `Input`, wired by `Field`. Only for short fixed lists (fewer than 15 options: a service's category); anything that grows uses `SearchPicker`. |
@@ -164,9 +166,27 @@ The pattern every Server Action form follows (`staffAction` +
   greeting and three section skeletons at once (`TodayLoading`, with a
   "Loading the day…" status), and the dashboard streams in behind one
   `<Suspense>`.
-- Every nav link (tab bar, rail) marks its icon while its navigation is
-  pending (`LinkPending`, `useLinkStatus`), which also covers the sections
-  without a `loading.tsx`.
+- A tap answers at once, also where no `loading.tsx` takes over (another
+  filter, day or page of the same list; the sections without one): the
+  link dims to 60% straight away and breathes slowly between 60% and 75%
+  until the page is there (`pending-look`, `globals.css`; where motion is
+  reduced it stays at 60%, ink text at 5.34:1). `TapLink` does it from a
+  hidden mark inside the link (`data-pending`, from `useLinkStatus`), which
+  has no box, so nothing moves, and nothing is read out. The tab bar marks
+  the icon only (`LinkPending`): a grey pill, and Scan's disc dims.
+- What moves with `router.push` runs it in a transition and shows that:
+  Today's date form and `StatusLink` dim the same way, and the header
+  search turns its icon into a spinner while a short ID opens.
+- A link on screen fetches its page ahead, which here brings only the
+  `loading.tsx`. Links it cannot help fetch nothing (`prefetch={false}`):
+  another filter, day, month or tab of the page that is open, or a recent
+  search on Search (its skeleton does not show again), and the menu
+  entries whose page has no `loading.tsx` (`prefetch: false` in `nav.ts`;
+  the marks, which link to Today; the Purchasing and Adventures section
+  links).
+  `tests/unit/nav-prefetch.test.tsx` holds the menus against the files, so
+  a `loading.tsx` added or removed later changes its flag too. Never
+  `prefetch={true}`: it keeps a page's data for five minutes.
 - The print view (`/print/labels/[jobId]`, route group `(print)`, outside
   the app shell: no tab bar, rail or header) has no `loading.tsx`; its
   layout and page both call `requireStaff()`, so a signed-in customer or
@@ -229,10 +249,12 @@ The pattern every Server Action form follows (`staffAction` +
 | `TabBar` (client) | Phones (< md): fixed bottom bar, Today · Jobs · **Scan** · Inventory · More. Scan is a raised 64px yellow disc. Pads for `env(safe-area-inset-bottom)`; pages pad their bottom to clear it. |
 | `SideRail` (client) | md and up: sticky labelled rail with the mark, the four primary sections (Scan in yellow) and every More destination this staff member can open (`moreItemsFor`: admin-only ones, Shopify, for admins only; the staff layout renders it through the server `StaffSideRail` under `Suspense`, whose fallback is the rail without them). |
 | `AppHeader` | Sticky; mark (phones only), `HeaderSearch`, and `ProfileChip` (initials → `/settings/profile`) streamed in `<Suspense>`. Clears `env(safe-area-inset-top)`. |
-| `HeaderSearch` (client) | The global search field ("Search customers, bikes, jobs and stock"): a `next/form` GET form to `/search?q=` (works before hydration), remembered in recent searches on submit; a query that is exactly a short ID in any case ("p-000123") opens the record straight away through `/q/{id}` instead (`shortIdJump`, `src/lib/search.ts`; still remembered); `/` focuses it from anywhere on a keyboard. On `/search` it steps aside for the page's own field. |
-| `nav.ts` | Single source for tabs, More items and active-state matching. |
+| `HeaderSearch` (client) | The global search field ("Search customers, bikes, jobs and stock"): a `next/form` GET form to `/search?q=` (works before hydration), remembered in recent searches on submit; a query that is exactly a short ID in any case ("p-000123") opens the record straight away through `/q/{id}` instead (`shortIdJump`, `src/lib/search.ts`; still remembered), its icon a spinner until the record is there; `/` focuses it from anywhere on a keyboard. On `/search` it steps aside for the page's own field. |
+| `nav.ts` | Single source for tabs, More items, active-state matching and which entries are not fetched ahead ([Loading](#loading)). |
 | `ComingSoon` | `PageHeader` + `EmptyState` naming the phase that builds a section. |
-| `StatusScreen` | 401/403/404/500 pages. |
+| `StatusScreen` | 401/403/404/500 pages. Every page of the app loads their scripts, shown or not, so they use a plain `<img>` and plain `<a>` links styled with `buttonClasses`, never `next/image` or `next/link` (`tests/unit/status-screens.test.tsx` follows their imports). |
+| `StatusLink` (client) | **Go to Today** on the screens that show inside the staff shell (403, 404 and the staff area's error screen): a plain `<a>` whose tap the router takes, because a full page load would drop photos still uploading. A tap to the address that is already open stays the browser's, which loads it afresh: Next keeps the 403 and 404 screens up until the path changes, so a 403 on Today itself would never go. The 401 and the error screen of the root load the page afresh. |
+| `ErrorScreen` | The words of the Admin's two error screens (500), with the digest as a reference. `(staff)/error.tsx` shows them inside the shell, so the header, the menus and photos still uploading stay: **Try again** asks for the page again, busy until it answers, and **Go to Today** (not on Today itself); another filter of the same page takes the screen away, as another page does, and so does this page's own menu entry, tapped again. `src/app/error.tsx` shows them alone, with **Reload this page**: for pages outside the staff area, and for an error in the staff layout itself, which `error.js` does not cover. So the layout's own reads of who is signed in do not throw when they fail: `ProfileChip` stays an empty circle, `StaffSideRail` shows no admin entries, and the page shows the error. **Try again** brings them back, and so does the next page, which asks for the shell again too (`RefreshOnNextPage`; the layout is not rendered again by itself). |
 | `ServiceWorkerRegistration` | Registers `public/sw.js` in production builds only. |
 
 ## Domain components (`src/components/domain/`)
@@ -764,7 +786,7 @@ consignor liability" (view_financial_reports and view_costs, D30) to
 |---|---|
 | `StatTile`, `MoneyTile`, `TileGrid`, `TodaySection` (`stat-tile.tsx`) | A figure as `<dl>` with label, value, hint, optional link, tone (value colour only) and `notTracked` ("—" and `NOT_TRACKED`, "Not tracked yet", for screen readers: the one source of that wording); money formatted with a real minus sign and its currency, scaled to the tile (see Layout); the grid; a section with its `<h2>`. |
 | `AppointmentsSection`, `TodayArrivals` (`appointments-section.tsx`) | The appointment tiles and the expected arrivals, above. |
-| `DayNavigator` (client) | ‹ Previous day / Today / Next day › links and a `next/form` GET form (`<input type="date" name="day">` with `min` and `max`, "Go"); works before hydration; once hydrated a picked date submits after a 600 ms pause (typing a year passes through "0002"). |
+| `DayNavigator` (client) | ‹ Previous day / Today / Next day › links and a GET form (`<input type="date" name="day">` with `min` and `max`, "Go"); works before hydration; once hydrated the router opens the day, the form dimmed meanwhile ([Loading](#loading)), and a picked date submits after a 600 ms pause (typing a year passes through "0002"), or at once with Enter or Go. |
 | `RefreshButton` (client) | "Updated 10:42 am" and Refresh: `router.refresh()` in a transition with a spinner; returning to the tab refreshes once the figures are a minute old. |
 | `ActivityList` | One flow's jobs from `work_order_activity_on`: J- number, status pill, Overdue badge, customer, bike, sale total; the heading's id is the flow tile's anchor. Checked in, Completed and Collected always; Started, Ready for collection and Cancelled when not empty; "Nothing happened on this day" for a quiet day. |
 | `AdjustmentList` | The day's adjustments and damaged stock: signed delta, P- link, reason, type · location · actor · time, a "Significant" badge (D33) and the value at cost when present. Significant ones first, then newest first; the first `ADJUSTMENT_ROWS` (5) listed and the rest behind a `<details>` "Show N more" (no JavaScript), so an opening stock count does not push "Needs attention" screens down. |
@@ -1051,8 +1073,8 @@ unit numbers, serials, Stripe ids or other jobs, ever (D156f).
 
 ### Photos and images
 
-- Photos are shown with `next/image` **unoptimized** (a plain lazy `<img>`
-  with width and height), not through the image optimizer, so there is no
+- Photos are shown with `Picture` (a plain lazy `<img>` with width and
+  height), not through the image optimizer, so there is no
   `images.remotePatterns` entry for Storage: internal photos are
   short-lived signed URLs (5 minutes, minted on every render, one
   `createSignedUrls` call per record), which the optimizer would fetch and
@@ -1062,7 +1084,9 @@ unit numbers, serials, Stripe ids or other jobs, ever (D156f).
   photos use their public URL. Thumbnails are therefore the uploaded
   photos (at most 2048 px, typically 200–600 KB), loaded lazily.
 - A signed URL that has expired by the time it loads (a page left open)
-  triggers one `router.refresh()` (at most once a minute) to mint new ones.
+  triggers one `router.refresh()` (at most once a minute) to mint new ones,
+  also when it failed before the page became interactive (a tab the browser
+  brought back): `Picture` asks for it again then.
 - Who sees what: **Internal**, staff only; **Customer**, staff and the
   bike's current owner (or the customer, for a customer-record photo) on
   the BICII website once customer accounts launch (Phase 11); both live in

@@ -1,8 +1,8 @@
 "use client";
 
-import Link from "next/link";
 import { usePathname } from "next/navigation";
 
+import { TapLink } from "@/components/ui/tap-link";
 import { cn } from "@/lib/cn";
 
 /**
@@ -27,6 +27,7 @@ const LINKS = [
     label: "Reorder",
     active: (p: string) => p.startsWith("/purchasing/reorder"),
     manageOnly: true,
+    prefetch: false, // no loading.tsx: a real 403 (as in shell/nav.ts)
   },
 ] as const;
 
@@ -39,8 +40,9 @@ export function PurchasingNav({ canReorder = false }: { canReorder?: boolean }) 
           const current = l.active(pathname);
           return (
             <li key={l.href} className="shrink-0">
-              <Link
+              <TapLink
                 href={l.href}
+                prefetch={"prefetch" in l ? l.prefetch : undefined}
                 aria-current={current ? "page" : undefined}
                 className={cn(
                   "inline-flex min-h-tap items-center rounded-full px-4 font-display text-xs font-bold tracking-wide whitespace-nowrap uppercase focus-inset transition-colors",
@@ -48,7 +50,7 @@ export function PurchasingNav({ canReorder = false }: { canReorder?: boolean }) 
                 )}
               >
                 {l.label}
-              </Link>
+              </TapLink>
             </li>
           );
         })}

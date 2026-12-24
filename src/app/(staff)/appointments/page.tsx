@@ -16,7 +16,7 @@ import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { CalendarIcon, ChevronLeftIcon, ChevronRightIcon, ClockIcon } from "@/components/ui/icons";
 import { PageHeader } from "@/components/ui/page-header";
-import { buttonClasses } from "@/components/ui/button";
+import { ButtonLink } from "@/components/ui/button-link";
 import { weekStart } from "@/lib/appointments/time";
 import { requireStaffWith } from "@/lib/auth/session";
 import {
@@ -91,27 +91,35 @@ export default async function AppointmentsPage({ searchParams }: PageProps<"/app
           ]}
         />
         <nav aria-label="Dates" className="flex items-center gap-1">
-          <Link
+          <ButtonLink
             href={appointmentsHref(previous, view)}
+            prefetch={false}
             aria-label={view === "week" ? "Previous week" : "Previous day"}
-            className={buttonClasses({ variant: "ghost", size: "sm", className: "px-3" })}
+            variant="ghost"
+            size="sm"
+            className="px-3"
           >
             <ChevronLeftIcon className="size-5" />
-          </Link>
-          <Link
+          </ButtonLink>
+          <ButtonLink
             href={appointmentsHref(today, view)}
+            prefetch={false}
             aria-current={date === today ? "date" : undefined}
-            className={buttonClasses({ variant: "outline", size: "sm" })}
+            variant="outline"
+            size="sm"
           >
             Today
-          </Link>
-          <Link
+          </ButtonLink>
+          <ButtonLink
             href={appointmentsHref(next, view)}
+            prefetch={false}
             aria-label={view === "week" ? "Next week" : "Next day"}
-            className={buttonClasses({ variant: "ghost", size: "sm", className: "px-3" })}
+            variant="ghost"
+            size="sm"
+            className="px-3"
           >
             <ChevronRightIcon className="size-5" />
-          </Link>
+          </ButtonLink>
         </nav>
       </div>
 
@@ -165,12 +173,14 @@ function DayView({
           }
           action={
             day.nextOpenDay ? (
-              <Link
+              <ButtonLink
                 href={appointmentsHref(day.nextOpenDay, "day")}
-                className={buttonClasses({ variant: "outline", size: "sm" })}
+                prefetch={false}
+                variant="outline"
+                size="sm"
               >
                 Next open day: {formatShopDay(day.nextOpenDay)}
-              </Link>
+              </ButtonLink>
             ) : null
           }
         />

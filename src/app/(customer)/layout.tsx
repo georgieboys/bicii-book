@@ -1,5 +1,4 @@
-import Image from "next/image";
-
+import { Picture } from "@/components/ui/picture";
 import { SHOP_CONTACT } from "@/lib/shop-contact";
 
 /**
@@ -12,12 +11,11 @@ import { SHOP_CONTACT } from "@/lib/shop-contact";
 export default function CustomerLayout({ children }: LayoutProps<"/">) {
   return (
     <main className="gutter mx-auto flex w-full max-w-xl flex-1 flex-col gap-8 py-[max(2rem,env(safe-area-inset-top))]">
-      <Image
+      <Picture
         src="/logo.svg"
         alt="BICII"
         width={2016}
         height={952}
-        unoptimized
         loading="eager"
         className="h-8 w-auto self-start"
       />

@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
@@ -11,6 +10,7 @@ import {
 import { ExportLink } from "@/components/domain/reports/report-sections";
 import { SectionLoader, SectionSkeleton } from "@/components/domain/today/section-loader";
 import { ChevronLeftIcon } from "@/components/ui/icons";
+import { TapLink } from "@/components/ui/tap-link";
 import { requireStaff } from "@/lib/auth/session";
 import { shopToday } from "@/lib/dates";
 import { getPaymentItems, getPaymentSummary } from "@/lib/domain/payment-reports";
@@ -77,13 +77,13 @@ export default async function ReportPaymentsPage({ searchParams }: PageProps<"/r
     <>
       <header className="flex flex-col gap-3 pt-6 pb-2">
         <p>
-          <Link
+          <TapLink
             href={`${reportHref("/reports", params)}#reports-payments`}
             className="inline-flex min-h-tap items-center gap-1 text-sm font-semibold underline"
           >
             <ChevronLeftIcon className="size-4" />
             Reports
-          </Link>
+          </TapLink>
         </p>
         <p className="eyebrow text-dust-500">{range} · by the day the money moved</p>
         <h1 className="text-4xl sm:text-5xl">{PAYMENTS_SECTION_TITLE}</h1>
@@ -135,15 +135,15 @@ export default async function ReportPaymentsPage({ searchParams }: PageProps<"/r
                   <PaymentItemTable items={items} caption={`Customer payments, ${range}`} />
                   <div className="flex flex-wrap gap-4 text-sm">
                     {cursor ? (
-                      <Link
+                      <TapLink
                         href={reportHref("/reports/payments", params)}
                         className="inline-flex min-h-tap items-center font-semibold underline"
                       >
                         Back to newest
-                      </Link>
+                      </TapLink>
                     ) : null}
                     {nextCursor ? (
-                      <Link
+                      <TapLink
                         href={reportHref("/reports/payments", params, {
                           after_at: nextCursor.at,
                           after_id: nextCursor.id,
@@ -151,7 +151,7 @@ export default async function ReportPaymentsPage({ searchParams }: PageProps<"/r
                         className="inline-flex min-h-tap items-center font-semibold underline"
                       >
                         Next {PAYMENT_ROWS}
-                      </Link>
+                      </TapLink>
                     ) : null}
                   </div>
                 </>

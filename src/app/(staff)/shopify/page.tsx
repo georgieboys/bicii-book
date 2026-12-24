@@ -8,6 +8,7 @@ import { Card } from "@/components/ui/card";
 import { AlertIcon } from "@/components/ui/icons";
 import { PageHeader } from "@/components/ui/page-header";
 import { StatusPill } from "@/components/ui/status-pill";
+import { TapLink } from "@/components/ui/tap-link";
 import { linkOrigin } from "@/lib/admin-origin";
 import { requireAdmin } from "@/lib/auth/session";
 import { getShopifyOverview } from "@/lib/domain/shopify";
@@ -164,13 +165,13 @@ export default async function ShopifyPage() {
           { href: "/shopify/products", text: "Products" },
           { href: "/shopify/events", text: "Events" },
         ].map((l) => (
-          <Link
+          <TapLink
             key={l.href}
             href={l.href}
             className="inline-flex min-h-tap items-center rounded-full border-2 border-ink px-4 font-display text-xs font-bold tracking-wide uppercase hover:bg-dust-100"
           >
             {l.text}
-          </Link>
+          </TapLink>
         ))}
       </nav>
     </>

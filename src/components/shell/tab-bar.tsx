@@ -31,6 +31,7 @@ export function TabBar() {
               <li key={tab.href} className="flex justify-center">
                 <Link
                   href={tab.href}
+                  prefetch={tab.prefetch}
                   aria-current={active ? "page" : undefined}
                   className="-mt-5 flex flex-col items-center gap-1 pb-2"
                 >
@@ -39,7 +40,7 @@ export function TabBar() {
                       "flex size-16 items-center justify-center rounded-full border-4 border-paper bg-yellow text-ink shadow-[0_6px_16px_-6px_rgb(5_7_7/0.45)]",
                       "transition-transform duration-200 ease-[var(--ease-spring)] active:scale-[0.92] motion-reduce:active:scale-100",
                     )}
-                    pendingClassName="animate-pulse"
+                    pendingClassName="pending-look"
                   >
                     <Icon className="size-7" />
                   </LinkPending>
@@ -54,6 +55,7 @@ export function TabBar() {
             <li key={tab.href}>
               <Link
                 href={tab.href}
+                prefetch={tab.prefetch}
                 aria-current={active ? "page" : undefined}
                 className={cn(
                   "flex min-h-16 flex-col items-center justify-center gap-1 pt-2 pb-2",

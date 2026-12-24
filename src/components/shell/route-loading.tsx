@@ -12,8 +12,8 @@ import { Skeleton, SkeletonText } from "@/components/ui/skeleton";
  * commits it to HTTP 200 before the page runs (Next docs, loading.js
  * "Status Codes"): a permission page under it would answer forbidden()
  * with a 200. So permission-gated subtrees (/settings/staff,
- * /reports) and the group root have no loading.tsx; the nav links' pending
- * state (LinkPending) acknowledges taps there. DESIGN.md "Loading".
+ * /reports) and the group root have no loading.tsx; the link's pending
+ * state (TapLink, LinkPending) answers the tap there. DESIGN.md "Loading".
  */
 export function RouteLoading() {
   return (

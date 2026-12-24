@@ -147,7 +147,9 @@ export function CheckInForm({
           aria-invalid={errors?.bikeId ? true : undefined}
           tabIndex={errors?.bikeId ? -1 : undefined}
         >
-          <legend className="mb-3 text-xl font-semibold">Bike</legend>
+          <legend className="mb-3">
+            <h2 className="text-xl">Bike</h2>
+          </legend>
           {errors?.bikeId ? (
             <p className="text-sm font-medium text-danger-deep">{errors.bikeId[0]}</p>
           ) : null}
@@ -197,7 +199,9 @@ export function CheckInForm({
         </fieldset>
 
         <fieldset className="flex min-w-0 flex-col gap-5">
-          <legend className="mb-3 text-xl font-semibold">Job</legend>
+          <legend className="mb-3">
+            <h2 className="text-xl">Job</h2>
+          </legend>
           {linkable.length > 0 ? (
             <div className="flex flex-col gap-2">
               <SegmentedControl

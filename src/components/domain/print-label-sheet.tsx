@@ -169,7 +169,7 @@ export function PrintLabelSheet({
                 This print was already started.{" "}
                 <Link
                   href={`/labels?q=${encodeURIComponent(shortId)}`}
-                  className="underline underline-offset-4"
+                  className="tap-area underline underline-offset-4"
                 >
                   See {shortId}&apos;s print jobs
                 </Link>

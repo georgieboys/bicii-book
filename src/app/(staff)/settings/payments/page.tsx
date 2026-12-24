@@ -99,7 +99,7 @@ export default async function CustomerPaymentsPage() {
           )}
           <p className="text-sm text-dust-700">
             Setup, switching on and off, and fixing problems are in the{" "}
-            <Link href={RUNBOOK} className="font-semibold underline underline-offset-4">
+            <Link href={RUNBOOK} className="tap-area font-semibold underline underline-offset-4">
               runbook
             </Link>
             .
@@ -146,7 +146,7 @@ export default async function CustomerPaymentsPage() {
                       {" · "}
                       <Link
                         href={`/jobs/${d.workOrderId}`}
-                        className="font-semibold underline underline-offset-4"
+                        className="tap-area font-semibold underline underline-offset-4"
                       >
                         Job {d.jobNumber ?? ""}
                       </Link>

@@ -64,7 +64,10 @@ function TimelineList({ entries }: { entries: TimelineEntry[] }) {
           </span>
           <span className="flex min-w-0 flex-col gap-0.5">
             {e.href ? (
-              <Link href={e.href} className="font-medium break-words underline underline-offset-4">
+              <Link
+                href={e.href}
+                className="tap-area font-medium break-words underline underline-offset-4"
+              >
                 {e.title}
               </Link>
             ) : (

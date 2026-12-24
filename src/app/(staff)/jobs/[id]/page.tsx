@@ -466,7 +466,7 @@ export default async function JobPage({ params, searchParams }: PageProps<"/jobs
                 aria-label="Approved, not on the bill"
                 className="border-t border-hairline px-4 py-3 text-sm text-waiting-deep sm:px-5"
               >
-                <a href="#indent-parts" className="underline underline-offset-4">
+                <a href="#indent-parts" className="tap-area underline underline-offset-4">
                   {memo}
                 </a>
               </p>
@@ -482,7 +482,7 @@ export default async function JobPage({ params, searchParams }: PageProps<"/jobs
               >
                 {paid.paid ? (
                   <>
-                    <a href="#customer-payments" className="underline underline-offset-4">
+                    <a href="#customer-payments" className="tap-area underline underline-offset-4">
                       Paid {paid.paid}
                     </a>
                     {paid.source === "both" ? (
@@ -492,7 +492,7 @@ export default async function JobPage({ params, searchParams }: PageProps<"/jobs
                     ) : null}
                   </>
                 ) : (
-                  <a href="#customer-payments" className="underline underline-offset-4">
+                  <a href="#customer-payments" className="tap-area underline underline-offset-4">
                     {paid.processing} being confirmed by Stripe
                   </a>
                 )}

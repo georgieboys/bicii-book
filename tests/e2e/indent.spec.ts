@@ -126,6 +126,11 @@ test("indent part: proposed, quoted, answered, ordered, received and fitted", as
   await expect(customer.getByText(`Job ${job.jobNumber}`)).toBeVisible();
   const quoteItems = customer.getByRole("list", { name: "Quote items" });
   await expect(quoteItems.getByRole("listitem")).toHaveCount(2);
+  // The two answers share the control's whole width, on an iPad too.
+  const answers = quoteItems.getByRole("radiogroup").first();
+  const pill = (await answers.boundingBox())!;
+  const decline = (await answers.getByRole("radio", { name: "Decline" }).boundingBox())!;
+  expect(pill.x + pill.width - (decline.x + decline.width)).toBeLessThan(10);
   // Nothing about costs or suppliers reaches the page.
   await expect(customer.getByRole("main")).not.toContainText(supplierName);
   await customer.getByRole("button", { name: "Send my answer" }).click();

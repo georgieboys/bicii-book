@@ -256,10 +256,10 @@ export function PrintJobConfirm({
 
   const links = (
     <p className="flex flex-wrap gap-x-4 gap-y-1 text-sm font-medium">
-      <Link href={recordHref} className="underline underline-offset-4">
+      <Link href={recordHref} className="tap-area underline underline-offset-4">
         Back to {shortId}
       </Link>
-      <Link href="/labels" className="underline underline-offset-4">
+      <Link href="/labels" className="tap-area underline underline-offset-4">
         Print history
       </Link>
     </p>

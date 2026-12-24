@@ -46,7 +46,10 @@ function Row({ term, children }: { term: string; children: ReactNode }) {
 
 function SaleLink({ sale }: { sale: { id: string; saleNumber: string } }) {
   return (
-    <Link href={`/sales/${sale.id}`} className="font-semibold underline underline-offset-4">
+    <Link
+      href={`/sales/${sale.id}`}
+      className="tap-area font-semibold underline underline-offset-4"
+    >
       {sale.saleNumber}
     </Link>
   );
@@ -211,7 +214,7 @@ export default async function ShopifyEventPage({ params }: PageProps<"/shopify/e
                 {event.customer.linked ? (
                   <Link
                     href={`/customers/${event.customer.linked.id}`}
-                    className="font-semibold underline underline-offset-4"
+                    className="tap-area font-semibold underline underline-offset-4"
                   >
                     {event.customer.linked.label}
                   </Link>

@@ -29,7 +29,7 @@ export default function CustomerError({
         <Button onClick={() => retry()}>Try again</Button>
         <a
           href={SHOP_CONTACT.href}
-          className="font-medium underline decoration-2 underline-offset-4"
+          className="tap-area font-medium underline decoration-2 underline-offset-4"
         >
           {SHOP_CONTACT.label}
         </a>

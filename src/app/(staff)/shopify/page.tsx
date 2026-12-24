@@ -147,7 +147,7 @@ export default async function ShopifyPage() {
             Setup and recovery are in the{" "}
             <Link
               href={runbookHref("shopify")}
-              className="font-semibold underline underline-offset-4"
+              className="tap-area font-semibold underline underline-offset-4"
             >
               runbook
             </Link>

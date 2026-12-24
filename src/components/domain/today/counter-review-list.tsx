@@ -62,7 +62,7 @@ function CounterReviewRow({ row }: { row: CounterPaymentToReview }) {
           {COUNTER_METHOD_LABELS[row.method]}
         </span>
         <span className="text-sm text-dust-700">
-          <Link href={`/jobs/${row.workOrderId}#customer-payments`} className="underline">
+          <Link href={`/jobs/${row.workOrderId}#customer-payments`} className="tap-area underline">
             {row.jobNumber ?? "Open the job"}
           </Link>
           {" · "}paid <time dateTime={row.receivedAt}>{formatDate(row.receivedAt)}</time>

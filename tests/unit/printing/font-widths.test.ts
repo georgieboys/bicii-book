@@ -19,7 +19,8 @@ function* characters(): Generator<[number, string]> {
   for (let cp = 0; cp <= 0x10ffff; cp++) yield [cp, String.fromCodePoint(cp)];
 }
 
-describe("the labels' own width table", () => {
+// 1.1 million characters each: half a second, but 6 s once on a busy machine.
+describe("the labels' own width table", { timeout: 60_000 }, () => {
   it("draws the characters the PDF's fonts draw, and puts ? for every other", () => {
     const wrong: string[] = [];
     let drawn = 0;

@@ -3,7 +3,7 @@
  * grid marks those that still are and shows them all with one button. Never
  * on a customer's, a job's, a bike's or an agreement's photos.
  */
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
@@ -59,13 +59,14 @@ describe("the photos of stock", () => {
   });
 
   it("have a button for one photo, and none once every photo is public or on an archived record", async () => {
-    const { unmount } = show([photo("a", "internal")]);
+    show([photo("a", "internal")]);
     expect(button()).toHaveTextContent(/^Show to customers$/);
     fireEvent.click(button()!);
     expect(await screen.findByText("Photo is now public")).toBeVisible();
-    unmount();
-    show([photo("a", "public")]).unmount();
+    cleanup();
+    show([photo("a", "public")]);
     expect(button()).toBeNull();
+    cleanup();
     show([photo("a", "internal")], "product", false);
     expect(screen.getByRole("listitem")).toHaveTextContent("Internal");
     expect(button()).toBeNull();

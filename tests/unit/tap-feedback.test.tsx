@@ -63,7 +63,7 @@ import { StepLabel, StepNav } from "@/components/ui/step-nav";
 import { TapLink } from "@/components/ui/tap-link";
 import type { WeekDay } from "@/lib/domain/appointments";
 import type { BreakdownRow } from "@/lib/period-reports";
-import { clearRecentSearches, rememberSearch } from "@/lib/recent-searches";
+import { clearRecentSearches, readRecentSearches, rememberSearch } from "@/lib/recent-searches";
 
 beforeEach(() => {
   waiting = false;
@@ -326,6 +326,15 @@ describe("what moves with the router", () => {
     expect(screen.queryByRole("status")).toBeNull();
     await act(async () => answer());
     expect(spinner()).toBeNull();
+  });
+
+  it("a number typed short in the header is remembered in full, as the results page finds it", async () => {
+    inShell(<HeaderSearch />);
+    const search = screen.getByRole("search");
+    fireEvent.change(within(search).getByRole("searchbox"), { target: { value: "b 7" } });
+    await act(async () => fireEvent.submit(search));
+    expect(opened).toHaveLength(1);
+    expect(readRecentSearches()).toEqual(["B-000007", "giant"]);
   });
 
   it("Go to Today on a status screen dims until Today is there", async () => {

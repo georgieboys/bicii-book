@@ -1356,8 +1356,8 @@ for the deployment (D157); while it is
 off the webhook route answers 503 and keeps each delivery as rejected
 evidence, and nothing else changes. Once step 2's migration is applied
 the deposit percent is 0, so no quote asks for a deposit and nothing is
-gated; if the hosted database lacks the step 2 views, the job page
-leaves the Customer payments card out rather than failing. Work through
+gated; if the hosted database lacks the step 2 views, the job page says
+that it couldn't load what is paid rather than failing. Work through
 [Stripe: verify before go-live](#stripe-verify-before-go-live) with test
 keys before switching on.
 

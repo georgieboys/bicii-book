@@ -218,6 +218,7 @@ describe("Tell the customer", () => {
       </ToastProvider>,
     );
     fireEvent.click(screen.getByRole("button", { name: "Tell the customer" }));
+    expect(screen.getByRole("textbox", { name: "Message" })).toHaveValue("Hi, ready");
     const link = screen.getByRole("link", { name: "Open WhatsApp" });
     expect(link.getAttribute("href")).toBe("https://wa.me/6591234567?text=Hi%2C%20ready");
     expect(screen.queryByRole("link", { name: "Email" })).toBeNull();

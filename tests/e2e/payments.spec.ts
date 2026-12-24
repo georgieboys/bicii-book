@@ -88,7 +88,8 @@ async function quotedJob(page: Page, testInfo: TestInfo): Promise<QuotedJob> {
   await partSheet.getByRole("combobox", { name: /^Part/ }).fill(tag);
   await partSheet.getByRole("option", { name: new RegExp(partName) }).click();
   await partSheet.getByLabel("Quantity").fill("2");
-  await partSheet.getByLabel("Supplier").selectOption({ label: supplierName });
+  await partSheet.getByRole("combobox", { name: /^Supplier/ }).fill(tag);
+  await partSheet.getByRole("option", { name: new RegExp(supplierName) }).click();
   await partSheet.getByRole("button", { name: "Propose part" }).click();
   await expect(partSheet).toBeHidden();
 

@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { startTransition, use, useEffect, useState } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const setWorkOrderStatus = vi.fn();
@@ -95,6 +96,18 @@ const withItems = (status: WorkOrderStatus, settle: SettleContext) => (
     />
   </ToastProvider>
 );
+
+/** The job page as Next refreshes it: the old one stays until `answer()` brings the new one. */
+let answer: (settle: SettleContext) => void;
+function StalePage({ settle }: { settle: SettleContext }) {
+  const [page, setPage] = useState<SettleContext | Promise<SettleContext>>(settle);
+  useEffect(() => {
+    refresh.mockImplementation(() =>
+      startTransition(() => setPage(new Promise<SettleContext>((r) => (answer = r)))),
+    );
+  }, []);
+  return withItems("in_progress", page instanceof Promise ? use(page) : page);
+}
 
 const TOTALS = {
   currency: "SGD",
@@ -681,22 +694,54 @@ describe("settle before closing (D149b, D149c)", () => {
     expect(screen.queryByText(/Fit or cancel the job's/)).toBeNull();
   });
 
-  it("a stale Cancel job refused for a line opens the checklist, which then lists it", async () => {
+  it("a stale Cancel job refused for a line opens the checklist with the line, never settled", async () => {
     setWorkOrderStatus.mockResolvedValue({
       ok: false,
       error: "Void the job's lines before cancelling it. Voiding a part returns it to stock.",
       code: "work_order_has_lines",
     });
-    const { rerender } = render(withItems("in_progress", settleWith([])));
-    fireEvent.click(screen.getByRole("button", { name: "Change status" }));
+    render(<StalePage settle={settleWith([])} />);
+    const opener = screen.getByRole("button", { name: "Change status" });
+    opener.focus();
+    fireEvent.click(opener);
     const change = screen.getByRole("dialog", { name: "Change status" });
     fireEvent.click(within(change).getByRole("button", { name: "Cancel job…" }));
     await confirmCancel(change);
-    expect(refresh).toHaveBeenCalled();
-    expect(await screen.findByText(/^Void the job's lines before cancelling it\./)).toBeVisible();
-    rerender(withItems("in_progress", settleWith([], { lines: [chainLine] })));
-    const sheet = screen.getByRole("dialog", { name: "Before cancelling J-000123" });
+    // Said at once; the checklist waits for the fresh page.
+    expect(screen.getByText(/^Void the job's lines before cancelling it\./)).toBeVisible();
+    expect(screen.queryByText("All settled.")).toBeNull();
+    await act(async () => answer(settleWith([], { lines: [chainLine] })));
+    const sheet = screen.getByRole("dialog");
+    expect(sheet).toHaveAccessibleName("Before cancelling J-000123");
     expect(within(sheet).getByRole("button", { name: "Void Chain" })).toBeInTheDocument();
+    fireEvent.click(within(sheet).getByRole("button", { name: "Back" }));
+    expect(opener).toHaveFocus();
+  });
+
+  it("the checklist's own Cancel job, refused for a line added since, says so beside it", async () => {
+    setWorkOrderStatus.mockResolvedValue({
+      ok: false,
+      error: "Void the job's lines before cancelling it. Voiding a part returns it to stock.",
+      code: "work_order_has_lines",
+    });
+    render(<StalePage settle={settleWith([], { lines: [chainLine] })} />);
+    fireEvent.click(screen.getByRole("button", { name: "Change status" }));
+    fireEvent.click(screen.getByRole("button", { name: "Cancel job…" }));
+    const sheet = screen.getByRole("dialog", { name: "Before cancelling J-000123" });
+    // The line is voided, and somebody adds another meanwhile.
+    await act(async () => refresh());
+    await act(async () => answer(settleWith([])));
+    expect(sheet).toHaveTextContent("All settled.");
+    fireEvent.click(within(sheet).getByRole("button", { name: "Cancel job…" }));
+    await confirmCancel(sheet);
+    expect(within(sheet).queryByRole("alert")).toBeNull();
+    expect(within(sheet).getByRole("button", { name: "Cancelling…" })).toBeDisabled();
+    await act(async () => answer(settleWith([], { lines: [chainLine] })));
+    expect(within(sheet).getByRole("alert")).toHaveTextContent(
+      "Job not cancelled. Void the job's lines before cancelling it.",
+    );
+    expect(within(sheet).getByRole("button", { name: "Void Chain" })).toBeInTheDocument();
+    expect(sheet).not.toHaveTextContent("All settled.");
   });
 
   it("a stale page refused by the database toasts, refreshes and opens the checklist", async () => {

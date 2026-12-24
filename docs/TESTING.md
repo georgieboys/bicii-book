@@ -1419,7 +1419,10 @@ e2e `indent.spec.ts` checks the quote refusal names both items, marks
 both groups invalid and focuses the first, and that the thank-you takes
 focus. The shell's own screens add `status-screens.test.tsx` (Go to Today
 on the 403 and 404 screens goes through the router, a tap with a modifier
-key stays the browser's, the root's error screen and the 401 load afresh,
+key stays the browser's, the root's error screen and the 401 load afresh;
+the staff area's error screen keeps the shell, waits visibly on Try again
+and goes away with another filter; a failed read of who is signed in does
+not take the shell down, while the redirect and the 403 still go through;
 and no script of these screens imports `next/link` or `next/image`, which
 every page would then load twice), and `tap-feedback.test.tsx` (every
 shared control made of links carries the pending mark, with no box and no

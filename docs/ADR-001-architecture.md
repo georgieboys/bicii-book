@@ -265,6 +265,7 @@ bicii-book/
       (auth)/login
       (staff)/               everything behind requireStaff
         layout.tsx           app shell: bottom nav on phone, rail on iPad
+        error.tsx            a page that failed, inside the shell
         page.tsx             Today dashboard
         jobs/ , intake/ , customers/ , bikes/ , appointments/ ,
         products/ , units/ , inventory/ , consignment/ , purchasing/ ,

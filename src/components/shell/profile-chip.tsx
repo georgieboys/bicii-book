@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { unstable_rethrow } from "next/navigation";
 
 import { requireStaff } from "@/lib/auth/session";
 
@@ -13,9 +14,17 @@ export function initials(name: string): string {
  * inside <Suspense> in the staff layout, so the session check here does not
  * hold back the rest of the shell; it is also the layout's staff gate
  * (redirect to /login or 403). Pages still check for themselves.
+ *
+ * A read that fails leaves the chip empty. The page makes the same read and
+ * shows the error inside the shell ((staff)/error.tsx); thrown from here it
+ * would replace the shell, with the photos still uploading.
  */
 export async function ProfileChip() {
-  const staff = await requireStaff();
+  const staff = await requireStaff().catch((error: unknown) => {
+    unstable_rethrow(error); // the redirect and the 403
+    return null;
+  });
+  if (!staff) return <ProfileChipSkeleton />;
   return (
     <Link
       href="/settings/profile"

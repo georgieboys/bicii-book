@@ -2,24 +2,48 @@
  * The error, not-found, no-access and signed-out screens. Every page loads
  * their scripts, shown or not, so they must not bring next/link or
  * next/image along; and the ones that show inside the staff shell must not
- * reload it, or photos still uploading are lost.
+ * reload it, or photos still uploading are lost. For the same reason the
+ * shell's own reads must not take it down when they fail.
  */
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 
-import { fireEvent, render, screen } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import { forbidden, redirect } from "next/navigation";
+import { Suspense, use, useState, type ReactNode } from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const push = vi.fn();
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
+let address = "/jobs";
+vi.mock("next/navigation", async (original) => ({
+  ...(await original<typeof import("next/navigation")>()),
+  useRouter: () => ({ push }),
+  usePathname: () => address.split("?")[0],
+  useSearchParams: () => new URLSearchParams(address.split("?")[1]),
+}));
 vi.mock("@/app/(auth)/login/actions", () => ({ signOut: vi.fn() }));
+const readStaff = vi.fn();
+vi.mock("@/lib/auth/session", () => ({
+  getStaff: async () => readStaff(),
+  requireStaff: async () => readStaff(),
+}));
 
+import StaffError from "@/app/(staff)/error";
 import ErrorPage from "@/app/error";
 import Forbidden from "@/app/forbidden";
 import NotFound from "@/app/not-found";
 import Unauthorized from "@/app/unauthorized";
+import { ProfileChip, ProfileChipSkeleton } from "@/components/shell/profile-chip";
+import { StaffSideRail } from "@/components/shell/staff-side-rail";
 
-beforeEach(() => push.mockReset());
+beforeEach(() => {
+  push.mockReset();
+  readStaff.mockReset();
+  address = "/jobs";
+});
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
 
 /** Clicks the link; true when it is left to the browser (a full load, a new tab). */
 function leftToBrowser(link: HTMLElement, init: MouseEventInit = {}): boolean {
@@ -76,6 +100,116 @@ describe("the ways out of a status screen", () => {
   });
 });
 
+describe("a staff page that failed", () => {
+  const error = Object.assign(new Error("x"), { digest: "d-2" });
+  const reset = vi.fn();
+  beforeEach(() => reset.mockReset());
+
+  it("says what the error screen of the root says", () => {
+    const read = (page: ReactNode) => {
+      const { container, unmount } = render(page);
+      const words = [...container.querySelectorAll("p, h1")].map((el) => el.textContent);
+      unmount();
+      return words;
+    };
+    const words = read(<StaffError error={error} retry={vi.fn()} reset={reset} />);
+    expect(words).toContain("Something went wrong");
+    expect(words).toContain("Reference: d-2");
+    expect(words).toEqual(read(<ErrorPage error={error} retry={vi.fn()} />));
+  });
+
+  it("Try again asks for the page again and shows that it waits", async () => {
+    let answer = () => {};
+    const retry = vi.fn();
+    function Page() {
+      const [page, setPage] = useState<Promise<void> | null>(null);
+      if (page) use(page);
+      return (
+        <StaffError
+          error={error}
+          retry={() => {
+            retry();
+            setPage(new Promise((resolve) => (answer = resolve)));
+          }}
+          reset={reset}
+        />
+      );
+    }
+    render(
+      <Suspense fallback="The shell is gone">
+        <Page />
+      </Suspense>,
+    );
+    const button = screen.getByRole("button", { name: "Try again" });
+    await act(async () => fireEvent.click(button));
+    expect(button).toHaveAttribute("aria-busy", "true");
+    expect(button).toBeDisabled();
+    // Pressed twice, it asks once.
+    fireEvent.click(button);
+    expect(retry).toHaveBeenCalledTimes(1);
+    // Failed again: it can be pressed again.
+    await act(async () => answer());
+    expect(button).not.toHaveAttribute("aria-busy");
+    expect(button).toBeEnabled();
+    expect(reset).not.toHaveBeenCalled();
+  });
+
+  it("another filter of the same page takes it away, and so does the way back", () => {
+    address = "/jobs?view=mine";
+    const page = () => <StaffError error={error} retry={vi.fn()} reset={reset} />;
+    const { rerender } = render(page());
+    rerender(page());
+    expect(reset).not.toHaveBeenCalled();
+    address = "/jobs";
+    rerender(page());
+    expect(reset).toHaveBeenCalledTimes(1);
+    rerender(page());
+    expect(reset).toHaveBeenCalledTimes(1);
+    address = "/jobs?view=mine";
+    rerender(page());
+    expect(reset).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([
+    ["/jobs", true],
+    ["/?day=2026-12-01", true],
+    ["/", false], // Today itself failed: Try again is the way
+  ])("at %s, Go to Today through the router: %s", (at, offered) => {
+    address = at;
+    render(<StaffError error={error} retry={vi.fn()} reset={reset} />);
+    const today = screen.queryByRole("link", { name: "Go to Today" });
+    expect(today !== null).toBe(offered);
+    if (!today) return;
+    expect(today).toHaveAttribute("href", "/");
+    expect(leftToBrowser(today)).toBe(false);
+    expect(push).toHaveBeenCalledExactlyOnceWith("/");
+  });
+});
+
+describe("the shell's own reads", () => {
+  it("one that fails leaves the chip empty and the rail without the admin's entries", async () => {
+    readStaff.mockRejectedValue(new Error("my_staff_profile failed"));
+    expect((await ProfileChip()).type).toBe(ProfileChipSkeleton);
+    expect((await StaffSideRail()).props).toEqual({ role: null });
+  });
+
+  it("one that answers shows who is signed in", async () => {
+    readStaff.mockResolvedValue({ displayName: "Ada Admin", role: "admin", active: true });
+    expect((await ProfileChip()).props).toMatchObject({ "aria-label": "Your profile: Ada Admin" });
+    expect((await StaffSideRail()).props).toEqual({ role: "admin" });
+  });
+
+  it.each([
+    ["the way to sign-in", () => redirect("/login"), /^NEXT_REDIRECT/],
+    ["the 403", () => forbidden(), /^NEXT_HTTP_ERROR_FALLBACK;403$/],
+  ])("%s still goes through", async (_name, refuse, digest) => {
+    vi.stubEnv("__NEXT_EXPERIMENTAL_AUTH_INTERRUPTS", "true");
+    readStaff.mockImplementation(refuse);
+    await expect(ProfileChip()).rejects.toMatchObject({ digest: expect.stringMatching(digest) });
+    await expect(StaffSideRail()).rejects.toMatchObject({ digest: expect.stringMatching(digest) });
+  });
+});
+
 const ROOT = join(__dirname, "..", "..");
 
 /** The project file an import names, or null for a package. */
@@ -121,6 +255,7 @@ describe("the scripts every page loads for these screens", () => {
     "src/app/not-found.tsx",
     "src/app/unauthorized.tsx",
     "src/app/(customer)/error.tsx",
+    "src/app/(staff)/error.tsx",
   ])("%s brings no second copy of next/link or next/image", (entry) => {
     const packages = packagesOf(entry);
     expect([...packages].filter((p) => p === "next/link" || p === "next/image")).toEqual([]);

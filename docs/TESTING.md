@@ -1988,7 +1988,10 @@ then deactivates them so no extra active staff remain. On the phone
 project that test runs at 375 px wide (an iPhone SE) and checks that the
 admin's own row, the invite form, the colleague's page and the change-role
 sheet do not scroll sideways (`expectNoSideScroll`); on the iPad at its own
-width. `staff.spec.ts`'s
+width. **The lists' titles**: as the admin, who has every button there, no
+button or link in the header of `/inventory`, `/consignment` or
+`/appointments` meets the title's words (on an upright iPad the buttons
+once stood on the title's last letters). `staff.spec.ts`'s
 invite test also checks "They join as a Mechanic." and "Set extra access".
 
 Phase 1 spec (`customers-bikes.spec.ts`; every record it creates carries a

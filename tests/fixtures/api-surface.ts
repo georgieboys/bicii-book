@@ -99,6 +99,8 @@ export const AUTHENTICATED_FUNCTIONS: readonly string[] = [
   "public.update_staff(uuid, text, staff_role, text, staff_role)",
   // Customers, bikes, attachments, search (Phase 1): active staff
   "public.attachment_stray_objects(attachment_entity, uuid)",
+  // ADR-031: a record's photos with those, in one read (as the caller)
+  "public.record_photos(attachment_entity, uuid)",
   "public.delete_attachment(uuid, text)",
   "public.record_attachment(uuid, attachment_entity, uuid, text, text, text, integer, integer, integer, text, attachment_visibility)",
   "public.set_attachment_visibility(uuid, attachment_visibility, text, text)",
@@ -146,6 +148,9 @@ export const AUTHENTICATED_FUNCTIONS: readonly string[] = [
   "public.update_work_order(uuid, text, text, text, text)",
   "public.void_line(uuid, text)",
   "public.work_order_timeline(uuid, integer)",
+  // ADR-031: the job page and the part search in one read each (as the caller)
+  "public.job_page(uuid, integer)",
+  "public.part_options(text)",
   // Inventory (Phase 4): active staff add and void parts; adjust_stock and
   // write_off_unit need adjust_stock; transfers, units and publication
   // manage_inventory (a unit cost also view_costs); a split needs both
@@ -157,6 +162,12 @@ export const AUTHENTICATED_FUNCTIONS: readonly string[] = [
   "public.split_unit_from_stock(uuid, uuid, uuid, uuid, text, text, text, text, money_amount)",
   "public.transfer_stock(uuid, uuid, uuid, uuid, integer, text, uuid)",
   "public.write_off_unit(uuid, uuid, text)",
+  // ADR-031: the product and unit pages, the movement ledger and the product
+  // search in one read each (as the caller)
+  "public.product_page(uuid)",
+  "public.unit_page(uuid)",
+  "public.stock_movements(uuid, uuid, uuid, movement_type[], bigint, integer)",
+  "public.product_options(text)",
   // Reporting and Today (Phase 5): active staff; money gated by FIN-ACCESS
   // (D30): financial_lines needs view_financial_reports, work_order_yield
   // view_costs, and cost-derived figures come back NULL without view_costs
@@ -164,7 +175,9 @@ export const AUTHENTICATED_FUNCTIONS: readonly string[] = [
   "public.financial_lines(date, date)",
   "public.operational_exceptions(integer)",
   "public.stock_adjustments_on(date)",
-  "public.today_dashboard(date)",
+  "public.today_dashboard(date, boolean)",
+  // ADR-031: Today's lists in one read
+  "public.today_lists(date)",
   "public.work_order_activity_on(date)",
   "public.work_order_yield(uuid)",
   // D274: a sale's Cult Commons net of its Shopify fees (view_costs, else no rows)
@@ -219,12 +232,18 @@ export const AUTHENTICATED_FUNCTIONS: readonly string[] = [
   "public.consignor_payout_details(uuid)",
   "public.consignor_statement(uuid, uuid)",
   "public.list_consignors(text, boolean, integer)",
+  // ADR-031: the consigned items list (masked the same way) and one item's
+  // page in one read each
+  "public.consignment_item_page(uuid)",
+  "public.list_consignment_items(text, consignment_status, integer)",
   "public.list_sales(timestamp with time zone, timestamp with time zone, text, integer)",
   "public.sale_lines_detail(uuid)",
   "public.saleable_stock(text, integer)",
   // Labels (Phase 8): active staff; templates and profiles written by admins only
   "public.create_print_job(uuid, label_kind, uuid, integer, uuid, uuid, uuid)",
   "public.label_preview(label_kind, uuid)",
+  // ADR-031: a record's label section in one read (as the caller)
+  "public.record_labels(label_kind, uuid)",
   "public.set_default_label_template(uuid)",
   "public.set_default_printer_profile(uuid)",
   "public.set_print_job_status(uuid, print_status, text)",
@@ -277,6 +296,8 @@ export const AUTHENTICATED_FUNCTIONS: readonly string[] = [
   "public.set_supplier_product(uuid, uuid, text, integer, boolean)",
   "public.submit_purchase_order(uuid)",
   "public.update_purchase_order(uuid, uuid, date, text, text)",
+  // ADR-031: one order, and receiving on it, in one read (as the caller)
+  "public.purchase_order_page(uuid)",
   // Purchasing (Phase 7) reorder (D66 D-REORDER): suggestions for active
   // staff (no costs); the one-tap draft needs manage_purchasing
   "public.create_purchase_order_from_low_stock(uuid, uuid, uuid[])",

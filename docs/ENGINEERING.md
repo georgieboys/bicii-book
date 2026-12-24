@@ -144,7 +144,7 @@ stack, codes go to its Mailpit instead
 | `npm run check` | `next typegen` + `tsc --noEmit`, ESLint, `prettier --check`. | Local: pass (30 s); `feat/p6-consignment` Phase 6 steps 1 and 2: pass; the Phase 6 review fixes: pass; `feat/p7-purchasing` at the Phase 7 integration: pass; `feat/auth-email-otp` at its integration: pass; the merge of `main` into `feat/p8-labels`: pass; the merge of `main` into `feat/p10-shopify`: pass |
 | `npm run check:types` | Regenerate the database types from a throwaway database built from the migrations and fail if `src/lib/database.types.ts` differs. | Local: pass (5 s); `feat/p6-consignment` Phase 6 step 1 (at 365bdd7) and step 2 (at 2c402b2): pass; the Phase 6 review fixes: pass; the Phase 7 integration: pass; the email sign-in integration: pass; the merge of `main` into `feat/p8-labels`: pass; the merge of `main` into `feat/p10-shopify`: pass; Phase 14 step 3 PR A (2026-10-17, before its commit): the regenerated file byte-identical on a second run, and the gate passes with the file staged in a temporary `GIT_INDEX_FILE` (on an uncommitted tree its `git diff` step otherwise reports the regenerated file itself) |
 | `npm test` | Every Vitest project (unit + db). | Local: 82 files, 1186 tests passed (58 s); `feat/p6-consignment` Phase 6 step 1: 86 files, 1225 tests passed (78 s); step 2: 89 files, 1298 tests passed (65 s); step 4: 92 files, 1364 tests passed (81 s); the Phase 6 review fixes: 93 files, 1384 tests passed (70 s); `feat/p7-purchasing` at the Phase 7 integration: 102 files, 1517 tests passed (105 s); its review fixes: 102 files, 1518 tests passed (83 s); `feat/auth-email-otp` at its integration with main and purchasing (2026-10-06, `BICII_REQUIRE_STACK=1`): 111 files, 1585 tests passed; `feat/p8-labels` end of Phase 8 (step 4): 108 files, 1587 tests passed; `feat/p10-shopify` Phase 10 step 3: 123 files, 1849 tests passed (unit 71 / 878), with `BICII_REQUIRE_STACK=1`; step 4: 124 files, 1873 tests passed, with `BICII_REQUIRE_STACK=1`; the merge of `main` into `feat/p8-labels` (`BICII_REQUIRE_STACK=1`): 129 files, 1900 tests passed (116 s; unit 70 / 904); the merge of `main` into `feat/p10-shopify` (`BICII_REQUIRE_STACK=1`): 146 files, 2200 tests passed (106 s) |
-| `npm run test:unit` | Unit project (jsdom): pure TypeScript and synchronous components. | Local: 45 files, 512 tests passed (37 s); `feat/p6-consignment` Phase 6 step 4 (`npx vitest run --project unit`): 48 files, 579 tests passed (22 s); the Phase 7 integration: 52 files, 643 tests passed; its review fixes: 52 files, 644 tests passed (in `npm test`); the email sign-in integration: 56 files, 686 tests passed |
+| `npm run test:unit` | Unit project: pure TypeScript and synchronous components, under jsdom unless the file's first line is `// @vitest-environment node`. | Local: 45 files, 512 tests passed (37 s); `feat/p6-consignment` Phase 6 step 4 (`npx vitest run --project unit`): 48 files, 579 tests passed (22 s); the Phase 7 integration: 52 files, 643 tests passed; its review fixes: 52 files, 644 tests passed (in `npm test`); the email sign-in integration: 56 files, 686 tests passed |
 | `npm run test:db` | DB project: invariants, RLS and RPCs on per-file clones of a template database. Includes a live-stack smoke test when the devstack is running. | Local: 37 files, 674 tests passed (48 s) |
 | `npm run test:e2e` | Playwright, Chromium, phone + iPad. Builds the app, serves it on :3100, resets `bicii_dev`, starts the devstack if needed. | Local: 106 passed (11.1 min); `feat/p6-consignment` Phase 6 step 2: 106 passed (9.7 min); step 3: 110 passed (12.4 min); step 4: 118 passed (13.3 min); the Phase 6 review fixes: 118 passed (11.8 min); the Phase 7 integration (`E2E_PORT=3200`, database `bicii_dev_wt`): 138 passed (16.8 min); its review fixes: 138 passed (15.0 min); the email sign-in integration (same worktree): 152 passed (18.2 min); `feat/p8-labels` end of Phase 8 (step 4): 146 passed, 73 per project, 0 failed, flaky or skipped (14.2 min, build inside); `feat/p10-shopify` Phase 10 step 3: 150 passed (15.0 min, with the fake Shopify env); step 4: 160 passed, 80 per project, 0 failed (15.0 min, build inside; `shopify.spec.ts` 5 × 2); the merge of `main` into `feat/p8-labels`: 190 passed, 95 per project, 0 failed, flaky or skipped (20.2 min, build inside); the merge of `main` into `feat/p10-shopify`: 200 passed, 100 per project (20.3 min, build inside) |
 | `npm run format` / `npm run lint` | Prettier write / ESLint. | `lint` runs inside `check`; `format` not exercised |
@@ -346,7 +346,13 @@ from the code:
   or a Stripe error message; the logger also redacts those keys.
 - **Tests.** DB tests run on per-file clones; E2E specs run on both the
   phone and iPad projects and give every record a unique tag
-  (`tagFor(testInfo)`), never counting rows in the shared database.
+  (`tagFor(testInfo)`), never counting rows in the shared database. CI deals
+  the spec files out over four machines, each with a database of its own, so
+  a file must pass alone on a fresh seed ([TESTING.md](TESTING.md#ci)). A unit
+  test of pure TypeScript starts with `// @vitest-environment node`, so
+  Vitest does not build a jsdom for it; leave the line out when the test, or
+  anything it imports, renders or uses `window`, `document`, browser storage,
+  or jsdom's `File` or `Blob`.
 - **Decisions and docs.** A new business decision takes a number from
   its track's allocated range ([AGENTS.md](../AGENTS.md) item 2; D60–D66
   are purchasing's), with a row in [PLAN §6](PLAN.md#6-open-decisions-for-the-owner) and a record in
@@ -356,7 +362,7 @@ from the code:
   documentation question in the
   [pull request template](../.github/pull_request_template.md).
 
-Pull requests: CI runs `check`, `test (unit + db)` and `build` on every
+Pull requests: CI runs `check`, `unit`, `db` and `build` on every
 pull request; add the `e2e` label to run Playwright
 ([RUNBOOK "CI"](RUNBOOK.md#ci)). Production runs on Vercel from `main`,
 and merging migrations runs `migrate.yml` against the hosted project; the

@@ -301,8 +301,8 @@ managers.
     Shopify fees**; "after fees" when the job has Stripe fees too). The
     share is the build's part of the order by amount, and it comes off
     Cult Commons when the job is completed, after the Stripe fees.
-  - "No part in stock matches. Archived, inactive and customer-owned items
-    are not offered." Consigned items are offered, marked "Consigned ·
+  - "No part matches. Archived, inactive and customer-owned items are not
+    offered." Consigned items are offered, marked "Consigned ·
     <consignor>" (see [Use a consigned item on a job](#use-a-consigned-item-on-a-job)).
   - "This job is no longer open. Reopen a completed or ready job to change
     its lines; a collected or cancelled job can't change."
@@ -1447,10 +1447,9 @@ website's account pages go live when the owner switches them on,
 - **Pay owners** (Manage consignments, today only): "Owed to
   consignors: $… on N items", then the consignors owed the most (up to
   five; **See all** opens Consignment), each with its amount and "N items
-  awaiting payment". Archived consignors who are still owed count too. With
-  more consignors than one list holds, it reads "Owed to consignors: at
-  least $… on N items". A row opens the consignor, where **Record payment**
-  is. The card is hidden when nobody is owed anything.
+  awaiting payment". Archived consignors who are still owed count too. A
+  row opens the consignor, where **Record payment** is. The card is hidden
+  when nobody is owed anything.
 - Money (Gross sales) appears only with View financial reports; Direct
   costs (COGS), Yield, Cult Commons and BICII after Cult Commons also need
   View costs.
@@ -2308,10 +2307,10 @@ trackers and handovers needs **Manage adventures**.
   **Admin**, **Manager** or **Mechanic** and press **Change role…**. The
   sheet "Change <name> to <Role>?" says what changes: what the new role
   has (for example "Managers have every permission except Manage staff,
-  and can record refunds."), any extra access the new role already
-  includes ("Their extra access to … is included in the new role and will
-  be removed.") and anything they lose. Optionally answer **Why?** (up to
-  500 characters), then press **Change role**.
+  and can record refunds and void counter payments."), any extra access
+  the new role already includes ("Their extra access to … is included in
+  the new role and will be removed.") and anything they lose. Optionally
+  answer **Why?** (up to 500 characters), then press **Change role**.
 - Success looks like: "<name> is now a <Role>"; the badge beside their name
   shows the new role, the **Extra access** card offers only what the new
   role does not include, and **History** reads "Role changed from <From>

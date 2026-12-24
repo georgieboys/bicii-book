@@ -53,8 +53,8 @@ exercised, per section (as of 2026-10-12):
 - CI: the `e2e` label exists, and PRs #2–#7 carry it, each with a
   successful `e2e` workflow run (e.g.
   [PR #7 e2e](https://github.com/abhishekcheriangeorge-ops/bicii-book/actions/runs/37276834195/job/111655595521));
-  branch protection is unverified
-  ([R-010](RISKS.md#r-010--e2e-is-not-a-required-check-and-branch-protection-is-unverified)).
+  `main` has no branch protection (read 2026-12-24;
+  [R-010](RISKS.md#r-010--e2e-is-not-a-required-check-and-branch-protection-is-unverified)).
 
 Environment overview, administration and recovery: [OPERATIONS.md](OPERATIONS.md).
 
@@ -343,14 +343,15 @@ npx supabase@2.119.0 db push                        # apply pending migrations, 
 
 [`migrate.yml`](../.github/workflows/migrate.yml) runs the same `db push`
 from GitHub, so nobody needs the database password on their machine. Since
-2026-11-13 it runs only **after CI (`check`, `test (unit + db)`, `build`)
+2026-11-13 it runs only **after CI (`check`, `unit`, `db`, `build`)
 succeeds for a push to `main`**, on the commit CI tested, and on manual
 dispatch from `main` (Actions → "Migrate hosted database" → Run workflow);
-a red or cancelled CI run applies nothing, and a dispatch from any other
-branch is skipped. One run at a time. Each run prints the migration
-history, a `--dry-run`, applies the pending files (a no-op when none are
-pending) and prints the history again. Expect it about 4 minutes after the
-merge, once CI has finished.
+a red or cancelled CI run applies nothing and opens a GitHub issue
+([what to do](#ci)), and a dispatch from any other branch is skipped. One
+run at a time. Each run prints the migration history, a `--dry-run`,
+applies the pending files (a no-op when none are pending) and prints the
+history again. Expect it about 4 minutes after the merge, once CI has
+finished.
 
 - The job runs in the GitHub Environment **`production-db`**. Owner setup,
   once: Settings → Environments → `production-db` → Deployment branches:
@@ -546,13 +547,15 @@ One Vercel project for the Admin, connected to this repository.
    project's Auth URL configuration (Site URL and redirect URLs).
 5. Deploy order for a change with a migration (there is no staging): merge
    the pull request to `main` → Vercel builds and deploys `main` to
-   production → CI (`check`, `test`, `build`) goes green on `main` →
+   production → CI (`check`, `unit`, `db`, `build`) goes green on `main` →
    [`migrate.yml`](#from-github-actions-the-hosted-project) applies the new
    files to the production database. The new app can therefore run for a
    few minutes against the previous schema: keep every app change tolerant
    of it, or require the **db push** check in Vercel's Deployment Checks.
    A red migrate run opens a GitHub issue; see
-   [A migration failed half way](#a-migration-failed-half-way).
+   [A migration failed half way](#a-migration-failed-half-way). So does a
+   red CI run on `main`, which leaves the new files waiting: re-run it
+   ([CI](#ci)).
 6. After every deploy and every change to a server-only variable: from a
    fresh private browser window, sign in with an email code. Every sign-in
    counts its attempt with `SUPABASE_SERVICE_ROLE_KEY` first (PLAN D72), so
@@ -1876,20 +1879,48 @@ reason, never an edit.
 
 ## CI
 
-`.github/workflows/ci.yml` runs `check`, `test` and `build` on every pull
-request and every push to `main`. `.github/workflows/e2e.yml` runs `e2e`
-on manual dispatch, nightly, and on pull requests labelled `e2e`. Neither
-needs secrets: every job runs against a Postgres 16 service container and
-the devstack with its local demo keys. See TESTING.md "CI" for what each
-job checks.
+`.github/workflows/ci.yml` runs `check`, `unit`, `db` and `build` side by
+side on every pull request and every push to `main`.
+`.github/workflows/e2e.yml` runs `e2e` on manual dispatch, nightly, and on
+pull requests labelled `e2e`, in four shards on four machines: the checks
+`e2e (Playwright) (1)` to `(4)`. Neither needs secrets: the jobs that need a
+database (all but `unit` and `build`) have a Postgres 16 service container
+and the devstack with its local demo keys. See TESTING.md "CI" for what
+each job checks.
 
+- **CI is red on `main`: re-run it, because migrations are waiting.**
+  `migrate.yml` applies nothing until a CI run for a push to `main` is
+  green, while Vercel has already deployed the new Admin. Open the newest
+  red run (Actions → CI) and press **Re-run failed jobs** (**Re-run all
+  jobs** if it was cancelled); once it is green the migrations follow by
+  themselves. If it fails again, take it as real: merge a fix, and the
+  fix's own run applies everything that waits. A new CI run started by hand
+  (**Run workflow**) does not start the migrations. If a later run on
+  `main` is already green, nothing is waiting.
+- **The nightly E2E run is red.** It holds nothing back, but something
+  staff or customers do may be broken on the live system. Each failed
+  shard's artifact has the Playwright report, screenshots and traces.
+  Compare the screen with what USER-GUIDE.md promises before changing a
+  spec: of the four specs that were red for a month in 2026, three were out
+  of date and one had found a real fault
+  ([R-010](RISKS.md#r-010--e2e-is-not-a-required-check-and-branch-protection-is-unverified)).
+  Then prove the fix with a run by hand (Actions → E2E → Run workflow, on
+  the branch).
+- `.github/workflows/watch-main.yml` opens a GitHub issue for either
+  ([R-139](RISKS.md#r-139--a-red-ci-run-on-main-holds-back-the-database-migrations)):
+  "CI on main did not pass: new database migrations wait for a green run"
+  and "The nightly E2E run on main did not pass". While an issue is open,
+  the next such run is a comment on it. Close it when `main` is green again;
+  nothing closes it by itself. A CI run that a newer push replaced ends
+  `cancelled` and is not reported: the newer run answers for both.
 - Create the label once: `gh label create e2e --description "Run Playwright in CI"`.
-- Branch protection on `main`: require `check`, `test (unit + db)` and
-  `build`. They live in `ci.yml`, which never runs on `labeled`: a
-  label-triggered run would post *skipped* check runs under those names on
-  the head commit, and GitHub treats a skipped required check as passing.
-  Keep it that way; anything label-driven goes in its own workflow with its
-  own job names.
+- Branch protection on `main`: require `check`, `unit`, `db` and `build`.
+  (Until 2026-12-24 `unit` and `db` were one job, `test (unit + db)`: a rule
+  that still required that name would wait for it forever.) They live in
+  `ci.yml`, which never runs on `labeled`: a label-triggered run would post
+  *skipped* check runs under those names on the head commit, and GitHub
+  treats a skipped required check as passing. Keep it that way; anything
+  label-driven goes in its own workflow with its own job names.
 - Adding other labels while `e2e` runs does not cancel it (they get their
   own concurrency group); a new push, or removing and re-adding `e2e`,
   restarts it.
@@ -1898,5 +1929,6 @@ job checks.
   (`scripts/devstack/cache-key.mjs`) and a hash of `setup.mjs`. Bumping a
   version in `scripts/devstack/config.mjs` rebuilds the cache on the next
   run (a few minutes).
-- A failed `e2e` uploads the Playwright HTML report, traces and devstack
-  logs as an artifact for 14 days.
+- Each failed `e2e` shard uploads the Playwright HTML report, traces and
+  devstack logs as an artifact of its own, for 14 days
+  (`playwright-<run>-<attempt>-shard-<number>`). The other shards run on.

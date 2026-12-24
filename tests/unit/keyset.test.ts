@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from "vitest";
 
 import { afterKeyset, decodeKeyset, encodeKeyset } from "@/lib/keyset";

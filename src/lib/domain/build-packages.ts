@@ -73,7 +73,7 @@ export type BuildPackageInput = {
 const PACKAGE_COLUMNS =
   "id, kind, name, description, price, price_is_from, labour_amount, labour_service_id, currency, public, sort_order, archived_at, publish_online, shopify_product_id, shopify_variant_id, shopify_own_frame_variant_id, shopify_donor_variant_id, donor_service_id, image_url";
 
-type PackageRow = {
+export type PackageRow = {
   id: string;
   kind: BuildPackageKind;
   name: string;
@@ -95,7 +95,7 @@ type PackageRow = {
   image_url: string | null;
 };
 
-const toPackage = (r: PackageRow): BuildPackage => ({
+export const toPackage = (r: PackageRow): BuildPackage => ({
   id: r.id,
   kind: r.kind,
   name: r.name,
@@ -243,62 +243,49 @@ export type JobBuild = {
   extrasTotal: string;
 };
 
-/** The job's build and its numbers, or null without a package. */
-export async function getJobBuild(
-  supabase: ServerSupabase,
-  workOrderId: string,
-): Promise<JobBuild | null> {
-  const summary = unwrap(
-    await supabase
-      .from("work_order_build_summary")
-      .select(
-        "build_package_id, name, kind, price, labour_amount, parts_budget, labour_line_id, parts_count, parts_list_total, parts_total, labour_total, package_total, difference, currency, extras_total",
-      )
-      .eq("work_order_id", workOrderId)
-      .maybeSingle(),
-  );
-  if (!summary) return null;
-  const lists =
-    (unwrap(
-      await supabase
-        .from("work_order_line_items")
-        .select("id, unit_sale_price_snapshot, unit_list_price_snapshot")
-        .eq("work_order_id", workOrderId)
-        .is("voided_at", null),
-    ) as
-      | { id: string; unit_sale_price_snapshot: number; unit_list_price_snapshot: number | null }[]
-      | null) ?? [];
-  const extras =
-    (unwrap(
-      await supabase
-        .from("work_order_build_extras")
-        .select("line_id")
-        .eq("work_order_id", workOrderId),
-    ) as { line_id: string }[] | null) ?? [];
-  const live = new Set(lists.map((l) => l.id));
+/** job_page's `build`: public.work_order_build_summary with the live lines' list prices and extras. */
+export type JobBuildRow = {
+  build_package_id: string;
+  name: string;
+  kind: BuildPackageKind;
+  price: number;
+  labour_amount: number;
+  parts_budget: number;
+  labour_line_id: string;
+  parts_count: number;
+  parts_list_total: number;
+  parts_total: number;
+  labour_total: number | null;
+  package_total: number;
+  difference: number;
+  currency: string;
+  extras_total: number;
+  list_prices: Record<string, number> | null;
+  extra_line_ids: string[] | null;
+};
+
+/** The job's build and its numbers. */
+export function toJobBuild(r: JobBuildRow): JobBuild {
   return {
-    packageId: summary.build_package_id!,
-    name: summary.name!,
-    kind: summary.kind!,
-    price: toMoneyString(summary.price!),
-    labourAmount: toMoneyString(summary.labour_amount!),
-    partsBudget: toMoneyString(summary.parts_budget!),
-    labourLineId: summary.labour_line_id!,
-    partsCount: summary.parts_count ?? 0,
-    partsListTotal: toMoneyString(summary.parts_list_total ?? 0),
-    partsTotal: toMoneyString(summary.parts_total ?? 0),
-    labourTotal: summary.labour_total === null ? null : toMoneyString(summary.labour_total),
-    packageTotal: toMoneyString(summary.package_total ?? 0),
-    difference: toMoneyString(summary.difference ?? 0),
-    currency: summary.currency ?? "SGD",
+    packageId: r.build_package_id,
+    name: r.name,
+    kind: r.kind,
+    price: toMoneyString(r.price),
+    labourAmount: toMoneyString(r.labour_amount),
+    partsBudget: toMoneyString(r.parts_budget),
+    labourLineId: r.labour_line_id,
+    partsCount: r.parts_count,
+    partsListTotal: toMoneyString(r.parts_list_total),
+    partsTotal: toMoneyString(r.parts_total),
+    labourTotal: r.labour_total === null ? null : toMoneyString(r.labour_total),
+    packageTotal: toMoneyString(r.package_total),
+    difference: toMoneyString(r.difference),
+    currency: r.currency,
     listPrices: Object.fromEntries(
-      lists.map((l) => [
-        l.id,
-        toMoneyString(l.unit_list_price_snapshot ?? l.unit_sale_price_snapshot),
-      ]),
+      Object.entries(r.list_prices ?? {}).map(([id, price]) => [id, toMoneyString(price)]),
     ),
-    extraLineIds: extras.map((e) => e.line_id).filter((id) => live.has(id)),
-    extrasTotal: toMoneyString(summary.extras_total ?? 0),
+    extraLineIds: r.extra_line_ids ?? [],
+    extrasTotal: toMoneyString(r.extras_total),
   };
 }
 
@@ -477,25 +464,26 @@ export type BuildOrder = {
   donorAmount: string;
 };
 
-type OrderRow = {
-  id: string;
-  shopify_order_name: string | null;
-  build_package_id: string;
-  amount: number;
-  currency: string;
-  customer_id: string | null;
-  work_order_id: string | null;
-  created_at: string;
-  frame_source: BuildFrameSource;
-  donor_amount: number;
-  build_packages: { name: string } | null;
-};
+/** One of job_page's `build_orders`. */
+export type BuildOrderRow = Pick<
+  Database["public"]["Tables"]["build_orders"]["Row"],
+  | "id"
+  | "shopify_order_name"
+  | "build_package_id"
+  | "amount"
+  | "currency"
+  | "customer_id"
+  | "work_order_id"
+  | "created_at"
+  | "frame_source"
+  | "donor_amount"
+> & { package_name: string };
 
-const toOrder = (r: OrderRow): BuildOrder => ({
+export const toBuildOrder = (r: BuildOrderRow): BuildOrder => ({
   id: r.id,
   orderName: r.shopify_order_name,
   packageId: r.build_package_id,
-  packageName: r.build_packages?.name ?? "Build",
+  packageName: r.package_name,
   amount: toMoneyString(r.amount),
   currency: r.currency,
   customerId: r.customer_id,
@@ -504,37 +492,6 @@ const toOrder = (r: OrderRow): BuildOrder => ({
   frameSource: r.frame_source,
   donorAmount: toMoneyString(r.donor_amount),
 });
-
-const ORDER_COLUMNS =
-  "id, shopify_order_name, build_package_id, amount, currency, customer_id, work_order_id, created_at, frame_source, donor_amount, build_packages(name)";
-
-/** Online build orders not on a job yet, oldest first. */
-export async function listUnlinkedBuildOrders(supabase: ServerSupabase): Promise<BuildOrder[]> {
-  const rows = unwrap(
-    await supabase
-      .from("build_orders")
-      .select(ORDER_COLUMNS)
-      .is("work_order_id", null)
-      .order("created_at")
-      .limit(100),
-  ) as OrderRow[] | null;
-  return (rows ?? []).map(toOrder);
-}
-
-/** The online build order on this job, or null. */
-export async function getJobBuildOrder(
-  supabase: ServerSupabase,
-  workOrderId: string,
-): Promise<BuildOrder | null> {
-  const row = unwrap(
-    await supabase
-      .from("build_orders")
-      .select(ORDER_COLUMNS)
-      .eq("work_order_id", workOrderId)
-      .maybeSingle(),
-  ) as OrderRow | null;
-  return row ? toOrder(row) : null;
-}
 
 export async function linkBuildOrder(
   supabase: ServerSupabase,

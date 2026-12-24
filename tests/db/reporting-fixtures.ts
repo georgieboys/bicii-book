@@ -539,6 +539,8 @@ export const OPERATIONAL_EXCEPTIONS_COLUMNS = [
   "detail",
   "amount",
   "currency",
+  // ADR-031 appends how many there are in all, before max_rows cuts the list.
+  "total_count",
 ] as const;
 
 export const FINANCIAL_LINES_COLUMNS = [

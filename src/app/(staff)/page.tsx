@@ -14,7 +14,7 @@ import { PayOwners } from "@/components/domain/today/pay-owners";
 import { MyPayCard } from "@/components/domain/today/my-pay";
 import { ToPay } from "@/components/domain/today/to-pay";
 import { RefreshButton } from "@/components/domain/today/refresh-button";
-import { SectionLoader, SectionSkeleton } from "@/components/domain/today/section-loader";
+import { SectionPart, SectionSkeleton } from "@/components/domain/today/section-loader";
 import { MoneyTile, StatTile, TileGrid, TodaySection } from "@/components/domain/today/stat-tile";
 import { WeekStrip } from "@/components/domain/today/week-strip";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -32,21 +32,9 @@ import {
   shopToday,
 } from "@/lib/dates";
 import { DbError } from "@/lib/db-errors";
-import { owedToConsignors } from "@/lib/consignment";
-import { todaySummary } from "@/lib/domain/appointments";
-import { listConsignors } from "@/lib/domain/consignment";
-import { listCounterPaymentsToReview } from "@/lib/domain/payments";
-import { getMyServicePayFor, getPayoutSummary, getTrackingStart } from "@/lib/domain/payouts";
-import { hasReorderSuggestions } from "@/lib/domain/purchasing";
-import {
-  getDailySummaries,
-  getFinancialEntriesOn,
-  getLowStockItems,
-  getOperationalExceptions,
-  getStockAdjustmentsOn,
-  getTodayDashboard,
-  getWorkOrderActivityOn,
-} from "@/lib/domain/reports";
+import { getTodayDashboard } from "@/lib/domain/reports";
+import { getTodayLists, type TodayLists } from "@/lib/domain/today";
+import { logger } from "@/lib/logger";
 import {
   ACTIVITY_FLOWS,
   TILE_LINKS,
@@ -60,64 +48,82 @@ import {
   type TodayDashboard,
 } from "@/lib/reports";
 import { toDecimal } from "@/lib/money";
-import { parseMonth } from "@/lib/payouts";
-import { canManagePurchasing } from "@/lib/purchasing";
-import { createClient, type ServerSupabase } from "@/lib/supabase/server";
+import { plural } from "@/lib/plural";
+import { createClient } from "@/lib/supabase/server";
 import { OVERDUE_AFTER_DAYS } from "@/lib/workshop";
 
 export const metadata: Metadata = { title: "Today" };
-
-/** Low-stock products listed on Today; the rest are one tap away. */
-const LOW_STOCK_ROWS = 5;
-/** Exceptions listed on Today. */
-const EXCEPTION_ROWS = 20;
 
 const isRangeInvalid = (err: unknown) =>
   err instanceof DbError && err.code === "P0001" && err.message === "report_range_invalid";
 
 /**
- * The dashboard for `asked`: the database's today when nothing (or today
- * or later, by this server's clock) is asked. If the database refuses an
- * explicit day as in its future (clocks either side of Singapore
- * midnight), it shows its today instead: a day choice never errors (D35).
+ * A read of Today for `asked`: of the database's today when nothing (or
+ * today or later, by this server's clock) is asked. If the database refuses
+ * an explicit day as in its future (clocks either side of Singapore
+ * midnight), it reads its today instead: a day choice never errors (D35).
  */
-async function loadDashboard(
-  supabase: ServerSupabase,
+async function forDay<T>(
   asked: string | null,
-): Promise<TodayDashboard> {
-  if (asked === null || asked >= shopToday()) return getTodayDashboard(supabase);
+  read: (day: string | null) => Promise<T>,
+): Promise<T> {
+  if (asked === null || asked >= shopToday()) return read(null);
   try {
-    return await getTodayDashboard(supabase, asked);
+    return await read(asked);
   } catch (err) {
-    if (isRangeInvalid(err)) return getTodayDashboard(supabase);
+    if (isRangeInvalid(err)) return read(null);
     throw err;
   }
 }
 
+/** The page's two reads, already running. */
+type Reading = {
+  dash: Promise<TodayDashboard>;
+  /** Null when the lists could not be read: the figures show without them. */
+  lists: Promise<TodayLists | null>;
+};
+
 /**
- * Today (SPEC §19.1; PLAN D30-D35, D41): the shop's day on one screen. The
- * dashboard row comes first (one RPC); each list streams in its own
- * Suspense boundary. The database decides which day is today, and every
- * other read and label uses the day it returned. `?day=YYYY-MM-DD` shows
- * an earlier day, from EARLIEST_SHOP_DAY (flows, money, stock and
- * activity; no snapshot, no exceptions, no arrivals list); `?entries=open`
- * opens "What makes up these figures".
+ * Today (SPEC §19.1; PLAN D30-D35, D41): the shop's day on one screen. Two
+ * reads, started together beside the session check, since the database
+ * checks the caller itself: the figures (today_dashboard), and every list
+ * under them (today_lists; ADR-031), which stream in after the figures. The
+ * database decides which day is today. `?day=YYYY-MM-DD` shows an earlier
+ * day, from EARLIEST_SHOP_DAY (flows, money, stock and activity; no
+ * snapshot, no exceptions, no arrivals list); `?entries=open` opens "What
+ * makes up these figures".
  *
  * No loading.tsx at the group root (DESIGN "Loading"): it would commit a
  * 200 before child pages' 403s.
  */
 export default async function TodayPage({ searchParams }: PageProps<"/">) {
-  const staff = await requireStaff();
   const { day: raw, entries } = await searchParams;
   const parsed = parseShopDay(Array.isArray(raw) ? raw[0] : raw);
   // Before EARLIEST_SHOP_DAY is treated like garbage: today.
   const asked = parsed !== null && parsed >= EARLIEST_SHOP_DAY ? parsed : null;
+  const supabase = await createClient();
+  const dash = forDay(asked, (day) => getTodayDashboard(supabase, day));
+  // Reported where it is awaited, if the session check lets the page render.
+  dash.catch(() => {});
+  const lists = forDay(asked, (day) => getTodayLists(supabase, day));
+  lists.catch(() => {});
+  const staff = await requireStaff();
+  const reading: Reading = {
+    dash,
+    lists: lists.catch((err) => {
+      logger.error({ err }, "today lists failed to load");
+      return null;
+    }),
+  };
   const firstName = staff.displayName.split(/\s+/)[0];
   // U1-2: the greeting and placeholders at once, after the session check
   // (so its redirect and 403 keep their status), while the dashboard loads.
+  // No key for the day: stepping to another one leaves this one on screen
+  // until the new one is complete, so no figure stands under another day,
+  // and the focus and whatever was opened stay where they are.
   return (
     <Suspense fallback={<TodayLoading asked={asked} firstName={firstName} />}>
-      <TodayContent staff={staff} asked={asked} entries={entries} />
+      <TodayContent staff={staff} reading={reading} entries={entries} />
     </Suspense>
   );
 }
@@ -147,27 +153,18 @@ function TodayLoading({ asked, firstName }: { asked: string | null; firstName: s
 
 async function TodayContent({
   staff,
-  asked,
+  reading,
   entries,
 }: {
   staff: Awaited<ReturnType<typeof requireStaff>>;
-  asked: string | null;
+  reading: Reading;
   entries: string | string[] | undefined;
 }) {
-  const supabase = await createClient();
-  const dash = await loadDashboard(supabase, asked);
+  const dash = await reading.dash;
   const { day, isToday } = dash;
-  // Reorder only when a shop-owned product is low (D62): consigned
-  // products count as low stock too, but are restocked by intake. A
-  // failed check only hides the link.
-  const reorder =
-    dash.now !== null && dash.now.lowStock > 0 && canManagePurchasing(staff)
-      ? await hasReorderSuggestions(supabase).catch(() => false)
-      : false;
+  const list = <K extends keyof TodayLists>(key: K): Promise<TodayLists[K] | null> =>
+    reading.lists.then((lists) => lists && lists[key]);
 
-  // "Pay owners" (manage_consignments): who is owed for consigned items
-  // that sold, from the consignor ledger; hidden when nobody is.
-  const payOwners = isToday && hasPermission(staff, "manage_consignments");
   const canSeeEntries = dash.money !== null && hasPermission(staff, "view_financial_reports");
   const showCosts = dash.money?.costs != null;
   const firstName = staff.displayName.split(/\s+/)[0];
@@ -175,7 +172,6 @@ async function TodayContent({
   const nextDay = shiftShopDay(day, 1);
   const flowsTitle = isToday ? "Today" : `On ${formatShopDayShort(day)}`;
   const w = dash.workshop;
-  const exceptionTotal = dash.now?.exceptions ?? 0;
   const flowHref = (count: number, anchor: string) => (count > 0 ? `#${anchor}` : null);
   const anchorOf = (flow: (typeof ACTIVITY_FLOWS)[number]["flow"]) =>
     ACTIVITY_FLOWS.find((f) => f.flow === flow)!.anchor;
@@ -253,9 +249,9 @@ async function TodayContent({
       <AppointmentsSection appointments={dash.appointments}>
         {isToday ? (
           <Suspense fallback={<SectionSkeleton rows={3} />}>
-            <SectionLoader name="arrivals" load={() => todaySummary(supabase, day)}>
+            <SectionPart part={list("arrivals")}>
               {(summary) => <TodayArrivals summary={summary} />}
-            </SectionLoader>
+            </SectionPart>
           </Suspense>
         ) : null}
       </AppointmentsSection>
@@ -305,12 +301,9 @@ async function TodayContent({
         <MoneySection dash={dash}>
           {canSeeEntries ? (
             <Suspense fallback={<SectionSkeleton rows={2} />}>
-              <SectionLoader
-                name="financial-entries"
-                load={() => getFinancialEntriesOn(supabase, day)}
-              >
+              <SectionPart part={list("entries")}>
                 {(rows) => <FinancialEntries entries={rows} open={entries === "open"} />}
-              </SectionLoader>
+              </SectionPart>
             </Suspense>
           ) : null}
         </MoneySection>
@@ -347,12 +340,9 @@ async function TodayContent({
               ) : null}
               {dash.stock.adjustments > 0 ? (
                 <Suspense fallback={<SectionSkeleton rows={2} />}>
-                  <SectionLoader
-                    name="stock-adjustments"
-                    load={() => getStockAdjustmentsOn(supabase, day)}
-                  >
+                  <SectionPart part={list("adjustments")}>
                     {(rows) => <AdjustmentList rows={rows} />}
-                  </SectionLoader>
+                  </SectionPart>
                 </Suspense>
               ) : null}
             </div>
@@ -373,15 +363,23 @@ async function TodayContent({
                   </dd>
                 </dl>
                 <div className="flex flex-wrap items-center justify-end gap-x-4">
-                  {/* Purchasing (Phase 7): a draft order from what is low (D66). */}
-                  {reorder ? (
-                    <Link
-                      href="/purchasing/reorder"
-                      className="inline-flex min-h-tap items-center text-sm font-semibold underline"
-                    >
-                      Reorder
-                    </Link>
-                  ) : null}
+                  {/* Purchasing (Phase 7): a draft order from what is low (D66), when a
+                      shop-owned product is (D62): consigned products count as low stock
+                      too, but are restocked by intake. */}
+                  <Suspense fallback={null}>
+                    <SectionPart part={list("lowStock")} failed={null}>
+                      {({ reorder }) =>
+                        reorder ? (
+                          <Link
+                            href="/purchasing/reorder"
+                            className="inline-flex min-h-tap items-center text-sm font-semibold underline"
+                          >
+                            Reorder
+                          </Link>
+                        ) : null
+                      }
+                    </SectionPart>
+                  </Suspense>
                   <Link
                     href="/inventory?filter=low"
                     className="inline-flex min-h-tap items-center text-sm font-semibold underline"
@@ -392,12 +390,9 @@ async function TodayContent({
               </div>
               {dash.now.lowStock > 0 ? (
                 <Suspense fallback={<SectionSkeleton rows={3} />}>
-                  <SectionLoader
-                    name="low-stock"
-                    load={() => getLowStockItems(supabase, LOW_STOCK_ROWS)}
-                  >
-                    {(items) => <LowStockList items={items} />}
-                  </SectionLoader>
+                  <SectionPart part={list("lowStock")}>
+                    {({ items }) => <LowStockList items={items} />}
+                  </SectionPart>
                 </Suspense>
               ) : (
                 <p className="text-sm text-dust-500">Nothing is at or below its reorder point.</p>
@@ -410,60 +405,37 @@ async function TodayContent({
       {/* D270, D272: counter payments a mechanic recorded, for an admin or manager. */}
       {isToday && canVoidCounterPayment(staff) ? (
         <Suspense fallback={<SectionSkeleton rows={1} />}>
-          <SectionLoader name="counter-review" load={() => listCounterPaymentsToReview(supabase)}>
+          <SectionPart part={list("counterReview")}>
             {(review) => <CounterReviewList rows={review.rows} total={review.total} />}
-          </SectionLoader>
+          </SectionPart>
         </Suspense>
       ) : null}
 
-      {/* D276: what the owner transfers at month end (admins only). */}
+      {/* D276: what the owner transfers at month end (admins only). A failed
+          read only hides the card (Payouts shows the error). */}
       {isToday && staff.role === "admin" ? (
         <Suspense fallback={null}>
-          <SectionLoader
-            name="to-pay"
-            // A failed read only hides the card (Payouts shows the error).
-            load={() =>
-              getTrackingStart(supabase)
-                .then((start) => getPayoutSummary(supabase, parseMonth(null, new Date(), start)))
-                .catch(() => null)
-            }
-          >
-            {(p) => (p ? <ToPay month={p.month} total={p.total} currency={p.currency} /> : null)}
-          </SectionLoader>
+          <SectionPart part={list("toPay")} failed={null}>
+            {(toPay) => <ToPay {...toPay} />}
+          </SectionPart>
         </Suspense>
       ) : null}
 
-      {/* D277: a staff member's own service pay (hidden without it). */}
+      {/* D277: a staff member's own service pay (hidden without it, or when it cannot be read). */}
       {isToday ? (
         <Suspense fallback={null}>
-          <SectionLoader
-            name="my-pay"
-            // A failed read only hides the card (My pay shows the error).
-            load={() => getMyServicePayFor(supabase, null).catch(() => null)}
-          >
-            {(mine) => (mine ? <MyPayCard pay={mine} /> : null)}
-          </SectionLoader>
+          <SectionPart part={list("myPay")} failed={null}>
+            {(mine) => <MyPayCard pay={mine} />}
+          </SectionPart>
         </Suspense>
       ) : null}
 
-      {payOwners ? (
+      {/* Who is owed for consigned items that sold (manage_consignments); hidden when nobody is. */}
+      {isToday && hasPermission(staff, "manage_consignments") ? (
         <Suspense fallback={null}>
-          <SectionLoader
-            name="pay-owners"
-            load={async () => {
-              // Archived consignors can still be owed, so both lists count.
-              // 199 + 1 rows is the RPC's cap, so `more` shows a cut-off list.
-              const [active, archived] = await Promise.all([
-                listConsignors(supabase, { q: "", limit: 199 }),
-                listConsignors(supabase, { q: "", archived: true, limit: 199 }),
-              ]);
-              return owedToConsignors([...active.items, ...archived.items], {
-                partial: active.more || archived.more,
-              });
-            }}
-          >
-            {(owed) => <PayOwners owed={owed} />}
-          </SectionLoader>
+          <SectionPart part={list("owners")}>
+            {(owed) => (owed.consignors.length > 0 ? <PayOwners owed={owed} /> : null)}
+          </SectionPart>
         </Suspense>
       ) : null}
 
@@ -473,9 +445,15 @@ async function TodayContent({
           title="Needs attention"
           actions={
             <>
-              <span className="text-sm text-dust-500 tabular-nums">
-                {dash.now.exceptions === 1 ? "1 item" : `${dash.now.exceptions} items`}
-              </span>
+              <Suspense fallback={null}>
+                <SectionPart part={list("exceptions")} failed={null}>
+                  {({ total }) => (
+                    <span className="text-sm text-dust-500 tabular-nums">
+                      {plural(total, "item", "items")}
+                    </span>
+                  )}
+                </SectionPart>
+              </Suspense>
               {/* Phase 9: the full list, grouped, on /reports/exceptions. */}
               <Link
                 href="/reports/exceptions"
@@ -487,21 +465,18 @@ async function TodayContent({
           }
         >
           <Suspense fallback={<SectionSkeleton rows={3} />}>
-            <SectionLoader
-              name="exceptions"
-              load={() => getOperationalExceptions(supabase, EXCEPTION_ROWS)}
-            >
-              {(rows) => (
-                <ExceptionList rows={rows} total={exceptionTotal} moreHref="/reports/exceptions" />
+            <SectionPart part={list("exceptions")}>
+              {({ rows, total }) => (
+                <ExceptionList rows={rows} total={total} moreHref="/reports/exceptions" />
               )}
-            </SectionLoader>
+            </SectionPart>
           </Suspense>
         </TodaySection>
       ) : null}
 
       <TodaySection id="today-activity" title="Activity">
         <Suspense fallback={<SectionSkeleton rows={4} />}>
-          <SectionLoader name="activity" load={() => getWorkOrderActivityOn(supabase, day)}>
+          <SectionPart part={list("activity")}>
             {(rows) =>
               rows.length === 0 ? (
                 <EmptyState
@@ -521,16 +496,13 @@ async function TodayContent({
                 </div>
               )
             }
-          </SectionLoader>
+          </SectionPart>
         </Suspense>
       </TodaySection>
 
       <TodaySection id="today-week" title="Last 7 days" className="mb-4">
         <Suspense fallback={<SectionSkeleton rows={7} />}>
-          <SectionLoader
-            name="week"
-            load={() => getDailySummaries(supabase, { from: shiftShopDay(day, -6), to: day })}
-          >
+          <SectionPart part={list("week")}>
             {(rows) => (
               <WeekStrip
                 days={weekStrip(rows, day)}
@@ -539,7 +511,7 @@ async function TodayContent({
                 showCosts={showCosts}
               />
             )}
-          </SectionLoader>
+          </SectionPart>
         </Suspense>
       </TodaySection>
     </>

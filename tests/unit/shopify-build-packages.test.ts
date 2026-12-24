@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * A full build's Shopify product (D252, D257, D259): a "Frame" option with
  * a variant per frame option, untracked, with the package's picture and the

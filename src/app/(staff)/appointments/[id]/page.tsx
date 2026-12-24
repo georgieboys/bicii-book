@@ -22,7 +22,7 @@ import {
   isActiveStatus,
   isLate,
 } from "@/lib/appointments/status";
-import { requireStaff } from "@/lib/auth/session";
+import { requireStaff, requireStaffWith } from "@/lib/auth/session";
 import { formatDateTime, shopToday } from "@/lib/dates";
 import { getAppointment } from "@/lib/domain/appointments";
 import { telHref } from "@/lib/people";
@@ -40,11 +40,12 @@ export const metadata: Metadata = { title: "Appointment" };
  * the not-found screen.
  */
 export default async function AppointmentPage({ params }: PageProps<"/appointments/[id]">) {
-  await requireStaff();
-  const { id } = await params;
-  if (!isUuid(id)) notFound();
-  const supabase = await createClient();
-  const appt = await getAppointment(supabase, id);
+  const [{ id }, supabase] = await Promise.all([params, createClient()]);
+  if (!isUuid(id)) {
+    await requireStaff();
+    notFound();
+  }
+  const [, appt] = await requireStaffWith(getAppointment(supabase, id));
   if (!appt) notFound();
 
   const now = new Date();

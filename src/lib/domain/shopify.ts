@@ -64,43 +64,33 @@ export type ProductOnline = {
 const origin = (v: string | null | undefined): ShopifyOrigin | null =>
   v === "bicii" || v === "external" ? v : null;
 
+/** The columns of a shopify_product_sync row that every staff member may see. */
+export type ProductSyncRow = {
+  publish_online: boolean;
+  sync_status: SyncStatus;
+  shopify_origin: string | null;
+  last_pushed_at: string | null;
+  last_pushed_quantity: number | null;
+  last_error: string | null;
+};
+
 /** A product's Publish online state and sync status; never queue data (D86). */
-export async function getProductOnline(
-  supabase: ServerSupabase,
-  productId: string,
-): Promise<ProductOnline> {
-  const [syncResult, productResult, settingsResult] = await Promise.all([
-    supabase
-      .from("shopify_product_sync")
-      .select(
-        "publish_online, sync_status, shopify_origin, last_pushed_at, last_pushed_quantity, last_error",
-      )
-      .eq("product_id", productId)
-      .maybeSingle(),
-    supabase
-      .from("products")
-      .select("shopify_product_id, shopify_variant_id")
-      .eq("id", productId)
-      .maybeSingle(),
-    supabase
-      .from("shopify_settings")
-      .select("online_location_id, location:locations(name)")
-      .eq("id", 1)
-      .maybeSingle(),
-  ]);
-  const sync = unwrap(syncResult);
-  const product = unwrap(productResult);
-  const settings = unwrap(settingsResult) as { location: { name: string } | null } | null;
+export function toProductOnline(
+  /** Null for a product that was never offered online. */
+  sync: ProductSyncRow | null,
+  product: { shopify_product_id: string | null; shopify_variant_id: string | null },
+  onlineLocationName: string | null,
+): ProductOnline {
   return {
     publishOnline: sync?.publish_online ?? false,
     syncStatus: sync?.sync_status ?? "not_synced",
     origin: origin(sync?.shopify_origin),
     lastPushedAt: sync?.last_pushed_at ?? null,
     lastPushedQuantity: sync?.last_pushed_quantity ?? null,
-    onlineLocationName: settings?.location?.name ?? null,
+    onlineLocationName,
     lastError: sync?.last_error ?? null,
-    shopifyProductId: product?.shopify_product_id ?? null,
-    shopifyVariantId: product?.shopify_variant_id ?? null,
+    shopifyProductId: product.shopify_product_id,
+    shopifyVariantId: product.shopify_variant_id,
   };
 }
 

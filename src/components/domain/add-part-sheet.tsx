@@ -193,7 +193,7 @@ function AddPartSheet({
   const [quantity, setQuantity] = useState("1");
   const [locationId, setLocationId] = useState<string | null>(null);
   const [price, setPrice] = useState("");
-  const [lastQuery, setLastQuery] = useState("");
+  const [typed, setTyped] = useState("");
   // Controlled: React resets uncontrolled fields after a failed action.
   const [buildExtra, setBuildExtra] = useState(false);
   const part = picked?.part ?? null;
@@ -226,7 +226,6 @@ function AddPartSheet({
   const errors = state && !state.ok ? state.fieldErrors : undefined;
 
   const search = async (q: string): Promise<PartPick[]> => {
-    setLastQuery(q);
     const result = await callAction(() => searchParts({ q }));
     if (!result.ok) throw new Error(result.error);
     return result.data.map((p) => ({
@@ -327,6 +326,7 @@ function AddPartSheet({
           <Field label="Part" error={errors?.productId?.[0]} required>
             <SearchPicker<PartPick>
               search={search}
+              onQueryChange={setTyped}
               value={picked}
               onSelect={(option) => {
                 setPicked(option);
@@ -367,7 +367,7 @@ function AddPartSheet({
                 type="button"
                 variant="outline"
                 size="sm"
-                onClick={() => onOneOff(lastQuery.trim())}
+                onClick={() => onOneOff(typed.trim())}
               >
                 New one-off item
               </Button>

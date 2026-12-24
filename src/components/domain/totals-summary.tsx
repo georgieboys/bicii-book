@@ -7,7 +7,7 @@ import { formatRateRange, lossNote, type WorkOrderYield } from "@/lib/reports";
  * A job's running totals (SPEC §22: shown without obscuring the work, a
  * compact summary under the lines, not a modal). Everyone sees the sale
  * total; a view_costs holder also sees cost, yield, Cult Commons and
- * BICII's yield after it, from work_order_totals_staff (the database's
+ * BICII's yield after it, from job_page's `totals` (the database's
  * arithmetic, D1). `ccRate` labels the Cult Commons row when every line
  * shares one rate. While a live manual line has no cost entered (D14) the
  * cost-side figures count it at 0, so they are marked provisional.

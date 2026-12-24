@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { useState } from "react";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { SearchPicker } from "@/components/ui/search-picker";
 import { Sheet, TOAST_INSET_VAR } from "@/components/ui/sheet";
 
 function Harness() {
@@ -21,6 +22,9 @@ function Harness() {
     </>
   );
 }
+
+const onOpenChange = vi.fn();
+beforeEach(() => onOpenChange.mockClear());
 
 describe("Sheet", () => {
   it("is a labelled modal dialog that takes focus and inerts the page", () => {
@@ -57,6 +61,43 @@ describe("Sheet", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(opener.closest("body > div")).not.toHaveAttribute("inert");
     expect(opener).toHaveFocus();
+  });
+
+  it("stays open when a control inside it uses Escape, such as a picker closing its list", async () => {
+    render(
+      <Sheet open onOpenChange={onOpenChange} title="Add part">
+        <SearchPicker
+          aria-label="Part"
+          search={() => [{ id: "p1", label: "Chain" }]}
+          minChars={0}
+        />
+      </Sheet>,
+    );
+    const input = screen.getByRole("combobox");
+    fireEvent.click(input);
+    expect(input).toHaveAttribute("aria-expanded", "true");
+    fireEvent.keyDown(input, { key: "Escape" });
+    expect(input).toHaveAttribute("aria-expanded", "false");
+    expect(onOpenChange).not.toHaveBeenCalled();
+    fireEvent.keyDown(input, { key: "Escape" });
+    expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(false);
+  });
+
+  it("Escape closes only the topmost of two sheets", () => {
+    const closeInner = vi.fn();
+    const ui = (inner: boolean) => (
+      <Sheet open onOpenChange={onOpenChange} title="New order">
+        <input aria-label="Supplier" />
+        <Sheet open={inner} onOpenChange={closeInner} title="New supplier">
+          <input aria-label="Name" />
+        </Sheet>
+      </Sheet>
+    );
+    const { rerender } = render(ui(false));
+    rerender(ui(true));
+    fireEvent.keyDown(screen.getByLabelText("Name"), { key: "Escape" });
+    expect(closeInner).toHaveBeenCalledExactlyOnceWith(false);
+    expect(onOpenChange).not.toHaveBeenCalled();
   });
 
   it("a sheet over another puts the outer sheet's toast inset back when it closes", () => {

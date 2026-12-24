@@ -243,7 +243,7 @@ test("a unique item goes on one job only, and is held for it", async ({ page }, 
   await page.getByRole("button", { name: "Add part" }).click();
   const addB = page.getByRole("dialog", { name: "Add part" });
   await addB.getByRole("combobox").fill(name);
-  await expect(addB.getByText(/No part in stock matches/)).toBeVisible();
+  await expect(addB.getByText(/No part matches/)).toBeVisible();
   await expect(addB.getByRole("option")).toHaveCount(0);
 });
 

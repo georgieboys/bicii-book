@@ -20,12 +20,14 @@ vi.mock("next/navigation", () => ({
     throw new Redirect(to);
   },
 }));
-vi.mock("next/headers", () => ({ headers: vi.fn(), cookies: vi.fn() }));
+/** Next keeps one headers object per request, for the action and the render after it. */
+let requestHeaders = new Headers();
+vi.mock("next/headers", () => ({ headers: async () => requestHeaders, cookies: vi.fn() }));
 
 const createClient = vi.fn();
 vi.mock("@/lib/supabase/server", () => ({ createClient: () => createClient() }));
 
-import { authorizeStaff, requireAdmin, requireStaff } from "@/lib/auth/session";
+import { authorizeStaff, requireAdmin, requireStaff, requireStaffWith } from "@/lib/auth/session";
 import type { ServerSupabase } from "@/lib/supabase/server";
 
 const USER = "c0000000-0000-4000-8000-000000000001";
@@ -73,6 +75,7 @@ function client(row: ProfileRow | null, signedIn = true): ServerSupabase {
 
 beforeEach(() => {
   createClient.mockReset();
+  requestHeaders = new Headers();
 });
 
 describe("authorizeStaff (Server Actions)", () => {
@@ -110,6 +113,79 @@ describe("requireStaff and requireAdmin (pages)", () => {
     await expect(requireStaff()).rejects.toBeInstanceOf(Forbidden);
     createClient.mockResolvedValue(client(profile({ role: "admin", active: false })));
     await expect(requireAdmin()).rejects.toBeInstanceOf(Forbidden);
+  });
+});
+
+describe("requireStaffWith (a page whose read already started)", () => {
+  it("hands over the staff record and what was read", async () => {
+    createClient.mockResolvedValue(client(profile()));
+    await expect(requireStaffWith(Promise.resolve("page"))).resolves.toEqual([
+      expect.objectContaining({ staffId: STAFF_ID }),
+      "page",
+    ]);
+  });
+
+  it("lets the guard answer first, even when the read fails before it", async () => {
+    createClient.mockResolvedValue(client(profile(), false));
+    await expect(requireStaffWith(Promise.resolve("page"))).rejects.toThrow(new Redirect("/login"));
+    createClient.mockResolvedValue(client(profile({ active: false })));
+    await expect(requireStaffWith(Promise.reject(new Error("refused")))).rejects.toBeInstanceOf(
+      Forbidden,
+    );
+  });
+
+  it("reports a failed read to someone who may see the page", async () => {
+    createClient.mockResolvedValue(client(profile()));
+    await expect(requireStaffWith(Promise.reject(new Error("database down")))).rejects.toThrow(
+      "database down",
+    );
+  });
+});
+
+describe("the page rendered after an action", () => {
+  const reads = (c: ServerSupabase) => vi.mocked(c.rpc).mock.calls.length;
+
+  it("reuses the record the action was authorised with, and checks the session itself", async () => {
+    const page = client(profile({ display_name: "Read again" }));
+    createClient.mockResolvedValue(page);
+    await authorizeStaff(client(profile()));
+    await expect(requireStaff()).resolves.toMatchObject({ displayName: "Wendy Window" });
+    expect(reads(page)).toBe(0);
+    expect(page.auth.getClaims).toHaveBeenCalled();
+    // What the page requires is checked against that record.
+    await expect(requireStaff("view_costs")).rejects.toBeInstanceOf(Forbidden);
+    await expect(requireAdmin()).rejects.toBeInstanceOf(Forbidden);
+  });
+
+  it("reads it again in another request or for another login", async () => {
+    const fresh = () => {
+      const c = client(profile({ display_name: "Read again" }));
+      createClient.mockResolvedValue(c);
+      return c;
+    };
+    await authorizeStaff(client(profile()));
+    requestHeaders = new Headers();
+    let page = fresh();
+    await requireStaff();
+    expect(reads(page)).toBe(1);
+
+    await authorizeStaff(client(profile({ auth_user_id: "c0000000-0000-4000-8000-0000000000ff" })));
+    page = fresh();
+    await expect(requireStaff()).resolves.toMatchObject({ displayName: "Read again" });
+    expect(reads(page)).toBe(1);
+  });
+
+  it("is refused when the session no longer verifies, and never reuses a refused record", async () => {
+    await authorizeStaff(client(profile()));
+    createClient.mockResolvedValue(client(profile(), false));
+    await expect(requireStaff()).rejects.toThrow(new Redirect("/login"));
+
+    requestHeaders = new Headers();
+    await authorizeStaff(client(profile({ active: false }))).catch(() => {});
+    const page = client(profile());
+    createClient.mockResolvedValue(page);
+    await requireStaff();
+    expect(reads(page)).toBe(1);
   });
 });
 

@@ -14,7 +14,7 @@ import { AddSupplierProductButton } from "./supplier-product-sheet";
 
 /**
  * The product page's "Suppliers & orders" card (Phase 7, from
- * getProductPurchasing): who supplies it (supplier SKU, lead time,
+ * product_page's `purchasing`): who supplies it (supplier SKU, lead time,
  * Preferred and, view_costs holders only, the last cost: the product page
  * is not a purchasing screen, so manage_purchasing alone shows no cost
  * here, D60 D63), what is

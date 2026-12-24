@@ -14,7 +14,6 @@ import { cn } from "@/lib/cn";
 import { formatDate } from "@/lib/dates";
 import {
   getPayoutSummary,
-  getTrackingStart,
   listPayableStaff,
   listPayouts,
   listServicePayRules,
@@ -89,17 +88,18 @@ export default async function PayoutsPage({ searchParams }: PageProps<"/payouts"
   await requireAdmin();
   const { month: asked } = await searchParams;
   const supabase = await createClient();
-  const month = parseMonth(
-    Array.isArray(asked) ? asked[0] : asked,
-    new Date(),
-    await getTrackingStart(supabase),
-  );
-  const [summary, payouts, rules, staff] = await Promise.all([
-    getPayoutSummary(supabase, month),
-    listPayouts(supabase, month),
+  const chosen = parseMonth(Array.isArray(asked) ? asked[0] : asked);
+  // With no month chosen the summary says which one it opens on: last
+  // month, unless tracking starts later.
+  const likely = chosen ?? shiftMonth(thisMonth(), -1);
+  const [summary, listed, rules, staff] = await Promise.all([
+    getPayoutSummary(supabase, chosen),
+    listPayouts(supabase, likely),
     listServicePayRules(supabase),
     listPayableStaff(supabase),
   ]);
+  const { month } = summary;
+  const payouts = month === likely ? listed : await listPayouts(supabase, month);
   const c = summary.currency;
   const label = formatMonth(month);
   const previous = month > EARLIEST_PAYOUT_MONTH ? shiftMonth(month, -1) : null;

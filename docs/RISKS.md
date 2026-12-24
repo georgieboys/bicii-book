@@ -4,7 +4,9 @@ Maintainer: the build agent, with the owner (Abhishek Cherian George).
 Review trigger: the end of each phase, and before any hosted deployment.
 
 The most consequential unresolved items come first. There is no issue
-tracker in use (0 GitHub issues on 2026-10-05): the backlog is the phases in
+tracker in use (GitHub issues are only the alerts that workflows open,
+[R-139](#r-139--a-red-ci-run-on-main-holds-back-the-database-migrations);
+none by 2026-12-24): the backlog is the phases in
 [PLAN §2](PLAN.md#2-phases) plus the next actions below, and [NOW.md](../NOW.md) names
 the next action. Decisions referred to as Dn are in
 [PLAN §6](PLAN.md#6-open-decisions-for-the-owner), with their records in
@@ -90,11 +92,14 @@ URLs, or customer data in this file.
   they do not include Storage objects.
 - Workaround or containment: until real records are entered, the owner's
   test data can be lost without harm; keep it that way until a restore has
-  been exercised. One alert exists: a failed `migrate.yml` run opens a
-  GitHub issue naming the commit and the pending files, and new migrations
-  start with `set local lock_timeout` / `statement_timeout` so a blocked
-  one fails fast ([RUNBOOK "A migration failed half way"](RUNBOOK.md#a-migration-failed-half-way)).
-  Not exercised on a real failure yet.
+  been exercised. Two alerts exist, both GitHub issues: a failed
+  `migrate.yml` run opens one naming the commit and the pending files, and
+  a CI run or nightly E2E run on `main` that is not green opens one naming
+  the run ([R-139](#r-139--a-red-ci-run-on-main-holds-back-the-database-migrations)).
+  New migrations start with `set local lock_timeout` / `statement_timeout`
+  so a blocked one fails fast
+  ([RUNBOOK "A migration failed half way"](RUNBOOK.md#a-migration-failed-half-way)).
+  Neither has been exercised on a real failure yet.
 - Next action: before staff enter real records, confirm the daily backups
   in the Supabase dashboard, decide how Storage is copied, exercise a
   restore into a separate project, and name an alert recipient.
@@ -254,7 +259,7 @@ URLs, or customer data in this file.
   winner); all pass in `npm test` on 2026-10-05.
 - Workaround or containment: none needed. Since Phase 6 step 3 the Add
   part sheet offers consigned stock ("Consigned · <consignor>",
-  `searchParts` in `src/lib/domain/inventory.ts`), proven end to end by
+  `public.part_options`, read by `searchParts`), proven end to end by
   `tests/e2e/consignment.spec.ts` (a consigned bike added to a job and
   sold at completion).
 - Next action: none.
@@ -326,41 +331,56 @@ URLs, or customer data in this file.
 
 ## R-010 — E2E is not a required check, and branch protection is unverified
 
-- Category: validation gap / unverified assumption.
-- Status and owner: open; owner (repository settings).
+- Category: validation gap.
+- Status and owner: open; owner (repository settings), build agent (one
+  green E2E run, below).
 - Trigger: a pull request merged without the `e2e` label.
 - Impact: `.github/workflows/e2e.yml` runs Playwright only on pull requests
   labelled `e2e`, nightly and on manual dispatch, so a PR can pass `check`,
-  `test (unit + db)` and `build` with a broken journey. RUNBOOK "CI" asks
-  for branch protection on `main` requiring those three checks, but the
-  protection settings could not be read (REST `branches/main/protection`
-  returned 403), so whether it is configured is unknown. The nightly e2e
-  schedule and the push-to-`main` CI trigger run from the default branch,
-  which is still the initial commit without workflows, so neither has
-  ever run.
+  `unit`, `db` and `build` with a broken journey, and the nightly run is the
+  first to see it, after it is live. RUNBOOK "CI" asks for branch protection
+  on `main` requiring those four checks; it is not set (updates below).
 - Evidence and confidence: CI check runs on 2026-10-05: PR #1 (7f04f99) has
   none (it predates CI); PRs #2–#7 heads (9106a01, 74fff3e, 8763e6b,
   9922441, d3e2101, b34bbcd) all show `check`, `test (unit + db)`, `build`
   and `e2e (Playwright)` = success (PR #7:
   https://github.com/abhishekcheriangeorge-ops/bicii-book/actions/runs/37276834195/job/111655595521).
   GitHub REST on 2026-10-05: 0 workflow runs with event `schedule` and 0
-  with event `push`; `main` is 1594c78 (four files, no `.github/`).
+  with event `push`; `main` was 1594c78 (four files, no `.github/`). Both
+  have run since the workflows reached `main` later that day.
 - Workaround or containment: the `e2e` label was applied on PRs #2–#7 (their
   successful e2e runs were `pull_request` events).
-- Next action: owner confirms or sets branch protection on `main` (see
+- Next action: owner sets branch protection on `main` (see
   [RUNBOOK "CI"](RUNBOOK.md#ci)) and decides whether `e2e` should gate
-  merges.
+  merges; build agent sees one full E2E run green with the changes of
+  2026-12-24.
 - Update (2026-11-13): branch protection is verified ABSENT (`gh api
   repos/georgieboys/bicii-book/branches/main/protection` → 404 "Branch not
   protected"; no rulesets). Since `migrate.yml` went live this also meant a
   merge applied migrations to production without waiting for CI.
   `migrate.yml` now runs only after CI succeeds for a push to `main`, from
   `main` only, in the `production-db` environment. Still owner actions:
-  protect `main` (require a pull request and `check`, `test (unit + db)`,
+  protect `main` (require a pull request and `check`, `unit`, `db`,
   `build`; block force pushes), restrict `production-db` to `main` and move
   `SUPABASE_DB_URL` into it, optionally gate Vercel production on `db push`.
-- Revisit trigger: before merging PR #1.
-- Last checked: 2026-10-05, GitHub REST API.
+- Update (2026-12-24): the nightly run works, and nobody was told when it
+  was red. Of the 80 nightly runs since 2026-10-06, 47 were green, the last
+  on 2026-11-21; then 31 failed and one stopped at its time limit, through
+  28 merges. Three specs had not followed screens that changed on 23
+  November; the fourth had found a real fault (the Fit sheet's lost warning
+  against recording a second purchase, D160). All four are corrected from
+  reading the source: their later steps have not run since 23 November, and
+  the suite has not yet run in the four shards it is now split into, so one
+  full green run is still to be seen. `watch-main.yml` now opens an issue
+  when a nightly run ends in anything but success. One of the 31
+  (2026-12-21) never reached a test: a package mirror refused while Chromium
+  was being installed, which is tried twice now. Not corrected: twice
+  (2026-11-22 and 2026-12-14) `roles.spec.ts` found a staff page a few
+  pixels wider than a phone, because the spec's random one-word name was
+  that wide; a real one-word name that long would do the same. Branch
+  protection is still absent (404 "Branch not protected", no rulesets).
+- Revisit trigger: the first nightly run with these changes.
+- Last checked: 2026-12-24, GitHub REST API and the nightly runs' logs.
 
 ## R-011 — Shopify is not built and will be fixture-tested only
 
@@ -735,9 +755,9 @@ URLs, or customer data in this file.
   every active staff member read internal photos. A signed agreement
   shows the amount owed to the consignor, which D48 otherwise reveals only
   to Manage consignments or View costs. The item page loads and shows
-  agreement photos only to those staff (`getConsignmentItem` in
-  `src/lib/domain/consignment.ts` with `canSeeMoney`); the database does
-  not enforce it.
+  agreement photos only to those staff (`consignment_item_page` leaves
+  them out of its document for everyone else, ADR-031); the `attachments`
+  policies do not enforce it.
 - Evidence and confidence: high; `src/app/(staff)/consignment/items/[id]/page.tsx`
   ("Agreement photos" card), the attachments policies in
   `supabase/migrations/20261004000900_attachments.sql`;
@@ -778,8 +798,9 @@ URLs, or customer data in this file.
   part's cost (D4) …".
 - Workaround or containment: read the consignment item's Money card. The
   sale sheet's "Below cost" warning and preview (Phase 6 step 4) also use
-  agreed amount plus shop-paid charges (`searchSaleable` reads
-  `consignor_statement`), so only the unit page's Phase 4 card is affected.
+  agreed amount plus shop-paid charges (`saleable_stock`'s `unit_cost`, from
+  `private.consigned_unit_cost`), so only the unit page's Phase 4 card is
+  affected.
 - Next action: a later migration adds shop-paid charges to
   `inventory_unit_costs` for consigned units (same columns).
 - Revisit trigger: the next migration touching `inventory_unit_costs`, or
@@ -1076,8 +1097,8 @@ URLs, or customer data in this file.
   effect learn the unit cost of every orderable product. They still see no
   yield, margin, Cult Commons or report figure and no Phase 3/4/5 cost
   surface: the product page's "Suppliers & orders" card shows supplier
-  last costs to `view_costs` holders only (`canSeeProductPageSupplierCosts`
-  in `src/lib/purchasing.ts`, since the integration review; before it the
+  last costs to `view_costs` holders only (decided in `product_page`, whose
+  answer leaves them out otherwise; since the integration review, before it the
   card used the purchasing rule and showed them to the exception holder
   too). Since the staff roles (D90–D94; in the database on
   `feat/staff-roles`, `private.role_implies`), a manager holds
@@ -1087,11 +1108,10 @@ URLs, or customer data in this file.
 - Evidence and confidence: high; `private.can_view_purchase_costs()` in
   `20261005000100_suppliers.sql`; `tests/db/purchasing-access.test.ts`
   ("manage_purchasing alone runs purchasing and sees purchase costs, but no
-  Phase 3/4/5 cost surface" and the prefill test); `tests/unit/purchasing.test.ts`
-  ("shows supplier last costs on the product page to view_costs holders
-  and admins only", and since the staff roles a manager seeing purchase
-  costs through View costs while a mechanic with the exception sees them on
-  purchasing screens only); `tests/db/staff-roles.test.ts` (an exception the
+  Phase 3/4/5 cost surface" and the prefill test); `tests/db/item-pages.test.ts`
+  (supplier costs in `product_page` for each kind of staff, and none for a
+  mechanic who holds only the purchasing exception) and `order-pages.test.ts`
+  (the order's costs, totals and history); `tests/db/staff-roles.test.ts` (an exception the
   role implies is refused).
 - Workaround or containment: grant the exception only to people trusted
   with unit costs, or make a buyer who needs costs a manager; Settings →
@@ -1934,7 +1954,7 @@ URLs, or customer data in this file.
 - Phase 9 step 4's snapshot exports have their own limits, also refused
   rather than written short: `exceptions` lists at most 200 rows
   (`public.operational_exceptions` clamps to 200) and answers 413 when
-  `report_exception_counts` says there are more; `stock` and `units` stop
+  the list's own `total_count` says there are more; `stock` and `units` stop
   at the reconciliation RPCs' 1,000-row clamp and answer 413 at 1,000 rows
   (one row short of certain: exactly 1,000 is also refused). The screens
   show the same caps: "Showing the N most urgent of M" on Exceptions and
@@ -2025,7 +2045,15 @@ URLs, or customer data in this file.
 ## R-059 — Today and the exception counts are slow at a busy year's volume
 
 - Category: performance (measured).
-- Status and owner: open; build agent (Phase 9 step 4 or a follow-up).
+- Status and owner: reduced 2026-12-24 (`20261224000100_day_figures`,
+  `20261224001300_today_lists`, [ADR-031](decisions/ADR-031-one-read-per-screen.md));
+  open for the exception counts only; build agent.
+- What changed: the figures of a day are worked out for the days asked for,
+  not for every day since the first activity. On the same volume, old and
+  new side by side on one loaded laptop: one day 28.9 s to 0.08 s, a week
+  80.3 s to 0.19 s, `today_dashboard(null)` 38.2 s to 1.2–2.1 s. What is
+  left of `today_dashboard` is mostly the exceptions count, which Today no
+  longer asks it for: `operational_exceptions` says how many there are.
 - Trigger: a year of busy-shop data: the bench in
   `scripts/bench/report-volume.sql` (15,021 jobs, 51,025 work-order lines,
   10,004 sale lines, about 110,000 movements, 3,006 unique units, 1,503
@@ -2056,16 +2084,12 @@ URLs, or customer data in this file.
   page never waits for it).
 - Workaround or containment: none needed at today's volume. The
   reconciliation RPCs are well inside target (48–90 ms).
-- Next action: rewrite `public.daily_summary(d, d)` to compute only the
-  requested days from the source tables (the same columns, proved equal
-  by `period-reports.test.ts`' daily_summary comparison), and consider
-  `jit = off` on `today_dashboard` (an attribute change the brief kept out
-  of this step); only if the counts still miss, a trigger-maintained
-  projection of the exception counts (the documented D106 follow-up), never
-  a hand-maintained total.
+- Next action: none at today's volume. If the counts are ever felt, a
+  trigger-maintained projection of them (the documented D106 follow-up),
+  never a hand-maintained total.
 - Revisit trigger: Today takes more than a second in use, or the shop's
   data approaches the bench volume.
-- Last checked: 2026-10-06 (Phase 9 step 4).
+- Last checked: 2026-12-24.
 
 ## R-065 — A mistyped customer email lets someone else claim that record
 
@@ -4018,7 +4042,7 @@ URLs, or customer data in this file.
     member opens **My pay**, which shows only their own service pay row
     and the service pay recorded to them, through `my_service_pay`
     (`private.require_staff()`; their own staff row only). It reads the
-    same `private.payout_figures` as `payout_summary`, so the figures
+    same `private.service_pay_figures` as `payout_summary`, so the figures
     agree; what it leaves out is Cult Commons, consignors, the reserve,
     other mechanics, ad hoc labour payees and the totals. Their own pay
     still reveals, by the formula, roughly what the other service after
@@ -4080,6 +4104,37 @@ URLs, or customer data in this file.
   defaults (PLAN D127); a login can make several accounts with several
   email addresses, which the per-login limit does not stop.
 
+## R-139 — A red CI run on `main` holds back the database migrations
+
+- Category: operational gap.
+- Status and owner: mitigated by `watch-main.yml` (built 2026-12-24); the
+  build agent, and the owner for the setting named last.
+- Trigger: the CI run for a push to `main` ends in anything but success: a
+  failure, a test over its time limit, a cancelled run.
+- Impact: Vercel deploys the merged Admin on its own, while `migrate.yml`
+  waits for a green CI run and otherwise shows only as "skipped". The live
+  Admin then runs without its newest migrations until a later CI run on
+  `main` is green. Nothing told anybody before the watcher.
+- Evidence (GitHub, read 2026-12-24): of 138 CI runs for a push to `main`,
+  127 succeeded, 6 were cancelled and 5 failed, from 2026-11-21 to
+  2026-11-23, each because one unit test went over its 5 s limit
+  (`tests/unit/paging.test.ts`, which has had 20 s since d9c25c1). All five
+  migration runs were skipped and no issue existed. One of the five merges
+  (bcc8305) carried two migrations: its production deployment was created
+  at 00:42 UTC on 2026-11-22 and they were applied at 00:50, after the next
+  merge's CI run. Without that merge they would have gone on waiting.
+- Workaround or containment: `.github/workflows/watch-main.yml` opens an
+  issue naming the run, or comments on the open one, when a CI run for a
+  push to `main` or a nightly E2E run ends in anything but success, and
+  [RUNBOOK "CI"](RUNBOOK.md#ci) says to re-run it. Every app change is
+  meant to tolerate the previous schema (the default rule); that is meant
+  for minutes, not for a wait nobody knows about.
+- Still open: the watcher's conditions and script were checked outside
+  GitHub only; it runs from `main`, so its first real run comes after the
+  merge. The owner can make Vercel wait for the migrations instead, by
+  requiring the `db push` check in its Deployment Checks
+  ([RUNBOOK](RUNBOOK.md#from-github-actions-the-hosted-project)).
+
 ## R-140 — Every push of a whole product sends its photos to Shopify again
 
 - Category: Shopify, efficiency; unverified against a real store.
@@ -4112,3 +4167,31 @@ URLs, or customer data in this file.
   or doubled in the online shop.
 - Last checked: 2026-12-24 (the code and Shopify's documentation; nothing
   tried on a store).
+
+## R-141 — The parts of a screen share one time limit
+
+- Category: reliability trade-off.
+- Status and owner: open, accepted; the build agent
+  ([ADR-031](decisions/ADR-031-one-read-per-screen.md)).
+- Trigger: one part of a page's document runs into the database's time limit
+  for a request (8 seconds for signed-in staff on the hosted project, read
+  2026-12-24).
+- Impact: on Today the list it ran out in and those after it say "Couldn't
+  load this. Refresh the page to try again." (To pay, My pay, the Reorder
+  link and the exceptions count hide); the lists before it and the figures
+  above them, a request of their own, still show. The job page shows without
+  its customer payments, the memo of unfitted parts and the suggested
+  consignor when it happens in one of those, which are read last. Anywhere
+  else in a record page's document (job, product, unit, consigned item,
+  order) the page shows the error screen with "Try again". Before 2026-12-24
+  each part had the limit to itself, and took part of the page's 10 to 36
+  requests to get it.
+- Why accepted: the parts together now take a fraction of what one of them
+  took before (hosted: the job page about 95 ms in all; a year's data on an
+  overloaded laptop: `today_dashboard` 1.2 to 2.1 s, down from 38 s), and an
+  ordinary error in a part that may fail alone is still contained to it.
+- Evidence: `tests/db/today-lists.test.ts` and `job-page.test.ts`: a part
+  whose relation cannot be read, and one that runs out of a two-second limit,
+  come back as `{"error": …}` with what was read before them.
+- Next action: if a page's own read is ever seen above two seconds in the
+  API's logs, give its slowest part a call of its own.

@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * The discount sheet's arithmetic and inputs (D271). The per-line
  * allocation is the database's (tests/db/job-discounts.test.ts).

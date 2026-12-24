@@ -12,12 +12,12 @@ import {
   type TrackingType,
   type UnitStatus,
 } from "@/lib/inventory";
-import { sumMoney, toMoneyString } from "@/lib/money";
+import { toMoneyString } from "@/lib/money";
 import type { Database } from "@/lib/database.types";
 import type { ServerSupabase } from "@/lib/supabase/server";
 import type { WorkOrderStatus } from "@/lib/workshop";
 
-import { listPhotos, type Photo } from "./attachments";
+import type { Photo } from "./attachments";
 import { DomainError, staleEdit } from "./errors";
 import { completedMeanwhile, placementOf, type LinePlacement } from "./lines";
 import type { ListPage } from "./list";
@@ -36,13 +36,13 @@ import { staffNames } from "@/lib/domain/staff-directory";
  * records twice. Product and unit details are plain RLS writes
  * (manage_inventory), checked again by the tables' triggers.
  *
- * Cost visibility (SPEC §4.2): products, inventory_units and
- * inventory_movements have no column grant on their cost columns, so this
- * module never selects `*` from them; it lists its columns. Costs, expected
- * yield and Cult Commons come only from product_costs,
- * inventory_unit_costs and inventory_movement_costs, and only when the
- * caller has view_costs: without it those keys are absent from the DTO
- * (undefined, not null), so there is nothing for a screen to hide.
+ * Cost visibility (SPEC §4.2) is decided in the database: products,
+ * inventory_units and inventory_movements have no column grant on their cost
+ * columns, so this module never selects `*` from them. product_page,
+ * unit_page, stock_movements and part_options (ADR-031) read costs, expected
+ * yield and Cult Commons from the *_costs views, for a view_costs holder
+ * only; without it those keys are absent from the DTO (undefined, not null),
+ * so there is nothing for a screen to hide.
  *
  * Displayed selling prices come from public.selling_prices (the single
  * private.selling_price source), never re-derived here, so Phase 6's
@@ -142,17 +142,13 @@ export type LocationList = {
   defaultLocationId: string | null;
 };
 
-/** Every location, active and inactive, with the default one (null: none active). */
-export async function listLocations(supabase: ServerSupabase): Promise<LocationList> {
-  const rows =
-    unwrap(
-      await supabase
-        .from("locations")
-        .select("id, name, kind, active, sort_order")
-        .order("active", { ascending: false })
-        .order("sort_order", { ascending: true })
-        .order("name", { ascending: true }),
-    ) ?? [];
+export type LocationRow = Pick<
+  Database["public"]["Tables"]["locations"]["Row"],
+  "id" | "name" | "kind" | "active" | "sort_order"
+>;
+
+/** Location rows in list order (active first, then sort order and name), with the default one. */
+export function toLocationList(rows: LocationRow[]): LocationList {
   const locations = rows.map((r) => ({
     id: r.id,
     name: r.name,
@@ -161,6 +157,19 @@ export async function listLocations(supabase: ServerSupabase): Promise<LocationL
     sortOrder: r.sort_order,
   }));
   return { locations, defaultLocationId: defaultLocation(locations)?.id ?? null };
+}
+
+/** Every location, active and inactive, with the default one (null: none active). */
+export async function listLocations(supabase: ServerSupabase): Promise<LocationList> {
+  const rows = unwrap(
+    await supabase
+      .from("locations")
+      .select("id, name, kind, active, sort_order")
+      .order("active", { ascending: false })
+      .order("sort_order", { ascending: true })
+      .order("name", { ascending: true }),
+  );
+  return toLocationList(rows ?? []);
 }
 
 export type LocationKind = Database["public"]["Enums"]["location_kind"];
@@ -485,8 +494,51 @@ export type MovementPage = {
   nextBefore: number | null;
 };
 
-const MOVEMENT_COLUMNS =
-  "id, created_at, movement_type, quantity_delta, reason, created_by, reversal_of_id, currency, work_order_id, product:products(id, short_id, name), unit:inventory_units(id, short_id), location:locations(id, name), job:work_orders(id, job_number)";
+/** One row of stock_movements. */
+type MovementRow = {
+  id: number;
+  created_at: string;
+  movement_type: MovementType;
+  quantity_delta: number;
+  reason: string | null;
+  created_by: string | null;
+  currency: string;
+  reversal_of_id: number | null;
+  reversed_by_id: number | null;
+  /** Null without view_costs. */
+  unit_cost: number | null;
+  product: { id: string; short_id: string; name: string };
+  unit: { id: string; short_id: string } | null;
+  location: { id: string; name: string };
+  job: { id: string; job_number: string } | null;
+};
+
+/** Movement rows with who recorded them; the unit cost only for view_costs holders. */
+function toMovements(
+  rows: MovementRow[],
+  names: ReadonlyMap<string, string>,
+  { viewCosts }: { viewCosts: boolean },
+): Movement[] {
+  return rows.map((r) => {
+    const m: Movement = {
+      id: r.id,
+      at: r.created_at,
+      type: r.movement_type,
+      quantity: r.quantity_delta,
+      product: { id: r.product.id, shortId: r.product.short_id, name: r.product.name },
+      unit: r.unit ? { id: r.unit.id, shortId: r.unit.short_id } : null,
+      location: r.location,
+      actorName: actorOf(names, r.created_by),
+      reason: r.reason,
+      job: r.job ? { id: r.job.id, jobNumber: r.job.job_number } : null,
+      reversesId: r.reversal_of_id,
+      reversedById: r.reversed_by_id,
+      currency: r.currency,
+    };
+    if (viewCosts) m.unitCost = money(r.unit_cost);
+    return m;
+  });
+}
 
 /** Newest first (id desc), keyset by id; each row with its actor, job and reversal links. */
 export async function listMovements(
@@ -494,67 +546,23 @@ export async function listMovements(
   { productId, unitId, locationId, types, before, limit = 50 }: MovementQuery,
   { viewCosts }: { viewCosts: boolean },
 ): Promise<MovementPage> {
-  let query = supabase.from("inventory_movements").select(MOVEMENT_COLUMNS);
-  if (productId) query = query.eq("product_id", productId);
-  if (unitId) query = query.eq("inventory_unit_id", unitId);
-  if (locationId) query = query.eq("location_id", locationId);
-  if (types && types.length > 0) query = query.in("movement_type", [...types]);
-  if (before !== undefined) query = query.lt("id", before);
-  const [rowsResult, names] = await Promise.all([
-    query.order("id", { ascending: false }).limit(limit + 1),
+  const [result, names] = await Promise.all([
+    supabase.rpc("stock_movements", {
+      product_id: productId,
+      unit_id: unitId,
+      location_id: locationId,
+      types: types && types.length > 0 ? [...types] : undefined,
+      before_id: before,
+      // One more than is shown, to know whether there are more.
+      max_rows: limit + 1,
+    }),
     staffNames(supabase),
   ]);
-  const rows = (unwrap(rowsResult) ?? []).slice(0, limit);
-  const more = (unwrap(rowsResult) ?? []).length > limit;
-  const ids = rows.map((r) => r.id);
-  const [reversalsResult, costsResult] = await Promise.all([
-    ids.length > 0
-      ? supabase.from("inventory_movements").select("id, reversal_of_id").in("reversal_of_id", ids)
-      : Promise.resolve({
-          data: [] as { id: number; reversal_of_id: number | null }[],
-          error: null,
-        }),
-    viewCosts && ids.length > 0
-      ? supabase
-          .from("inventory_movement_costs")
-          .select("movement_id, unit_cost_snapshot")
-          .in("movement_id", ids)
-      : Promise.resolve({
-          data: [] as { movement_id: number | null; unit_cost_snapshot: number | null }[],
-          error: null,
-        }),
-  ]);
-  const reversedBy = new Map(
-    (unwrap(reversalsResult) ?? []).map((r) => [r.reversal_of_id, r.id] as const),
-  );
-  const costs = new Map(
-    (unwrap(costsResult) ?? []).map((c) => [c.movement_id, c.unit_cost_snapshot] as const),
-  );
+  const rows = (unwrap(result) ?? []) as MovementRow[];
+  const shown = rows.slice(0, limit);
   return {
-    items: rows.map((r) => {
-      const m: Movement = {
-        id: r.id,
-        at: r.created_at,
-        type: r.movement_type,
-        quantity: r.quantity_delta,
-        product: {
-          id: r.product?.id ?? "",
-          shortId: r.product?.short_id ?? "",
-          name: r.product?.name ?? "",
-        },
-        unit: r.unit ? { id: r.unit.id, shortId: r.unit.short_id } : null,
-        location: { id: r.location?.id ?? "", name: r.location?.name ?? "" },
-        actorName: actorOf(names, r.created_by),
-        reason: r.reason,
-        job: r.job ? { id: r.job.id, jobNumber: r.job.job_number } : null,
-        reversesId: r.reversal_of_id,
-        reversedById: reversedBy.get(r.id) ?? null,
-        currency: r.currency,
-      };
-      if (viewCosts) m.unitCost = money(costs.get(r.id));
-      return m;
-    }),
-    nextBefore: more && rows.length > 0 ? rows[rows.length - 1].id : null,
+    items: toMovements(shown, names, { viewCosts }),
+    nextBefore: rows.length > limit ? shown[shown.length - 1].id : null,
   };
 }
 
@@ -582,33 +590,30 @@ export type PublicPreview = {
   photoCount: number;
 };
 
-async function publicPreview(
-  supabase: ServerSupabase,
-  kind: "product" | "unit",
-  shortId: string,
-): Promise<PublicPreview | null> {
-  const row = unwrap(
-    await supabase
-      .schema("reporting")
-      .from("public_items")
-      .select("kind, short_id, slug, name, sale_price, currency, availability, condition, photos")
-      .eq("kind", kind)
-      .eq("short_id", shortId)
-      .maybeSingle(),
-  );
-  if (!row) return null;
-  return {
+/** The columns of a reporting.public_items row that the preview shows. */
+type ListingRow = {
+  short_id: string;
+  slug: string | null;
+  name: string | null;
+  sale_price: number | null;
+  currency: string | null;
+  availability: string | null;
+  condition: string | null;
+  photo_count: number;
+};
+
+const toPublicPreview = (kind: "product" | "unit", row: ListingRow | null): PublicPreview | null =>
+  row && {
     kind,
-    shortId: row.short_id ?? shortId,
+    shortId: row.short_id,
     slug: row.slug,
     name: row.name ?? "",
     salePrice: money(row.sale_price),
     currency: row.currency ?? "SGD",
     availability: row.availability ?? "unavailable",
     condition: row.condition,
-    photoCount: Array.isArray(row.photos) ? row.photos.length : 0,
+    photoCount: row.photo_count,
   };
-}
 
 export type HistoryEntry = {
   id: string;
@@ -618,6 +623,48 @@ export type HistoryEntry = {
   actorName: string | null;
   at: string;
 };
+
+/** A product_events or inventory_unit_events row. */
+type HistoryRow = {
+  id: string;
+  event_type: string;
+  payload: unknown;
+  reason: string | null;
+  actor_staff_id: string | null;
+  created_at: string;
+};
+
+const asPayload = (v: unknown): Record<string, unknown> =>
+  typeof v === "object" && v !== null && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
+
+const toHistory = (rows: HistoryRow[], names: ReadonlyMap<string, string>): HistoryEntry[] =>
+  rows.map((e) => ({
+    id: e.id,
+    type: e.event_type,
+    payload: asPayload(e.payload),
+    reason: e.reason,
+    actorName: actorOf(names, e.actor_staff_id),
+    at: e.created_at,
+  }));
+
+/** What a product_costs or inventory_unit_costs row says (view_costs only). */
+type ItemCostRow = {
+  cost: number | null;
+  effective_cost: number | null;
+  expected_yield: number | null;
+  expected_cult_commons: number | null;
+};
+
+/** The cost keys of a detail DTO: absent, not null, without view_costs. */
+const toCosts = (row: ItemCostRow | null) =>
+  row
+    ? {
+        cost: money(row.cost),
+        effectiveCost: money(row.effective_cost),
+        expectedYield: money(row.expected_yield),
+        expectedCultCommons: money(row.expected_cult_commons),
+      }
+    : {};
 
 export type StockAtLocation = {
   locationId: string;
@@ -694,136 +741,100 @@ export type ProductDetail = {
   expectedCultCommons?: Money | null;
 };
 
-const PRODUCT_COLUMNS =
-  "id, short_id, sku, name, description, brand, tracking_type, ownership_type, publication_status, public_slug, default_sale_price, frame_grade, currency, reorder_point, active, archived_at, created_at, updated_at, category:categories(id, name)";
+/** The parts of product_page that make a ProductDetail. */
+export type ProductDetailRows = {
+  product: {
+    id: string;
+    short_id: string;
+    sku: string | null;
+    name: string;
+    description: string | null;
+    brand: string | null;
+    tracking_type: TrackingType;
+    ownership_type: string;
+    publication_status: PublicationStatus;
+    public_slug: string | null;
+    default_sale_price: number | null;
+    selling_price: number | null;
+    frame_grade: string | null;
+    currency: string;
+    reorder_point: number | null;
+    active: boolean;
+    archived_at: string | null;
+    created_at: string;
+    updated_at: string;
+    category: { id: string; name: string } | null;
+  };
+  levels: { location_id: string; on_hand: number | null }[];
+  stock: {
+    on_hand: number | null;
+    available_units: number | null;
+    held_units: number | null;
+    negative_locations: number | null;
+    below_reorder: boolean | null;
+  } | null;
+  /** Unique products only, oldest first. */
+  units: {
+    id: string;
+    short_id: string;
+    status: UnitStatus;
+    serial_number: string | null;
+    archived_at: string | null;
+    selling_price: number | null;
+    location: { id: string; name: string };
+  }[];
+  /** A unit of it, or the bike a unit is, has a public photo. */
+  unit_photo_public: boolean;
+  /** Null without view_costs. */
+  costs: ItemCostRow | null;
+  /** Newest first; one more than the page shows. */
+  movements: MovementRow[];
+  history: HistoryRow[];
+  listing: ListingRow | null;
+};
 
-const asPayload = (v: unknown): Record<string, unknown> =>
-  typeof v === "object" && v !== null && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
+/** How many recent movements the product page shows. */
+const PRODUCT_MOVEMENTS = 20;
 
-/** One product with its stock, units, recent movements, history and photos; null if unknown. */
-export async function getProduct(
-  supabase: ServerSupabase,
-  id: string,
-  { viewCosts }: { viewCosts: boolean },
-): Promise<ProductDetail | null> {
-  const row = unwrap(
-    await supabase.from("products").select(PRODUCT_COLUMNS).eq("id", id).maybeSingle(),
-  );
-  if (!row) return null;
-  const [
-    locations,
-    levelsResult,
-    stockResult,
-    priceResult,
-    unitsResult,
-    eventsResult,
+/** One product with its stock, units, recent movements, history and photos. */
+export function toProductDetail(
+  rows: ProductDetailRows,
+  {
     names,
-    movements,
+    locations,
     photos,
-    costsResult,
-    preview,
-  ] = await Promise.all([
-    listLocations(supabase),
-    supabase
-      .schema("reporting")
-      .from("stock_levels")
-      .select("location_id, on_hand")
-      .eq("product_id", id),
-    supabase
-      .schema("reporting")
-      .from("product_stock")
-      .select("on_hand, available_units, held_units, negative_locations, below_reorder")
-      .eq("product_id", id)
-      .maybeSingle(),
-    supabase.from("selling_prices").select("inventory_unit_id, selling_price").eq("product_id", id),
-    row.tracking_type === "unique"
-      ? supabase
-          .from("inventory_units")
-          .select(
-            "id, short_id, status, serial_number, archived_at, bike_id, location:locations(id, name)",
-          )
-          .eq("product_id", id)
-          .order("created_at", { ascending: true })
-          .order("id", { ascending: true })
-      : Promise.resolve({ data: [], error: null }),
-    supabase
-      .from("product_events")
-      .select("id, event_type, payload, reason, actor_staff_id, created_at")
-      .eq("product_id", id)
-      .order("created_at", { ascending: false })
-      .order("id", { ascending: false })
-      .limit(100),
-    staffNames(supabase),
-    listMovements(supabase, { productId: id, limit: 20 }, { viewCosts }),
-    listPhotos(supabase, { entityType: "product", entityId: id }),
-    viewCosts
-      ? supabase
-          .from("product_costs")
-          .select("default_direct_cost, effective_cost, expected_yield, expected_cult_commons")
-          .eq("product_id", id)
-          .maybeSingle()
-      : Promise.resolve({ data: null, error: null }),
-    publicPreview(supabase, "product", row.short_id),
-  ]);
-  const levels = new Map(
-    (unwrap(levelsResult) ?? []).map((l) => [l.location_id, l.on_hand ?? 0] as const),
-  );
-  const stock = locations.locations
-    .filter((l) => l.active || (levels.get(l.id) ?? 0) !== 0)
-    .map((l) => ({
-      locationId: l.id,
-      name: l.name,
-      active: l.active,
-      onHand: levels.get(l.id) ?? 0,
-    }));
-  const totals = unwrap(stockResult);
-  const prices = unwrap(priceResult) ?? [];
-  const productPrice = prices.find((p) => p.inventory_unit_id === null)?.selling_price;
-  const unitPrice = new Map(prices.map((p) => [p.inventory_unit_id, p.selling_price] as const));
+  }: { names: ReadonlyMap<string, string>; locations: Location[]; photos: Photo[] },
+): ProductDetail {
+  const { product: row, stock: totals, units } = rows;
+  const levels = new Map(rows.levels.map((l) => [l.location_id, l.on_hand ?? 0] as const));
   const onHand = totals?.on_hand ?? 0;
   const negativeLocations = totals?.negative_locations ?? 0;
-  const unitRows = unwrap(unitsResult) ?? [];
 
   // The D26 requirements, as private.publication_requirements_met checks
   // them: a selling price (for a unique product, on every available unit),
   // a public photo on the product, one of its units or a linked bike, and
   // for a unique product an available unit. The name is always set (the
   // column is required).
-  const available = unitRows.filter((u) => u.status === "available" && u.archived_at === null);
   const unique = row.tracking_type === "unique";
-  let publicPhoto = photos.some((p) => p.visibility === "public");
-  const others = unique
-    ? [...unitRows.map((u) => u.id), ...unitRows.flatMap((u) => (u.bike_id ? [u.bike_id] : []))]
-    : [];
-  if (!publicPhoto && others.length > 0) {
-    const { count, error } = await supabase
-      .from("attachments")
-      .select("id", { count: "exact", head: true })
-      .eq("visibility", "public")
-      .in("entity_type", ["inventory_unit", "bike"])
-      .in("entity_id", others);
-    if (error) throw new DbError(error);
-    publicPhoto = (count ?? 0) > 0;
-  }
+  const available = units.filter((u) => u.status === "available" && u.archived_at === null);
   const requirements: PublicationRequirements = {
     name: row.name.trim() !== "",
-    price: unique
-      ? available.length > 0
-        ? available.every((u) => unitPrice.get(u.id) != null)
-        : productPrice != null
-      : productPrice != null,
-    publicPhoto,
+    price:
+      unique && available.length > 0
+        ? available.every((u) => u.selling_price !== null)
+        : row.selling_price !== null,
+    publicPhoto: rows.unit_photo_public || photos.some((p) => p.visibility === "public"),
     ...(unique ? { availableUnit: available.length > 0 } : {}),
   };
 
-  const detail: ProductDetail = {
+  return {
     id: row.id,
     shortId: row.short_id,
     name: row.name,
     sku: row.sku,
     brand: row.brand,
     description: row.description,
-    category: row.category ? { id: row.category.id, name: row.category.name } : null,
+    category: row.category,
     trackingType: row.tracking_type,
     ownershipType: row.ownership_type,
     publicationStatus: row.publication_status,
@@ -831,51 +842,44 @@ export async function getProduct(
     currency: row.currency,
     defaultSalePrice: money(row.default_sale_price),
     frameGrade: row.frame_grade,
-    salePrice: money(productPrice),
+    salePrice: money(row.selling_price),
     reorderPoint: row.reorder_point,
     active: row.active,
     archivedAt: row.archived_at,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
-    stock,
+    stock: locations
+      .filter((l) => l.active || (levels.get(l.id) ?? 0) !== 0)
+      .map((l) => ({
+        locationId: l.id,
+        name: l.name,
+        active: l.active,
+        onHand: levels.get(l.id) ?? 0,
+      })),
     onHand,
     availableUnits: totals?.available_units ?? 0,
     heldUnits: totals?.held_units ?? 0,
     negativeLocations,
-    low:
-      row.tracking_type === "quantity" &&
-      (totals?.below_reorder === true || onHand < 0 || negativeLocations > 0),
-    units: unitRows.map((u) => ({
+    low: !unique && (totals?.below_reorder === true || onHand < 0 || negativeLocations > 0),
+    units: units.map((u) => ({
       id: u.id,
       shortId: u.short_id,
       status: u.status,
-      location: { id: u.location?.id ?? "", name: u.location?.name ?? "" },
+      location: u.location,
       serialNumber: u.serial_number,
-      salePrice: money(unitPrice.get(u.id)),
+      salePrice: money(u.selling_price),
       archived: u.archived_at !== null,
     })),
-    movements: movements.items,
-    moreMovements: movements.nextBefore !== null,
-    history: (unwrap(eventsResult) ?? []).map((e) => ({
-      id: e.id,
-      type: e.event_type,
-      payload: asPayload(e.payload),
-      reason: e.reason,
-      actorName: actorOf(names, e.actor_staff_id),
-      at: e.created_at,
-    })),
+    movements: toMovements(rows.movements.slice(0, PRODUCT_MOVEMENTS), names, {
+      viewCosts: rows.costs !== null,
+    }),
+    moreMovements: rows.movements.length > PRODUCT_MOVEMENTS,
+    history: toHistory(rows.history, names),
     photos,
-    publicPreview: preview,
+    publicPreview: toPublicPreview("product", rows.listing),
     requirements,
+    ...toCosts(rows.costs),
   };
-  if (viewCosts) {
-    const costs = unwrap(costsResult);
-    detail.cost = money(costs?.default_direct_cost);
-    detail.effectiveCost = money(costs?.effective_cost);
-    detail.expectedYield = money(costs?.expected_yield);
-    detail.expectedCultCommons = money(costs?.expected_cult_commons);
-  }
-  return detail;
 }
 
 // ---------------------------------------------------------------------------
@@ -925,53 +929,55 @@ export type UnitDetail = {
   expectedCultCommons?: Money | null;
 };
 
-const UNIT_COLUMNS =
-  "id, short_id, status, ownership_type, serial_number, condition, internal_notes, sale_price, sold_at, archived_at, created_at, updated_at, product:products(id, short_id, name, sku, currency, archived_at, publication_status), location:locations(id, name, active), bike:bikes!inventory_units_bike_id_fkey(id, short_id, brand, model, variant)";
+/** The parts of unit_page that make a UnitDetail. */
+export type UnitDetailRows = {
+  unit: {
+    id: string;
+    short_id: string;
+    status: UnitStatus;
+    ownership_type: string;
+    serial_number: string | null;
+    condition: string | null;
+    internal_notes: string | null;
+    sale_price: number | null;
+    selling_price: number | null;
+    sold_at: string | null;
+    archived_at: string | null;
+    created_at: string;
+    updated_at: string;
+    product: {
+      id: string;
+      short_id: string;
+      name: string;
+      sku: string | null;
+      currency: string;
+      archived_at: string | null;
+      publication_status: PublicationStatus;
+    };
+    location: { id: string; name: string; active: boolean };
+    bike: {
+      id: string;
+      short_id: string;
+      brand: string;
+      model: string;
+      variant: string | null;
+    } | null;
+  };
+  job: { id: string; job_number: string; status: WorkOrderStatus } | null;
+  /** Null without view_costs. */
+  costs: ItemCostRow | null;
+  movements: MovementRow[];
+  history: HistoryRow[];
+  listing: ListingRow | null;
+};
 
-/** One unit with its product, location, bike, job, movements, history and photos; null if unknown. */
-export async function getUnit(
-  supabase: ServerSupabase,
-  id: string,
-  { viewCosts }: { viewCosts: boolean },
-): Promise<UnitDetail | null> {
-  const row = unwrap(
-    await supabase.from("inventory_units").select(UNIT_COLUMNS).eq("id", id).maybeSingle(),
-  );
-  if (!row || !row.product || !row.location) return null;
-  const [priceResult, lineResult, eventsResult, names, movements, photos, costsResult, preview] =
-    await Promise.all([
-      supabase
-        .from("selling_prices")
-        .select("selling_price")
-        .eq("inventory_unit_id", id)
-        .maybeSingle(),
-      supabase
-        .from("work_order_line_items")
-        .select("id, job:work_orders(id, job_number, status)")
-        .eq("source_inventory_unit_id", id)
-        .is("voided_at", null)
-        .maybeSingle(),
-      supabase
-        .from("inventory_unit_events")
-        .select("id, event_type, payload, reason, actor_staff_id, created_at")
-        .eq("unit_id", id)
-        .order("created_at", { ascending: false })
-        .order("id", { ascending: false })
-        .limit(100),
-      staffNames(supabase),
-      listMovements(supabase, { unitId: id, limit: 50 }, { viewCosts }),
-      listPhotos(supabase, { entityType: "inventory_unit", entityId: id }),
-      viewCosts
-        ? supabase
-            .from("inventory_unit_costs")
-            .select("direct_cost, effective_cost, expected_yield, expected_cult_commons")
-            .eq("unit_id", id)
-            .maybeSingle()
-        : Promise.resolve({ data: null, error: null }),
-      publicPreview(supabase, "unit", row.short_id),
-    ]);
-  const line = unwrap(lineResult);
-  const detail: UnitDetail = {
+/** One unit with its product, location, bike, job, movements, history and photos. */
+export function toUnitDetail(
+  rows: UnitDetailRows,
+  { names, photos }: { names: ReadonlyMap<string, string>; photos: Photo[] },
+): UnitDetail {
+  const { unit: row, job } = rows;
+  return {
     id: row.id,
     shortId: row.short_id,
     status: row.status,
@@ -980,7 +986,7 @@ export async function getUnit(
     condition: row.condition,
     internalNotes: row.internal_notes,
     ownSalePrice: money(row.sale_price),
-    salePrice: money(unwrap(priceResult)?.selling_price),
+    salePrice: money(row.selling_price),
     soldAt: row.sold_at,
     archivedAt: row.archived_at,
     createdAt: row.created_at,
@@ -994,33 +1000,17 @@ export async function getUnit(
       archived: row.product.archived_at !== null,
       publicationStatus: row.product.publication_status,
     },
-    location: { id: row.location.id, name: row.location.name, active: row.location.active },
+    location: row.location,
     bike: row.bike
       ? { id: row.bike.id, shortId: row.bike.short_id, title: bikeTitle(row.bike) }
       : null,
-    job: line?.job
-      ? { id: line.job.id, jobNumber: line.job.job_number, status: line.job.status }
-      : null,
-    movements: movements.items,
-    history: (unwrap(eventsResult) ?? []).map((e) => ({
-      id: e.id,
-      type: e.event_type,
-      payload: asPayload(e.payload),
-      reason: e.reason,
-      actorName: actorOf(names, e.actor_staff_id),
-      at: e.created_at,
-    })),
+    job: job && { id: job.id, jobNumber: job.job_number, status: job.status },
+    movements: toMovements(rows.movements, names, { viewCosts: rows.costs !== null }),
+    history: toHistory(rows.history, names),
     photos,
-    publicPreview: preview,
+    publicPreview: toPublicPreview("unit", rows.listing),
+    ...toCosts(rows.costs),
   };
-  if (viewCosts) {
-    const costs = unwrap(costsResult);
-    detail.cost = money(costs?.direct_cost);
-    detail.effectiveCost = money(costs?.effective_cost);
-    detail.expectedYield = money(costs?.expected_yield);
-    detail.expectedCultCommons = money(costs?.expected_cult_commons);
-  }
-  return detail;
 }
 
 // ---------------------------------------------------------------------------
@@ -1521,14 +1511,18 @@ export type PartOption = {
   /** public.selling_prices; null: none set (part_price_missing unless overridden). */
   salePrice: Money | null;
   currency: string;
-  /** On-hand at `locationId` if given, else at the default location. */
+  /** On-hand at the default location. */
   onHandAtDefault: number;
   onHandTotal: number;
   /** Counted products: every active location; a unit: its own location (1). */
   byLocation: PartLocation[];
   /** Where the part would be taken from by default (a unit: its own location). */
   defaultLocationId: string | null;
-  /** Direct cost for the preview; view_costs only (absent otherwise; null: none set). */
+  /**
+   * What the line would snapshot as its cost, for the preview; view_costs
+   * only (absent otherwise; null: none set). Consigned (D44): the agreed
+   * amount, plus the charges the shop bears on a unit.
+   */
   cost?: Money | null;
   /**
    * Consigned stock (D44): whose it is and which consignment it comes
@@ -1539,293 +1533,57 @@ export type PartOption = {
   consigned?: { consignorName: string; itemId: string; itemShortId: string };
   /**
    * A consigned quantity product with no active consignment that has stock
-   * left: listed so staff see why it can't be added, never choosable.
-   * More is taken in with Receive consigned stock on its page.
+   * left: adding it receives it from the consignor (D267).
    */
   consignedEmpty?: true;
 };
 
 /**
- * Parts for the job's Add part picker: products and units matching `q`
- * (staff_search), with their stock and selling price. Consigned stock is
- * offered too (D27 as changed by the owner, D44), marked with its
- * consignor and C- number; customer-owned stock never is. Left out:
+ * Parts for the job's Add part picker (part_options, ADR-031): products and
+ * units matching `q` with their stock and selling price, in one read.
+ * Consigned stock is offered too (D27 as changed by the owner, D44), marked
+ * with its consignor and C- number; customer-owned stock never is. Left out:
  * archived or inactive products, units that are not available (on another
  * job, sold, written off) and consigned units whose item is no longer
- * active. A consigned quantity product with nothing left is listed but not
- * choosable (`consignedEmpty`). A unique product found by name is offered
- * as its available units.
- *
- * For a view_costs holder, a consigned part's cost preview is what
- * add_inventory_line snapshots (D44): a unit's agreed amount plus its
- * shop-paid charges, a quantity product's FIFO-head agreed amount.
+ * active. A unique product found by name is offered as its available units.
  */
 export async function searchParts(
   supabase: ServerSupabase,
   q: string,
-  { locationId, viewCosts }: { locationId?: string; viewCosts: boolean },
-): Promise<PartOption[]> {
-  const hits = await staffSearch(supabase, q, { kinds: ["product", "inventory_unit"], limit: 20 });
-  if (hits.items.length === 0) return [];
-  const hitProductIds = hits.items.filter((h) => h.kind === "product").map((h) => h.id);
-  const hitUnitIds = hits.items.filter((h) => h.kind === "inventory_unit").map((h) => h.id);
-
-  const unitColumns =
-    "id, short_id, product_id, location_id, status, ownership_type, consignment_item_id, serial_number, archived_at";
-  const [hitUnitsResult, productUnitsResult] = await Promise.all([
-    hitUnitIds.length > 0
-      ? supabase.from("inventory_units").select(unitColumns).in("id", hitUnitIds)
-      : Promise.resolve({ data: [], error: null }),
-    hitProductIds.length > 0
-      ? supabase
-          .from("inventory_units")
-          .select(unitColumns)
-          .in("product_id", hitProductIds)
-          .eq("status", "available")
-          .is("archived_at", null)
-          .order("created_at", { ascending: true })
-      : Promise.resolve({ data: [], error: null }),
-  ]);
-  type UnitRow = {
-    id: string;
-    short_id: string;
-    product_id: string;
-    location_id: string;
-    status: UnitStatus;
-    ownership_type: string;
-    consignment_item_id: string | null;
-    serial_number: string | null;
-    archived_at: string | null;
-  };
-  const hitUnits = (unwrap(hitUnitsResult) ?? []) as UnitRow[];
-  const productUnits = (unwrap(productUnitsResult) ?? []) as UnitRow[];
-  const productIds = [...new Set([...hitProductIds, ...hitUnits.map((u) => u.product_id)])];
-  const unitIds = [...new Set([...hitUnits, ...productUnits].map((u) => u.id))];
-
-  const [productsResult, levelsResult, pricesResult, locations, productCosts, unitCosts] =
-    await Promise.all([
-      supabase
-        .from("products")
-        .select(
-          "id, short_id, name, sku, tracking_type, ownership_type, active, archived_at, currency",
-        )
-        .in("id", productIds),
-      supabase
-        .schema("reporting")
-        .from("stock_levels")
-        .select("product_id, location_id, on_hand")
-        .in("product_id", productIds),
-      supabase
-        .from("selling_prices")
-        .select("product_id, inventory_unit_id, selling_price")
-        .in("product_id", productIds),
-      listLocations(supabase),
-      viewCosts
-        ? supabase
-            .from("product_costs")
-            .select("product_id, default_direct_cost")
-            .in("product_id", productIds)
-        : Promise.resolve({ data: [], error: null }),
-      viewCosts && unitIds.length > 0
-        ? supabase
-            .from("inventory_unit_costs")
-            .select("unit_id, effective_cost")
-            .in("unit_id", unitIds)
-        : Promise.resolve({ data: [], error: null }),
-    ]);
-  const products = new Map((unwrap(productsResult) ?? []).map((p) => [p.id, p]));
-  const levels = unwrap(levelsResult) ?? [];
-  const prices = unwrap(pricesResult) ?? [];
-  const productPrice = new Map(
-    prices.filter((p) => p.inventory_unit_id === null).map((p) => [p.product_id, p.selling_price]),
-  );
-  const unitPrice = new Map(
-    prices
-      .filter((p) => p.inventory_unit_id !== null)
-      .map((p) => [p.inventory_unit_id, p.selling_price]),
-  );
-  const productCost = new Map(
-    (
-      (unwrap(productCosts) ?? []) as {
-        product_id: string | null;
-        default_direct_cost: number | null;
-      }[]
-    ).map((c) => [c.product_id, c.default_direct_cost]),
-  );
-  const unitCost = new Map(
-    ((unwrap(unitCosts) ?? []) as { unit_id: string | null; effective_cost: number | null }[]).map(
-      (c) => [c.unit_id, c.effective_cost],
-    ),
-  );
-  const active = locations.locations.filter((l) => l.active);
-  const locationName = new Map(locations.locations.map((l) => [l.id, l.name]));
-  const preferred =
-    locationId && active.some((l) => l.id === locationId)
-      ? locationId
-      : locations.defaultLocationId;
-  // D27 (changed) / D44: shop-owned and consigned stock; never customer-owned.
-  const saleableOwnership = (o: string) => o === "shop_owned" || o === "consignment";
-  const saleable = (
-    p: { active: boolean; archived_at: string | null; ownership_type: string } | undefined,
-  ) => !!p && p.active && p.archived_at === null && saleableOwnership(p.ownership_type);
-
-  const options: PartOption[] = [];
-  const seenUnits = new Set<string>();
-  const unitOption = (u: UnitRow) => {
-    const p = products.get(u.product_id);
-    if (!saleable(p) || !p || seenUnits.has(u.id)) return;
-    if (u.status !== "available" || u.archived_at !== null || !saleableOwnership(u.ownership_type))
-      return;
-    seenUnits.add(u.id);
-    const option: PartOption = {
-      kind: "unit",
-      productId: p.id,
-      unitId: u.id,
-      shortId: u.short_id,
-      title: p.name,
-      sku: p.sku,
-      serialNumber: u.serial_number,
-      salePrice: money(unitPrice.get(u.id)),
-      currency: p.currency,
-      onHandAtDefault: 1,
-      onHandTotal: 1,
-      byLocation: [
-        { locationId: u.location_id, name: locationName.get(u.location_id) ?? "", onHand: 1 },
-      ],
-      defaultLocationId: u.location_id,
-    };
-    if (viewCosts) option.cost = money(unitCost.get(u.id));
-    if (u.consignment_item_id) option.consigned = consignedRef(u.consignment_item_id);
-    options.push(option);
-  };
-
-  for (const hit of hits.items) {
-    if (hit.kind === "inventory_unit") {
-      const u = hitUnits.find((x) => x.id === hit.id);
-      if (u) unitOption(u);
-      continue;
-    }
-    const p = products.get(hit.id);
-    if (!saleable(p) || !p) continue;
-    if (p.tracking_type === "unique") {
-      for (const u of productUnits.filter((x) => x.product_id === p.id)) unitOption(u);
-      continue;
-    }
-    const at = new Map(
-      levels.filter((l) => l.product_id === p.id).map((l) => [l.location_id, l.on_hand ?? 0]),
-    );
-    const option: PartOption = {
-      kind: "product",
-      productId: p.id,
-      shortId: p.short_id,
-      title: p.name,
-      sku: p.sku,
-      salePrice: money(productPrice.get(p.id)),
-      currency: p.currency,
-      onHandAtDefault: preferred ? (at.get(preferred) ?? 0) : 0,
-      onHandTotal: [...at.values()].reduce((a, b) => a + b, 0),
-      byLocation: active.map((l) => ({
-        locationId: l.id,
-        name: l.name,
-        onHand: at.get(l.id) ?? 0,
-      })),
-      defaultLocationId: preferred,
-    };
-    if (viewCosts) option.cost = money(productCost.get(p.id));
-    options.push(option);
-  }
-  return withConsignments(supabase, options, products, { viewCosts });
-}
-
-/** A consigned option's consignment, filled in by withConsignments. */
-const consignedRef = (itemId: string) => ({ consignorName: "", itemId, itemShortId: "" });
-
-/**
- * Fills in the consignor and C- number of consigned options, picks a
- * consigned quantity product's FIFO-head item (D45: the oldest active item
- * by received_at, then short_id, with stock left; none -> the product is
- * listed as `consignedEmpty`, not choosable) and, for view_costs, the cost add_inventory_line snapshots
- * (D44). Reads consignor_statement, so money stays gated by the database.
- */
-async function withConsignments(
-  supabase: ServerSupabase,
-  options: PartOption[],
-  products: ReadonlyMap<string, { ownership_type: string; tracking_type: string }>,
   { viewCosts }: { viewCosts: boolean },
 ): Promise<PartOption[]> {
-  const quantityIds = options
-    .filter(
-      (o) => o.kind === "product" && products.get(o.productId)?.ownership_type === "consignment",
-    )
-    .map((o) => o.productId);
-  const unitItemIds = options.flatMap((o) => (o.consigned ? [o.consigned.itemId] : []));
-  if (quantityIds.length === 0 && unitItemIds.length === 0) return options;
-
-  const filters = [
-    quantityIds.length > 0 ? `product_id.in.(${quantityIds.join(",")})` : null,
-    unitItemIds.length > 0 ? `id.in.(${unitItemIds.join(",")})` : null,
-  ].filter(Boolean);
-  const items =
-    unwrap(
-      await supabase
-        .from("consignment_items")
-        .select("id, short_id, product_id, consignor_id, status, received_at")
-        .or(filters.join(","))
-        .eq("status", "active")
-        .order("received_at", { ascending: true })
-        .order("short_id", { ascending: true }),
-    ) ?? [];
-  const consignorIds = [...new Set(items.map((i) => i.consignor_id))];
-  const statements = await Promise.all(
-    consignorIds.map(
-      async (id) =>
-        unwrap(await supabase.rpc("consignor_statement", { target_consignor_id: id })) ?? [],
-    ),
-  );
-  const ledger = new Map(statements.flat().map((r) => [r.item_id, r]));
-
-  const out: PartOption[] = [];
-  for (const option of options) {
-    const consignedProduct =
-      option.kind === "product" && products.get(option.productId)?.ownership_type === "consignment";
-    if (!consignedProduct && !option.consigned) {
-      out.push(option);
-      continue;
-    }
-    const item = consignedProduct
-      ? items.find(
-          (i) => i.product_id === option.productId && (ledger.get(i.id)?.remaining_qty ?? 0) > 0,
-        )
-      : items.find((i) => i.id === option.consigned?.itemId);
-    // No active item with stock left: listed, not choosable. A unit whose
-    // item left the shop is not offered.
-    if (!item) {
-      if (consignedProduct) out.push({ ...option, consignedEmpty: true });
-      continue;
-    }
-    const row = ledger.get(item.id);
-    const next: PartOption = {
-      ...option,
-      consigned: {
-        consignorName: row?.consignor_name ?? "",
-        itemId: item.id,
-        itemShortId: item.short_id,
-      },
+  const rows = unwrap(await supabase.rpc("part_options", { q })) ?? [];
+  return rows.map((r) => {
+    const unit = r.kind === "unit";
+    const byLocation = (r.locations as { id: string; name: string; on_hand: number }[]).map(
+      (l) => ({ locationId: l.id, name: l.name, onHand: l.on_hand }),
+    );
+    const option: PartOption = {
+      kind: unit ? "unit" : "product",
+      productId: r.product_id,
+      ...(unit ? { unitId: r.inventory_unit_id, serialNumber: r.serial_number } : {}),
+      shortId: r.short_id,
+      title: r.title,
+      sku: r.sku,
+      salePrice: money(r.unit_price),
+      currency: r.currency,
+      onHandAtDefault: byLocation.find((l) => l.locationId === r.default_location_id)?.onHand ?? 0,
+      onHandTotal: r.on_hand,
+      byLocation,
+      defaultLocationId: r.default_location_id,
     };
-    if (viewCosts) {
-      const agreed = row?.agreed_amount_owed;
-      // D44: a unit's line cost is its agreed amount plus its shop-paid
-      // charges; a quantity line's is the item's agreed amount.
-      next.cost =
-        agreed === null || agreed === undefined
-          ? null
-          : option.kind === "unit"
-            ? toMoneyString(sumMoney([agreed, row?.shop_charges ?? 0]))
-            : toMoneyString(agreed);
+    if (viewCosts) option.cost = money(r.unit_cost);
+    if (r.consignment_item_id) {
+      option.consigned = {
+        consignorName: r.consignor_name ?? "",
+        itemId: r.consignment_item_id,
+        itemShortId: r.consignment_short_id,
+      };
+    } else if (!unit && r.ownership_type === "consignment") {
+      option.consignedEmpty = true;
     }
-    out.push(next);
-  }
-  return out;
+    return option;
+  });
 }
 
 export type ShopBikeOption = {
@@ -2080,6 +1838,14 @@ export async function productLabel(
 
 export type FrameGrade = { grade: string; suggestedPrice: Money; currency: string };
 
+export type FrameGradeRow = { grade: string; suggested_price: number; currency: string };
+
+export const toFrameGrade = (r: FrameGradeRow): FrameGrade => ({
+  grade: r.grade,
+  suggestedPrice: toMoneyString(r.suggested_price),
+  currency: r.currency,
+});
+
 /** The frame grades, C to S++, with their suggested prices. */
 export async function listFrameGrades(supabase: ServerSupabase): Promise<FrameGrade[]> {
   const rows = unwrap(
@@ -2087,10 +1853,6 @@ export async function listFrameGrades(supabase: ServerSupabase): Promise<FrameGr
       .from("frame_grades")
       .select("grade, suggested_price, currency")
       .order("sort_order"),
-  ) as { grade: string; suggested_price: number; currency: string }[] | null;
-  return (rows ?? []).map((r) => ({
-    grade: r.grade,
-    suggestedPrice: money(r.suggested_price)!,
-    currency: r.currency,
-  }));
+  ) as FrameGradeRow[] | null;
+  return (rows ?? []).map(toFrameGrade);
 }

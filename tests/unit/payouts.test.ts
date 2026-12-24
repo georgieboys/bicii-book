@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from "vitest";
 
 import {
@@ -19,30 +20,16 @@ const NOW = new Date("2026-11-28T02:00:00Z");
 const ID = "0b6c1f7e-3f7a-4a51-9a51-1d8b8f0c2a11";
 
 describe("payout months (D276)", () => {
-  it("defaults to last month and refuses a future or malformed month", () => {
-    expect(parseMonth(undefined, NOW)).toBe("2026-10");
+  it("takes a month up to this one; anything else is the database's choice", () => {
     expect(parseMonth("2026-11", NOW)).toBe("2026-11");
-    expect(parseMonth("2026-12", NOW)).toBe("2026-10");
-    expect(parseMonth("2026-13", NOW)).toBe("2026-10");
-    expect(parseMonth("1999-12", NOW)).toBe("2026-10");
-    expect(parseMonth(["2026-09"], NOW)).toBe("2026-10");
+    expect(parseMonth("2026-10", NOW)).toBe("2026-10");
+    expect(parseMonth(undefined, NOW)).toBeNull();
+    expect(parseMonth("2026-12", NOW)).toBeNull();
+    expect(parseMonth("2026-13", NOW)).toBeNull();
+    expect(parseMonth("1999-12", NOW)).toBeNull();
+    expect(parseMonth(["2026-09"], NOW)).toBeNull();
     // Shop time: 1 Dec 00:30 in Singapore is still 30 Nov in UTC.
-    expect(parseMonth(undefined, new Date("2026-11-30T16:30:00Z"))).toBe("2026-11");
-  });
-
-  it("opens on the tracking month when last month is before it", () => {
-    // Bobby's rule from November: on 28 Nov last month (October) is settled.
-    expect(parseMonth(undefined, NOW, "2026-11")).toBe("2026-11");
-    // A rule dated next month never opens a future month.
-    expect(parseMonth(undefined, NOW, "2026-12")).toBe("2026-11");
-    // Once the month turns, last month is tracked again.
-    expect(parseMonth(undefined, new Date("2026-12-02T02:00:00Z"), "2026-11")).toBe("2026-11");
-    expect(parseMonth(undefined, new Date("2027-01-02T02:00:00Z"), "2026-11")).toBe("2026-12");
-    // Tracking from long ago, or none: last month.
-    expect(parseMonth(undefined, NOW, "2026-03")).toBe("2026-10");
-    expect(parseMonth(undefined, NOW, null)).toBe("2026-10");
-    // An asked-for month always wins.
-    expect(parseMonth("2026-10", NOW, "2026-11")).toBe("2026-10");
+    expect(parseMonth("2026-12", new Date("2026-11-30T16:30:00Z"))).toBe("2026-12");
   });
 
   it("steps across years and names the month", () => {

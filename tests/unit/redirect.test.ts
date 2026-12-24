@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from "vitest";
 
 import { DEFAULT_AFTER_LOGIN, loginUrlFor, safeNextPath } from "@/lib/auth/redirect";

@@ -2,10 +2,11 @@ import "server-only";
 
 import { DbError, mapDbError, unwrap } from "@/lib/db-errors";
 import { DomainError } from "@/lib/domain/errors";
+import { staffDirectory } from "@/lib/domain/staff-directory";
 import { toMoneyString } from "@/lib/money";
 import {
+  monthOf,
   monthStart,
-  parseMonth,
   type MyServicePay,
   type PayoutKind,
   type PayoutRecord,
@@ -40,13 +41,20 @@ function rethrowFields(err: unknown, fields: Record<string, string>): never {
   throw err;
 }
 
-/** payout_summary for the month "YYYY-MM". */
+/**
+ * payout_summary for the month "YYYY-MM"; null for the month the pay
+ * screens open on, which the database decides (last month, or the month
+ * tracking starts when that is later).
+ */
 export async function getPayoutSummary(
   supabase: ServerSupabase,
-  month: string,
+  asked: string | null,
 ): Promise<PayoutSummary> {
-  const rows = (unwrap(await supabase.rpc("payout_summary", { p_month: monthStart(month) })) ??
-    []) as Nullable<Fn["payout_summary"]["Returns"][number]>[];
+  const rows = (unwrap(
+    await supabase.rpc("payout_summary", asked ? { p_month: monthStart(asked) } : {}),
+  ) ?? []) as Nullable<Fn["payout_summary"]["Returns"][number]>[];
+  const month = rows[0]?.period_month ? monthOf(rows[0].period_month) : asked;
+  if (!month) throw new DbError({ code: "P0002", message: "payout_summary returned no rows" });
   const c = rows[0]?.currency ?? FALLBACK_CURRENCY;
   const of = (party: string) => rows.filter((r) => r.party === party);
   const one = (party: string) => of(party)[0];
@@ -103,23 +111,32 @@ export async function getPayoutSummary(
   };
 }
 
+export type MyServicePayRow = Nullable<Fn["my_service_pay"]["Returns"][number]>;
+
 /**
- * The caller's own service pay for the month "YYYY-MM" (D277; any active
- * staff member, my_service_pay): null when they have no service pay set up.
+ * The caller's own service pay (D277; any active staff member) for the
+ * month "YYYY-MM"; null for the month the pay screens open on, which the
+ * database decides. Null when they have no service pay set up.
  */
 export async function getMyServicePay(
   supabase: ServerSupabase,
-  month: string,
+  asked: string | null,
 ): Promise<MyServicePay | null> {
-  const rows = (unwrap(await supabase.rpc("my_service_pay", { p_month: monthStart(month) })) ??
-    []) as Nullable<Fn["my_service_pay"]["Returns"][number]>[];
+  const rows = unwrap(
+    await supabase.rpc("my_service_pay", asked ? { p_month: monthStart(asked) } : {}),
+  );
+  return toMyServicePay(rows ?? []);
+}
+
+/** The one mapper of public.my_service_pay. */
+export function toMyServicePay(rows: readonly MyServicePayRow[]): MyServicePay | null {
   const head = rows.find((r) => r.row_kind === "pay");
-  if (!head) return null;
+  if (!head?.period_month) return null;
   const c = head.currency ?? FALLBACK_CURRENCY;
   return {
-    month,
+    month: monthOf(head.period_month),
     currency: c,
-    trackedFrom: head.tracked_from ? head.tracked_from.slice(0, 7) : null,
+    trackedFrom: head.tracked_from ? monthOf(head.tracked_from) : null,
     settled: head.settled === true,
     figures:
       head.pay === null
@@ -146,24 +163,6 @@ export async function getMyServicePay(
         reversalReason: r.reversal_reason,
       })),
   };
-}
-
-/**
- * The caller's own service pay for the month asked ("YYYY-MM"), or for the
- * default month Payouts uses (last month, or the tracking month while last
- * month is before it). The tracking start comes from my_service_pay itself
- * (a non-admin cannot read the pay rules), so the default can take a second
- * read. Null when the caller has no service pay set up.
- */
-export async function getMyServicePayFor(
-  supabase: ServerSupabase,
-  asked: unknown,
-  now: Date = new Date(),
-): Promise<MyServicePay | null> {
-  const first = await getMyServicePay(supabase, parseMonth(asked, now));
-  if (!first) return null;
-  const month = parseMonth(asked, now, first.trackedFrom);
-  return month === first.month ? first : getMyServicePay(supabase, month);
 }
 
 /** The payouts recorded for the month "YYYY-MM", newest first. */
@@ -200,7 +199,7 @@ export async function listServicePayRules(supabase: ServerSupabase): Promise<Ser
       .select("id, staff_id, monthly_cap, effective_from, created_at")
       .order("effective_from", { ascending: false })
       .order("created_at", { ascending: false }),
-    supabase.rpc("staff_directory"),
+    staffDirectory(supabase),
   ]);
   const names = new Map((unwrap(staff) ?? []).map((s) => [s.id, s.display_name]));
   return (unwrap(rules) ?? []).map((r) => ({
@@ -213,27 +212,11 @@ export async function listServicePayRules(supabase: ServerSupabase): Promise<Ser
   }));
 }
 
-/**
- * The month tracking starts, "YYYY-MM": the earliest pay rule's month (the
- * start payout_summary uses), or null with no rule. Admins only (RLS).
- */
-export async function getTrackingStart(supabase: ServerSupabase): Promise<string | null> {
-  const rows =
-    unwrap(
-      await supabase
-        .from("service_pay_rules")
-        .select("effective_from")
-        .order("effective_from", { ascending: true })
-        .limit(1),
-    ) ?? [];
-  return rows[0]?.effective_from ? rows[0].effective_from.slice(0, 7) : null;
-}
-
 /** Active staff, for the pickers (a mechanic's rule, ad hoc labour). */
 export async function listPayableStaff(
   supabase: ServerSupabase,
 ): Promise<{ id: string; name: string }[]> {
-  const rows = unwrap(await supabase.rpc("staff_directory")) ?? [];
+  const rows = unwrap(await staffDirectory(supabase)) ?? [];
   return rows
     .filter((s) => s.active)
     .map((s) => ({ id: s.id, name: s.display_name }))

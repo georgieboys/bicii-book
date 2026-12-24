@@ -34,7 +34,7 @@ commands in [ENGINEERING.md](ENGINEERING.md).
 | Service or account | Purpose | Owner and access | Billing | If it fails |
 |---|---|---|---|---|
 | GitHub repository `georgieboys/bicii-book` (public; moved from `abhishekcheriangeorge-ops/bicii-book` on 2026-10-06) | Code, pull requests, CI on GitHub Actions | George (owner account) | Not checked | No CI and no review history |
-| GitHub Actions (`ci.yml`, `e2e.yml`, `migrate.yml`) | `check`, `test (unit + db)`, `build`; Playwright; `db push` to the hosted Supabase project | Same repository. `ci.yml` and `e2e.yml` need no secrets; `migrate.yml` reads the `SUPABASE_DB_URL` Actions secret, set by the owner ([RUNBOOK](RUNBOOK.md#from-github-actions-the-hosted-project)) | Not checked | Changes merge unverified; migrations stop reaching the hosted database |
+| GitHub Actions (`ci.yml`, `e2e.yml`, `migrate.yml`, `watch-main.yml`) | `check`, `unit`, `db`, `build`; Playwright in four shards; `db push` to the hosted Supabase project; an issue when CI or the nightly E2E run on `main` is not green | Same repository. `ci.yml` and `e2e.yml` need no secrets; `migrate.yml` reads the `SUPABASE_DB_URL` Actions secret, set by the owner ([RUNBOOK](RUNBOOK.md#from-github-actions-the-hosted-project)) | Not checked | Changes merge unverified; migrations stop reaching the hosted database |
 | Supabase hosted project (production) | Database, Auth, Storage for the Admin and the public site | Owner's Supabase organisation. Live since 2026-10-12: every migration applied by `migrate.yml` (run 10, 56 files; 75, the last `20261019000100`, since PR #45 merged and run 20 applied it on 2026-10-19 SGT, read-only check), buckets `media-internal` and `media-public`, the first admin. No staging project: testing happens on production data ([R-001](RISKS.md#r-001--nothing-is-deployed)) | Not checked | Nothing works: the Admin and the public site share it |
 | Vercel project `bicii` (public site) | The public website and, from Phase 11 step 2, customer accounts, booking and item pages against the same Supabase project; no service-role key ([RUNBOOK](RUNBOOK.md#the-public-site-customer-accounts)) | Owner's Vercel team. Production serves `main` with Phase 11 step 2 since 2026-10-17 SGT and, since 2026-10-18 SGT, the privacy text widened to "workshop quotes and bills" (georgieboys/BICII#2, merged as ea057ac; its production deployment READY); the Supabase variables are not set yet, so its sign-in page says online accounts aren't open (RUNBOOK steps 2, 3 and 6 open them) | Not checked | Customers cannot sign in, book or open item pages; staff work is unaffected |
 | Vercel project `bicii-book` | Hosting the Admin at the project's production domain (functions in sin1, pinned by `regions` in `vercel.json`); deploys `main` to production | Owner's Vercel team. Production has the Supabase URL and anon key, `SUPABASE_SERVICE_ROLE_KEY`, the public site URL, `LOG_LEVEL` and the Server Actions key; since 2026-10-14 also `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` and `ADMIN_ORIGIN` (set by the owner; not yet verified live); no Shopify variables or `CRON_SECRET` yet ([RUNBOOK](RUNBOOK.md#vercel-environment-setup)) | Not checked | Staff cannot work; a failed deployment leaves the previous one serving |
@@ -51,7 +51,7 @@ second owner or emergency access route, MFA recovery custody, billing
 owner, cost limits, and an access review. Who becomes the product
 administrator and the technical operator is an owner question
 ([PRODUCT.md](PRODUCT.md#open-assumptions-and-owner-questions), question 5).
-`main` has no branch protection or ruleset (verified 2026-11-22: the API
+`main` has no branch protection or ruleset (verified 2026-12-24: the API
 answers "Branch not protected";
 [R-010](RISKS.md#r-010--e2e-is-not-a-required-check-and-branch-protection-is-unverified)):
 a direct push or a merge with red checks is possible until the owner adds one.
@@ -68,7 +68,7 @@ describe (planned; never exercised).
 | Environment | App | Database | Auth, Storage, integrations | Configuration source |
 |---|---|---|---|---|
 | Local devstack | http://localhost:3000 (`npm run dev`); E2E serves a production build on :3100 | `bicii_dev` on Postgres 16 at 127.0.0.1:5432 | Supabase Auth :9999, PostgREST :3001, Storage :5000 behind the gateway :54321; public local demo keys; no email; Shopify off, or the in-memory fake with `SHOPIFY_ADAPTER=fake` (E2E sets it); Stripe off, or the in-memory fake with `STRIPE_ADAPTER=fake`, or test keys with `stripe listen` | `npm run devstack:env` writes `.env.local`; shell variables for the scripts ([ENGINEERING.md](ENGINEERING.md#prerequisites-and-access)) |
-| CI (GitHub Actions) | `next build`; `next start` on :3100 for E2E | A `postgres:16` service container per job | The devstack with the local demo keys; no secrets; Stripe off or its fake, never a key | [`ci.yml`](../.github/workflows/ci.yml): `check`, `test (unit + db)`, `build` on pull requests (opened, synchronize, reopened), pushes to `main` and manual dispatch. [`e2e.yml`](../.github/workflows/e2e.yml): pull requests labelled `e2e`, nightly at 02:23 Singapore time, manual dispatch. [`migrate.yml`](../.github/workflows/migrate.yml): `db push` to the hosted project after a green CI run for a push to `main`, and on manual dispatch from `main` |
+| CI (GitHub Actions) | `next build`; `next start` on :3100 for E2E | A `postgres:16` service container per job that needs one | The devstack with the local demo keys; no secrets; Stripe off or its fake, never a key | [`ci.yml`](../.github/workflows/ci.yml): `check`, `unit`, `db`, `build` on pull requests (opened, synchronize, reopened), pushes to `main` and manual dispatch. [`e2e.yml`](../.github/workflows/e2e.yml): pull requests labelled `e2e`, nightly at 02:23 Singapore time, manual dispatch. [`migrate.yml`](../.github/workflows/migrate.yml): `db push` to the hosted project after a green CI run for a push to `main`, and on manual dispatch from `main`. [`watch-main.yml`](../.github/workflows/watch-main.yml): after each CI or E2E run on `main`, an issue when a push or nightly run is not green |
 | Preview / staging | Vercel previews of the Admin (protected); no staging database, so a preview reads the production project with the anon key and cannot sign anyone in (the service-role key is Production only) | `bicii-staging` planned, not created | Planned; Stripe off (code-enforced in Preview, D157) | [RUNBOOK](RUNBOOK.md#hosted-supabase-projects-staging-and-production) |
 | Production | Vercel `bicii-book`'s production domain, deployed from `main` | The hosted Supabase project (live 2026-10-12) | Supabase Auth (email codes through Resend), Storage, PostgREST; Shopify off; Stripe on (variables set on 2026-10-14; the Admin's own domain serves since 2026-10-15 SGT); the deposit percent is 100% since 2026-10-15 SGT (the owner's setting; build default 50%, D151, D157), so every quote sent since asks the full price of its approved parts; one live deposit paid and refunded on a test job (2026-10-15); quote emails on | Vercel environment variables and the Supabase dashboard's Auth settings ([RUNBOOK](RUNBOOK.md#vercel-environment-setup)) |
 
@@ -426,8 +426,9 @@ staging project, the code-only email templates and Auth's rate limits
   endpoint, the restricted key, environment variables and why Stripe is
   off, switching on and off, rotating keys, resolving problems, verify
   before go-live
-- [CI](RUNBOOK.md#ci): the `e2e` label exists and has run on PRs #2 to #7;
-  required checks on `main` are unverified (R-010).
+- [CI](RUNBOOK.md#ci): what to do when CI or the nightly E2E run is red on
+  `main`; the `e2e` label; the checks `main` should require, which are not
+  set (R-010).
 
 ### Content Security Policy
 
@@ -481,7 +482,7 @@ Production has run on Vercel since 2026-10-12; there is no staging. A
 release is a merge to `main`: CI runs, Vercel deploys the app once its own
 build finishes, and `migrate.yml` applies new migrations to production
 after CI on `main` is green. Required checks before merging: `check`,
-`test (unit + db)` and `build` green, and `e2e` (label) for risky changes.
+`unit`, `db` and `build` green, and `e2e` (label) for risky changes.
 The deployed commit is the production deployment's commit in the Vercel
 project (Deployments, "Production"); NOW.md records each release.
 
@@ -498,6 +499,11 @@ unaffected; with no `STRIPE_*` variables the new webhook route answers 503.
 No monitoring, uptime check, error tracker or alert recipient exists. An
 outage would be noticed by a user. There is no incident record location
 ([R-002](RISKS.md#r-002--no-backups-monitoring-alerting-or-exercised-recovery)).
+Only GitHub Actions alerts, by opening an issue in the repository: for a
+failed `migrate.yml` run, and for a CI run for a push to `main` or a nightly
+E2E run that is not green (`watch-main.yml`, which adds later ones to its
+open issue;
+[R-139](RISKS.md#r-139--a-red-ci-run-on-main-holds-back-the-database-migrations)).
 
 - **Application logs:** pino JSON lines to stdout (`src/lib/logger.ts`),
   level from `LOG_LEVEL` (default `info`); `src/instrumentation.ts`
@@ -511,8 +517,9 @@ outage would be noticed by a user. There is no incident record location
   `.devstack/logs/{mail,auth,rest,storage,gateway}.log`; sign-in codes
   sent locally are in `.devstack/mail/`. Common local failures:
   [ENGINEERING.md](ENGINEERING.md#debugging-and-common-setup-failures).
-- **CI:** a failed `test` job prints the last devstack log lines; a failed
-  `e2e` uploads the Playwright report, traces and devstack logs for 14 days.
+- **CI:** a failed `db` job prints the last devstack log lines; each failed
+  `e2e` shard uploads its Playwright report, traces and devstack logs for 14
+  days.
 
 | Symptom | User impact | Where to look | First safe diagnostic | Escalation |
 |---|---|---|---|---|
@@ -521,6 +528,8 @@ outage would be noticed by a user. There is no incident record location
 | Staff report that no sign-in code arrives | That person cannot sign in | Auth logs for `over_email_send_rate_limit`; the Admin's warnings `auth.request_code`; the SMTP provider's sending log (hosted) | Send a code to the owner's address (hosted: Users → Send magic link; locally: the mail catcher) | Engineering, then the owner (SMTP provider) |
 | "You don't have permission to do that." or a 403 page | One task blocked | The person's permissions in Settings → Staff | Compare with [USER-GUIDE "Roles and limits"](USER-GUIDE.md#roles-and-limits) | Admin |
 | CI `check:types` fails | PR cannot merge cleanly | Job log | `npm run db:types` locally | Engineering |
+| A GitHub issue "CI on main did not pass: new database migrations wait for a green run" | The live Admin may be missing its newest database changes, so a new screen can fail | The CI run the issue names | Press **Re-run failed jobs** on that run; once it is green the migrations follow by themselves ([RUNBOOK](RUNBOOK.md#ci)) | Engineering, if it fails again |
+| A GitHub issue "The nightly E2E run on main did not pass" | Perhaps none yet: something staff or customers do may be broken | The E2E run the issue names; each failed shard's artifact has the report, screenshots and traces | See which spec failed and compare that screen with USER-GUIDE.md ([RUNBOOK](RUNBOOK.md#ci)) | Engineering |
 | A customer says their quote link shows "This quote can't be shown right now", or staff see "The email didn't go out" | One customer cannot answer, or a quote email is missing | The Admin's logs: `quote email not sent` (Resend's HTTP status only), `quote limit not counted` (the page's rate limit could not be counted; the page still works), `quote answer failed` | Send the quote again (a new link) and copy it to the customer by WhatsApp; for email, check `RESEND_API_KEY` and `EMAIL_FROM` and the domain in Resend ([RUNBOOK](RUNBOOK.md#quote-emails)) | Engineering |
 | The shop got no booking alert, or a customer says they got no booking confirmation | A booking email did not arrive (D163) | RUNBOOK "Booking emails": the read-only query of `private.appointment_notices` (status, attempts, `last_error`); the Admin's logs `booking emails sent` and `background work step failed` (step `booking_emails`) | Is email on (`RESEND_API_KEY`, `EMAIL_FROM`)? Is the minute cron running? Is the recipient on Settings → Shop hours and closures → Booking emails? Put a failed email back in the queue ([RUNBOOK](RUNBOOK.md#booking-emails), [R-096](RISKS.md#r-096--booking-emails-can-fail-without-anyone-seeing)) | Admin, then engineering |
 | A customer says they paid a deposit but the job shows "Deposit due" (Phase 14 step 2) | One indent order waits | The job's Customer payments card; admins: the `stripe_events` row by the request's correlation id; logs `stripe webhook` lines (ids, type, status and outcome only); the Stripe Dashboard's endpoint delivery log | Press *Check with Stripe* on the card: it re-reads the session and applies Stripe's answer. A 400 in Stripe's delivery log means a wrong signing secret or mode; a 500 means Stripe is retrying | Admin, then engineering ([RUNBOOK](RUNBOOK.md#stripe-resolving-problems)) |

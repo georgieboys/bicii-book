@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * The actions the appointment screens offer, against the status machine the
  * database tests drive (tests/fixtures/appointment-transitions.ts; PLAN

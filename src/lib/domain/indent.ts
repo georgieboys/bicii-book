@@ -1,21 +1,20 @@
 import "server-only";
 
+import type { Database } from "@/lib/database.types";
 import { DbError, mapDbError, unwrap } from "@/lib/db-errors";
 import type { PartRequestKind, PartRequestStatus, QuoteChannel, QuoteState } from "@/lib/indent";
-import { logger } from "@/lib/logger";
 import { toMoneyString } from "@/lib/money";
 import type { ServerSupabase } from "@/lib/supabase/server";
 
 import { DomainError } from "./errors";
-import { staffSearch } from "./search";
 
 /**
  * Indent parts and quotes on a job (Phase 13; PLAN D140-D147, ADR-024;
- * DATA-MODEL §5 "Indent parts and quotes"). Reads come from the staff
- * tables (no expected cost or supplier: those come from
- * job_part_requests_staff for view_costs or manage_purchasing holders,
- * D60, D147); every write is an RPC that checks again. Money leaves here as
- * fixed-point strings.
+ * DATA-MODEL §5 "Indent parts and quotes"). The job's items and quote come
+ * from the job_page RPC (src/lib/domain/job-page.ts), an expected cost and
+ * supplier only for a view_costs or manage_purchasing holder (D60, D147);
+ * every write is an RPC that checks again. Money leaves here as fixed-point
+ * strings.
  */
 
 export type PartRequest = {
@@ -104,251 +103,170 @@ function returned<T>(value: T | null, what: string): T {
   return value;
 }
 
-/**
- * The job's indent requests (oldest first) and its latest quote. With
- * `viewCosts`, each part says whether its product has a cost (Fit needs
- * one, D24), read from public.product_costs (view_costs only). An approved
- * or ordered item whose fitted line was voided says so (D160, from the
- * job's part_request_unfitted entries, which any staff member reads).
- */
-export async function getIndentPanel(
-  supabase: ServerSupabase,
-  workOrderId: string,
-  { purchaseData, viewCosts = false }: { purchaseData: boolean; viewCosts?: boolean },
-): Promise<IndentPanel> {
-  const [requests, quotes, arrivals, unfits] = await Promise.all([
-    supabase
-      .from("job_part_requests")
-      .select(
-        "id, kind, status, description, quantity, unit_sale_price, line_total, currency, product_id, service_id, cancel_reason, work_order_line_item_id, created_at",
-      )
-      .eq("work_order_id", workOrderId)
-      .order("created_at", { ascending: true })
-      .order("id", { ascending: true }),
-    supabase
-      .from("quotes")
-      .select(
-        "id, status, channel, total, currency, sent_at, expires_at, answered_at, answered_name",
-      )
-      .eq("work_order_id", workOrderId)
-      .order("sent_at", { ascending: false })
-      .limit(1),
-    supabase.rpc("part_request_arrivals", { work_order_id: workOrderId }),
-    // D160: items whose fitted line was voided (the job's timeline entries).
-    supabase
-      .from("work_order_events")
-      .select("payload")
-      .eq("work_order_id", workOrderId)
-      .eq("event_type", "part_request_unfitted")
-      .order("created_at", { ascending: true })
-      .order("id", { ascending: true }),
-  ]);
-  const rows = unwrap(requests) ?? [];
-  const arrivalRows = unwrap(arrivals) ?? [];
-  const byRequest = new Map(arrivalRows.map((a) => [a.request_id, a]));
-  // The latest entry per request wins (it may have been fitted and voided again).
-  const unfitted = new Map<string, { boughtOutside: boolean }>();
-  for (const { payload } of unwrap(unfits) ?? []) {
-    const p =
-      typeof payload === "object" && payload !== null && !Array.isArray(payload) ? payload : {};
-    if (typeof p.request_id === "string") {
-      unfitted.set(p.request_id, { boughtOutside: p.bought_outside === true });
-    }
-  }
+type Tables = Database["public"]["Tables"];
 
-  // The purchase data and the cost check depend only on the requests, not
-  // on each other: one more phase, not two.
-  const productIds = [
-    ...new Set(rows.flatMap((r) => (r.kind === "part" && r.product_id ? [r.product_id] : []))),
-  ];
-  const [staffResult, costResult, productResult, levelResult, locationResult] = await Promise.all([
-    purchaseData && rows.length > 0
-      ? supabase
-          .from("job_part_requests_staff")
-          .select("id, expected_unit_cost, supplier_id, supplier_name")
-          .in(
-            "id",
-            rows.map((r) => r.id),
-          )
-      : null,
-    viewCosts && productIds.length > 0
-      ? supabase
-          .from("product_costs")
-          .select("product_id, default_direct_cost")
-          .in("product_id", productIds)
-      : null,
-    productIds.length > 0
-      ? supabase.from("products").select("id, ownership_type").in("id", productIds)
-      : null,
-    productIds.length > 0
-      ? supabase
-          .schema("reporting")
-          .from("stock_levels")
-          .select("product_id, location_id, on_hand")
-          .in("product_id", productIds)
-      : null,
-    productIds.length > 0 ? supabase.from("locations").select("id, name") : null,
-  ]);
-  const consignedIds = new Set(
-    (productResult ? (unwrap(productResult) ?? []) : [])
-      .filter((p) => p.ownership_type === "consignment")
-      .map((p) => p.id),
-  );
+/** One of job_page's `requests`. */
+export type PartRequestRow = Pick<
+  Tables["job_part_requests"]["Row"],
+  | "id"
+  | "kind"
+  | "status"
+  | "description"
+  | "quantity"
+  | "unit_sale_price"
+  | "line_total"
+  | "currency"
+  | "product_id"
+  | "service_id"
+  | "cancel_reason"
+  | "work_order_line_item_id"
+> & {
+  /** The product's; null for a service. */
+  ownership_type: Tables["products"]["Row"]["ownership_type"] | null;
+  /** Its purchase order (D146), once ordered. */
+  purchase_order_id: string | null;
+  po_number: string | null;
+  arrived: boolean | null;
+  arrival_location_id: string | null;
+  /** Its stock where BICII holds the most of it; null when never stocked. */
+  on_hand: number | null;
+  stock_location_id: string | null;
+  stock_location_name: string | null;
+  /** D160: set when the line it became was voided. */
+  unfitted_bought_outside: boolean | null;
+  /** Null without view_costs. */
+  has_cost: boolean | null;
+  /** Null without view_costs or manage_purchasing. */
+  purchase: {
+    expected_unit_cost: number | null;
+    supplier_id: string | null;
+    supplier_name: string | null;
+  } | null;
+};
+
+/** job_page's `quote`: the job's newest. */
+export type QuoteRow = Pick<
+  Tables["quotes"]["Row"],
+  | "id"
+  | "status"
+  | "channel"
+  | "total"
+  | "currency"
+  | "sent_at"
+  | "expires_at"
+  | "answered_at"
+  | "answered_name"
+>;
+
+function toPartRequest(r: PartRequestRow): PartRequest {
+  const consigned = r.ownership_type === "consignment";
   // Fit takes a never-ordered part from one location (add_inventory_line):
   // the one holding the most of it, so the sheet counts what Fit can take.
-  const locationNames = new Map(
-    (locationResult ? (unwrap(locationResult) ?? []) : []).map((l) => [l.id, l.name]),
-  );
-  const stockAt = new Map<string, StockAt>();
-  for (const l of levelResult ? (unwrap(levelResult) ?? []) : []) {
-    if (!l.product_id) continue;
-    const onHand = l.on_hand ?? 0;
-    const best = stockAt.get(l.product_id);
-    if (!best || onHand > best.onHand) {
-      stockAt.set(l.product_id, {
-        onHand,
-        locationId: l.location_id,
-        locationName: l.location_id ? (locationNames.get(l.location_id) ?? null) : null,
-      });
-    }
-  }
-  const noStock: StockAt = { onHand: 0, locationId: null, locationName: null };
-  const purchase = new Map<
-    string,
-    { expected_unit_cost: number | null; supplier_id: string | null; supplier_name: string | null }
-  >(staffResult ? (unwrap(staffResult) ?? []).map((r) => [r.id!, r]) : []);
-  let withoutCost: Set<string> | null = null;
-  if (costResult) {
-    const costRows = unwrap(costResult) ?? [];
-    const known = new Set(
-      costRows.filter((c) => c.default_direct_cost !== null).map((c) => c.product_id),
-    );
-    withoutCost = new Set(productIds.filter((id) => !known.has(id)));
-  }
-
-  const q = (unwrap(quotes) ?? [])[0];
-  const quote: JobQuote | null = q
-    ? {
-        id: q.id,
-        state: q.status === "open" && Date.parse(q.expires_at) <= Date.now() ? "expired" : q.status,
-        channel: q.channel,
-        total: toMoneyString(q.total),
-        currency: q.currency,
-        sentAt: q.sent_at,
-        expiresAt: q.expires_at,
-        answeredAt: q.answered_at,
-        answeredName: q.answered_name,
-      }
-    : null;
-
+  const stock: StockAt = {
+    onHand: r.on_hand ?? 0,
+    locationId: r.stock_location_id,
+    locationName: r.stock_location_name,
+  };
   return {
-    quote,
-    requests: rows.map((r) => {
-      const arrival = byRequest.get(r.id);
-      const p = purchase.get(r.id);
-      return {
-        id: r.id,
-        kind: r.kind,
-        status: r.status,
-        description: r.description,
-        quantity: toMoneyString(r.quantity),
-        unitSalePrice: toMoneyString(r.unit_sale_price),
-        lineTotal: toMoneyString(r.line_total ?? 0),
-        currency: r.currency,
-        productId: r.product_id,
-        serviceId: r.service_id,
-        cancelReason: r.cancel_reason,
-        lineId: r.work_order_line_item_id,
-        order:
-          arrival && arrival.purchase_order_id && arrival.po_number
-            ? {
-                purchaseOrderId: arrival.purchase_order_id,
-                poNumber: arrival.po_number,
-                arrived: arrival.arrived === true,
-                locationId: arrival.location_id,
-              }
-            : null,
-        ...(purchaseData
-          ? {
-              purchase: {
-                expectedUnitCost: money(p?.expected_unit_cost ?? null),
-                supplierId: p?.supplier_id ?? null,
-                supplierName: p?.supplier_name ?? null,
-              },
-            }
-          : {}),
-        // A consigned part's cost is what its consignor is owed, not the
-        // product's default cost.
-        ...(withoutCost && r.kind === "part" && r.product_id && !consignedIds.has(r.product_id)
-          ? { costMissing: withoutCost.has(r.product_id) }
-          : {}),
-        ...(r.kind === "part" && r.product_id && consignedIds.has(r.product_id)
-          ? { consigned: stockAt.get(r.product_id) ?? noStock }
-          : {}),
-        ...(r.kind === "part" &&
-        r.product_id &&
-        !consignedIds.has(r.product_id) &&
-        !(arrival && arrival.purchase_order_id) &&
-        (stockAt.get(r.product_id)?.onHand ?? 0) > 0
-          ? { inStock: stockAt.get(r.product_id)! }
-          : {}),
-        ...((r.status === "approved" || r.status === "ordered") && unfitted.has(r.id)
-          ? { unfitted: unfitted.get(r.id)! }
-          : {}),
-      };
-    }),
+    id: r.id,
+    kind: r.kind,
+    status: r.status,
+    description: r.description,
+    quantity: toMoneyString(r.quantity),
+    unitSalePrice: toMoneyString(r.unit_sale_price),
+    lineTotal: toMoneyString(r.line_total ?? 0),
+    currency: r.currency,
+    productId: r.product_id,
+    serviceId: r.service_id,
+    cancelReason: r.cancel_reason,
+    lineId: r.work_order_line_item_id,
+    order:
+      r.purchase_order_id && r.po_number
+        ? {
+            purchaseOrderId: r.purchase_order_id,
+            poNumber: r.po_number,
+            arrived: r.arrived === true,
+            locationId: r.arrival_location_id,
+          }
+        : null,
+    ...(r.purchase
+      ? {
+          purchase: {
+            expectedUnitCost: money(r.purchase.expected_unit_cost),
+            supplierId: r.purchase.supplier_id,
+            supplierName: r.purchase.supplier_name,
+          },
+        }
+      : {}),
+    // A consigned part's cost is what its consignor is owed, not the
+    // product's default cost.
+    ...(r.ownership_type && !consigned && r.has_cost !== null ? { costMissing: !r.has_cost } : {}),
+    ...(consigned ? { consigned: stock } : {}),
+    ...(r.ownership_type && !consigned && !r.purchase_order_id && stock.onHand > 0
+      ? { inStock: stock }
+      : {}),
+    ...((r.status === "approved" || r.status === "ordered") && r.unfitted_bought_outside !== null
+      ? { unfitted: { boughtOutside: r.unfitted_bought_outside } }
+      : {}),
+  };
+}
+
+/** The job's indent requests (oldest first) and its latest quote, as job_page read them. */
+export function toIndentPanel(requests: PartRequestRow[], q: QuoteRow | null): IndentPanel {
+  return {
+    requests: requests.map(toPartRequest),
+    quote: q
+      ? {
+          id: q.id,
+          state:
+            q.status === "open" && Date.parse(q.expires_at) <= Date.now() ? "expired" : q.status,
+          channel: q.channel,
+          total: toMoneyString(q.total),
+          currency: q.currency,
+          sentAt: q.sent_at,
+          expiresAt: q.expires_at,
+          answeredAt: q.answered_at,
+          answeredName: q.answered_name,
+        }
+      : null,
   };
 }
 
 /** The job's approved items not on the bill yet (R-082), as Postgres counted and totalled them. */
 export type UnfittedSummary = { itemCount: number; quotedTotal: string; currency: string };
 
+/** job_page's `unfitted`: the job's public.work_order_unfitted_requests row. */
+export type UnfittedRow = { item_count: number; quoted_total: number; currency: string };
+
 /**
- * public.work_order_unfitted_requests for one job (any active staff
- * member; no cost): how many approved or ordered items are not on the bill
- * and their quoted total, summed in Postgres (D140: a memo, never part of
- * the total). Null when there are none; a read error is logged and gives
- * null, so the job page never breaks over a memo.
+ * How many approved or ordered items are not on the bill and their quoted
+ * total, summed in Postgres (D140: a memo, never part of the total). Null
+ * when there are none.
  */
-export async function getUnfittedSummary(
-  supabase: ServerSupabase,
-  workOrderId: string,
-): Promise<UnfittedSummary | null> {
-  const { data, error } = await supabase
-    .from("work_order_unfitted_requests")
-    .select("item_count, quoted_total, currency")
-    .eq("work_order_id", workOrderId);
-  if (error) {
-    logger.error({ workOrderId, code: error.code }, "unfitted indent read failed");
-    return null;
-  }
-  // One row per currency; a job's requests are in its own currency.
-  const row = (data ?? []).find((r) => (r.item_count ?? 0) > 0);
-  if (!row || row.quoted_total === null) return null;
-  return {
-    itemCount: row.item_count ?? 0,
-    quotedTotal: toMoneyString(row.quoted_total),
-    currency: row.currency ?? "SGD",
-  };
+export function toUnfittedSummary(row: UnfittedRow | null): UnfittedSummary | null {
+  return row && row.item_count > 0
+    ? {
+        itemCount: row.item_count,
+        quotedTotal: toMoneyString(row.quoted_total),
+        currency: row.currency,
+      }
+    : null;
 }
 
 export type IndentReservation = { workOrderId: string; jobNumber: string; quantity: number };
 
+export type IndentReservationRow = { work_order_id: string; job_number: string; quantity: number };
+
 /**
- * Arrived, unfitted indent quantities of a product by job (D146): shown on
- * the product page as reserved for those jobs, though nothing holds them.
+ * Arrived, unfitted indent quantities of a product by job (D146,
+ * indent_reservations): shown on the product page as reserved for those
+ * jobs, though nothing holds them.
  */
-export async function getIndentReservations(
-  supabase: ServerSupabase,
-  productId: string,
-): Promise<IndentReservation[]> {
-  const rows = unwrap(await supabase.rpc("indent_reservations", { product_id: productId }));
-  return (rows ?? []).map((r) => ({
-    workOrderId: r.work_order_id,
-    jobNumber: r.job_number,
-    quantity: r.quantity,
-  }));
-}
+export const toIndentReservation = (r: IndentReservationRow): IndentReservation => ({
+  workOrderId: r.work_order_id,
+  jobNumber: r.job_number,
+  quantity: r.quantity,
+});
 
 export type IndentProductOption = {
   id: string;
@@ -374,57 +292,23 @@ export async function searchIndentProducts(
   supabase: ServerSupabase,
   q: string,
 ): Promise<IndentProductOption[]> {
-  const hits = await staffSearch(supabase, q, { kinds: ["product"], limit: 20 });
-  const ids = hits.items.map((h) => h.id);
-  if (ids.length === 0) return [];
-  const rows =
-    unwrap(
-      await supabase
-        .from("products")
-        .select(
-          "id, name, short_id, sku, default_sale_price, currency, tracking_type, ownership_type, active, archived_at",
-        )
-        .in("id", ids),
-    ) ?? [];
-  const levels =
-    unwrap(
-      await supabase
-        .schema("reporting")
-        .from("stock_levels")
-        .select("product_id, on_hand")
-        .in("product_id", ids),
-    ) ?? [];
-  const onHand = new Map<string, number>();
-  for (const l of levels) {
-    if (l.product_id) onHand.set(l.product_id, (onHand.get(l.product_id) ?? 0) + (l.on_hand ?? 0));
-  }
-  const order = new Map(ids.map((id, i) => [id, i]));
+  const rows = unwrap(await supabase.rpc("product_options", { q })) ?? [];
   return rows
-    .filter((p) => p.active && p.archived_at === null && p.ownership_type !== "customer_owned")
     .map((p) => ({
-      p,
-      // D265: consigned stock counted by quantity is proposed too (quoted,
-      // then fitted from stock; never ordered).
-      // D265/D267: consigned stock is proposed whatever BICII holds; Fit
-      // receives what is missing from the consignor.
-      orderable:
-        p.tracking_type === "quantity" &&
-        (p.ownership_type === "shop_owned" || p.ownership_type === "consignment"),
-      stock: onHand.get(p.id) ?? 0,
-    }))
-    .filter(({ orderable, stock }) => orderable || stock > 0)
-    .sort((a, b) => (order.get(a.p.id) ?? 0) - (order.get(b.p.id) ?? 0))
-    .map(({ p, orderable, stock }) => ({
       id: p.id,
       name: p.name,
       shortId: p.short_id,
       sku: p.sku,
       salePrice: money(p.default_sale_price),
       currency: p.currency,
-      orderable,
-      onHand: stock,
+      // D265/D267: consigned stock counted by quantity is proposed too,
+      // whatever BICII holds (quoted, then fitted from stock; never
+      // ordered): Fit receives what is missing from the consignor.
+      orderable: p.tracking_type === "quantity",
+      onHand: p.on_hand,
       consigned: p.ownership_type === "consignment",
-    }));
+    }))
+    .filter((p) => p.orderable || p.onHand > 0);
 }
 
 /** propose_part (D140): returns the request id (replay-safe on it). */

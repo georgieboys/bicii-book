@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * The Shopify webhook fixtures (tests/fixtures/shopify.ts) have the shapes
  * BICII reads (DATA-MODEL §13) and sign like Shopify does, so the database

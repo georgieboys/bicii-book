@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * Adventures Phase A in TypeScript (D164-D166): the editor's helpers and
  * the Server Action input schemas. The database decides again

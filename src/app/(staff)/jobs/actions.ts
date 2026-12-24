@@ -13,7 +13,7 @@ import {
 } from "@/lib/domain/lines";
 import { setBuildLineExtra } from "@/lib/domain/build-packages";
 import { addOneOffPart, addPartToJob as addPart } from "@/lib/domain/inventory";
-import { searchServices } from "@/lib/domain/services";
+import { listActiveServices } from "@/lib/domain/services";
 import {
   addWorkOrderNote as addNote,
   assignStaff as assign,
@@ -28,6 +28,7 @@ import {
 import { addPartSchema, oneOffPartSchema } from "@/lib/inventory-forms";
 import { Decimal, parseMoney, toMoneyString } from "@/lib/money";
 import { REASON_MAX_LENGTH } from "@/lib/reasons";
+import { matchServices } from "@/lib/services";
 
 /**
  * Workshop actions (SPEC §7, §9, §22; src/lib/domain/workshop.ts and
@@ -276,12 +277,20 @@ export const listIntakeBikes = staffAction(
   async ({ customerId }, { supabase }) => customerBikesForIntake(supabase, customerId),
 );
 
-/** Active services matching a query, for Add service (costs only for view_costs). */
+/**
+ * The active services, for Add service and Propose service (costs only for
+ * view_costs). The picker reads them all and narrows them in the browser;
+ * `q` is what a page left open from an older build still sends, one search
+ * for every pause in typing.
+ */
 export const searchServiceOptions = staffAction(
-  z.object({ q: z.string().trim().max(200) }),
+  z.object({ q: z.string().trim().max(200).default("") }),
   { name: "jobs.search_services" },
   async ({ q }, { supabase, staff }) =>
-    searchServices(supabase, q, { viewCosts: hasPermission(staff, "view_costs") }),
+    matchServices(
+      await listActiveServices(supabase, { viewCosts: hasPermission(staff, "view_costs") }),
+      q,
+    ),
 );
 
 /**

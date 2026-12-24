@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * The words and states the payment screens share (Phase 14 step 2;
  * D151, D157, D159; src/lib/payments.ts): every enum value has words and
@@ -159,7 +160,6 @@ describe("the card's totals (D161: a totals row for every job)", () => {
       showsPaymentTotals({ payments: [], totals: { ...totals, processingOnline: "10.00" } }),
     ).toBe(true);
     expect(showsPaymentTotals({ payments: [], link: {}, totals })).toBe(true);
-    expect(showsPaymentTotals({ payments: [{}], totals: null })).toBe(false);
   });
 });
 

@@ -140,15 +140,18 @@ describe("Add part on a build (D261)", () => {
       </ToastProvider>,
     );
 
-  it("switches to a one-off line carrying the search", async () => {
-    searchParts.mockResolvedValue({ ok: true, data: [] });
+  it("switches to a one-off line carrying the text typed, with a search still out", async () => {
+    searchParts.mockReturnValue(new Promise(() => {}));
     open(true);
     fireEvent.click(screen.getByRole("button", { name: "Add part" }));
     const box = screen.getByPlaceholderText("Name, SKU, P- or U- number");
     await act(async () => {
-      fireEvent.change(box, { target: { value: "Vintage bell" } });
+      fireEvent.change(box, { target: { value: "Vintage" } });
     });
     await waitFor(() => expect(searchParts).toHaveBeenCalled());
+    await act(async () => {
+      fireEvent.change(box, { target: { value: "Vintage bell" } });
+    });
     fireEvent.click(screen.getByRole("button", { name: "New one-off item" }));
     expect((screen.getByLabelText(/Description/) as HTMLInputElement).value).toBe("Vintage bell");
   });

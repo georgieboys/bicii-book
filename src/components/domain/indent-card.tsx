@@ -11,7 +11,6 @@ import {
   supplierOptions,
   withdrawQuoteAction,
 } from "@/app/(staff)/jobs/indent-actions";
-import { searchServiceOptions } from "@/app/(staff)/jobs/actions";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -53,6 +52,7 @@ import { callAction, UNREACHABLE } from "@/lib/call-action";
 import { CopyText } from "./copy-text";
 import { OneOffPartSheet, type OneOffOptions } from "./one-off-part-sheet";
 import { CancelSheet, DepositBadge, FitSheet } from "./indent-sheets";
+import { ServicePicker, type ServicePick } from "./service-picker";
 
 type Errors = Record<string, string[]> | undefined;
 const errorsOf = (r: ActionResult<unknown> | null): Errors =>
@@ -446,7 +446,7 @@ function ProposePartSheet({
   onOneOff?: (query: string) => void;
   onClose: () => void;
 }) {
-  const [lastQuery, setLastQuery] = useState("");
+  const [typed, setTyped] = useState("");
   const { toast } = useToast();
   const [requestId] = useState(newId);
   const [newProductId, setNewProductId] = useState(newId);
@@ -464,7 +464,6 @@ function ProposePartSheet({
   const errors = errorsOf(result);
 
   const search = async (q: string): Promise<ProductPick[]> => {
-    setLastQuery(q);
     const r = await callAction(() => searchIndentProductOptions({ q }));
     if (!r.ok) throw new Error(r.error);
     return r.data.map((p) => ({
@@ -557,6 +556,7 @@ function ProposePartSheet({
           <Field label="Part" error={errors?.productId?.[0]} required>
             <SearchPicker<ProductPick>
               search={search}
+              onQueryChange={setTyped}
               value={picked}
               onSelect={setPicked}
               placeholder="Name, SKU or P- number"
@@ -582,7 +582,7 @@ function ProposePartSheet({
               type="button"
               variant="outline"
               size="sm"
-              onClick={() => onOneOff(lastQuery.trim())}
+              onClick={() => onOneOff(typed.trim())}
             >
               New one-off item
             </Button>
@@ -642,8 +642,6 @@ function ProposePartSheet({
   );
 }
 
-type ServicePick = PickerOption & { serviceId: string };
-
 /** Propose a catalogue service, such as fitting the part. */
 function ProposeServiceSheet({
   workOrderId,
@@ -661,25 +659,13 @@ function ProposeServiceSheet({
   const [pending, start] = useTransition();
   const errors = errorsOf(result);
 
-  const search = async (q: string): Promise<ServicePick[]> => {
-    const r = await callAction(() => searchServiceOptions({ q }));
-    if (!r.ok) throw new Error(r.error);
-    return r.data.map((s) => ({
-      id: s.id,
-      label: s.name,
-      description: s.categoryName,
-      meta: formatMoney(s.salePrice, s.currency),
-      serviceId: s.id,
-    }));
-  };
-
   const submit = () =>
     start(async () => {
       const r = await callAction(() =>
         proposeServiceAction({
           requestId,
           workOrderId,
-          serviceId: picked?.serviceId ?? "",
+          serviceId: picked?.id ?? "",
           quantity,
           unitSalePrice: price,
         }),
@@ -716,11 +702,9 @@ function ProposeServiceSheet({
           </p>
         ) : null}
         <Field label="Service" error={errors?.serviceId?.[0]} required>
-          <SearchPicker<ServicePick>
-            search={search}
+          <ServicePicker
             value={picked}
             onSelect={setPicked}
-            placeholder="Service name"
             emptyMessage="No active service matches."
           />
         </Field>

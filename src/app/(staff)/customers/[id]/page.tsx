@@ -21,7 +21,7 @@ import {
 } from "@/components/ui/icons";
 import { PageHeader } from "@/components/ui/page-header";
 import { RowLink, RowList } from "@/components/ui/row-list";
-import { requireStaff } from "@/lib/auth/session";
+import { requireStaff, requireStaffWith } from "@/lib/auth/session";
 import { formatDate } from "@/lib/dates";
 import { CUSTOMER_PAST_APPOINTMENTS, customerAppointments } from "@/lib/domain/appointments";
 import { listPhotos } from "@/lib/domain/attachments";
@@ -42,16 +42,19 @@ export const metadata: Metadata = { title: "Customer" };
  * given bikes.
  */
 export default async function CustomerPage({ params }: PageProps<"/customers/[id]">) {
-  await requireStaff();
-  const { id } = await params;
-  if (!isUuid(id)) notFound();
-  const supabase = await createClient();
-  const [customer, photos, jobs, appointments] = await Promise.all([
-    getCustomer(supabase, id),
-    listPhotos(supabase, { entityType: "customer", entityId: id }),
-    listWorkOrdersForCustomer(supabase, id),
-    customerAppointments(supabase, id),
-  ]);
+  const [{ id }, supabase] = await Promise.all([params, createClient()]);
+  if (!isUuid(id)) {
+    await requireStaff();
+    notFound();
+  }
+  const [, [customer, photos, jobs, appointments]] = await requireStaffWith(
+    Promise.all([
+      getCustomer(supabase, id),
+      listPhotos(supabase, { entityType: "customer", entityId: id }),
+      listWorkOrdersForCustomer(supabase, id),
+      customerAppointments(supabase, id),
+    ]),
+  );
   if (!customer) notFound();
   const archived = customer.archivedAt !== null;
   const tel = telHref(customer.phone);

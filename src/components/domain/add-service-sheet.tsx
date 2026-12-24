@@ -2,27 +2,25 @@
 
 import { useActionState, useId, useState } from "react";
 
-import { addServiceLine, searchServiceOptions } from "@/app/(staff)/jobs/actions";
+import { addServiceLine } from "@/app/(staff)/jobs/actions";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { PlusIcon } from "@/components/ui/icons";
 import { NumberInput } from "@/components/ui/number-input";
-import { SearchPicker, type PickerOption } from "@/components/ui/search-picker";
 import { Sheet } from "@/components/ui/sheet";
 import { useFocusFirstInvalid } from "@/components/ui/use-focus-invalid";
 import type { ActionResult } from "@/lib/actions";
 import type { LinePlacement } from "@/lib/domain/lines";
 import type { AfterComplete } from "@/lib/workshop";
-import type { ServiceOption } from "@/lib/domain/services";
 import { formatMoney, lineTotal, parseMoney } from "@/lib/money";
 import { newId } from "@/lib/uuid";
 import { callAction } from "@/lib/call-action";
 
 import { AfterCompleteNote, useAddedToast } from "./after-complete";
 import { ManualLineSheet } from "./manual-line-sheet";
+import { ServicePicker, type ServicePick } from "./service-picker";
 
 type State = ActionResult<{ id: string } & LinePlacement> | null;
-type ServicePick = PickerOption & { service: ServiceOption };
 
 /** A preview of quantity × price, or null while either is not a valid amount yet. */
 export function previewTotal(quantity: string, price: string, currency: string): string | null {
@@ -39,16 +37,16 @@ export function labourLineLabel(query: string): string {
 }
 
 /**
- * "Add service": find an active service (SearchPicker showing price and
- * category), a quantity with steppers, the price prefilled from the
- * service and editable by anyone (D14), and, only for view_costs holders,
- * the cost. The line total previews as it is typed; the database computes
- * the real one. The sheet's line id is the idempotency key, so a repeated
- * submit adds one line. On a completed job (`afterComplete`, D269) it says
- * beforehand what will happen. When no service fits, the list's last row,
- * "Add as labour line", swaps to the manual line sheet with the typed words
- * as its description, so the labour goes on the job now; a manager can add
- * the service to the catalog later.
+ * "Add service": choose an active service (listed as the sheet opens), a
+ * quantity with steppers, the price prefilled from the service and editable
+ * by anyone (D14), and, only for view_costs holders, the cost. The line
+ * total previews as it is typed; the database computes the real one. The
+ * sheet's line id is the idempotency key, so a repeated submit adds one
+ * line. On a completed job (`afterComplete`, D269) it says beforehand what
+ * will happen. When no service fits, the list's last row, "Add as labour
+ * line", swaps to the manual line sheet with the typed words as its
+ * description, so the labour goes on the job now; a manager can add the
+ * service to the catalog later.
  */
 export function AddServiceButton({
   workOrderId,
@@ -134,18 +132,6 @@ function AddServiceSheet({
   const errors = state && !state.ok ? state.fieldErrors : undefined;
   const preview = previewTotal(quantity, price, currency);
 
-  const search = async (q: string): Promise<ServicePick[]> => {
-    const result = await callAction(() => searchServiceOptions({ q }));
-    if (!result.ok) throw new Error(result.error);
-    return result.data.map((s) => ({
-      id: s.id,
-      label: s.name,
-      description: s.categoryName,
-      meta: formatMoney(s.salePrice, s.currency),
-      service: s,
-    }));
-  };
-
   return (
     <Sheet
       open
@@ -179,9 +165,8 @@ function AddServiceSheet({
           </p>
         ) : null}
         <Field label="Service" error={errors?.serviceId?.[0]} required>
-          <SearchPicker<ServicePick>
+          <ServicePicker
             name="serviceId"
-            search={search}
             value={picked}
             onSelect={(option) => {
               setPicked(option);
@@ -190,7 +175,6 @@ function AddServiceSheet({
                 setCost(option.service.cost ?? "");
               }
             }}
-            placeholder="Search services"
             emptyMessage="No active service matches. Add it as a labour line."
             action={{ label: labourLineLabel, onSelect: (q) => onLabour(q.trim()) }}
           />

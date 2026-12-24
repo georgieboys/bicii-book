@@ -313,7 +313,9 @@ export function FitSheet({
             ) : null}
             {inStock ? (
               <p role="status" className="rounded-xl bg-info-soft p-3 text-sm text-info-deep">
-                {inStockFitNote(inStock.onHand, inStock.locationName)}
+                {request.unfitted?.boughtOutside
+                  ? BACK_IN_STOCK_NOTE
+                  : inStockFitNote(inStock.onHand, inStock.locationName)}
               </p>
             ) : null}
             {neverOrdered ? (

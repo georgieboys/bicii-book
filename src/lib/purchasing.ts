@@ -130,20 +130,11 @@ type PermissionHolder = Pick<StaffDTO, "role" | "active" | "permissions">;
 /**
  * Mirrors private.can_view_purchase_costs (D60 D-PO-COSTS): view_costs OR
  * manage_purchasing. Purchasing surfaces only; it opens no other cost,
- * yield or financial surface.
+ * yield or financial surface. The product page is not one of them:
+ * product_page gives its supplier costs to view_costs holders only.
  */
 export function canSeePurchaseCosts(staff: PermissionHolder): boolean {
   return hasPermission(staff, "view_costs") || hasPermission(staff, "manage_purchasing");
-}
-
-/**
- * The product page's "Suppliers & orders" card (a Phase 4 screen, not a
- * purchasing screen): each supplier's last cost needs view_costs.
- * manage_purchasing alone shows purchase costs on purchasing screens only
- * (D60), so a buyer without view_costs sees no cost on the product page.
- */
-export function canSeeProductPageSupplierCosts(staff: PermissionHolder): boolean {
-  return hasPermission(staff, "view_costs");
 }
 
 /** Every supplier and PO write, and receiving. */

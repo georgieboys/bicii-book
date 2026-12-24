@@ -1,5 +1,43 @@
 # Current state
 
+Updated: 2026-12-24 SGT (speed, the app half; branch `perf/audit-1` off
+`main` at `02550c8`, no migrations). The Admin now calls the functions of
+the entry below: the job, product, unit, consigned item and order pages,
+Today and the consigned items list read in one or two requests instead of
+up to 36, and start reading beside the staff check (`requireStaffWith`).
+Also fewer requests: a status change is one call, Appointments reads the
+schedule once, intake reads a customer's bikes with their open jobs at
+once. `SearchPicker` sends one search at a time, keeps the last matches in
+place, and in a sheet gives its list room instead of clipping it; services
+are searched in the browser. No rule, figure or access changes. Verified:
+old and new pages compared field by field on generated data (ADR-031); the
+app's own readers run on the documents the functions build, in the four
+database test files; CI and E2E on the branch (see the pull request).
+Not verified: a real iPhone with its keyboard up. Needs the eight
+migrations below on the database it runs against. First next action: merge
+when green, then the browser-code, feedback and background batches, and an
+audit of the screens on a phone and an iPad.
+Before that,
+Updated: 2026-12-24 SGT (speed, the database half; PR #142, merged as
+`02550c8`; migrations `20261224000100` to `20261224001400`, eight files,
+applied to the hosted project by `migrate.yml` and read there afterwards:
+a job page's document in 6 to 49 ms, a product's in 9 to 44). The owner asked for the whole Admin to
+be made faster and its screens best in class. Measured first: a page waited
+for its many requests, not for its queries, and one day's figures were
+worked out for every day since the shop opened (R-059). Built here: one
+function for each heavy screen, list and search (`job_page`, `product_page`,
+`unit_page`, `consignment_item_page`, `purchase_order_page`, `today_lists`,
+`list_consignment_items`, `part_options`, `product_options`,
+`record_photos`, `record_labels`, `stock_movements`), a day's figures for
+the days asked for only (`private.shop_day_figures`), the bookable times of
+a range in one statement, and a mechanic's service pay without the whole
+Reports set. No rule, figure or access changes; ADR-031, R-141, DATA-MODEL
+§14 and §16, TESTING. Verified in CI: the whole database suite with five new
+files that compare each part with its own query for each kind of sign-in;
+before that, old and new read side by side on generated data. Also merged
+since the entry below: D127 (PR #140) and CI in four parallel jobs
+(PR #141).
+Before that,
 Updated: 2026-12-17 SGT (D127 shop suggestions; branch
 `feat/shop-suggestions` off `main` at `cd39325`, migration
 `20261217000300_shop_suggestions`, pushed, PR open, not merged, not
@@ -624,7 +662,7 @@ and the pull requests.
 
 All of `main` runs in production: the Admin on Vercel (sin1), the database on
 the hosted Supabase project (ap-southeast-1), migrations applied only by
-`migrate.yml`. CI runs `check`, `test (unit + db)` and `build` on every pull
+`migrate.yml`. CI runs `check`, `unit`, `db` and `build` on every pull
 request; the full e2e suite runs on the `e2e` label and nightly.
 
 | Capability | Implemented | Verified | Deployed |

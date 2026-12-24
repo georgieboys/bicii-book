@@ -1,11 +1,18 @@
 # BICII Admin end-to-end tests (docs/TESTING.md "CI"): Playwright (phone +
 # iPad) against next start + the devstack on a Postgres 16 service container.
 #
+# Four shards share the suite. Each is a machine of its own, with its own
+# database, seed, devstack and build, so no shard sees another's records.
+# Playwright splits by whole files (playwright.config.mts), the phone's first
+# and then the iPad's: a spec file must pass alone on a fresh seed, and must
+# not count on an earlier file or on the phone's run of itself.
+#
 # Runs on manual dispatch, nightly, and on pull requests labelled "e2e" (when
 # the label is added, and on every push while it is on). Kept out of ci.yml
 # on purpose: this workflow reacts to `labeled`, and its job names are not
 # required checks, so a skipped run here can never satisfy branch
-# protection for check/test/build.
+# protection for check/unit/db/build. A nightly run that ends in anything
+# but success opens an issue (watch-main.yml).
 #
 # No secrets: the devstack uses the well-known Supabase local demo keys.
 
@@ -37,6 +44,8 @@ env:
   PGPORT: "5432"
   PGUSER: postgres
   PGPASSWORD: postgres
+  # No JIT, as in ci.yml, where the reason is.
+  PGOPTIONS: "-c jit=off"
   NEXT_TELEMETRY_DISABLED: "1"
 
 jobs:
@@ -48,8 +57,15 @@ jobs:
       (github.event_name == 'pull_request' &&
        contains(github.event.pull_request.labels.*.name, 'e2e') &&
        (github.event.action != 'labeled' || github.event.label.name == 'e2e'))
+    strategy:
+      # One red shard does not stop the others: a run reports every failure.
+      fail-fast: false
+      matrix:
+        # Numbered from 1 without a gap: the Playwright step runs part
+        # `shard` of as many parts as there are numbers here.
+        shard: [1, 2, 3, 4]
     runs-on: ubuntu-24.04
-    timeout-minutes: 40
+    timeout-minutes: 30
     services:
       postgres:
         image: postgres:16
@@ -67,8 +83,14 @@ jobs:
       - uses: ./.github/actions/prepare
         with:
           devstack: "true"
+      # Tried twice: apt fails when any package mirror refuses, even one we
+      # need nothing from (a 403 stopped the nightly run of 2026-12-21 here).
       - name: Install Chromium for Playwright
-        run: npx playwright install --with-deps chromium
+        run: |
+          npx playwright install --with-deps chromium || {
+            sleep 30
+            npx playwright install --with-deps chromium
+          }
       - name: Build bicii_dev and start the devstack
         run: |
           npm run db:reset
@@ -76,14 +98,14 @@ jobs:
       # playwright.config.mts builds the app and runs next start on :3100;
       # global setup resets bicii_dev again and checks a seeded login works.
       - name: Playwright
-        run: npm run test:e2e
+        run: npm run test:e2e -- --shard=${{ matrix.shard }}/${{ strategy.job-total }}
       # .devstack/mail/ holds the sign-in emails the mail catcher received:
       # local devstack codes for seeded .test logins, nothing secret.
       - name: Upload Playwright report and traces
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: playwright-${{ github.run_id }}-${{ github.run_attempt }}
+          name: playwright-${{ github.run_id }}-${{ github.run_attempt }}-shard-${{ matrix.shard }}
           path: |
             playwright-report/
             test-results/

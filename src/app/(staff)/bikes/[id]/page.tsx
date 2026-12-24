@@ -14,12 +14,12 @@ import { ButtonLink } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ChevronRightIcon, PlusIcon, WrenchIcon } from "@/components/ui/icons";
-import { requireStaff } from "@/lib/auth/session";
+import { requireStaff, requireStaffWith } from "@/lib/auth/session";
 import { formatDate, formatDateTime } from "@/lib/dates";
 import { listPhotos } from "@/lib/domain/attachments";
 import { getBike, type OwnershipEvent } from "@/lib/domain/bikes";
 import { getBikeStockUnit } from "@/lib/domain/inventory";
-import { getLabelContext, resolvePrintPreset } from "@/lib/domain/labels";
+import { getBikeLabels, resolvePrintPreset } from "@/lib/domain/labels";
 import { unitStatusLabel, type UnitStatus } from "@/lib/inventory";
 import { parsePrintParams } from "@/lib/printing/print-sheet";
 import { listWorkOrdersForBike } from "@/lib/domain/workshop";
@@ -50,26 +50,29 @@ function describe(event: OwnershipEvent): string {
  * `?print=1&qty=N&reprint={job}` opens the print sheet preset.
  */
 export default async function BikePage({ params, searchParams }: PageProps<"/bikes/[id]">) {
-  const staff = await requireStaff();
-  const { id } = await params;
-  if (!isUuid(id)) notFound();
-  const supabase = await createClient();
+  const [{ id }, supabase] = await Promise.all([params, createClient()]);
+  if (!isUuid(id)) {
+    await requireStaff();
+    notFound();
+  }
   // The label reads start with the rest (audit E1-7) but are awaited only
   // for a bike that exists (as on the product and unit pages): an unknown
   // id is a 404, never the label code's "not found" error. The no-op catch
   // keeps their refusal for an unknown id from going unhandled.
-  const labelsQuery = getLabelContext(supabase, { kind: "bike", entityId: id });
+  const labelsQuery = getBikeLabels(supabase, id);
   const presetQuery = searchParams.then((sp) =>
     resolvePrintPreset(supabase, "bike", id, parsePrintParams(sp)),
   );
   labelsQuery.catch(() => {});
   presetQuery.catch(() => {});
-  const [bike, photos, jobs, stockUnit] = await Promise.all([
-    getBike(supabase, id),
-    listPhotos(supabase, { entityType: "bike", entityId: id }),
-    listWorkOrdersForBike(supabase, id),
-    getBikeStockUnit(supabase, id),
-  ]);
+  const [staff, [bike, photos, jobs, stockUnit]] = await requireStaffWith(
+    Promise.all([
+      getBike(supabase, id),
+      listPhotos(supabase, { entityType: "bike", entityId: id }),
+      listWorkOrdersForBike(supabase, id),
+      getBikeStockUnit(supabase, id),
+    ]),
+  );
   if (!bike) notFound();
   const [labels, preset] = await Promise.all([labelsQuery, presetQuery]);
   const archived = bike.archivedAt !== null;

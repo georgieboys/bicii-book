@@ -7,6 +7,7 @@ import { Field } from "@/components/ui/field";
 import { SearchIcon } from "@/components/ui/icons";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
+import { putKeyboardAway } from "@/components/ui/use-keyboard-inset";
 import { rememberSearch } from "@/lib/recent-searches";
 import { readQuery, withParam } from "@/lib/search-params";
 
@@ -101,6 +102,8 @@ export function SearchField({
     e.preventDefault();
     go(value);
     if (remember) rememberSearch(value);
+    // On a phone the results are under the keyboard.
+    putKeyboardAway(document.activeElement);
   };
 
   return (

@@ -3,6 +3,8 @@
 import { useState } from "react";
 
 import { searchCustomers } from "@/app/(staff)/customers/actions";
+import { Button } from "@/components/ui/button";
+import { PlusIcon } from "@/components/ui/icons";
 import { SearchPicker, type PickerOption } from "@/components/ui/search-picker";
 import { callAction } from "@/lib/call-action";
 
@@ -13,8 +15,10 @@ import { CustomerSheet } from "./customer-sheet";
  * customers never appear, since they cannot receive bikes). Wrap in
  * <Field> for its label. With `allowCreate` (New sale, Book appointment;
  * U1-3) the list offers "New customer …", which opens the customer sheet
- * over this one and chooses the new customer, as intake does, so nothing
- * typed in the surrounding sheet is lost.
+ * over this one, started with what was typed, and chooses the new customer,
+ * as intake does, so nothing typed in the surrounding sheet is lost. With
+ * "button" (Book appointment, where someone has to be chosen) it also stands
+ * under the field until somebody is.
  */
 export function CustomerPicker({
   name,
@@ -32,10 +36,11 @@ export function CustomerPicker({
   currentId?: string | null;
   required?: boolean;
   placeholder?: string;
-  /** Offer "New customer" from the list (opens the customer sheet). */
-  allowCreate?: boolean;
+  /** Offer "New customer" from the list (opens the customer sheet), or with a button too. */
+  allowCreate?: boolean | "button";
 }) {
-  const [creating, setCreating] = useState(false);
+  // The customer sheet: closed, or started with what was typed here.
+  const [creating, setCreating] = useState<string | null>(null);
   const search = async (q: string): Promise<PickerOption[]> => {
     const result = await callAction(() => searchCustomers({ q }));
     if (!result.ok) throw new Error(result.error);
@@ -63,16 +68,29 @@ export function CustomerPicker({
         }
         action={
           allowCreate
-            ? { label: (q) => `New customer “${q}”`, onSelect: () => setCreating(true) }
+            ? { label: (q) => `New customer “${q}”`, onSelect: (q) => setCreating(q) }
             : undefined
         }
       />
+      {allowCreate === "button" && !value ? (
+        <Button
+          variant="ghost"
+          size="sm"
+          icon={<PlusIcon className="size-4" />}
+          onClick={() => setCreating("")}
+          // Not beside the same offer at the end of the open list.
+          className="-ml-4 self-start [:has([aria-expanded='true'])+&]:hidden"
+        >
+          New customer
+        </Button>
+      ) : null}
       {allowCreate ? (
         <CustomerSheet
-          open={creating}
-          onOpenChange={setCreating}
+          open={creating !== null}
+          onOpenChange={() => setCreating(null)}
+          typed={creating ?? ""}
           onCreated={(created) => {
-            setCreating(false);
+            setCreating(null);
             onSelect?.({ id: created.id, label: created.label });
           }}
         />

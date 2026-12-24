@@ -288,6 +288,14 @@
     overflow-x: clip;
   }
 
+  /* A phone's tab bar and its raised Scan disc cover the bottom of every
+     page: a field tabbed to stops above them. */
+  @media (width < 48rem) {
+    html {
+      scroll-padding-bottom: calc(6.5rem + env(safe-area-inset-bottom));
+    }
+  }
+
   /* A page with a sticky action footer (data-sticky-footer: Receive,
      Reorder) keeps a focused or scrolled-to control clear of it and of the
      phone tab bar below it (WCAG 2.4.11). scroll-padding on the root, not
@@ -476,12 +484,34 @@
    form). It dims at once, so the tap shows, then breathes slowly, always
    dimmed and never below 60%: ink text stays at 5.34:1 on paper. Where
    motion is reduced, the still dimming remains. */
+/* Ink, #050707. */
+:root {
+  --arrow-down: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23050707' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 9l7 7 7-7'/%3E%3C/svg%3E");
+}
+
+/* What folds says so: an arrow at the end of its line, up once it is open. */
+summary::after {
+  content: "";
+  flex: none;
+  width: 0.875rem;
+  height: 0.875rem;
+  margin-left: auto;
+  background: var(--arrow-down) center / contain no-repeat;
+  transition: rotate 150ms;
+}
+details[open] > summary::after {
+  rotate: 180deg;
+}
+summary::-webkit-details-marker {
+  display: none;
+}
+
 /* A select's arrow, the same in every browser: iOS and Chrome each draw their
    own, at a distance from the edge that a round corner cuts off. The caller
-   leaves it room (pr-9). Ink, #050707. */
+   leaves it room (pr-9). */
 @utility select-arrow {
   appearance: none;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23050707' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 9l7 7 7-7'/%3E%3C/svg%3E");
+  background-image: var(--arrow-down);
   background-position: right 0.875rem center;
   background-repeat: no-repeat;
   background-size: 0.875rem;

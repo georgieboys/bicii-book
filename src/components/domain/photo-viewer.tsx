@@ -153,6 +153,8 @@ function VisibilityControl({ photo }: { photo: Photo }) {
       aria-labelledby={labelId}
       className="flex flex-col gap-2"
       aria-busy={pending || undefined}
+      // Nothing left to save: the sheet may close with a tap beside it.
+      data-saved-at-once=""
     >
       <h3 id={labelId} className="font-display text-xs font-bold tracking-wide uppercase">
         Who can see this photo

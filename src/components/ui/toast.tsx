@@ -89,6 +89,9 @@ const tones: Record<ToastTone, { box: string; icon: ReactNode }> = {
   error: { box: "bg-danger text-danger-fg on-ink", icon: <AlertIcon className="size-5" /> },
 };
 
+/** From here on a plain message counts as read, and the next tap puts it away. */
+const READ_MS = 600;
+
 const subscribeNoop = () => () => {};
 
 /**
@@ -135,6 +138,8 @@ function useClearOfActions(ref: RefObject<HTMLElement | null>, showing: boolean)
  * screen readers announce reliably: polite for confirmations, assertive
  * (role="alert") for errors. Never use a toast as the only record of a
  * failure that needs action; errors also belong inline next to the field.
+ * A plain message goes after 5 seconds, or with the next tap once it has
+ * been there long enough to read; one with an action, and an error, stay.
  * At most four show; a new one pushes out the oldest plain one, never one
  * with an action. A toast with a `key` updates in place.
  */
@@ -232,6 +237,18 @@ function ToastCard({ item, onDismiss }: { item: ToastItem; onDismiss: (id: numbe
     const timer = window.setTimeout(() => onDismiss(item.id), item.duration);
     return () => window.clearTimeout(timer);
   }, [item.id, item.duration, paused, onDismiss]);
+
+  // Whoever taps on has read it: a plain message leaves with that tap, on it
+  // or anywhere else, and does not lie on what is wanted next.
+  useEffect(() => {
+    if (item.duration === null) return;
+    const leave = () => onDismiss(item.id);
+    const timer = window.setTimeout(() => document.addEventListener("click", leave, true), READ_MS);
+    return () => {
+      window.clearTimeout(timer);
+      document.removeEventListener("click", leave, true);
+    };
+  }, [item.id, item.duration, onDismiss]);
 
   const tone = tones[item.tone];
   return (

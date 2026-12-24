@@ -108,3 +108,38 @@ describe("toast stacking", () => {
     expect(screen.queryByText("Kept")).toBeNull();
   });
 });
+
+describe("a toast that was read", () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  const show = (options: ToastOptions) => {
+    render(
+      <ToastProvider>
+        <Trigger options={options} />
+      </ToastProvider>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "show" }));
+  };
+  const wait = (ms: number) =>
+    act(() => {
+      vi.advanceTimersByTime(ms);
+    });
+
+  it("leaves with the next tap, wherever it lands, but not with one that comes at once", () => {
+    show({ title: "Customer saved", tone: "success" });
+    wait(300);
+    fireEvent.click(document.body);
+    expect(screen.getByText("Customer saved")).toBeInTheDocument();
+    wait(400);
+    fireEvent.click(document.body);
+    expect(screen.queryByText("Customer saved")).toBeNull();
+  });
+
+  it("an error stays until it is dismissed", () => {
+    show({ title: "Not saved", tone: "error" });
+    wait(1000);
+    fireEvent.click(document.body);
+    expect(screen.getByText("Not saved")).toBeInTheDocument();
+  });
+});

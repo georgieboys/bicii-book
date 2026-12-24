@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { useState } from "react";
 import { describe, expect, it } from "vitest";
 
@@ -133,5 +133,29 @@ describe("NumberInput decimal stepper", () => {
   it("without `stepper` a decimal field has no buttons", () => {
     render(<NumberInput kind="decimal" aria-label="Rate" defaultValue="1" />);
     expect(screen.queryByRole("button", { name: "Increase" })).toBeNull();
+  });
+});
+
+describe("NumberInput in use", () => {
+  const nextFrame = () => act(() => new Promise((done) => requestAnimationFrame(() => done(null))));
+  const selected = (el: HTMLInputElement) =>
+    el.value.slice(el.selectionStart ?? 0, el.selectionEnd ?? 0);
+
+  it("selects the number when the field is entered, so that typing replaces it", async () => {
+    render(<Quantity initial="12" />);
+    const input = field() as HTMLInputElement;
+    act(() => input.focus());
+    await nextFrame();
+    expect(selected(input)).toBe("12");
+  });
+
+  it("leaves what was typed at once alone", async () => {
+    render(<Quantity initial="1" />);
+    const input = field() as HTMLInputElement;
+    act(() => input.focus());
+    fireEvent.change(input, { target: { value: "40" } });
+    await nextFrame();
+    expect(selected(input)).toBe("");
+    expect(input).toHaveValue("40");
   });
 });

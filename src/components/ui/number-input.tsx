@@ -75,6 +75,7 @@ export function NumberInput({
   defaultValue,
   onValueChange,
   onChange,
+  onFocus,
   currencySymbol = "$",
   stepper = false,
   step: stepSize = 1,
@@ -143,6 +144,17 @@ export function NumberInput({
           onChange?.(e);
           update(e.target.value);
         }}
+        // A number is replaced, not edited: "1" with 5 typed after it would
+        // be 15. A frame later, because the tap still puts its caret; another
+        // tap puts the caret where it lands.
+        onFocus={(e) => {
+          onFocus?.(e);
+          const field = e.currentTarget;
+          const was = field.value;
+          window.requestAnimationFrame(() => {
+            if (document.activeElement === field && field.value === was) field.select();
+          });
+        }}
         className={cn(
           controlClasses,
           "min-h-12 text-right tabular-nums",
@@ -174,6 +186,7 @@ export function NumberInput({
         type="button"
         className={stepClasses}
         aria-label="Decrease"
+        data-step=""
         aria-controls={wiring.id}
         disabled={disabled || (minValue !== undefined && currentNumber.lte(minValue))}
         onClick={() => step(-1)}
@@ -185,6 +198,7 @@ export function NumberInput({
         type="button"
         className={stepClasses}
         aria-label="Increase"
+        data-step=""
         aria-controls={wiring.id}
         disabled={disabled || (maxValue !== undefined && currentNumber.gte(maxValue))}
         onClick={() => step(1)}

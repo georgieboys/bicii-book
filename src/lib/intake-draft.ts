@@ -19,7 +19,19 @@ export const LEGACY_INTAKE_DRAFT_KEYS = ["bicii.intake-draft.v1"] as const;
 /** A draft older than this is not offered back: 24 hours. */
 export const DRAFT_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 
+/** `quantity` is what stands in its field, half typed ("1.") included: read it with serviceQuantity. */
 export type IntakeDraftService = { lineId: string; serviceId: string; quantity: string };
+
+/** What a service's quantity field takes: up to 99.99, typed so far. */
+const QUANTITY_TYPED = /^\d{0,2}(\.\d{0,2})?$/;
+
+export const isQuantityTyped = (text: string): boolean => QUANTITY_TYPED.test(text);
+
+/** The quantity a typed text stands for: "1." is 1, and so is an empty field, "." or 0. */
+export function serviceQuantity(typed: string): string {
+  const n = isQuantityTyped(typed) ? Number(typed) : 0;
+  return n > 0 ? String(n) : "1";
+}
 
 export type IntakeDraft = {
   v: 2;
@@ -107,8 +119,8 @@ export function parseDraft(raw: string | null | undefined): IntakeDraft | null {
           isUuid(o.lineId) &&
           isUuid(o.serviceId) &&
           typeof o.quantity === "string" &&
-          /^\d{1,4}(\.\d{1,2})?$/.test(o.quantity)
-          ? [{ lineId: o.lineId, serviceId: o.serviceId, quantity: o.quantity }]
+          isQuantityTyped(o.quantity)
+          ? [{ lineId: o.lineId, serviceId: o.serviceId, quantity: serviceQuantity(o.quantity) }]
           : [];
       })
     : [];

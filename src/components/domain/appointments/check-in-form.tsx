@@ -12,6 +12,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { PlusIcon } from "@/components/ui/icons";
+import { returnMovesOn } from "@/components/ui/return-moves-on";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/components/ui/toast";
@@ -128,6 +129,8 @@ export function CheckInForm({
         ref={formRef}
         noValidate
         className="flex flex-col gap-8"
+        // A page's form, not a sheet's: Return goes on, and does not check in.
+        onKeyDown={(e) => returnMovesOn(e.nativeEvent, e.currentTarget)}
         onSubmit={(e) => {
           e.preventDefault();
           submit();
@@ -259,7 +262,7 @@ export function CheckInForm({
           )}
         </fieldset>
 
-        <ActionBar className="-mx-1 rounded-full p-1 md:static md:mx-0 md:bg-transparent md:p-0 md:before:hidden">
+        <ActionBar className="-mx-1 p-1 md:static md:mx-0 md:bg-transparent md:p-0 md:before:hidden">
           <Button type="submit" size="lg" fullWidth pending={pending} pendingLabel="Checking in…">
             {linkJob ? `Check in and link ${linkJob.jobNumber}` : "Check in and open job"}
           </Button>

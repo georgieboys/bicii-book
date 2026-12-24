@@ -17,6 +17,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/components/ui/toast";
 import { useFocusFirstInvalid } from "@/components/ui/use-focus-invalid";
 import type { ActionResult } from "@/lib/actions";
+import { cn } from "@/lib/cn";
 import { fromShopLocal, toShopLocal } from "@/lib/dates";
 import type { SaleableRow, SaleLineInput } from "@/lib/domain/sales";
 import { formatMoney, lineTotal, parseMoney, sumMoney } from "@/lib/money";
@@ -27,6 +28,7 @@ import { callAction } from "@/lib/call-action";
 import { CustomerPicker } from "./customer-picker";
 import { ShortId } from "./short-id";
 import { StockBadge } from "./stock-badge";
+import { CostDetails } from "./cost-details";
 
 /**
  * What a "Sell" entry point starts the sheet with: the sheet searches
@@ -193,11 +195,12 @@ export function SaleablePicker({
  * for everyone and, for view_costs holders, "Below cost: this sale loses
  * money"; it never blocks), a quantity capped at what the row holds, and
  * remove (consigned stock may go past it: the rest is received from the
- * consignor when the sale is recorded, D267, and the line says so).
- * Optional customer; "Sold earlier?" sets when it was sold (NULL,
- * so now, while closed). The footer shows the running total and, for
- * view_costs holders, a labelled preview of cost, yield and Cult Commons
- * per line and in total (display only: the database snapshots the real
+ * consignor when the sale is recorded, D267, and the line says so). The
+ * search for the next item stays under them. Optional customer; "Sold
+ * earlier?" sets when it was sold (NULL, so now, while closed). The footer
+ * shows the running total. View_costs holders can open a preview of cost,
+ * yield and Cult Commons, in total and per line (CostDetails, closed: the
+ * customer is looking on; display only: the database snapshots the real
  * figures). The commit names the total. The sale id is made when the sheet
  * opens and every value is held in state, so a retry records once; on an
  * error the lines stay, and a unit sold meanwhile is marked.
@@ -222,7 +225,6 @@ function RecordSaleSheet({
   const [earlier, setEarlier] = useState(false);
   const [soldAt, setSoldAt] = useState("");
   const [notes, setNotes] = useState("");
-  const [adding, setAdding] = useState(false);
   const [presetState, setPresetState] = useState<"idle" | "loading" | "missing">(
     preset ? "loading" : "idle",
   );
@@ -274,7 +276,6 @@ function RecordSaleSheet({
   const taken = new Set(lines.map((l) => l.row.key));
   const add = (row: SaleableRow) => {
     setState(null);
-    setAdding(false);
     setLines((all) => {
       const existing = all.find((l) => l.row.key === row.key);
       if (existing) {
@@ -328,7 +329,11 @@ function RecordSaleSheet({
     .flatMap(([, v]) => v);
 
   const preview =
-    viewCosts && rate !== null && complete && lines.every((l) => l.row.cost != null)
+    viewCosts &&
+    rate !== null &&
+    lines.length > 0 &&
+    complete &&
+    lines.every((l) => l.row.cost != null)
       ? previewSale(
           priced.map((p) => ({
             quantity: p.qty!,
@@ -387,7 +392,6 @@ function RecordSaleSheet({
   };
 
   const commitLabel = total ? `Record sale · ${formatMoney(total)}` : "Record sale";
-  const showPicker = adding || (lines.length === 0 && presetState !== "loading");
 
   return (
     <Sheet
@@ -395,7 +399,14 @@ function RecordSaleSheet({
       onOpenChange={(next) => (next ? null : onClose())}
       dismissible={!pending}
       title="New sale"
-      description="An in-store sale. The stock goes down when you record it."
+      description={
+        <span className="max-sm:sr-only">
+          An in-store sale. The stock goes down when you record it.
+        </span>
+      }
+      // "Sell" has its item already: nothing to type, so no field (and no
+      // phone's keyboard) is opened over it.
+      initialFocus={preset ? formRef : undefined}
       footer={
         <div className="flex w-full flex-col gap-3">
           <p className="flex items-baseline justify-between tabular-nums">
@@ -424,7 +435,8 @@ function RecordSaleSheet({
       <form
         ref={formRef}
         id={formId}
-        className="flex flex-col gap-5"
+        tabIndex={-1}
+        className="flex flex-col gap-5 outline-none"
         noValidate
         onSubmit={(e) => {
           e.preventDefault();
@@ -461,7 +473,7 @@ function RecordSaleSheet({
 
         {lines.length > 0 ? (
           <ul aria-label="Items on this sale" className="flex flex-col gap-3">
-            {priced.map(({ line, qty, price }, index) => {
+            {priced.map(({ line, qty, price }) => {
               const row = line.row;
               const stale = errors?.[`line:${row.key}`]?.[0];
               const warnings =
@@ -474,7 +486,14 @@ function RecordSaleSheet({
                   : [];
               const lineTotalText =
                 qty !== null && price !== null ? formatMoney(lineTotal(qty, price)) : "—";
-              const economics = preview ? preview.lines[index] : null;
+              // The price is filled in: its own is only of interest once it differs.
+              const priceNote =
+                row.unitPrice === null
+                  ? "No selling price set: enter what to charge."
+                  : price?.eq(row.unitPrice)
+                    ? null
+                    : `Selling price ${formatMoney(row.unitPrice)}`;
+              const priceNoteId = `${formId}-${row.key}-price`;
               const here = Math.max(row.onHand, 0);
               const receiveNote =
                 receivesOnSale(row) && qty !== null && qty > here
@@ -494,7 +513,8 @@ function RecordSaleSheet({
                     <div className="flex min-w-0 flex-col gap-1">
                       <span className="font-medium break-words">{row.title}</span>
                       <span className="flex flex-wrap items-center gap-2 text-sm text-dust-700">
-                        <ShortId value={shortIdOf(row)} />
+                        {/* Its chip has the card's colour: set the number under the name. */}
+                        <ShortId value={shortIdOf(row)} className="-ml-2" />
                         <span>{stockText(row)}</span>
                         {consignedText(row) ? (
                           <Badge tone="info">{consignedText(row)}</Badge>
@@ -509,15 +529,16 @@ function RecordSaleSheet({
                     />
                   </div>
                   {stale ? <p className="text-sm font-medium text-danger-deep">{stale}</p> : null}
-                  <div className="grid gap-3 sm:grid-cols-2">
+                  <div
+                    className={cn(
+                      "grid gap-3 sm:grid-cols-2",
+                      // Side by side on a phone too, but for the narrowest.
+                      row.kind === "product" && "min-[375px]:grid-cols-[minmax(0,1fr)_10.5rem]",
+                    )}
+                  >
                     <Field
                       label={row.kind === "unit" ? "Price" : "Price each"}
                       required
-                      hint={
-                        row.unitPrice !== null
-                          ? `Selling price ${formatMoney(row.unitPrice)}`
-                          : "No selling price set: enter what to charge."
-                      }
                       error={
                         line.price.trim() !== "" && price === null
                           ? "Enter an amount of 0 or more, like 12.50."
@@ -526,6 +547,7 @@ function RecordSaleSheet({
                     >
                       <NumberInput
                         kind="money"
+                        aria-describedby={priceNote ? priceNoteId : undefined}
                         value={line.price}
                         onValueChange={(v) => update(row.key, { price: v })}
                       />
@@ -553,31 +575,32 @@ function RecordSaleSheet({
                       </Field>
                     ) : null}
                   </div>
+                  {priceNote ? (
+                    <p id={priceNoteId} className="text-sm text-dust-700 tabular-nums">
+                      {priceNote}
+                    </p>
+                  ) : null}
                   {receiveNote ? (
                     <p role="status" className="rounded-xl bg-info-soft p-3 text-sm text-info-deep">
                       {receiveNote}
                     </p>
                   ) : null}
                   {warnings.length > 0 ? (
-                    <ul role="status" className="flex flex-col gap-1">
+                    <div role="status" className="flex flex-col gap-1">
                       {warnings.map((w) => (
-                        <li
+                        <p
                           key={w}
                           className="rounded-lg bg-waiting-soft px-3 py-2 text-sm font-medium text-waiting-deep"
                         >
                           {w}
-                        </li>
+                        </p>
                       ))}
-                    </ul>
+                    </div>
                   ) : null}
-                  <p className="flex items-baseline justify-between text-sm tabular-nums">
-                    <span className="text-dust-700">Line total</span>
-                    <span className="font-semibold">{lineTotalText}</span>
-                  </p>
-                  {economics ? (
-                    <p className="text-sm text-dust-700 tabular-nums">
-                      Preview: cost {formatMoney(economics.cost)} · yield{" "}
-                      {formatMoney(economics.yield)} · Cult Commons {formatMoney(economics.ccShare)}
+                  {row.kind === "product" ? (
+                    <p className="flex items-baseline justify-between text-sm tabular-nums">
+                      <span className="text-dust-700">Line total</span>
+                      <span className="font-semibold">{lineTotalText}</span>
                     </p>
                   ) : null}
                 </li>
@@ -586,40 +609,38 @@ function RecordSaleSheet({
           </ul>
         ) : null}
 
-        {preview ? (
-          <section
-            aria-label="Preview"
-            className="rounded-xl bg-sunken px-4 py-3 text-sm tabular-nums"
-          >
-            <h3 className="font-display text-xs font-bold tracking-wide uppercase">
-              Preview (staff with cost access only)
-            </h3>
-            <dl className="mt-1 grid grid-cols-[1fr_auto] gap-x-4 gap-y-1">
-              <dt className="text-dust-700">Cost</dt>
-              <dd className="text-right">{formatMoney(preview.total.cost)}</dd>
-              <dt className="text-dust-700">Yield</dt>
-              <dd className="text-right">{formatMoney(preview.total.yield)}</dd>
-              <dt className="text-dust-700">Cult Commons</dt>
-              <dd className="text-right">{formatMoney(preview.total.ccShare)}</dd>
-            </dl>
-          </section>
-        ) : null}
-
-        {showPicker ? (
-          <Field label="Add item">
+        {presetState === "loading" ? null : (
+          <Field label={lines.length > 0 ? "Add another item" : "Add item"}>
             <SaleablePicker onPick={add} onRate={setRate} taken={taken} />
           </Field>
-        ) : lines.length > 0 ? (
-          <div>
-            <Button
-              variant="outline"
-              size="sm"
-              icon={<PlusIcon className="size-4" />}
-              onClick={() => setAdding(true)}
-            >
-              Add item
-            </Button>
-          </div>
+        )}
+
+        {preview ? (
+          <CostDetails>
+            <section aria-label="Preview" className="flex flex-col gap-2 text-sm tabular-nums">
+              <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1">
+                <dt className="text-dust-700">Cost</dt>
+                <dd className="text-right">{formatMoney(preview.total.cost)}</dd>
+                <dt className="text-dust-700">Yield</dt>
+                <dd className="text-right">{formatMoney(preview.total.yield)}</dd>
+                <dt className="text-dust-700">Cult Commons</dt>
+                <dd className="text-right">{formatMoney(preview.total.ccShare)}</dd>
+              </dl>
+              {lines.length > 1 ? (
+                <ul aria-label="Cost and yield per item" className="flex flex-col gap-1">
+                  {preview.lines.map((l, i) => (
+                    <li key={lines[i].row.key} className="border-t border-hairline pt-1">
+                      <span className="font-medium">{lines[i].row.title}</span>
+                      <span className="block text-dust-700">
+                        Cost {formatMoney(l.cost)} · yield {formatMoney(l.yield)} · Cult Commons{" "}
+                        {formatMoney(l.ccShare)}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+            </section>
+          </CostDetails>
         ) : null}
 
         <Field
@@ -648,7 +669,7 @@ function RecordSaleSheet({
           </Field>
         ) : (
           <div>
-            <Button variant="ghost" size="sm" onClick={() => setEarlier(true)}>
+            <Button variant="ghost" size="sm" className="-ml-4" onClick={() => setEarlier(true)}>
               Sold earlier?
             </Button>
           </div>

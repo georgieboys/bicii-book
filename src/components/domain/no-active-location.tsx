@@ -11,7 +11,7 @@ export function NoActiveLocation() {
       No active stock location. Ask someone with inventory access to add one in{" "}
       <Link
         href="/settings/locations"
-        className="font-medium text-ink underline underline-offset-2"
+        className="tap-area font-medium text-ink underline underline-offset-2"
       >
         Settings → Locations
       </Link>

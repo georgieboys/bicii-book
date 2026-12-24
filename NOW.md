@@ -1,7 +1,34 @@
 # Current state
 
-Updated: 2026-12-25 SGT (the browser tests in Safari's engine; branch
-`test/webkit`, no migrations, see the pull request). The browser tests had
+Updated: 2026-12-25 SGT (one last check of everything the December audit
+changed; branch `fix/last-check`, migration
+`20261225000300_counter_money_words`, see the pull request). Whole tasks were
+walked through once more at the counter, in the workshop, in the office and in
+Adventures, and what was wrong is put right. **Adventures:** a rider whose
+supported date was cancelled can be moved to another from their booking, and
+the cancelled date still lists them; what is typed on one card of a route's
+draft stays when the other is saved, and **Publish** saves it first; what a
+ride's staff wrote stands on the rider's review; a manager reads which
+colleague it was, there and on a date; a tracker keeps its note.
+**Customers' pages:** an answer sent to a quote that already has one says so,
+and the words that take a button's place are read out. **Counter money:** the
+messages name managers beside admins (D272), and a job paid only at the counter
+is no longer told to refund in Stripe (words only, in the view
+`payment_issues`). **Forms:** a refusal out of sight is brought into view.
+**Buttons** spring when they are pressed, as DESIGN says; they used to jump.
+**Less motion:** on a phone set to it, a message ("Bike added") no longer comes
+down onto the button it should leave free, where it took the tap. No
+figure, access or stock rule changes. Verified: unit tests for each, the
+counter payments' database tests, the browser tests in Chromium and in
+Safari's engine (see the pull request). Not verified: a real iPhone or iPad
+([R-142](docs/RISKS.md#r-142--a-lost-connection-has-not-been-tried-on-a-real-iphone)).
+First next action: the owner's open questions
+([PLAN §6](docs/PLAN.md#6-open-decisions-for-the-owner)); the small faults left
+are in
+[R-144](docs/RISKS.md#r-144--small-faults-left-by-the-audit-of-december-2026).
+Before that,
+Updated: 2026-12-25 SGT (the browser tests in Safari's engine; PR #153, merged
+as `08cea7f`, no migrations). The browser tests had
 only ever run in Chromium, while the shop works on iPhones and iPads. They now
 run in WebKit, the engine of Safari, too: every night, and by hand on a branch
 ([TESTING, End-to-end](docs/TESTING.md#end-to-end-spec-273)). Their first runs
@@ -12,8 +39,6 @@ The rest were tests that asked for more than WebKit lets a test do. Verified:
 a unit test for each; the whole suite in WebKit and in Chromium on the branch.
 Not verified: a real iPhone or iPad
 ([R-142](docs/RISKS.md#r-142--a-lost-connection-has-not-been-tried-on-a-real-iphone)).
-First next action: the owner's open questions
-([PLAN §6](docs/PLAN.md#6-open-decisions-for-the-owner)).
 Before that,
 Updated: 2026-12-25 SGT (the stock and sales screens; PR #152, merged as
 `fd914f5`, migrations `20261225000100_find_jobs_not_by_a_size` and

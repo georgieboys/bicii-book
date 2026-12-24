@@ -10,6 +10,7 @@ vi.mock("@/app/(staff)/settings/locations/actions", () => ({
 }));
 
 import { EditLocationButton } from "@/components/domain/location-controls";
+import { Sheet } from "@/components/ui/sheet";
 import { ToastProvider } from "@/components/ui/toast";
 import { useFocusFirstInvalid } from "@/components/ui/use-focus-invalid";
 
@@ -77,6 +78,72 @@ describe("useFocusFirstInvalid", () => {
       expect(screen.getByLabelText("Tick")).toBeChecked();
       (document.activeElement as HTMLElement).blur();
     }
+  });
+});
+
+describe("a refusal that marks no field", () => {
+  const shown = vi.fn();
+  beforeEach(() => {
+    shown.mockReset();
+    Element.prototype.scrollIntoView = function () {
+      shown(this);
+    };
+  });
+
+  it("is brought into view, each time; one that marks a field leaves it to the field", async () => {
+    let mark = false;
+    function Plain() {
+      const [state, action] = useActionState(async () => ({ ok: false, mark }), null);
+      const formRef = useFocusFirstInvalid(state);
+      return (
+        <form ref={formRef} action={action} noValidate>
+          {state ? <p role="alert">You&apos;re signed out, so this wasn&apos;t saved.</p> : null}
+          <input aria-label="Name" aria-invalid={state?.mark || undefined} />
+          <button>Save</button>
+        </form>
+      );
+    }
+    render(<Plain />);
+    for (const press of [1, 2]) {
+      fireEvent.click(screen.getByRole("button", { name: "Save" }));
+      await waitFor(() => expect(shown).toHaveBeenCalledTimes(press));
+      expect(shown).toHaveBeenLastCalledWith(screen.getByRole("alert"));
+    }
+    mark = true;
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(screen.getByLabelText("Name")).toHaveFocus());
+    expect(shown).toHaveBeenCalledTimes(2);
+  });
+
+  it("in a sheet too that has no such form", () => {
+    const sheet = (saving: boolean, refused: boolean) => (
+      <Sheet open onOpenChange={() => {}} title="New label template" dismissible={!saving}>
+        {refused ? <p role="alert">A label template with that name already exists.</p> : null}
+        <button>Add template</button>
+      </Sheet>
+    );
+    const { rerender } = render(sheet(false, false));
+    rerender(sheet(true, false));
+    expect(shown).not.toHaveBeenCalled();
+    rerender(sheet(false, true));
+    expect(shown).toHaveBeenCalledExactlyOnceWith(screen.getByRole("alert"));
+  });
+
+  it("a sheet without such a form gives the focus to the field that was marked", () => {
+    const sheet = (saving: boolean, refused: boolean) => (
+      <Sheet open onOpenChange={() => {}} title="Propose part" dismissible={!saving}>
+        {refused ? <p role="alert">Check the highlighted fields.</p> : null}
+        <input aria-label="Quantity" />
+        <input aria-label="Sale price" aria-invalid={refused || undefined} />
+        <button disabled={saving}>Propose</button>
+      </Sheet>
+    );
+    const { rerender } = render(sheet(false, false));
+    screen.getByRole("button", { name: "Propose" }).focus();
+    rerender(sheet(true, false));
+    rerender(sheet(false, true));
+    expect(screen.getByLabelText("Sale price")).toHaveFocus();
+    expect(shown).not.toHaveBeenCalled();
   });
 });
 

@@ -139,9 +139,9 @@ export const BOOKING_EVENT_LABELS: Record<AdventureBookingEventKind, string> = {
   ride_started: "Ride started",
   ride_finished: "Ride finished",
   capture_corrected: "Ride window corrected",
-  departure_joined: "Joined a group date",
-  departure_left: "Left a group date",
-  departure_cancelled: "Group date cancelled",
+  departure_joined: "Joined a date",
+  departure_left: "Left a date",
+  departure_cancelled: "Date cancelled",
   cancellation_requested: "Rider asked to cancel",
   booking_cancelled: "Booking cancelled",
   seat_moved: "Moved to another date",
@@ -150,6 +150,15 @@ export const BOOKING_EVENT_LABELS: Record<AdventureBookingEventKind, string> = {
   late_fee_settled: "Late fee settled",
   departure_changed: "Date changed",
 };
+
+/** What a facilitator's observation on a supported date is about (D199), in the form's order. */
+export const OBSERVATION_LABELS = {
+  note: "Note",
+  deviation: "Left the route",
+  withdrawal: "Withdrew",
+  completion: "Finished",
+  attendance: "Attendance",
+} as const;
 
 export const DEPARTURE_KIND_LABELS: Record<"self_supported_group" | "supported", string> = {
   self_supported_group: "Group ride",

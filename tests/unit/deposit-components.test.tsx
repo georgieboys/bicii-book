@@ -69,6 +69,33 @@ describe("PayDepositButton", () => {
       Object.defineProperty(window, "location", { configurable: true, value: original });
     }
   });
+
+  it("paid meanwhile: the card says so, with the focus the button held", async () => {
+    startDepositCheckoutAction.mockResolvedValue({ ok: true, data: { url: null } });
+    const card = (status: "due" | "paid") => (
+      <DepositCard
+        token={TOKEN}
+        deposit={{
+          percent: 50,
+          amount: "120.00",
+          status,
+          parts_ordered: false,
+          job_closed: false,
+          refunded: "0",
+        }}
+        currency="SGD"
+        payOnline
+        returning={null}
+      />
+    );
+    const { rerender } = render(card("due"));
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Pay $120.00 deposit" }));
+    });
+    expect(refresh).toHaveBeenCalledTimes(1);
+    rerender(card("paid"));
+    expect(screen.getByText("Deposit of $120.00 paid. Thank you.")).toHaveFocus();
+  });
 });
 
 describe("ConfirmingPayment", () => {

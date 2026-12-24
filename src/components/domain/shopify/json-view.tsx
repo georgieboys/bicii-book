@@ -31,13 +31,7 @@ export function JsonView({ json, label = "Payload" }: { json: string; label?: st
   return (
     <div className="flex min-w-0 flex-col gap-2">
       <div className="flex flex-wrap items-center gap-2">
-        <Button
-          variant="outline"
-          size="sm"
-          aria-pressed={wrap}
-          aria-controls={id}
-          onClick={() => setWrap((w) => !w)}
-        >
+        <Button variant="outline" size="sm" aria-controls={id} onClick={() => setWrap((w) => !w)}>
           {wrap ? "Don't wrap" : "Wrap lines"}
         </Button>
         <Button

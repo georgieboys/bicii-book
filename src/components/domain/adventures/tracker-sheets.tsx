@@ -92,10 +92,12 @@ export function TrackerStateButton({
   deviceId,
   label,
   state,
+  note,
 }: {
   deviceId: string;
   label: string;
   state: string;
+  note: string;
 }) {
   const { open, show, close } = useOpen();
   return (
@@ -125,7 +127,7 @@ export function TrackerStateButton({
                 </Select>
               </Field>
               <Field label="Note" hint="Battery, damage, where it is." error={errors?.note?.[0]}>
-                <Textarea name="note" rows={2} />
+                <Textarea name="note" rows={2} defaultValue={note} />
               </Field>
             </>
           )}

@@ -5,6 +5,7 @@ import { useEffect, useState, useTransition } from "react";
 
 import { Button } from "@/components/ui/button";
 
+import { pageMovesOn } from "../../moved-on";
 import { startBalanceCheckoutAction } from "./actions";
 
 /**
@@ -46,6 +47,7 @@ export function PayBalanceButton({ token, amountLabel }: { token: string; amount
           window.location.assign(result.data.url);
           return;
         }
+        pageMovesOn();
         router.refresh();
       } catch {
         // A dropped connection: say so here instead of an error page (U2-2).

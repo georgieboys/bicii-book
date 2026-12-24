@@ -20,6 +20,7 @@ import { stripeIsOn } from "@/lib/integrations/stripe/client";
 import { formatMoney, formatQuantity } from "@/lib/money";
 import { createAnonClient } from "@/lib/supabase/anon";
 
+import { MovedOn } from "../../moved-on";
 import { StripePrivacyLine } from "../../stripe-privacy-line";
 import { BalanceReturn, ReturnSlot, type PageState } from "./balance-return";
 import { PayBalanceButton } from "./pay-balance-button";
@@ -104,7 +105,9 @@ function Notice({ title, body }: NoticeWords) {
   return (
     <div className="flex flex-col gap-3">
       <h1 className="text-3xl">{title}</h1>
-      <p className="text-dust-700">{body}</p>
+      <MovedOn role="status" className="text-dust-700">
+        {body}
+      </MovedOn>
     </div>
   );
 }
@@ -195,11 +198,11 @@ function Payment({
   const note = paymentNote(view);
   if (note !== null) {
     return (
-      <div role="status" className="flex flex-col gap-2 rounded-xl bg-sunken p-4 text-dust-700">
+      <MovedOn role="status" className="flex flex-col gap-2 rounded-xl bg-sunken p-4 text-dust-700">
         {note.map((sentence) => (
           <p key={sentence}>{sentence}</p>
         ))}
-      </div>
+      </MovedOn>
     );
   }
   return (

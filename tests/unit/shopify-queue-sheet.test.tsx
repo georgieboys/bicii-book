@@ -151,6 +151,43 @@ describe("JobPanel", () => {
     expect(onDone).not.toHaveBeenCalled();
   });
 
+  it("in the queue's sheet the message of a failed Retry leaves its buttons by itself", async () => {
+    vi.useFakeTimers();
+    try {
+      retryJobAction.mockResolvedValue({
+        ok: true,
+        data: { title: "Still needs attention", description: "x", tone: "error", saleNumber: null },
+      });
+      const message = () => screen.queryByText("Still needs attention");
+      const retryAndWait = async () => {
+        await act(async () => {
+          fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+        });
+        expect(message()).toBeVisible();
+        act(() => {
+          vi.advanceTimersByTime(5000);
+        });
+      };
+      const { rerender } = render(
+        <ToastProvider>
+          <JobPanel job={row()} inSheet />
+        </ToastProvider>,
+      );
+      await retryAndWait();
+      expect(message()).toBeNull();
+      // On the event's page it covers nothing, and stays until it is closed.
+      rerender(
+        <ToastProvider>
+          <JobPanel job={row()} />
+        </ToastProvider>,
+      );
+      await retryAndWait();
+      expect(message()).toBeVisible();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("Cancel in the link form returns focus to the line's Link button", async () => {
     render(
       <ToastProvider>

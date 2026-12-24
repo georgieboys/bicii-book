@@ -313,6 +313,7 @@ function riderEmail(n: AdventureNotice): NoticeEmail {
         [
           hello,
           `The ${route} group ride${n.departureStartsAt ? ` on ${whenLabel(n.departureStartsAt)}` : ""} is cancelled. We're sorry for the change.`,
+          n.eventNote ? `From BICII:\n${n.eventNote}` : null,
           "Your ticket still stands: ride on your own, or join another date from your ride's page.",
         ],
         { href: ride, label: "Open your ride" },

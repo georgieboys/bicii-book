@@ -42,8 +42,8 @@ export type SegmentedControlProps<V extends string = string> = {
 /**
  * One-of-few choice shown inline (filters, view switches). ARIA radiogroup
  * with roving tabindex: Tab enters at the checked option, arrows move and
- * select, Home/End jump. On a phone the segments share the whole width; when
- * they still do not fit, it scrolls sideways rather than wrapping.
+ * select, Home/End jump. The segments share the width the pill has; when they
+ * do not fit, it scrolls sideways rather than wrapping.
  */
 export function SegmentedControl<V extends string = string>({
   label,

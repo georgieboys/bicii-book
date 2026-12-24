@@ -1,46 +1,51 @@
 "use client";
 
-import { useEffect, useRef, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 
-const KEY = "bicii:quote-answered";
+import { cn } from "@/lib/cn";
+
+import { MovedOn, pageMovesOn } from "../../moved-on";
+
+/** The items this tab's answer approved, once the quote has an answer. */
+let sent: string[] | null = null;
 
 /**
- * Called by the quote form when its answer went through: the page then
- * reloads into its answered state, and the form (and the focus it held)
- * is gone. Per tab; a failure to store only skips the focus.
+ * Called by the quote form when the quote is answered, by what it just
+ * sent or by an earlier answer: the page is read again, and shows the
+ * answer that stands.
  */
-export function markAnswered(token: string) {
-  try {
-    sessionStorage.setItem(KEY, token);
-  } catch {
-    // Storage blocked: the status is still announced.
-  }
+export function answered(approved: string[]) {
+  sent = approved;
+  pageMovesOn();
 }
 
 /**
- * The answered quote's thank-you (U2-4): a status that takes focus when
- * this tab just sent the answer, so a screen reader reads it and keyboard
- * users continue from it rather than from the top of the page.
+ * The answered quote's thank-you (U2-4). A quote is answered once (D142):
+ * when this tab sent another answer than the one that stands, it says so
+ * first. The same answer sent twice (its reply was lost) is the one that
+ * stands.
  */
-export function ThankYou({ token, children }: { token: string; children: ReactNode }) {
-  const ref = useRef<HTMLParagraphElement>(null);
-  useEffect(() => {
-    try {
-      if (sessionStorage.getItem(KEY) !== token) return;
-      sessionStorage.removeItem(KEY);
-    } catch {
-      return;
-    }
-    ref.current?.focus();
-  }, [token]);
+export function ThankYou({ approved, children }: { approved: string[]; children: ReactNode }) {
+  const [late] = useState(
+    () =>
+      sent !== null &&
+      (sent.length !== approved.length || sent.some((item) => !approved.includes(item))),
+  );
   return (
-    <p
-      ref={ref}
+    <MovedOn
       role="status"
-      tabIndex={-1}
-      className="rounded-xl bg-done-soft p-4 text-done-deep focus:outline-none focus-visible:outline-2 focus-visible:outline-ink"
+      className={cn(
+        "flex flex-col gap-2 rounded-xl p-4",
+        late ? "bg-waiting-soft text-waiting-deep" : "bg-done-soft text-done-deep",
+      )}
     >
-      {children}
-    </p>
+      {late ? (
+        <p className="font-semibold">
+          This quote was already answered, so the answer you just sent doesn&apos;t count. Message
+          the shop to change it.
+        </p>
+      ) : null}
+      <p>{children}</p>
+    </MovedOn>
   );
 }

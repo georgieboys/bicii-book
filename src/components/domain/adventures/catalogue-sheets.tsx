@@ -30,6 +30,8 @@ import {
 import { callAction } from "@/lib/call-action";
 import { formatMoney } from "@/lib/money";
 
+import { draftIsSaved, saveDraftCards } from "./draft-cards";
+
 type State = ActionResult<unknown> | null;
 
 /** The error line a sheet shows above its fields. */
@@ -391,19 +393,45 @@ export function PublishButton({
   firstPublish,
 }: {
   revisionId: string;
-  version?: number;
+  version: number;
   firstPublish: boolean;
 }) {
+  const { toast } = useToast();
   const [open, setOpen] = useState(false);
+  // Not a transition: the cards' saves are, and one that waited for another
+  // would hold back every link in the app if that one never answered.
+  const [saving, setSaving] = useState(false);
+  // The draft's version after that save: the page shows it only a moment later.
+  const [savedVersion, setSavedVersion] = useState(version);
+  // What is typed on the draft's cards goes with it (draft-cards.ts).
+  const publish = async () => {
+    if (saving) return;
+    if (!draftIsSaved()) {
+      setSaving(true);
+      const saved = await saveDraftCards(version);
+      setSaving(false);
+      if ("refusal" in saved) {
+        toast({ title: "Not published yet", description: saved.refusal, tone: "error" });
+        return;
+      }
+      setSavedVersion(saved.version);
+    }
+    setOpen(true);
+  };
   return (
     <>
-      <Button size="header" variant="accent" onClick={() => setOpen(true)}>
-        Publish
+      <Button
+        size="header"
+        variant="accent"
+        aria-busy={saving || undefined}
+        onClick={() => void publish()}
+      >
+        {saving ? "Saving…" : "Publish"}
       </Button>
       {open ? (
         <PublishSheet
           revisionId={revisionId}
-          version={version}
+          version={Math.max(version, savedVersion)}
           firstPublish={firstPublish}
           onOpenChange={setOpen}
         />

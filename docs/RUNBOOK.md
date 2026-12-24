@@ -1636,17 +1636,17 @@ The fee is Stripe's fact, read by BICII with its own key:
   2026-10-15 (J-000002) is closed out this way once the change is
   deployed.
 - **"The deposit of $… was paid online and at the counter."**
-  (`paid_online_and_counter`, Phase 14 step 3, D161): an admin recorded
+  (`paid_online_and_counter`, Phase 14 step 3, D161): staff recorded
   the deposit at the counter and the customer also paid it online. Decide
   with the customer which to keep: refund the online payment in the
   Dashboard (*Open in Stripe*), or, if the counter money was handed back,
-  an admin presses **Given back…** on the counter row. The issue clears
+  an admin or manager presses **Given back…** on the counter row. The issue clears
   when either lands.
 - **"$… more than this job's bill of $… has been paid."**
   (`paid_above_bill`, D161): a completed, ready or collected job holds at
   least S$0.50 above its bill (online and counter together). Refund the
   extra in the Dashboard, or give the counter money back at the counter
-  and have an admin record it: **Given back…** on the counter payment,
+  and have an admin or manager record it: **Given back…** on the counter payment,
   then, for a partial give-back, a new counter payment for the amount
   kept, dated today (not back-dated, or that day counts twice). If the
   customer agrees the money counts towards other work, note that on the
@@ -1669,8 +1669,8 @@ The fee is Stripe's fact, read by BICII with its own key:
 - **Refunds** are made in the Stripe Dashboard and appear on the job on
   their own from `refund.*` events (D155). **Counter money is given back
   outside BICII** (cash from the till, the shop's terminal or its own
-  PayNow): BICII moves no money; an admin then records it with **Given
-  back…** on the counter row, on the day the money went back (D161d).
+  PayNow): BICII moves no money; an admin or manager then records it with
+  **Given back…** on the counter row, on the day the money went back (D161d).
 - **Disputes** are handled in the Dashboard; BICII does not record them
   ([R-089](RISKS.md#r-089--what-bicii-does-not-record-or-cannot-apply-from-stripe)).
   Note the outcome on the job.

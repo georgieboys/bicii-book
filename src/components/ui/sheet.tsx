@@ -1,6 +1,14 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } from "react";
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+  type RefObject,
+} from "react";
 import { createPortal } from "react-dom";
 import { cn } from "@/lib/cn";
 import { onCloseRequest } from "./close-request";
@@ -9,6 +17,7 @@ import { CloseIcon } from "./icons";
 import { hintReturn, isTyped, returnMovesOn } from "./return-moves-on";
 import { SheetBodyContext } from "./sheet-context";
 import { useDragAway } from "./use-drag-away";
+import { showRefusal } from "./use-focus-invalid";
 import { useKeyboardInset } from "./use-keyboard-inset";
 
 /** CSS variable the toast viewport (toast.tsx) uses as its bottom inset while a sheet is open. */
@@ -82,6 +91,8 @@ function nod(panel: HTMLElement) {
   });
 }
 
+const noSubscribe = () => () => {};
+
 /** How long a save may take before the sheet says that it is still at it. */
 const SLOW_MS = 8000;
 
@@ -144,7 +155,7 @@ export type SheetProps = {
  * never saves (return-moves-on.ts).
  */
 export function Sheet({
-  open,
+  open: wanted,
   onOpenChange,
   title,
   description,
@@ -155,6 +166,14 @@ export function Sheet({
   guarded = false,
   className,
 }: SheetProps) {
+  // A sheet the address opens (?job=…) waits until React has taken over the
+  // server's page: that cannot hold one, and React would draw it all again.
+  const hydrated = useSyncExternalStore(
+    noSubscribe,
+    () => true,
+    () => false,
+  );
+  const open = wanted && hydrated;
   const id = useId();
   const panelRef = useRef<HTMLDivElement>(null);
   const portalRef = useRef<HTMLDivElement>(null);
@@ -285,7 +304,8 @@ export function Sheet({
   }, [open, initialFocus, guarded]);
 
   // The button that saves is disabled while it does, which drops the focus
-  // on the page. A refusal puts it back; a field marked wrong takes it next.
+  // on the page. After a refusal the field marked wrong takes it; without one
+  // it goes back where it was, and the refusal comes into view.
   const wasSaving = useRef(false);
   useEffect(() => {
     if (!open || !dismissible) {
@@ -294,6 +314,7 @@ export function Sheet({
     }
     if (!wasSaving.current) return;
     wasSaving.current = false;
+    showRefusal(panelRef.current);
     if (document.activeElement && document.activeElement !== document.body) return;
     const last = lastFocus.current;
     const back = last?.isConnected && !last.hasAttribute("disabled") ? last : panelRef.current;
@@ -328,7 +349,7 @@ export function Sheet({
   // view; on a phone it is also no taller than what is left.
   useKeyboardInset(panelRef, open);
 
-  if (!open || typeof document === "undefined") return null;
+  if (!open) return null;
 
   return createPortal(
     <div

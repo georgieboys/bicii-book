@@ -374,6 +374,32 @@ describe("Change status sheet", () => {
     });
   });
 
+  it("says before a reopen that the customer's payment link stops", () => {
+    const reopening = (hasLink: boolean) => {
+      const { unmount } = render(
+        <ToastProvider>
+          <JobStatusActions
+            workOrderId="00000000-0000-4000-8000-000000000001"
+            jobNumber="J-000123"
+            customerLabel="Priya Raman"
+            status="completed"
+            hasLink={hasLink}
+          />
+        </ToastProvider>,
+      );
+      fireEvent.click(screen.getByRole("button", { name: "Change status" }));
+      const sheet = screen.getByRole("dialog", { name: "Change status" });
+      fireEvent.click(within(sheet).getByRole("button", { name: "Reopen job…" }));
+      const said = sheet.textContent;
+      unmount();
+      return said;
+    };
+    expect(reopening(true)).toContain(
+      "the timeline keeps both. Its payment link is withdrawn: send a new one for the new total.",
+    );
+    expect(reopening(false)).not.toContain("payment link");
+  });
+
   it("warns that Collected is final when it is picked", () => {
     render(ui("completed"));
     fireEvent.click(screen.getByRole("button", { name: "Change status" }));

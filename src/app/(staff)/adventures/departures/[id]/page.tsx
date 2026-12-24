@@ -10,6 +10,7 @@ import {
   ObservationButton,
   RemoveStaffButton,
 } from "@/components/domain/adventures/departure-sheets";
+import { ObservationList } from "@/components/domain/adventures/observation-list";
 import { TabTitle } from "@/components/shell/tab-title";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
@@ -24,8 +25,9 @@ import { isUuid } from "@/lib/uuid";
 export const metadata: Metadata = { title: "Departure" };
 
 /**
- * One departure's manifest (D193): who joined, with their contact details
- * for staff, whether each shows their name publicly, and the date's notes.
+ * One departure's manifest (D193): who joined (on a cancelled date, who was
+ * on it), with their contact details for staff, whether each shows their
+ * name publicly, and the date's notes.
  * manage_adventures changes or cancels it.
  */
 export default async function DeparturePage({ params }: { params: Promise<{ id: string }> }) {
@@ -76,7 +78,7 @@ export default async function DeparturePage({ params }: { params: Promise<{ id: 
                     staffNote: d.staffNote,
                   }}
                 />
-                <CancelDepartureButton departureId={d.id} />
+                <CancelDepartureButton departureId={d.id} supported={supported} />
               </>
             ) : null}
           </>
@@ -90,7 +92,9 @@ export default async function DeparturePage({ params }: { params: Promise<{ id: 
         ) : null}
         <Card title="Riders">
           {riders.length === 0 ? (
-            <p className="text-sm text-dust-700">Nobody has joined yet.</p>
+            <p className="text-sm text-dust-700">
+              {d.status === "cancelled" ? "Nobody had joined." : "Nobody has joined yet."}
+            </p>
           ) : (
             <ul aria-label="Riders" className="flex flex-col gap-3 text-sm">
               {riders.map((r) => (
@@ -161,21 +165,10 @@ export default async function DeparturePage({ params }: { params: Promise<{ id: 
             {work.observations.length === 0 ? (
               <p className="text-sm text-dust-700">Nothing recorded yet.</p>
             ) : (
-              <ol aria-label="Observations" className="flex flex-col gap-3 text-sm">
-                {work.observations.map((o) => (
-                  <li key={o.id} className="flex flex-col">
-                    <span>
-                      <span className="font-medium capitalize">{o.kind}</span>
-                      {o.bookingId
-                        ? ` · ${riderName.get(o.bookingId) ?? "a rider"}`
-                        : " · whole group"}
-                      {o.staffName ? ` · ${o.staffName}` : ""}
-                    </span>
-                    <span className="whitespace-pre-wrap">{o.body}</span>
-                    <span className="text-dust-500">{formatDateTime(o.createdAt)}</span>
-                  </li>
-                ))}
-              </ol>
+              <ObservationList
+                observations={work.observations}
+                rider={(bookingId) => riderName.get(bookingId) ?? "a rider"}
+              />
             )}
           </Card>
         ) : null}

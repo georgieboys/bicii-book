@@ -331,7 +331,9 @@ managers.
   (or ready for collection) job takes new lines too (D269): you don't
   reopen it first and nobody asks for a reason.
   - Completed today: the sheet says "This job is completed: the line is
-    added and the job completed again." The job is reopened with the
+    added and the job completed again." If the customer has a payment
+    link, it adds "Its payment link is withdrawn: send a new one for the
+    new total." The job is reopened with the
     reason "Added after completion: <what you added>", the line is added
     and the job is completed again (a job that was ready for collection
     is ready again). The toast ends "The job is completed again." If
@@ -373,8 +375,8 @@ managers.
     way ("Fitting receives the other 1 from the consignor").
   - **Check parts received on use** (manage_consignments): **Consignment**
     shows "Received on use · to check" with each item, its consignor and
-    the job. Open the item to check what the consignor is owed, then press
-    **Looks right**. Nothing waits for this check.
+    the job or sale. Open the item to check what the consignor is owed,
+    then press **Looks right**. Nothing waits for this check.
   - **A part that isn't in the system yet** (D264): in **Add part**, choose
     **New one-off item** (it carries what you searched for). Give the
     **Name**, **Quantity** and **Price each**, then **Whose it is**:
@@ -690,8 +692,8 @@ while an approved or ordered item is neither fitted nor cancelled:
      the part is no longer held back and the customer's page stops asking
      for it. Until it is recorded the customer could still pay online; if
      both happen, the card says "The deposit of $… was paid online and at
-     the counter. …": refund the online payment in Stripe, or an admin
-     records the counter money as given back. With the deposit at 0, the
+     the counter. …": refund the online payment in Stripe, or an admin or
+     manager records the counter money as given back. With the deposit at 0, the
      default, nothing is held up. Fitting is never held up by a deposit.
   6. When the order is received the item shows **Arrived**, and the
      product's page says "2 reserved for jobs" with the job numbers. They
@@ -1607,7 +1609,8 @@ while an approved or ordered item is neither fitted nor cancelled:
     in and open job** (or **Check in and link J-…**).
   - **No-show…** → "Mark as a no-show? If they turn up later today, you can
     still reinstate them as arrived." → **Mark no-show**. **Reinstate as
-    arrived** undoes it if they turn up.
+    arrived** undoes it if they turn up, on the booking's own day only; the
+    question says so when that day has passed.
   - **Cancel appointment…** → "Why is the appointment cancelled?" →
     **Cancel appointment**. A customer who booked online gets an email
     that the shop cancelled it (your reason stays in BICII); a booking you
@@ -1902,7 +1905,8 @@ adventures** (admins and managers have it).
    example S$49 for a one-day route, S$149 for one supported day); change
    it if you want. Self-supported offers may add tracker hire per 24 hours;
    a supported offer includes the tracker. No GST is added.
-5. Press **Publish** and say what changed. A route with offers needs its
+5. Press **Publish** and say what changed. What you typed and haven't
+   saved yet is saved first. A route with offers needs its
    nominal days and a maximum time first. The published version is then
    locked: the next change starts a new draft, and anything sold keeps the
    terms it was sold with.
@@ -2047,7 +2051,8 @@ shown publicly). **Change** keeps everyone on it and emails them if the time or
 meeting point changed; a date can't be moved into the past. On a supported
 date, changing the time moves every rider's included tracker to the new
 days, or is refused if the trackers can't cover them (or one is already
-out). **Cancel date** needs a reason and emails every rider. On a group
+out). **Cancel date** needs a reason, which every rider gets by email; the
+date's page keeps the list of who was on it. On a group
 date their tickets stand. On a supported date each paid rider's tracker is
 released, the booking is flagged, and the rider is told BICII will move or
 refund them: **Move to another date** on the booking (the tracker is booked
@@ -2066,7 +2071,8 @@ On the date's page, **Add staff** as lead or facilitator. On the day, a
 facilitator on the date (with **Facilitate adventures**) presses **Check
 in** for each rider and **Add observation** for anything worth knowing
 (left the route, withdrew, finished, a note). Observations are kept as
-written and help the reviewer; they never certify anyone. A rider cannot
+written and stand on the rider's review under **From the ride's staff**; they
+never certify anyone. A rider cannot
 leave a paid supported place online: staff change or refund it. The
 rider's emails say so: once paid, "Thanks: your place on the … supported ride is
 paid. A tracker is included for the day, and we ride with you.", then the
@@ -2083,7 +2089,8 @@ trackers and handovers needs **Manage adventures**.
 1. **Trackers**: **Add tracker** with the label written on it, its service
    (SPOT) and its device ID. It starts in **Maintenance**; once it's
    charged and its feed shows it, press **Change** and choose **In
-   service**. A tracker someone has can't be changed.
+   service**. Its note stays until you change it. A tracker someone has
+   can't be changed.
 2. **Handovers** lists paid hires. **To collect** is ordered by collection
    day: when the rider comes in, press **Give out**, choose a free tracker
    and note its condition.
@@ -2101,8 +2108,9 @@ trackers and handovers needs **Manage adventures**.
    and a map. "Stale" only means no new position has arrived for 30
    minutes; it is not proof of a stop or of trouble, and this is not an
    emergency service.
-6. There is no deposit and nothing is charged for a late or lost tracker:
-   settle it with the rider yourself. An admin can **Cancel hire** for a
+6. There is no deposit. A tracker brought back after its grace day costs
+   the late fee (**Tracker late fees**, above); settle the cost of a lost
+   one with the rider yourself. An admin can **Cancel hire** for a
    hire nobody collected (refund it in Stripe if it's owed).
 
 ### Read reports
@@ -2466,9 +2474,9 @@ trackers and handovers needs **Manage adventures**.
   timeline "Deposit of $… taken at the counter (PayNow)" or "$… taken at
   the counter (Cash)". A recorded deposit reads **Deposit paid** at once,
   whoever recorded it: the part is no longer held back from ordering and
-  the customer's page stops asking for it. Recorded by someone who is not
-  an admin, the row also says "An admin or manager will check this payment." until
-  an admin presses **Looks right** (on that row, or on Today).
+  the customer's page stops asking for it. Recorded by a mechanic, the row
+  also says "An admin or manager will check this payment." until one of them
+  presses **Looks right** (on that row, or on Today).
 - When the customer had a Stripe page open for this job, BICII closes it.
   If a payment on it went through first, the sheet stays open and says
   "An online payment for this job has just gone through; refund it in
@@ -2506,8 +2514,7 @@ trackers and handovers needs **Manage adventures**.
   …" or "Given back: …", who and when; the timeline "Counter payment of $…
   voided (given back)". A voided deposit is due again.
 - If it fails: "Give a reason."; a payment already voided the other way
-  is refused. Managers see a counter problem in Exceptions, but only an
-  admin voids
+  is refused. A counter problem also stands in Exceptions
   ([R-090](RISKS.md#r-090--a-counter-payment-rests-on-an-admins-word)).
   Mechanics who recorded a payment by mistake ask an admin or a manager
   to void it. Covered by `tests/e2e/payments.spec.ts` (Given back).
@@ -2629,8 +2636,8 @@ shown as a badge on Settings → Your profile and on Settings → Staff:
 
 | Role | What it lets you do |
 |---|---|
-| Admin | Everything: every permission below, **Record refund** on a sale, ordering an indent part before its deposit is paid (D152), cancelling an indent item that was never fitted on a collected or cancelled job (D149), and the admin-only settings: shop hours, closures, booking capacity, who gets booking emails (D163), appointment types, the Cult Commons rate, staff and roles (inviting or changing admins and managers, changing anyone's role) (D91, D93), Settings → **Labels and printers** (the QR address, printers, label templates), Settings → **Customer payments** (Stripe and the deposit on indent quotes, D157), the two voids of a counter payment on a job (D161) and **Looks right** on the counter payments others recorded (D270), **More → Shopify** (settings, the queue, events, linking variants and customers, D86), and **More → Payouts** with its **Service pay** caps (what Bobby, Cult Commons and the services reserve are paid; D276, admins only, confirmed by the owner with D277 and D278) |
-| Manager | Every permission below except Manage staff, **Record refund** on a sale (D91, D94), ordering an indent part before its deposit is paid, with a reason (D152), and cancelling an indent item that was never fitted on a collected or cancelled job, with a reason (D149). Not the admin-only settings, Labels and printers, Shopify, Settings → Customer payments, or **More → Payouts** and its Service pay (D276; a manager such as Bobby sees only his own service pay on **My pay**, D277). A manager still sees consignor balances on Consignment. Since D272 a manager also reviews and voids counter payments |
+| Admin | Everything: every permission below, **Record refund** on a sale, ordering an indent part before its deposit is paid (D152), cancelling an indent item that was never fitted on a collected or cancelled job (D149), the two voids of a counter payment on a job (D161), **Looks right** on the counter payments mechanics recorded (D270), and the admin-only settings: shop hours, closures, booking capacity, who gets booking emails (D163), appointment types, the Cult Commons rate, staff and roles (inviting or changing admins and managers, changing anyone's role) (D91, D93), Settings → **Labels and printers** (the QR address, printers, label templates), Settings → **Customer payments** (Stripe and the deposit on indent quotes, D157), **More → Shopify** (settings, the queue, events, linking variants and customers, D86), and **More → Payouts** with its **Service pay** caps (what Bobby, Cult Commons and the services reserve are paid; D276, admins only, confirmed by the owner with D277 and D278) |
+| Manager | Every permission below except Manage staff, **Record refund** on a sale (D91, D94), ordering an indent part before its deposit is paid, with a reason (D152), and cancelling an indent item that was never fitted on a collected or cancelled job, with a reason (D149). Not the admin-only settings, Labels and printers, Shopify, Settings → Customer payments, or **More → Payouts** and its Service pay (D276; a manager such as Bobby sees only his own service pay on **My pay**, D277). A manager still sees consignor balances on Consignment. Since D272 a manager also reviews and voids counter payments, like an admin |
 | Mechanic | The workshop: what everyone can do (next paragraph). Anything more only as extra access |
 
 Everyone signed in can use customers, bikes, photos, jobs and their lines,

@@ -75,7 +75,9 @@ export function CheckInForm({
   const [leadId, setLeadId] = useState<string | null>(null);
   const [state, setState] = useState<ActionResult<unknown> | null>(null);
   const [pending, startTransition] = useTransition();
-  const formRef = useFocusFirstInvalid(state);
+  // One that marks no field is said beside the button (submit's toast): the
+  // page stays where it is.
+  const formRef = useFocusFirstInvalid(state && !state.ok && !state.fieldErrors ? null : state);
   const errors = state && !state.ok ? state.fieldErrors : undefined;
 
   const linkable = openJobs.filter((j) => j.bikeId === bikeId);
@@ -147,7 +149,9 @@ export function CheckInForm({
           aria-invalid={errors?.bikeId ? true : undefined}
           tabIndex={errors?.bikeId ? -1 : undefined}
         >
-          <legend className="mb-3 text-xl font-semibold">Bike</legend>
+          <legend className="mb-3">
+            <h2 className="text-xl">Bike</h2>
+          </legend>
           {errors?.bikeId ? (
             <p className="text-sm font-medium text-danger-deep">{errors.bikeId[0]}</p>
           ) : null}
@@ -197,7 +201,9 @@ export function CheckInForm({
         </fieldset>
 
         <fieldset className="flex min-w-0 flex-col gap-5">
-          <legend className="mb-3 text-xl font-semibold">Job</legend>
+          <legend className="mb-3">
+            <h2 className="text-xl">Job</h2>
+          </legend>
           {linkable.length > 0 ? (
             <div className="flex flex-col gap-2">
               <SegmentedControl

@@ -11,8 +11,9 @@ import { SegmentedControl } from "@/components/ui/segmented-control";
 import { formatMoney, sumMoney } from "@/lib/money";
 import { ANSWER_NAME_MAX, missingItemsText } from "@/lib/quote-answer";
 
+import { pageMovesOn } from "../../moved-on";
 import { answerQuoteAction } from "./actions";
-import { markAnswered } from "./thank-you";
+import { answered } from "./thank-you";
 
 type Item = {
   id: string;
@@ -92,8 +93,9 @@ export function QuoteForm({
           name,
           decisions: items.map((i) => ({ itemId: i.id, approve: answers[i.id] === "approve" })),
         });
+        const approved = items.filter((i) => answers[i.id] === "approve").map((i) => i.id);
         if (result.ok) {
-          markAnswered(token);
+          answered(approved);
           router.refresh();
           return;
         }
@@ -103,6 +105,8 @@ export function QuoteForm({
         // The quote changed under this tab (replaced, withdrawn, answered
         // elsewhere or expired): read the page again so it shows its own
         // notice instead of a form that can no longer be sent.
+        if (result.code === "quote_not_open") answered(approved);
+        if (result.code === "quote_expired") pageMovesOn();
         if (result.code === "quote_not_open" || result.code === "quote_expired") {
           router.refresh();
         }

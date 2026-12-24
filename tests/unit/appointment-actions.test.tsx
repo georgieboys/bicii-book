@@ -134,6 +134,23 @@ describe("AppointmentActionBar", () => {
     expect(solid()).toEqual(["Book a new time"]);
   });
 
+  it("promises a reinstatement only on the booking's own day (D39)", async () => {
+    const ask = async (startsAt: string) => {
+      const { unmount } = render(page("booked", startsAt));
+      await waitFor(() => expect(screen.getByRole("button", { name: "Arrived" })).toBeEnabled());
+      fireEvent.click(screen.getByRole("button", { name: "No-show…" }));
+      const asked = screen.getByText(/^Mark as a no-show\?/).textContent;
+      unmount();
+      return asked;
+    };
+    expect(await ask(TODAY)).toBe(
+      "Mark as a no-show? If they turn up later today, you can still reinstate them as arrived.",
+    );
+    expect(await ask(YESTERDAY)).toBe(
+      "Mark as a no-show? Its day has passed, so it can't be reinstated as arrived.",
+    );
+  });
+
   it("has nothing for an archived customer, and does not promise it", async () => {
     const { rerender } = render(page("booked", YESTERDAY, null));
     await waitFor(() => expect(screen.getByRole("button", { name: "Arrived" })).toBeEnabled());

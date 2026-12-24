@@ -78,7 +78,7 @@ export function PrintJobOutcome({
         )}
         <Link
           href={printHistoryPath(job.id)}
-          className="text-sm font-medium text-ink underline underline-offset-4"
+          className="tap-area text-sm font-medium text-ink underline underline-offset-4"
         >
           Print history
         </Link>

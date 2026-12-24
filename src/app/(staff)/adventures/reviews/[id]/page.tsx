@@ -3,6 +3,7 @@ import Link from "next/link";
 import { forbidden, notFound } from "next/navigation";
 
 import { ClaimReviewButton } from "@/components/domain/adventures/booking-sheets";
+import { ObservationList } from "@/components/domain/adventures/observation-list";
 import { ReviewDecisionForm } from "@/components/domain/adventures/review-form";
 import { TrackMap } from "@/components/domain/adventures/track-map";
 import { CorrectCaptureButton } from "@/components/domain/adventures/tracker-sheets";
@@ -290,6 +291,12 @@ export default async function AdventureReviewPage({
             {w.riderStatement.trim() === "" ? "No statement." : w.riderStatement}
           </p>
         </Card>
+
+        {w.observations.length > 0 ? (
+          <Card title="From the ride's staff">
+            <ObservationList observations={w.observations} rider={() => w.booking.customerName} />
+          </Card>
+        ) : null}
 
         {w.route.rules.trim() !== "" ? (
           <Card title="The route's rules">

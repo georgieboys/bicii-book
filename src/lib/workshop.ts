@@ -109,25 +109,33 @@ export function isOverdue(
  * D269: what adding a line to a job does once it is no longer open. Null:
  * an open job (lines are added as usual) or a collected or cancelled one
  * (closed for good). "same_day": completed on today's shop day, so the
- * line is added and the job completed again. "follow_up": completed on an
+ * line is added and the job completed again; "same_day_link": which stops
+ * the payment link the customer has (D156d). "follow_up": completed on an
  * earlier shop day, so the line goes on a follow-up job for the same bike.
  * The database decides (private.late_line_target); this only says
  * beforehand what it will do.
  */
-export type AfterComplete = "same_day" | "follow_up";
+export type AfterComplete = "same_day" | "same_day_link" | "follow_up";
 
 export function afterCompleteMode(
-  job: { status: WorkOrderStatus; completedAt: string | Date | null },
+  job: { status: WorkOrderStatus; completedAt: string | Date | null; hasLink?: boolean },
   now: Date = new Date(),
 ): AfterComplete | null {
   if (job.status !== "completed" && job.status !== "ready_for_collection") return null;
   if (!job.completedAt) return "follow_up";
-  return shopDateKey(job.completedAt) === shopDateKey(now) ? "same_day" : "follow_up";
+  if (shopDateKey(job.completedAt) !== shopDateKey(now)) return "follow_up";
+  return job.hasLink ? "same_day_link" : "same_day";
 }
+
+/** Reopening a job stops the payment link the customer has (D156d). */
+export const LINK_STOPS = "Its payment link is withdrawn: send a new one for the new total.";
+
+const SAME_DAY = "This job is completed: the line is added and the job completed again.";
 
 /** D269: what the Add sheets say beforehand, word for word. */
 export const AFTER_COMPLETE_NOTES: Readonly<Record<AfterComplete, string>> = {
-  same_day: "This job is completed: the line is added and the job completed again.",
+  same_day: SAME_DAY,
+  same_day_link: `${SAME_DAY} ${LINK_STOPS}`,
   follow_up: "Completed on an earlier day: this goes on a new follow-up job for the same bike.",
 };
 

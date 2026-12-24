@@ -9,8 +9,9 @@ import { createJobViaIntake, nextIntakeStep, section, signIn, tagFor, toast } fr
  * M1.3 workshop, on a phone and an iPad: SPEC §27.3 journey 1 (walk-in bike
  * -> intake photos -> job -> services and a part from stock -> complete ->
  * ready -> collected), a job completed with nothing on its bill, a known
- * bike checked in from the Work step, and the intake draft surviving a
- * reload. Every record carries tagFor(testInfo); nothing counts rows across
+ * bike checked in from the Work step, messages that leave the buttons free,
+ * and the intake draft surviving a reload. Every record carries
+ * tagFor(testInfo); nothing counts rows across
  * the shared database, and the seeded part's stock is asserted relative to
  * what the picker showed before (other runs use it too).
  */
@@ -312,14 +313,59 @@ test("a known bike is checked in from the Work step, and says that it is here al
   await expect(createJob).toBeEnabled();
   const size = page.viewportSize()!;
   await page.setViewportSize({ ...size, width: 320 });
-  const box = (await createJob.boundingBox())!;
-  expect(box.x + box.width).toBeLessThanOrEqual(320);
+  const rightEdge = async () => {
+    const box = (await createJob.boundingBox())!;
+    return box.x + box.width;
+  };
+  await expect.poll(rightEdge).toBeLessThanOrEqual(320);
   await page.setViewportSize(size);
   await createJob.click();
   await expect(page).toHaveURL(/\/jobs\/[0-9a-f-]{36}\?intake=photos$/);
   const heading = page.getByRole("heading", { level: 1 });
   await expect(heading).toHaveText(/^J-\d{6}$/);
   await expect(heading).not.toHaveText(first.jobNumber);
+});
+
+test("a message leaves the buttons at check-in free, with less motion too", async ({
+  page,
+}, testInfo) => {
+  test.setTimeout(60_000);
+  const tag = tagFor(testInfo);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await signIn(page, "admin");
+  await page.goto("/jobs/new");
+  await page.getByRole("button", { name: "New customer" }).click();
+  const customer = page.getByRole("dialog", { name: "New customer" });
+  await customer.getByLabel("First name").fill("Message");
+  await customer.getByLabel("Last name").fill(tag);
+  await customer.getByRole("button", { name: "Create customer" }).click();
+  await page.getByRole("button", { name: "Add bike" }).click();
+  const bike = page.getByRole("dialog", { name: "New bike" });
+  await bike.getByLabel("Brand").fill("Brompton");
+  await bike.getByLabel("Model").fill(tag);
+  await bike.getByRole("button", { name: "Add bike" }).click();
+  await expect(bike).toBeHidden();
+  await expect(toast(page, "Bike added")).toBeVisible();
+
+  // Each time the page scrolls the message looks for its place again.
+  const seen = await page.evaluate(async () => {
+    const boxes = (selector: string) =>
+      [...document.querySelectorAll(selector)].map((el) => el.getBoundingClientRect());
+    const found = new Set<string>();
+    for (const y of [40, 80, 120, 160, 120, 80, 40, 0]) {
+      window.scrollTo(0, y);
+      for (let i = 0; i < 2; i++) await new Promise((next) => requestAnimationFrame(next));
+      const buttons = boxes("[data-sticky-footer] button");
+      for (const m of boxes('[aria-label="Notifications"] > li')) {
+        const on = buttons.some(
+          (b) => m.bottom > b.top && m.top < b.bottom && m.right > b.left && m.left < b.right,
+        );
+        found.add(on ? "on a button" : "clear of them");
+      }
+    }
+    return [...found];
+  });
+  expect(seen).toEqual(["clear of them"]);
 });
 
 test("an intake interrupted by a reload comes back from the draft", async ({ page }, testInfo) => {

@@ -195,6 +195,7 @@ test("an item the count misses is named, and counted in from the sale", async ({
   await sheet.getByRole("button", { name: "Record sale · $60.00" }).click();
   await expect(toast(page, /^S-\d{6} recorded$/)).toBeVisible();
   await expect(page).toHaveURL(/\/sales\/[0-9a-f-]{36}$/);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(/^S-\d{6}$/);
 
   await page.goto(url);
   await expect(section(page, "Stock").getByText("Out of stock")).toBeVisible();

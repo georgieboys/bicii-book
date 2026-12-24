@@ -261,13 +261,14 @@ export default async function AdventureBookingPage({
               ) : null
             }
           >
-            <p className="text-sm">
+            <p className="flex flex-wrap items-center gap-2 text-sm">
               <Link
                 href={`/adventures/departures/${date.departure.id}`}
                 className="tap-area underline"
               >
                 {formatDateTime(date.departure.startsAt)} · {date.departure.meetingPoint}
               </Link>
+              {date.departure.status === "cancelled" ? <Badge>Cancelled</Badge> : null}
             </p>
           </Card>
         ) : null}

@@ -36,6 +36,8 @@ async function searchFromHeader(page: Page, query: string, bikeTitle: string) {
   await expect(result).toBeVisible();
   await result.click();
   await expect(page).toHaveURL(/\/bikes\/[0-9a-f-]{36}$/);
+  // The page, not only its address: see "What a spec must know about WebKit" in TESTING.md.
+  await expect(page.getByRole("heading", { level: 1, name: bikeTitle })).toBeVisible();
 }
 
 test("staff register a customer's bike with a photo, share it, find it, hand it over and archive the customer", async ({
@@ -324,6 +326,7 @@ test("a number that is on file already names its customer, who can be taken inst
   await expect(sheet.getByText(`Known ${tag} already has this number.`)).toBeVisible();
   await sheet.getByRole("button", { name: `Use Known ${tag}` }).click();
   await expect(page).toHaveURL(knownUrl);
+  await expect(page.getByRole("heading", { level: 1, name: `Known ${tag}` })).toBeVisible();
 
   // At check-in, the job goes on with them.
   await page.goto("/jobs/new");

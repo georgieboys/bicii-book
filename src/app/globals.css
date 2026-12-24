@@ -444,7 +444,10 @@
   }
 }
 
-/* Motion is opt-out at the source: every animated primitive keys off this. */
+/* Motion is opt-out at the source: every animated primitive keys off this.
+   A transition takes 0s, not "almost none": with any length at all each change
+   of a style is one (`transition-property` starts as `all`), and what is
+   measured right after the change is still the old place. */
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
@@ -455,7 +458,7 @@
   *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
+    transition-duration: 0s !important;
   }
 }
 

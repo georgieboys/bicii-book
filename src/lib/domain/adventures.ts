@@ -10,6 +10,7 @@ import type { CheckpointInput } from "@/lib/adventure-forms";
 import { unwrap } from "@/lib/db-errors";
 
 import { DomainError } from "./errors";
+import { staffNames } from "./staff-directory";
 import type { ServerSupabase } from "@/lib/supabase/server";
 
 /**
@@ -254,7 +255,7 @@ export async function getAdventure(
   supabase: ServerSupabase,
   id: string,
 ): Promise<AdventureDetail | null> {
-  const [adventureResult, eventsResult] = await Promise.all([
+  const [adventureResult, eventsResult, names] = await Promise.all([
     supabase
       .from("adventures")
       .select(
@@ -270,12 +271,13 @@ export async function getAdventure(
     supabase
       .from("adventure_events")
       .select(
-        "id, kind, reason, created_at, revision:adventure_revisions(revision_number), staff:staff_id(display_name)",
+        "id, kind, reason, created_at, staff_id, revision:adventure_revisions(revision_number)",
       )
       .eq("adventure_id", id)
       .order("created_at", { ascending: false })
       .order("id")
       .limit(50),
+    staffNames(supabase),
   ]);
   const adventure = unwrap(adventureResult);
   if (!adventure) return null;
@@ -291,7 +293,7 @@ export async function getAdventure(
       id: e.id,
       kind: e.kind,
       revisionNumber: e.revision?.revision_number ?? null,
-      staffName: (e.staff as { display_name: string } | null)?.display_name ?? null,
+      staffName: (e.staff_id && names.get(e.staff_id)) ?? null,
       reason: e.reason,
       createdAt: e.created_at,
     })),

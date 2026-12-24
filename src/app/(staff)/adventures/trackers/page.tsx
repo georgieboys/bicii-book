@@ -88,7 +88,12 @@ export default async function TrackersPage() {
                 {d.note ? <span className="text-sm text-dust-700">{d.note}</span> : null}
               </span>
               {manage && !d.holder ? (
-                <TrackerStateButton deviceId={d.id} label={d.label} state={d.serviceState} />
+                <TrackerStateButton
+                  deviceId={d.id}
+                  label={d.label}
+                  state={d.serviceState}
+                  note={d.note}
+                />
               ) : null}
             </li>
           ))}

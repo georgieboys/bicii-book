@@ -82,6 +82,8 @@ test("indent part: proposed, quoted, answered, ordered, received and fitted", as
   const serviceSheet = page.getByRole("dialog", { name: "Propose service" });
   await serviceSheet.getByRole("combobox", { name: /^Service/ }).fill("Wheel True");
   await serviceSheet.getByRole("option", { name: /Wheel True/ }).click();
+  // Half an hour is 0.5, so a phone's keyboard needs its decimal point.
+  await expect(serviceSheet.getByLabel("Quantity")).toHaveAttribute("inputmode", "decimal");
   await serviceSheet.getByRole("button", { name: "Propose service" }).click();
   await expect(serviceSheet).toBeHidden();
 
@@ -126,6 +128,11 @@ test("indent part: proposed, quoted, answered, ordered, received and fitted", as
   await expect(customer.getByText(`Job ${job.jobNumber}`)).toBeVisible();
   const quoteItems = customer.getByRole("list", { name: "Quote items" });
   await expect(quoteItems.getByRole("listitem")).toHaveCount(2);
+  // The two answers share the control's whole width, on an iPad too.
+  const answers = quoteItems.getByRole("radiogroup").first();
+  const pill = (await answers.boundingBox())!;
+  const decline = (await answers.getByRole("radio", { name: "Decline" }).boundingBox())!;
+  expect(pill.x + pill.width - (decline.x + decline.width)).toBeLessThan(10);
   // Nothing about costs or suppliers reaches the page.
   await expect(customer.getByRole("main")).not.toContainText(supplierName);
   await customer.getByRole("button", { name: "Send my answer" }).click();

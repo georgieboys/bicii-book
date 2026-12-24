@@ -378,6 +378,19 @@ describe("the idempotency state machine", () => {
       key: KEY_1,
       receivedAtError: "At most 30 days",
     });
+    // It stays while something else is changed, and goes with the date it was about.
+    const noted = run([{ type: "edit", values: { ...values, notes: "x" } }], date);
+    expect(noted.receivedAtError).toBe("At most 30 days");
+    const emptied = { ...values, receivedAt: "", receivedAtChanged: true };
+    expect(
+      run(
+        [
+          { type: "edit", values: { ...emptied, receivedAt: "2026-10-01T09:00" } },
+          { type: "edit", values: emptied },
+        ],
+        date,
+      ).receivedAtError,
+    ).toBeNull();
     const closed = run(
       [{ type: "refused", code: "purchase_order_closed", message: "Closed" }],
       submitting,

@@ -138,7 +138,6 @@ export function LineTable({
         <div className="px-4 sm:px-5">
           <button
             type="button"
-            aria-pressed={showVoided}
             onClick={() => setShowVoided((v) => !v)}
             className="min-h-tap cursor-pointer rounded-full px-1 text-sm font-medium underline"
           >

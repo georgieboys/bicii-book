@@ -305,7 +305,7 @@ export function collectedNotes(totals: PaidTotals | null): string[] {
  * more than its bill (R-082, held_over_total); null otherwise. It names
  * where the money came from and how each part is corrected: online money
  * is refunded in Stripe; counter money given back is recorded by an admin
- * (D161d).
+ * or a manager (D161d, D272).
  */
 export function heldOverSentence(totals: {
   currency: string;
@@ -322,10 +322,10 @@ export function heldOverSentence(totals: {
   const counter = Number(totals.paidAtCounter ?? "0") !== 0;
   const above = `above this job's bill of ${money(totals.jobTotal)}`;
   if (counter && online) {
-    return `${money(held)} was paid ${above}. Refund the online part in Stripe, or an admin records counter money given back; or agree with the customer how it counts.`;
+    return `${money(held)} was paid ${above}. Refund the online part in Stripe, or an admin or manager records counter money given back; or agree with the customer how it counts.`;
   }
   if (counter) {
-    return `${money(held)} was paid at the counter ${above}. If it is given back, an admin records it as given back; or agree with the customer how it counts.`;
+    return `${money(held)} was paid at the counter ${above}. If it is given back, an admin or manager records the whole payment as given back, then any part kept as a new counter payment; or agree with the customer how it counts.`;
   }
   return `${money(held)} was paid online ${above}. Refund it in Stripe if it is due back, or agree with the customer how it counts.`;
 }

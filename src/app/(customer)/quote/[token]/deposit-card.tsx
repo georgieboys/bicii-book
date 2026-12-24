@@ -3,6 +3,7 @@ import { Card } from "@/components/ui/card";
 import { formatMoney, toDecimal } from "@/lib/money";
 import type { DepositReturn, QuoteDeposit } from "@/lib/quote-page";
 
+import { MovedOn } from "../../moved-on";
 import { StripePrivacyLine } from "../../stripe-privacy-line";
 import { ConfirmingPayment } from "./confirming-payment";
 import { PayDepositButton } from "./pay-deposit-button";
@@ -98,21 +99,21 @@ function DepositState({
   switch (deposit.status) {
     case "paid":
       return (
-        <p role="status" className="text-done-deep">
+        <MovedOn role="status" className="text-done-deep">
           {paidText}
-        </p>
+        </MovedOn>
       );
     case "processing":
       return (
-        <p role="status" className="text-dust-700">
+        <MovedOn role="status" className="text-dust-700">
           {processingText}
-        </p>
+        </MovedOn>
       );
     case "refunded":
       return (
-        <p className="text-dust-700">
+        <MovedOn className="text-dust-700">
           Your deposit of {amount} was refunded. Ask the shop if you have questions.
-        </p>
+        </MovedOn>
       );
     case "on_answer":
       return null;

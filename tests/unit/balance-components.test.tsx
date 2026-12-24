@@ -18,6 +18,7 @@ vi.mock("@/app/(customer)/pay/[token]/actions", () => ({
 const refresh = vi.fn();
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }) }));
 
+import { MovedOn } from "@/app/(customer)/moved-on";
 import {
   BalanceReturn,
   ReturnSlot,
@@ -95,6 +96,20 @@ describe("PayBalanceButton", () => {
       "Online payment isn't available right now.",
     );
     expect(refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it("hands its focus to the words that take its place, once", async () => {
+    startBalanceCheckoutAction.mockResolvedValue({ ok: true, data: { url: null } });
+    const { rerender } = render(<PayBalanceButton token={TOKEN} amountLabel="$75.50" />);
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Pay $75.50" }));
+    });
+    rerender(<MovedOn role="status">This bill is paid.</MovedOn>);
+    expect(screen.getByRole("status")).toHaveFocus();
+    // Opened again later, with nothing pressed: the page is read from its top.
+    rerender(<div />);
+    rerender(<MovedOn role="status">This bill is paid.</MovedOn>);
+    expect(screen.getByRole("status")).not.toHaveFocus();
   });
 });
 

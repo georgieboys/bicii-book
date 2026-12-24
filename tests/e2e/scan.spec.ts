@@ -96,6 +96,7 @@ test("typing a label's code opens the record, in any case, and an unknown code s
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("No record with P-999999");
   await page.getByRole("link", { name: "Scan again" }).click();
   await expect(page).toHaveURL(/\/scan$/);
+  await expect(page.getByRole("heading", { level: 1, name: "Scan", exact: true })).toBeVisible();
 
   // The Admin's own /q route redirects straight to the record.
   await page.goto(`/q/${UNIT_SHORT_ID.colnago}`);

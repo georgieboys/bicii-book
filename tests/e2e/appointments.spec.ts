@@ -462,7 +462,7 @@ test("The week agenda keeps every day's rows inside its column and flags online 
     for (const width of widths) {
       await page.setViewportSize({ width, height: 1024 });
       await expect(onlineRow).toBeVisible();
-      expect(await overflowing(page), `${width}px wide`).toEqual([]);
+      await expect.poll(() => overflowing(page), { message: `${width}px wide` }).toEqual([]);
     }
   } finally {
     await rpc(adminToken, "delete_closure_override", {

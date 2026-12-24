@@ -505,7 +505,8 @@ review, on `feat/staff-roles` in the second worktree, database
   the session is still open, and an invitation keeps its name, email and role.
   `use-focus-invalid.test.tsx`: a refused form sends the same list, ticks,
   radio and text at the next press (React's reset used to put the list on its
-  first option), and a location keeps its kind.
+  first option), and a location keeps its kind; a refusal that marks no field
+  is brought into view.
   `note-draft.test.tsx`: a note not added yet is there again on its own job
   and kind, a tap beside the sheet does not close it, Cancel drops it, and it
   goes once the note is added, not when it was refused.
@@ -755,7 +756,8 @@ review, on `feat/staff-roles` in the second worktree, database
   `receive-form-view.test.tsx`: the message after a part delivery leads to
   its labels, the one of a finished order only when it was dated back, and
   so does the note after a lost answer; the lines are a list, each item a
-  group of fields named by its product.
+  group of fields named by its product; a refused date takes the focus, and
+  choosing another clears what was said about it.
   `purchasing-components.test.tsx`: Add line says what was added and stands
   empty for the next, with a new id, the product just added not offered
   again; a chosen product puts the cursor in the quantity; a line added
@@ -843,7 +845,8 @@ review, on `feat/staff-roles` in the second worktree, database
   and which one is solid, on the booking's day and before it, the
   400 ms rest of every step after a change, the Check in link's too, and
   "Book a new time" for a cancelled booking and a no-show (none for an
-  archived customer). The booking sheet with `again`
+  archived customer); marking a no-show promises **Reinstate** only while the
+  booking's day lasts. The booking sheet with `again`
   (`book-appointment-sheet.test.tsx`, actions mocked): the old booking's
   day, type, bike and notes are there and one time books it; a type that
   is gone is named and nothing is booked until another is chosen; a bike
@@ -1308,7 +1311,8 @@ job." before it, "back to ordered" for an ordered item, the toast
 "<item> is back to ordered", a ready reason in one tap (the focus on the
 first, never in the field) or a typed one, and a refusal above the reason,
 which stays, until the next try; `sheet.test.tsx` that a sheet over another puts the outer sheet's
-toast inset back when it closes.
+toast inset back when it closes, and that one open from the start (a link to
+an entry of Shopify's queue) comes up without an error from React.
 
 The customer's quote page and quote emails (Phase 13 step 3, D142–D144):
 `tests/unit/quote-page.test.ts` checks `isQuoteToken` (43 base64url
@@ -1649,7 +1653,9 @@ the incoming `x-request-id`) and the stack test `stack.smoke.test.ts`
 (staff cannot upload to either photo bucket outside an attachment's own
 path). The audit's customer-page and staff items add
 `quote-answer.test.ts` (the unanswered items named: one, two, three, then
-"and N more"), `call-action.test.ts` (a failed request becomes a refusal
+"and N more"), `quote-answered.test.tsx` (the words that take a pressed
+button's place take its focus, and an answer sent to a quote that has another
+one is told so), `call-action.test.ts` (a failed request becomes a refusal
 with the form's non-secret values; Next's redirect still propagates) and
 `service-worker.test.ts` (the cache keeps `MAX_ENTRIES`, oldest first,
 never an icon; page data is asked for until it answers, unless the request
@@ -1982,8 +1988,22 @@ What a spec must know about WebKit, found in its first run (2026-12-25):
   before is still loading, or is asking the server for its own data
   (`router.refresh()`, as the page that waits for Stripe does): WebKit cuts
   that request off, and Next.js then opens the old page again. Safari does
-  the same. Wait for what the last press brings (its URL, a heading), or
-  open the next page in a tab of its own.
+  the same. Wait for what the last press brings (its heading, not only its
+  URL: the address changes while the page is still on its way), or open the
+  next page in a tab of its own.
+- A press could miss a button that was disabled a moment before: Playwright
+  tries again and scrolls the button itself each time, our pages glide
+  (`scroll-behavior`), and WebKit presses while the page still moves (1 press in
+  131 on a page with nothing but a button). The run in WebKit therefore asks for
+  reduced motion (`playwright.config.mts`), where nothing glides; the run in
+  Chromium keeps the motion staff see. Staff can ask for reduced motion too:
+  the presses on Next at check-in still lost in that run (13 of 1,476) had
+  landed on a toast, a fault of the app
+  ([DESIGN](DESIGN.md), "Reduced motion"). Record what lies under a
+  lost press before changing the test.
+- After `page.setViewportSize` the page can have its new width a moment before
+  the styles for that width. Read a position or a width with `expect.poll`
+  (`expectTablesFit` does).
 
 ```sh
 npm run test:e2e                       # build + start on E2E_PORT (3100), reset PGDATABASE (bicii_dev), run
@@ -3116,6 +3136,22 @@ service, gives it out to a paid hire built by `adventure-helpers.ts`
 `paidBooking(..., { hire: true })` and takes it back). Run locally on
 2026-11-14 against `supabase start` as above with
 `adventures-review.spec.ts`: 4 passed (phone, tablet).
+
+Writing a route and running a date (December 2026):
+`adventure-draft-cards.test.tsx` (the actions mocked: saving one card of a
+draft keeps what is typed on the other, and the card being saved cannot be
+typed on; **Publish** saves what is typed first, each card on the version
+before it, waits for a save under way instead of sending another, goes on when
+one has just answered, and a refused save stays on its card and opens nothing)
+and `adventures-catalogue.spec.ts` (the same on the screens, and the published
+version holds it). `departures.test.ts`: the date a booking moves
+from, a cancelled one too (D223). `adventure-sheets.test.tsx`: what cancelling a
+supported date says, and a tracker's note in the sheet that changes its state.
+`adventure-notices.test.ts`: the reason a group date was cancelled is in its
+email. `adventures-scenarios.spec.ts`: the manager puts a colleague on a supported date
+and reads the name, cancels the date, finds a rider on it who paid only then,
+moves the other one to a new date from the booking, and finds what the ride's
+staff wrote on that rider's review.
 
 ## Seed data
 

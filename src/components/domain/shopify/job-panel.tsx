@@ -33,7 +33,8 @@ export type JobPanelJob = Pick<
  * on the queue's sheet and in the event inspector:
  *
  *   - Retry: one tap, pending state; the toast says the outcome ("Recorded
- *     as S-000123") or the new human reason.
+ *     as S-000123") or the new human reason (which the queue's sheet shows
+ *     as well: there the toast leaves by itself).
  *   - For an unmapped variant: "Link to a BICII product" per line that has
  *     a Shopify variant, opening the link form (the product SearchPicker,
  *     never a giant dropdown, SPEC §22; a required reason; then retry). A
@@ -97,6 +98,15 @@ export function JobPanel({
     setLinkPending(false);
     refocus.current = key;
   };
+  const report = ({ title, description, tone }: LinkOutcome) =>
+    toast({
+      title,
+      description: description ?? undefined,
+      tone,
+      // The queue's sheet shows the reason too. An error stays until it is
+      // closed, and on a phone it would lie on the sheet's buttons.
+      duration: inSheet ? 5000 : undefined,
+    });
   const open = job.status === "needs_attention" || job.status === "queued";
   const isOrder = job.kind === "shopify_event" && job.topic === "orders/paid";
 
@@ -107,11 +117,7 @@ export function JobPanel({
         toast({ title: "Not retried", description: result.error, tone: "error" });
         return;
       }
-      toast({
-        title: result.data.title,
-        description: result.data.description ?? undefined,
-        tone: result.data.tone,
-      });
+      report(result.data);
       if (result.data.tone === "success") onDone?.();
     });
 
@@ -123,8 +129,9 @@ export function JobPanel({
         line={linking.line}
         onPendingChange={setLinkPending}
         onCancel={() => backFromLink(key)}
-        onDone={(tone) => {
-          if (tone === "success") {
+        onDone={(outcome) => {
+          report(outcome);
+          if (outcome.tone === "success") {
             setLinking(null);
             setLinkPending(false);
             onDone?.();
@@ -223,9 +230,10 @@ export function JobPanel({
           onOpenChange={(o) => {
             if (!o && linking) backFromLink(linking.key);
           }}
-          onDone={(tone) => {
+          onDone={(outcome) => {
+            report(outcome);
             setLinking(null);
-            if (tone === "success") onDone?.();
+            if (outcome.tone === "success") onDone?.();
           }}
         />
       ) : null}
@@ -257,8 +265,12 @@ export function ProductLinkPicker({
   );
 }
 
-/** The retry's tone after a link: "success" means the item closed. */
-type LinkTone = "success" | "error" | "neutral";
+/** How the retry after a link ended; the tone "success" means the item closed. */
+type LinkOutcome = {
+  title: string;
+  description: string | null;
+  tone: "success" | "error" | "neutral";
+};
 
 /**
  * Link one Shopify line's variant to a BICII product (D84: mapping only;
@@ -279,11 +291,10 @@ export function LinkVariantForm({
   line: UnmappedLine;
   formId?: string;
   onCancel: () => void;
-  /** After a saved link, with the retry's tone. */
-  onDone: (tone: LinkTone) => void;
+  /** After a saved link: what the retry did, for the caller to say. */
+  onDone: (outcome: LinkOutcome) => void;
   onPendingChange?: (pending: boolean) => void;
 }) {
-  const { toast } = useToast();
   const [product, setProduct] = useState<PickerOption | null>(null);
   const [reason, setReason] = useState("");
   const [errors, setErrors] = useState<Record<string, string[] | undefined>>({});
@@ -323,12 +334,7 @@ export function LinkVariantForm({
         setError(result.error);
         return;
       }
-      toast({
-        title: result.data.title,
-        description: result.data.description ?? undefined,
-        tone: result.data.tone,
-      });
-      onDone(result.data.tone);
+      onDone(result.data);
     });
 
   return (
@@ -422,7 +428,7 @@ export function LinkVariantSheet({
   jobId: string;
   line: UnmappedLine | null;
   onOpenChange: (open: boolean) => void;
-  onDone: (tone: LinkTone) => void;
+  onDone: (outcome: LinkOutcome) => void;
 }) {
   const formId = useId();
   const [pending, setPending] = useState(false);
@@ -458,9 +464,9 @@ export function LinkVariantSheet({
           formId={formId}
           onPendingChange={setPending}
           onCancel={() => onOpenChange(false)}
-          onDone={(tone) => {
+          onDone={(outcome) => {
             setPending(false);
-            onDone(tone);
+            onDone(outcome);
           }}
         />
       ) : null}

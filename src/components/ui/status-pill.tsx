@@ -30,7 +30,7 @@ export function StatusPill({ status, children, emphasis = "soft", className }: S
   return (
     <span
       className={cn(
-        "inline-flex min-h-7 items-center gap-1.5 rounded-full px-3 text-dense font-semibold whitespace-nowrap",
+        "inline-flex min-h-7 w-fit items-center gap-1.5 rounded-full px-3 text-dense font-semibold whitespace-nowrap",
         toneClasses(status, emphasis),
         className,
       )}

@@ -183,6 +183,11 @@ export async function submittedRide(
   riderName: string,
 ): Promise<SubmittedRide> {
   const { bookingId } = await paidBooking(request, riderName);
+  return sendRide(bookingId);
+}
+
+/** The rider of a paid booking uploads the ride, it is read, and they send it for review. */
+export async function sendRide(bookingId: string): Promise<SubmittedRide> {
   let result: SubmittedRide | null = null;
   await sqlTransaction(async (q) => {
     // One worker at a time: the claim below must only find this rider's file.

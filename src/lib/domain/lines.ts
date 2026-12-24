@@ -247,14 +247,15 @@ export function toTotals(totals: TotalsRow, y: YieldRow | null): Totals {
 }
 
 /**
- * Business refusals that belong to one field of a form: rethrown as a
- * DomainError on that field (the message is the mapped, safe one).
+ * Refusals that belong to one field of a form (a rule, a name already
+ * taken): rethrown as a DomainError on that field (the message is the
+ * mapped, safe one).
  */
 export function rethrowOnField(err: unknown, fields: Record<string, string>): never {
   if (err instanceof DbError) {
     const mapped = mapDbError(err);
     const field = mapped.reason ? fields[mapped.reason] : undefined;
-    if (mapped.kind === "business" && field) {
+    if (field && mapped.kind !== "unknown" && mapped.kind !== "unavailable") {
       throw new DomainError(mapped.message, { [field]: [mapped.message] });
     }
   }

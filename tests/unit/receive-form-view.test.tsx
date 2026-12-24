@@ -76,6 +76,41 @@ describe("ReceiveForm's lines", () => {
   });
 });
 
+describe("ReceiveForm, refused", () => {
+  it("goes to the date that is wrong, every time, and to the message when no field is", async () => {
+    const shown = vi.fn();
+    Element.prototype.scrollIntoView = function () {
+      shown(this);
+    };
+    receivePurchase.mockResolvedValue({
+      ok: false,
+      code: "purchase_receipt_before_submission",
+      error: "It was received before the order was submitted.",
+    });
+    renderForm();
+    const received = screen.getByLabelText("Received");
+    for (const day of ["2026-11-02T10:00", "2026-11-03T10:00"]) {
+      fireEvent.change(received, { target: { value: day } });
+      await receive("Receive 20 items");
+      expect(received).toHaveFocus();
+      expect(received).toHaveAccessibleDescription(/before the order was submitted/);
+      expect(shown).toHaveBeenLastCalledWith(received);
+      received.blur();
+    }
+
+    receivePurchase.mockResolvedValue({
+      ok: false,
+      code: "purchase_order_state_invalid",
+      error: "This order changed since you opened it.",
+    });
+    fireEvent.change(received, { target: { value: "2026-12-02T10:00" } });
+    await receive("Receive 20 items");
+    const message = screen.getByText("This order changed since you opened it.").closest("p");
+    expect(message).toHaveFocus();
+    expect(shown).toHaveBeenLastCalledWith(message);
+  });
+});
+
 describe("ReceiveForm, once a delivery is recorded", () => {
   const recorded = (status: string, unitsReceived: number, outstandingAfter: number) =>
     receivePurchase.mockResolvedValue({

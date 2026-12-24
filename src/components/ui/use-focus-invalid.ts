@@ -6,12 +6,23 @@ import { useEffect, useRef } from "react";
 const keepEntries = (e: Event) => e.preventDefault();
 
 /**
+ * After a refused save: the first field it marks takes the focus. One that
+ * marks none (signed out, no connection) is brought into view: it stands at
+ * the top, and the button that led to it at the foot.
+ */
+export function showRefusal(within: HTMLElement | null) {
+  const marked = within?.querySelector<HTMLElement>('[aria-invalid="true"]');
+  if (marked) marked.focus();
+  else within?.querySelector('[role="alert"]')?.scrollIntoView?.({ block: "nearest" });
+}
+
+/**
  * For a form with an action: pass the action's state, attach the ref to the
  * <form>.
  *
  * After a refusal the focus goes to the first invalid control (Field marks
  * it aria-invalid), so keyboard and screen-reader users land on what needs
- * fixing.
+ * fixing. One that marks no field is brought into view.
  *
  * And the form stays as it was filled in. React resets a form after every
  * action, a refused one too: a list then showed its first option and a tick
@@ -26,8 +37,7 @@ export function useFocusFirstInvalid<T extends { ok: boolean } | null>(state: T)
     formRef.current?.addEventListener("reset", keepEntries);
   });
   useEffect(() => {
-    if (!state || state.ok) return;
-    formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+    if (state && !state.ok) showRefusal(formRef.current);
   }, [state]);
   return formRef;
 }

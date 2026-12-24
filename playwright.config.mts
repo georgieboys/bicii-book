@@ -56,6 +56,9 @@ export default defineConfig({
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
     launchOptions: executablePath ? { executablePath } : {},
+    // Playwright scrolls a button itself when it tries a press again, and WebKit
+    // presses while a page that glides is still moving, beside the button.
+    contextOptions: browserName === "webkit" ? { reducedMotion: "reduce" } : {},
   },
   projects: [
     { name: "phone", use: { ...devices["iPhone 13"], browserName } },

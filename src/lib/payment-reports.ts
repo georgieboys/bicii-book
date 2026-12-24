@@ -129,7 +129,7 @@ export const HELD_GROUP_COPY: Readonly<
   above_bill: {
     title: "Paid above the bill",
     description:
-      "More than the bill on a job that is not open: refund the online part in Stripe; an admin records counter money given back.",
+      "More than the bill on a job that is not open: refund the online part in Stripe; an admin or manager records counter money given back.",
     empty: "No job is paid above its bill.",
   },
 };

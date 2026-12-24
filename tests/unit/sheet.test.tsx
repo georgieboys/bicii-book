@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { useState, type ReactNode } from "react";
+import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NumberInput } from "@/components/ui/number-input";
 import { SearchPicker } from "@/components/ui/search-picker";
@@ -63,6 +64,28 @@ describe("Sheet", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(opener.closest("body > div")).not.toHaveAttribute("inert");
     expect(opener).toHaveFocus();
+  });
+
+  it("open from the start (?job=…), it comes once React has taken over the server's page", () => {
+    const page = (
+      <main>
+        <h1>Queue</h1>
+        <Sheet open onOpenChange={onOpenChange} title="Order #1001">
+          <button type="button">Retry</button>
+        </Sheet>
+      </main>
+    );
+    const container = document.body.appendChild(document.createElement("div"));
+    container.innerHTML = renderToString(page);
+    const heading = container.querySelector("h1");
+    const drawnAgain = vi.fn();
+    render(page, { container, hydrate: true, onRecoverableError: drawnAgain });
+    // The server's page stays: React does not draw it a second time.
+    expect(drawnAgain).not.toHaveBeenCalled();
+    expect(container.querySelector("h1")).toBe(heading);
+    expect(screen.getByRole("dialog", { name: "Order #1001" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Retry" })).toHaveFocus();
+    expect(container).toHaveAttribute("inert");
   });
 
   it("stays open when a control inside it uses Escape, such as a picker closing its list", async () => {

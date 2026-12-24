@@ -1609,7 +1609,7 @@ describe("payment_issues: counter money that needs attention (D161j)", () => {
           issue: "paid_online_and_counter",
           severity: "danger",
           message:
-            "The deposit of $120.00 was paid online and at the counter. Refund the online payment in Stripe, or, if the counter money was given back, an admin records it as given back.",
+            "The deposit of $120.00 was paid online and at the counter. Refund the online payment in Stripe, or, if the counter money was given back, an admin or manager records it as given back.",
         },
       ]);
       expect(await depositRow(tx, d.quoteId)).toEqual({ state: "paid", counter_payment_id: id });
@@ -1646,13 +1646,13 @@ describe("payment_issues: counter money that needs attention (D161j)", () => {
           issue: "paid_parts_cancelled",
           severity: "danger",
           message:
-            "$120.00 taken at the counter is held but every part it was for is cancelled. Give it back and have an admin record it as given back, or agree with the customer that it counts towards the job.",
+            "$120.00 taken at the counter is held but every part it was for is cancelled. Give it back and have an admin or manager record it as given back, or agree with the customer that it counts towards the job.",
         },
       ]);
       await actAs(tx, ADMIN);
       await setStatus(tx, d.job.id, "cancelled", "Customer withdrew");
       const cancelledMessage =
-        "$120.00 taken at the counter is held but this job is cancelled. Give it back and have an admin record it as given back, or agree with the customer how it counts.";
+        "$120.00 taken at the counter is held but this job is cancelled. Give it back and have an admin or manager record it as given back, or agree with the customer how it counts.";
       expect(await issuesOfJob(tx, d.job.id)).toEqual([
         {
           payment_id: null,
@@ -1718,7 +1718,7 @@ describe("payment_issues: counter money that needs attention (D161j)", () => {
         counter_payment_id: id,
         issue: "paid_above_bill",
         severity: "danger",
-        message: `${over} more than this job's bill of ${bill} has been paid. Refund the extra in Stripe, or an admin records counter money given back.`,
+        message: `${over} more than this job's bill of ${bill} has been paid. Give the extra back and have an admin or manager record the whole payment as given back, then record any part kept as a new counter payment; or agree with the customer how it counts.`,
       });
       expect(await issuesOfJob(tx, job.id)).toEqual([above(second, "$20.00", "$80.00")]);
       const since = await readAsOwner(tx, () =>
@@ -1774,7 +1774,7 @@ describe("payment_issues: counter money that needs attention (D161j)", () => {
       expect(open_checkouts).toBe(1);
       await pay(tx, b);
       const message =
-        "$100.00 more than this job's bill of $100.00 has been paid. Refund the extra in Stripe, or an admin records counter money given back.";
+        "$100.00 more than this job's bill of $100.00 has been paid. Refund the extra in Stripe, or an admin or manager records counter money given back.";
       expect(await issuesOfJob(tx, job.id)).toEqual([
         {
           payment_id: b.paymentId,
@@ -1819,7 +1819,7 @@ describe("payment_issues: counter money that needs attention (D161j)", () => {
           issue: "paid_above_bill",
           severity: "danger",
           message:
-            "$61.00 more than this job's bill of $240.00 has been paid. Refund the extra in Stripe, or an admin records counter money given back.",
+            "$61.00 more than this job's bill of $240.00 has been paid. Refund the extra in Stripe, or an admin or manager records counter money given back.",
         },
       ]);
       await voidCounter(tx, one);
@@ -1844,7 +1844,7 @@ describe("payment_issues: counter money that needs attention (D161j)", () => {
         paid_at_counter: "0.00",
       });
       const message =
-        "$80.00 more than this job's bill of $240.00 has been paid. Refund the extra in Stripe, or an admin records counter money given back.";
+        "$80.00 more than this job's bill of $240.00 has been paid. Refund the extra in Stripe, or an admin or manager records counter money given back.";
       expect(await issuesOfJob(tx, d.job.id)).toEqual([
         {
           payment_id: b.paymentId,
@@ -1920,7 +1920,7 @@ describe("payment_issues: counter money that needs attention (D161j)", () => {
           issue: "paid_above_bill",
           severity: "danger",
           message:
-            "$10.00 more than this job's bill of $25.00 has been paid. Refund the extra in Stripe, or an admin records counter money given back.",
+            "$10.00 more than this job's bill of $25.00 has been paid. Refund the extra in Stripe, or an admin or manager records counter money given back.",
         },
       ]);
     });
@@ -1948,7 +1948,7 @@ describe("payment_issues: counter money that needs attention (D161j)", () => {
         issue: "paid_parts_cancelled",
         severity: "danger",
         message:
-          "$120.00 taken at the counter is held but every part it was for is cancelled. Give it back and have an admin record it as given back, or agree with the customer that it counts towards the job.",
+          "$120.00 taken at the counter is held but every part it was for is cancelled. Give it back and have an admin or manager record it as given back, or agree with the customer that it counts towards the job.",
       };
       expect(await issuesOfJob(tx, d.job.id)).toEqual([cancelled]);
       // A Stripe balance paid as well opens the gate: still the deposit's issue only.
@@ -1973,7 +1973,7 @@ describe("payment_issues: counter money that needs attention (D161j)", () => {
           issue: "paid_above_bill",
           severity: "danger",
           message:
-            "$10.00 more than this job's bill of $25.00 has been paid. Refund the extra in Stripe, or an admin records counter money given back.",
+            "$10.00 more than this job's bill of $25.00 has been paid. Give the extra back and have an admin or manager record the whole payment as given back, then record any part kept as a new counter payment; or agree with the customer how it counts.",
         },
       ]);
     });
@@ -2038,7 +2038,7 @@ describe("payment_issues: counter money that needs attention (D161j)", () => {
           issue: "paid_above_bill",
           severity: "danger",
           message:
-            "$5.00 more than this job's bill of $10.00 has been paid. Refund the extra in Stripe, or an admin records counter money given back.",
+            "$5.00 more than this job's bill of $10.00 has been paid. Refund the extra in Stripe, or an admin or manager records counter money given back.",
         },
       ]);
     });

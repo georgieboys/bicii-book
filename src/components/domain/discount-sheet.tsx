@@ -22,6 +22,7 @@ import { discountAmount, type DiscountMode } from "@/lib/discounts";
 import type { DiscountPlan, DiscountResult } from "@/lib/domain/discounts";
 import { formatMoney, formatQuantity } from "@/lib/money";
 import { newId } from "@/lib/uuid";
+import { LINK_STOPS } from "@/lib/workshop";
 
 type State = ActionResult<DiscountResult> | null;
 
@@ -208,9 +209,7 @@ function DiscountSheet({
               <p className="rounded-xl bg-waiting-soft p-3 text-sm text-waiting-deep">
                 This job is completed or ready for collection. It is reopened, discounted and put
                 back in one step; the reason goes on the reopen.
-                {shown.withdrawsLink
-                  ? " Its payment link is withdrawn: send a new one for the new total."
-                  : null}
+                {shown.withdrawsLink ? ` ${LINK_STOPS}` : null}
               </p>
             ) : null}
             <ul className="divide-y divide-hairline rounded-xl border border-hairline">

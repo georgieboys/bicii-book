@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useId, useState, useTransition } from "react";
+import { useActionState, useId, useRef, useState, useTransition } from "react";
 
 import {
   saveAdventureDraftAction,
@@ -21,7 +21,13 @@ import type { ActionResult } from "@/lib/actions";
 import { callAction } from "@/lib/call-action";
 import type { AdventureCheckpoint, AdventureRevision } from "@/lib/domain/adventures";
 
+import { isChanged, useDraftCard, type DraftSave } from "./draft-cards";
+
 type State = ActionResult<unknown> | null;
+
+/** A refusal in one sentence, for whoever pressed Publish at the top of the page. */
+const refusal = (result: Extract<ActionResult<unknown>, { ok: false }>) =>
+  Object.values(result.fieldErrors ?? {}).flat()[0] ?? result.error;
 
 const hours = (minutes: number | null) => (minutes === null ? "" : String(minutes / 60));
 
@@ -33,15 +39,40 @@ const hours = (minutes: number | null) => (minutes === null ? "" : String(minute
 export function DraftForm({ draft }: { draft: AdventureRevision }) {
   const { toast } = useToast();
   const formId = useId();
+  // Publish waits here for a save, or finds what it answered: the page shows
+  // that only a moment later, and `pending` lasts until then.
+  const publish = useRef<(answer: DraftSave) => void>(null);
+  const answer = useRef<DraftSave>(null);
   const [state, formAction, pending] = useActionState<State, FormData>(async (prev, formData) => {
+    answer.current = null;
     const result = await callAction(
       () => saveAdventureDraftAction(prev as ActionResult<{ version: number }> | null, formData),
       formData,
     );
     if (result.ok) toast({ title: "Draft saved", tone: "success" });
+    answer.current = result.ok ? { version: result.data.version } : { refusal: refusal(result) };
+    publish.current?.(answer.current);
+    publish.current = null;
     return result;
   }, null);
   const formRef = useFocusFirstInvalid(state);
+  useDraftCard({
+    unsaved: () => formRef.current !== null && (state?.ok === false || isChanged(formRef.current)),
+    saving: pending,
+    save: (version) =>
+      new Promise((resolve) => {
+        if (pending && answer.current) {
+          resolve(answer.current);
+          return;
+        }
+        publish.current = resolve;
+        const form = formRef.current;
+        if (pending || !form) return;
+        // Another card's save just made this version; the page may not know it yet.
+        (form.elements.namedItem("expectedVersion") as HTMLInputElement).value = String(version);
+        form.requestSubmit();
+      }),
+  });
   const errors = state && !state.ok ? state.fieldErrors : undefined;
   const values = state && !state.ok ? state.values : undefined;
   const v = (key: string, fallback: string) => values?.[key] ?? fallback;
@@ -61,9 +92,12 @@ export function DraftForm({ draft }: { draft: AdventureRevision }) {
         action={formAction}
         className="flex flex-col gap-5"
         noValidate
-        // Saving refreshes the page with the new version; remount so the
-        // fields show what was saved.
-        key={draft.version}
+        // What is typed while it is saved would go with the fields replaced below.
+        inert={pending}
+        // Saving refreshes the page: mounted again, the fields show what was
+        // saved. Another card's save raises the version too, and must not
+        // take what is typed here with it.
+        key={JSON.stringify({ ...draft, version: 0, checkpoints: [], offers: [] })}
       >
         <input type="hidden" name="revisionId" value={draft.id} />
         <input type="hidden" name="expectedVersion" value={draft.version} />
@@ -275,6 +309,20 @@ const toEditable = (c: AdventureCheckpoint): EditableCheckpoint => ({
   photoRequired: c.photoRequired,
 });
 
+/** The list as it is sent. */
+const payload = (items: EditableCheckpoint[]) =>
+  JSON.stringify(
+    items.map((c) => ({
+      label: c.label,
+      instructions: c.instructions,
+      latitude: c.latitude.trim() === "" ? null : c.latitude.trim(),
+      longitude: c.longitude.trim() === "" ? null : c.longitude.trim(),
+      reviewRadiusM: c.reviewRadiusM.trim() === "" ? null : c.reviewRadiusM.trim(),
+      mandatory: c.mandatory,
+      photoRequired: c.photoRequired,
+    })),
+  );
+
 /**
  * The draft's checkpoints, in order. Edited here and saved as a whole list
  * (set_adventure_checkpoints); coordinates are optional review aids.
@@ -286,7 +334,7 @@ export function CheckpointsEditor({
 }: {
   revisionId: string;
   /** The draft's version this list was loaded at (audit A-75). */
-  version?: number;
+  version: number;
   checkpoints: AdventureCheckpoint[];
 }) {
   const { toast } = useToast();
@@ -304,46 +352,46 @@ export function CheckpointsEditor({
       return next;
     });
 
-  const save = () =>
-    start(async () => {
-      setError(null);
-      const payload = JSON.stringify(
-        items.map((c) => ({
-          label: c.label,
-          instructions: c.instructions,
-          latitude: c.latitude.trim() === "" ? null : c.latitude.trim(),
-          longitude: c.longitude.trim() === "" ? null : c.longitude.trim(),
-          reviewRadiusM: c.reviewRadiusM.trim() === "" ? null : c.reviewRadiusM.trim(),
-          mandatory: c.mandatory,
-          photoRequired: c.photoRequired,
-        })),
-      );
-      const result = await callAction(() =>
-        setAdventureCheckpointsAction({
-          revisionId,
-          checkpoints: payload,
-          expectedVersion: version,
-        }),
-      );
-      if (result.ok) toast({ title: "Checkpoints saved", tone: "success" });
-      else {
-        const fieldError = result.fieldErrors
-          ? Object.values(result.fieldErrors).flat()[0]
-          : undefined;
-        setError(fieldError ?? result.error);
-      }
-    });
+  const lastSave = useRef<Promise<DraftSave>>(null);
+  const save = (expectedVersion: number) => {
+    if (pending && lastSave.current) return lastSave.current;
+    lastSave.current = new Promise((resolve) =>
+      start(async () => {
+        setError(null);
+        const result = await callAction(() =>
+          setAdventureCheckpointsAction({
+            revisionId,
+            checkpoints: payload(items),
+            expectedVersion,
+          }),
+        );
+        if (result.ok) {
+          toast({ title: "Checkpoints saved", tone: "success" });
+          resolve({ version: expectedVersion + 1 });
+        } else {
+          setError(refusal(result));
+          resolve({ refusal: refusal(result) });
+        }
+      }),
+    );
+    return lastSave.current;
+  };
+  useDraftCard({
+    unsaved: () => payload(items) !== payload(checkpoints.map(toEditable)),
+    saving: pending,
+    save,
+  });
 
   return (
     <Card
       title="Checkpoints"
       actions={
-        <Button onClick={save} pending={pending} pendingLabel="Saving…">
+        <Button onClick={() => void save(version)} pending={pending} pendingLabel="Saving…">
           Save checkpoints
         </Button>
       }
     >
-      <div className="flex flex-col gap-4">
+      <div className="flex flex-col gap-4" inert={pending}>
         {error ? (
           <p role="alert" className="text-sm font-medium text-danger-deep">
             {error}

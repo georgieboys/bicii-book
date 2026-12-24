@@ -21,6 +21,7 @@ import {
 import { reopenUnitNote } from "@/lib/inventory";
 import { REASON_MAX_LENGTH } from "@/lib/reasons";
 import {
+  LINK_STOPS,
   STATUS_LABELS,
   allowedTransitions,
   isOpenStatus,
@@ -89,6 +90,7 @@ export function JobStatusActions({
   status,
   heldUnits = [],
   collectedNotes = [],
+  hasLink = false,
   emptyBill = false,
   settle = null,
   badges,
@@ -104,6 +106,8 @@ export function JobStatusActions({
    * Stripe is still confirming.
    */
   collectedNotes?: readonly string[];
+  /** The customer has a payment link, which a reopen stops (D156d). */
+  hasLink?: boolean;
   /** No live line on the job. */
   emptyBill?: boolean;
   /**
@@ -270,6 +274,7 @@ export function JobStatusActions({
           jobNumber={jobNumber}
           status={status}
           heldUnits={heldUnits}
+          hasLink={hasLink}
           collectedNotes={notes}
           settleItems={items}
           hasLines={settle !== null && settle.lines.length > 0}
@@ -389,6 +394,7 @@ function ChangeStatusSheet({
   jobNumber,
   status,
   heldUnits,
+  hasLink,
   collectedNotes: notes,
   settleItems,
   hasLines,
@@ -401,6 +407,7 @@ function ChangeStatusSheet({
   jobNumber: string;
   status: WorkOrderStatus;
   heldUnits: readonly string[];
+  hasLink: boolean;
   /** The Collected confirmation's sentences, shown when Collected is picked. */
   collectedNotes: readonly string[];
   /** D149b: approved and ordered indent items; a move out of the open statuses settles them first. */
@@ -561,6 +568,7 @@ function ChangeStatusSheet({
             <p className="text-sm text-dust-700">
               Back to in progress, to change its lines or do more work. The completion time is
               cleared and set again when it is completed; the timeline keeps both.
+              {hasLink ? ` ${LINK_STOPS}` : null}
             </p>
             <ReasonConfirm
               startLabel="Reopen job…"

@@ -214,6 +214,7 @@ export function AppointmentActionBar({
       </div>
       {actions.noShow && confirmingNoShow ? (
         <NoShowConfirm
+          reinstates={availableActions("no_show", startsAt, at).reinstate}
           pending={pending}
           onCancel={() => setConfirmingNoShow(false)}
           onConfirm={() => {
@@ -249,10 +250,13 @@ export function AppointmentActionBar({
  * without a reason).
  */
 function NoShowConfirm({
+  reinstates,
   pending,
   onCancel,
   onConfirm,
 }: {
+  /** Whether a no-show can still be put back to arrived (D39: only on its own day). */
+  reinstates: boolean;
   pending: boolean;
   onCancel: () => void;
   onConfirm: () => void;
@@ -265,7 +269,10 @@ function NoShowConfirm({
   return (
     <div key="no-show" className="flex flex-col gap-3 rounded-xl bg-danger-soft p-4">
       <p className="font-medium text-danger-deep">
-        Mark as a no-show? If they turn up later today, you can still reinstate them as arrived.
+        Mark as a no-show?{" "}
+        {reinstates
+          ? "If they turn up later today, you can still reinstate them as arrived."
+          : "Its day has passed, so it can't be reinstated as arrived."}
       </p>
       <div className="flex flex-wrap gap-2">
         <Button key="cancel" ref={cancelRef} variant="outline" onClick={onCancel}>

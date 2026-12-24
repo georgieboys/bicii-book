@@ -1009,7 +1009,7 @@ while an approved or ordered item is neither fitted nor cancelled:
 - Steps: open the consignor (Consignment → Consignors) → **Record
   payment**. **Amount paid** is filled in with everything that is owed,
   and split over the items owed, oldest sale first: for a full payment
-  add the **Reference** and press **Record payment of $x**. For a part
+  add the **Reference** and press **Record $x**. For a part
   payment change the amount, and it is split again. Type an amount in an
   item's row to split it your own way; **Auto-fill** goes back to oldest
   first. **Paid on** is today unless you change it. **Add another
@@ -2110,7 +2110,7 @@ trackers and handovers needs **Manage adventures**.
     service on jobs led by nobody on service pay: it pays the month's ad
     hoc labour first, and what is left tops Bobby up to his cap. Press **Record payment**: the amount is filled in
     with what is outstanding. Set **Paid on** and the **Reference**, then
-    press **Record payment of $x**.
+    press **Record $x**.
   - **Cult Commons**: the month's Cult Commons, the same figure as on
     Reports, Stripe and Shopify fees already taken off. Record the
     payment in the same way.

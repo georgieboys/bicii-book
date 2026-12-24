@@ -41,7 +41,7 @@ test("a payment to a mechanic: recorded, seen on My pay, reversed", async ({
   const sheet = page.getByRole("dialog", { name: "Record payment" });
   await sheet.getByLabel("Amount paid").fill("12.34");
   await sheet.getByLabel("Reference").fill(`PayNow ${tag}`);
-  await sheet.getByRole("button", { name: "Record payment of $12.34" }).click();
+  await sheet.getByRole("button", { name: "Record $12.34" }).click();
   await expect(toast(page, `Payment of $12.34 recorded for ${who.name}`)).toBeVisible();
   await expect(sheet).toHaveCount(0);
   const payment = section(page, "Payments recorded")

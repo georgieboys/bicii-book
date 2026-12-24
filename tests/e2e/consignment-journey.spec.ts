@@ -209,7 +209,7 @@ test("journey 4: a consigned bike is listed, sold in store, its yield split and 
   await pay.getByLabel("Amount paid").fill("200");
   await pay.getByLabel(`Amount for ${itemShortId}`).fill("200");
   await pay.getByLabel("Reference").fill(`PayNow ${tag}`);
-  await pay.getByRole("button", { name: "Record payment of $200.00" }).click();
+  await pay.getByRole("button", { name: "Record $200.00" }).click();
   await expect(toast(page, `Payment of $200.00 recorded for ${consignorName}`)).toBeVisible();
   await expect(balance).toContainText(/Outstanding\s*\$300\.00/);
 
@@ -219,7 +219,7 @@ test("journey 4: a consigned bike is listed, sold in store, its yield split and 
   await expect(pay.getByLabel("Amount paid")).toHaveValue("300.00");
   await expect(pay.getByLabel(`Amount for ${itemShortId}`)).toHaveValue("300.00");
   await expect(pay.getByText("Fully allocated", { exact: true })).toBeVisible();
-  await pay.getByRole("button", { name: "Record payment of $300.00" }).click();
+  await pay.getByRole("button", { name: "Record $300.00" }).click();
   await expect(toast(page, `Payment of $300.00 recorded for ${consignorName}`)).toBeVisible();
   await expect(balance).toContainText(/Outstanding\s*\$0\.00/);
   await expect(balance).toContainText("Settled");

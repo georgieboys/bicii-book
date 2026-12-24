@@ -190,9 +190,7 @@ function SettlementSheet({
   };
 
   const commitLabel =
-    total && total.greaterThan(0)
-      ? `Record payment of ${formatMoney(total, currency)}`
-      : "Record payment";
+    total && total.greaterThan(0) ? `Record ${formatMoney(total, currency)}` : "Record payment";
 
   return (
     <Sheet

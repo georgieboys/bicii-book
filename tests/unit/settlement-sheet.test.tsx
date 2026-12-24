@@ -74,7 +74,7 @@ describe("RecordPaymentButton", () => {
     expect(field("Amount for C-000001")).toHaveValue("155.00");
     expect(status()).toHaveTextContent("Fully allocated");
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Record payment of $455.00" }));
+      fireEvent.click(screen.getByRole("button", { name: "Record $455.00" }));
     });
     await waitFor(() => expect(recordSettlementAction).toHaveBeenCalledTimes(1));
     expect(recordSettlementAction.mock.calls[0][0]).toMatchObject({

@@ -170,7 +170,7 @@ function PayoutSheet({
           </Button>
           <Button type="submit" form={formId} pending={pending} pendingLabel="Recording…">
             {total && total.greaterThan(0)
-              ? `Record ${transfer ? "transfer" : "payment"} of ${formatMoney(total, currency)}`
+              ? `Record ${formatMoney(total, currency)}`
               : transfer
                 ? "Record transfer"
                 : "Record payment"}

@@ -494,14 +494,14 @@ describe("settle before closing (D149b, D149c)", () => {
     const sheet = screen.getByRole("dialog", { name: "Before cancelling J-000123" });
     fireEvent.click(within(sheet).getByRole("button", { name: "Void Chain" }));
     expect(sheet).toHaveTextContent("Voiding returns 2 to Shop floor");
-    fireEvent.click(within(sheet).getByRole("button", { name: "Customer changed their mind" }));
+    fireEvent.click(within(sheet).getByRole("button", { name: "Customer said no" }));
     await new Promise((resolve) => setTimeout(resolve, CONFIRM_GUARD_MS + 20));
     await act(async () => {
       fireEvent.click(within(sheet).getByRole("button", { name: "Void line" }));
     });
     expect(voidLine).toHaveBeenCalledWith({
       lineId: chainLine.id,
-      reason: "Customer changed their mind",
+      reason: "Customer said no",
     });
     expect(setWorkOrderStatus).not.toHaveBeenCalled();
   });

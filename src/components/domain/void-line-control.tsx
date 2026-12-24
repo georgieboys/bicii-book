@@ -5,12 +5,7 @@ import { voidIndentNote, type FittedIndentLine } from "@/lib/indent";
 
 import { ReasonConfirm } from "./reason-confirm";
 
-const QUICK_REASONS = [
-  "Wrong part",
-  "Wrong quantity",
-  "Not needed",
-  "Customer changed their mind",
-] as const;
+const QUICK_REASONS = ["Wrong part", "Wrong quantity", "Not needed", "Customer said no"] as const;
 
 /**
  * Void one line, with a required reason (two steps, ReasonConfirm). The

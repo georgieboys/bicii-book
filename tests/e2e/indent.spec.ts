@@ -389,7 +389,7 @@ test("Cancel job lists the approved items with Cancel only, and withdraws the op
   await expect(checklist).not.toContainText("All settled.");
   const line = checklist.getByRole("listitem", { name: "Full Service" });
   await line.getByRole("button", { name: "Void Full Service" }).click();
-  await line.getByRole("button", { name: "Customer changed their mind" }).click();
+  await line.getByRole("button", { name: "Customer said no" }).click();
   await page.waitForTimeout(500); // the confirm button ignores presses for 400 ms
   await line.getByRole("button", { name: "Void line" }).click();
   await expect(checklist).toContainText("All settled.");

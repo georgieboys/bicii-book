@@ -396,7 +396,7 @@ managers.
     of the list; a part's stock follows. A unique item, a part fitted from
     a quote and a build's labour line have no **Quantity…**: void those.
   - To remove a line: **Void…** on its row, tap a reason (**Wrong part**,
-    **Wrong quantity**, **Not needed** or **Customer changed their mind**)
+    **Wrong quantity**, **Not needed** or **Customer said no**)
     or type one, **Void line**. Nothing is deleted; **Show voided** lists
     them. Voiding a part returns it to stock. Voiding the line a fitted
     indent item became puts the item back to approved or ordered, to fit

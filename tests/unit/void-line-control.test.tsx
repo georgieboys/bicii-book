@@ -73,7 +73,7 @@ describe("VoidLineControl", () => {
       "Wrong part",
       "Wrong quantity",
       "Not needed",
-      "Customer changed their mind",
+      "Customer said no",
     ]);
     expect(reasons.getByRole("button", { name: "Wrong part" })).toHaveFocus();
     await new Promise((resolve) => setTimeout(resolve, CONFIRM_GUARD_MS + 20));

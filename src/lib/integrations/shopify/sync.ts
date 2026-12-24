@@ -10,6 +10,7 @@ import type { IntegrationDeps } from "./deps";
 import {
   buildDesiredState,
   buildGroupDesiredState,
+  desiredHash,
   memberHash,
   type GroupSyncState,
   type SyncState,
@@ -27,7 +28,9 @@ import {
  *   5 an online order in flight -> deferred, no call (D83);
  *   6 full: productSet (by id, or by handle when new); variant_only:
  *     the variant's price; then the absolute quantity with the last pushed
- *     quantity as the compare quantity;
+ *     quantity as the compare quantity. When only the quantity changed since
+ *     the last complete push (its hash, with the quantity pushed then), the
+ *     quantity is the only call: no product, no price, no step 8;
  *   7 Shopify's count moved: deferred once (the order webhook may be on its
  *     way), then overwritten without a compare (BICII is the stock truth);
  *   8 an ACTIVE product is published to the Online Store, after its ids
@@ -35,6 +38,12 @@ import {
  *     refused or throttled publish fails the job but keeps them, and the
  *     retry pushes again by id with the right compare quantity;
  *   9 pushed, with the ids, quantity, price, hash and API version.
+ *
+ * The stored hash is what makes a quantity-only push safe, so it must never
+ * outlive what it describes: it is forgotten before a product is written
+ * (a push that then fails, waits or stops half way is sent again in full),
+ * and after a quantity-only push that failed or that a newer change or Sync
+ * now overtook.
  */
 
 export const SYNC_MESSAGES = {
@@ -91,6 +100,10 @@ export async function runProductSync(job: SyncJob, deps: IntegrationDeps): Promi
   const started = Date.now();
   const productId = job.product_id;
   let mode: string | null = null;
+  /** Only the quantity changed since the last complete push. */
+  let stockOnly = false;
+  /** Another sync of the product is queued behind this one (the last record's answer). */
+  let overtaken = false;
 
   const done = (result: SyncResult): SyncResult => {
     log[result.outcome === "failed" ? "warn" : "info"](
@@ -98,6 +111,7 @@ export async function runProductSync(job: SyncJob, deps: IntegrationDeps): Promi
         productId,
         jobId: job.id,
         mode,
+        stockOnly,
         outcome: result.outcome,
         code: result.code,
         durationMs: Date.now() - started,
@@ -124,16 +138,30 @@ export async function runProductSync(job: SyncJob, deps: IntegrationDeps): Promi
       error_message: r.message ?? null,
       retriable: r.retriable ?? null,
     };
-    const { error } = await supabase.rpc(
+    const { data, error } = await supabase.rpc(
       "record_product_sync_result",
       args as unknown as RecordArgs,
     );
     if (error) throw new RecordRefused(error);
+    overtaken = data?.sync_status === "pending";
     return { outcome: r.outcome, message: r.message ?? null, code: r.code ?? null };
   }
 
-  const failed = (code: string, message: string, retriable: boolean) =>
-    record({ outcome: "failed", code, message, retriable });
+  /**
+   * The next sync of this product sends all of it. Best effort: without it
+   * (the app is live a few minutes before its migration) the push goes on.
+   */
+  async function forgetLastPush(): Promise<void> {
+    const { error } = await supabase.rpc("forget_product_push", { p_product_id: productId! });
+    if (error) {
+      log.warn({ productId, jobId: job.id, code: error.code }, "could not forget the last push");
+    }
+  }
+
+  async function failed(code: string, message: string, retriable: boolean): Promise<SyncResult> {
+    if (stockOnly) await forgetLastPush();
+    return record({ outcome: "failed", code, message, retriable });
+  }
 
   /** Records a push; a business refusal of it (e.g. shopify_ids_conflict) fails the job. */
   async function recordPush(r: Recorded): Promise<SyncResult> {
@@ -235,7 +263,15 @@ export async function runProductSync(job: SyncJob, deps: IntegrationDeps): Promi
       );
     }
 
-    // 6. Push.
+    // 6. Push. Was the last complete push the same but for its quantity?
+    const lastQuantity = state.last_pushed_quantity ?? null;
+    const sameButQuantity =
+      linked &&
+      lastQuantity !== null &&
+      state.last_desired_hash ===
+        (grouped
+          ? memberHash(grouped.groupHash, { ...desired, quantity: lastQuantity }, options)
+          : desiredHash({ ...desired, quantity: lastQuantity }, options));
     let ids: ShopifyIds;
     if (grouped && group) {
       if (!grouped.included) {
@@ -248,6 +284,7 @@ export async function runProductSync(job: SyncJob, deps: IntegrationDeps): Promi
         state.shopify_variant_id &&
         state.shopify_inventory_item_id;
       if (known) {
+        stockOnly = sameButQuantity;
         ids = {
           productId: group.shopify_product_id!,
           variantId: state.shopify_variant_id!,
@@ -295,7 +332,15 @@ export async function runProductSync(job: SyncJob, deps: IntegrationDeps): Promi
           inventoryItemId: own.inventory_item_id,
         };
       }
+    } else if (sameButQuantity) {
+      stockOnly = true;
+      ids = {
+        productId: state.shopify_product_id!,
+        variantId: state.shopify_variant_id!,
+        inventoryItemId: state.shopify_inventory_item_id!,
+      };
     } else if (desired.mode === "full") {
+      if (state.last_desired_hash) await forgetLastPush();
       ids = await admin.upsertProduct(
         desired.input!,
         state.shopify_product_id ? { productId: state.shopify_product_id } : null,
@@ -306,6 +351,7 @@ export async function runProductSync(job: SyncJob, deps: IntegrationDeps): Promi
       }
       let inventoryItemId: string;
       if (desired.price !== null) {
+        if (state.last_desired_hash) await forgetLastPush();
         ({ inventoryItemId } = await admin.updateVariantPrice({
           productId: state.shopify_product_id,
           variantId: state.shopify_variant_id,
@@ -379,18 +425,23 @@ export async function runProductSync(job: SyncJob, deps: IntegrationDeps): Promi
     // the retry is not "unchanged" and publishes) and without the job (so
     // the job stays open). A ShopifyError from the publish then reaches the
     // outer catch and fails the job, retriable or not, keeping them.
+    // Not when only the quantity changed: the last complete push published it.
     if (
-      grouped
+      !stockOnly &&
+      (grouped
         ? grouped.input.status === "ACTIVE"
-        : desired.mode === "full" && desired.input?.status === "ACTIVE"
+        : desired.mode === "full" && desired.input?.status === "ACTIVE")
     ) {
       const kept = await recordPush({ ...pushed, hash: undefined, detached: true });
       if (kept.outcome !== "pushed") return done(kept);
       await admin.publishToOnlineStore(ids.productId);
     }
 
-    // 9. Done.
-    return done(await recordPush(pushed));
+    // 9. Done. A Sync now pressed during a quantity-only push asked for the
+    // whole product, and this record has just stored the hash again.
+    const result = await recordPush(pushed);
+    if (stockOnly && result.outcome === "pushed" && overtaken) await forgetLastPush();
+    return done(result);
   } catch (e) {
     try {
       if (e instanceof ShopifyError) {

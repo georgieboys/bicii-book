@@ -3652,7 +3652,9 @@ URLs, or customer data in this file.
 - Impact: since D260 the sync sends a BICII-made product's tags with every
   push ("Grade B+" on a graded frame, none otherwise), so a tag added in
   Shopify is removed on the product's next sync, and the product drops out
-  of a collection built on it. Shopify's tag handles drop "+", so "Grade
+  of a collection built on it. Since 2026-12-24 that is the next change of
+  the product itself or Sync now: a stock change sends only the quantity
+  (D87). Shopify's tag handles drop "+", so "Grade
   B", "Grade B+" and "Grade B++" share the handle `grade-b`: an exact-value
   collection condition or filter tells them apart, a legacy tag URL does
   not. A grouped product's grade is not on Shopify at all (its listing is
@@ -4053,3 +4055,36 @@ URLs, or customer data in this file.
   10-in-24-hours limit, the field limits and the review roles are build
   defaults (PLAN D127); a login can make several accounts with several
   email addresses, which the per-login limit does not stop.
+
+## R-140 — Every push of a whole product sends its photos to Shopify again
+
+- Category: Shopify, efficiency; unverified against a real store.
+- Status and owner: open; the build agent (the check and the change), the
+  owner (a test store).
+- Trigger: any push of the whole product: its price, name, description,
+  frame grade, photos, status or group changed, Sync now, or the push after
+  a failure. Not a stock change since 2026-12-24 (only the quantity is
+  sent, D87).
+- Impact: `productSet` gets every public photo as a file with an
+  `originalSource` address (`graphql-admin.ts`, up to 20 for a frame).
+  Shopify's documentation names an existing file by its id, which BICII
+  does not store, and an address is for a new one; it does not say what the
+  same address sent again does. So a changed price may make Shopify fetch
+  and store every photo again: copies can pile up in the store's Files, and
+  photos may be missing from the listing while they are processed. No wrong
+  price, stock or order can follow from it.
+- Evidence and confidence: high that every photo is sent each time (the
+  code); low on what Shopify does with it. On 2026-11-20 three frames with
+  12, 20 and 20 photos were pushed again and their product data showed none
+  twice; the store's Files and the moments after a push were not looked at.
+- Workaround or containment: none needed so far; unused copies can be
+  deleted in Shopify under Content → Files.
+- Next action: on a test store, press Sync now twice on a product with
+  photos and compare its media ids and the Files list. If they change, keep
+  a hash of the photo list with the sync state (one column) and leave
+  `files` out of a push while it is the same, after checking there that a
+  push without it keeps the photos.
+- Revisit trigger: a test store is connected (R-011, R-047); photos missing
+  or doubled in the online shop.
+- Last checked: 2026-12-24 (the code and Shopify's documentation; nothing
+  tried on a store).

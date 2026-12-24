@@ -11,6 +11,7 @@ import {
   buildDesiredState,
   canonicalJson,
   descriptionToHtml,
+  desiredHash,
   moneyText,
   type SyncState,
 } from "@/lib/integrations/shopify/desired-state";
@@ -222,6 +223,23 @@ describe("buildDesiredState", () => {
       ];
       for (const v of variants) expect(v).not.toBe(base);
       expect(new Set(variants).size).toBe(variants.length);
+    });
+
+    it("is the value already stored for pushed products: another one pushes them all again", () => {
+      expect(h(state())).toBe("3887cf880a837d0c9a70135322a735dbbf5e22a0b61787dbe5015417c437b276");
+    });
+
+    it("with the quantity pushed last, is the stored hash when only the stock changed (D87)", () => {
+      for (const pushed of [state(), state({ shopify_origin: "external" })]) {
+        const sold = buildDesiredState({ ...pushed, available_quantity: 47 }, OPTIONS);
+        expect(sold.hash).not.toBe(h(pushed));
+        expect(desiredHash({ ...sold, quantity: 50 }, OPTIONS)).toBe(h(pushed));
+        const repriced = buildDesiredState(
+          { ...pushed, available_quantity: 47, sale_price: 13 },
+          OPTIONS,
+        );
+        expect(desiredHash({ ...repriced, quantity: 50 }, OPTIONS)).not.toBe(h(pushed));
+      }
     });
   });
 });

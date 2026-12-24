@@ -263,8 +263,10 @@ The product sync now publishes every ACTIVE BICII-made product to the
 Online Store publication with `publishablePublish`, after the price and
 stock pushes (`ShopifyAdmin.publishToOnlineStore`; `sync.ts` step 8). The
 publication is found by its name, "Online Store", once per server process.
-A repeat publish is harmless, so it runs on every ACTIVE push. A DRAFT push
-does not unpublish: DRAFT already hides a product. A product made in
+A repeat publish is harmless, so it runs on every ACTIVE push (since
+2026-12-24 on every ACTIVE push of the whole product: the amendment "a
+stock change sends only the quantity" below). A DRAFT push does not
+unpublish: DRAFT already hides a product. A product made in
 Shopify (`variant_only`, D84) is never published by BICII. The desired
 state's hash now includes the sales channel, so every product is re-pushed
 once and the products synced before this change get published. A refused
@@ -426,3 +428,47 @@ the camera scanner needs Shopify's iframe to delegate the camera (when
 blocked, the scanner says so); Export CSV downloads in place when framed,
 but a label's Open PDF opens a new tab, which needs a sign-in at the
 Admin's own address; Safari and App Bridge behaviour are unverified.
+
+## Amendment 2026-12-24: a stock change sends only the quantity (D87)
+
+Every stock movement of a published product queues a sync, and one that
+changed the online quantity sent the whole product: `productSet` with every
+photo, then the quantity, then the publish to the Online Store. After a
+sale or a part used on a job nothing but the quantity has changed.
+
+1. **One Shopify call when only the quantity changed.** The stored hash
+   covers everything a push sends, the quantity included. The sync now also
+   works out what the hash would be with the quantity it pushed last (the
+   same code: `desiredHash`, and `memberHash` for a grouped product). When
+   that is the stored one, only the stock has changed since the last
+   complete push, and `inventorySetQuantities` is the only call: no
+   `productSet`, no price, no publish. The hashes keep their values, so no
+   product is pushed again because of this change.
+2. **D83 and D262 are untouched.** An online order in flight still defers
+   the push, paid orders not recorded yet still hold their units back, the
+   last pushed quantity is still the compare quantity, and a count that
+   moved in Shopify is still waited for once, then overwritten.
+3. **Everything else is sent whole, as before:** a changed price, name,
+   description, photo, grade, status, group, location or API version, a
+   first push, the push after a failure, and Sync now. The stored hash is
+   what makes the short push safe, so it must never outlive what it
+   describes. The sync clears it (`forget_product_push`,
+   `20261224001000_background_work_due`) before it writes a product or its
+   price, so a push that then fails, waits or stops half way is sent again
+   whole; and after a quantity-only push that failed, or that a newer
+   change or Sync now overtook.
+4. **What a person can notice.** An edit made by hand in Shopify to a
+   product BICII put there (a tag, a title, the Online Store switched off)
+   used to be undone by the next sale. It now stays until the product
+   itself changes in BICII, or someone presses Sync now.
+
+Considered: storing the quantity outside the hash (a new column and a
+changed result function for the same answer, and every product pushed
+again once); comparing hashes without ever clearing the stored one (a push
+that wrote a new price and then failed, while the price was changed back,
+would be taken for a stock change and leave the wrong price in Shopify).
+Not changed: a push of the whole product still sends all its photos again
+([R-140](../RISKS.md#r-140--every-push-of-a-whole-product-sends-its-photos-to-shopify-again)).
+Tests: `tests/unit/shopify-sync.test.ts` "when only the stock changed
+(D87)", `tests/unit/shopify-desired-state.test.ts` and
+`tests/db/shopify-sync.test.ts`; not yet against a real store.

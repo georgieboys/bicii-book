@@ -271,10 +271,13 @@ Publish online toggle and sync status on the product page in step 4
    recorded yet (`unrecorded_online_quantity`, A-04). No adapter →
    failed, retried; a missing price or a unit priced differently → failed,
    a person acts; the same hash as the last push → `unchanged` with no
-   Shopify call; an order in flight → `deferred` with no call. The
-   absolute quantity is set with the last pushed quantity as the compare
-   quantity; when Shopify's count moved the job is deferred once, then
-   overwritten without a compare (BICII is the stock truth, D83). Every
+   Shopify call; an order in flight → `deferred` with no call. When the
+   last push's hash is the one the product would have with the quantity
+   pushed then, only the stock has changed and the quantity is the only
+   call (D87, ADR-020 amendment of 2026-12-24). The absolute quantity is
+   set with the last pushed quantity as the compare quantity; when
+   Shopify's count moved the job is deferred once, then overwritten
+   without a compare (BICII is the stock truth, D83). Every
    call goes through the `ShopifyAdmin` interface: `graphql-admin.ts`
    (live, pinned version, 10 s timeout, retriable vs person-must-act error
    mapping; off in a Vercel Preview unless `SHOPIFY_ALLOW_PREVIEW=true`
@@ -285,9 +288,11 @@ Publish online toggle and sync status on the product page in step 4
    attempt used) or `failed` (backoff or needs attention, D87). An ACTIVE
    product's ids and quantity are recorded (no hash, no job) before its
    Online Store publish, so a failed publish keeps them; the publication
-   id is looked up again after a failed publish. The status
-   staff see (`reporting.shopify_sync_status`) and the public Buy-online
-   link (`reporting.public_items.buy_online_url`, D84) follow it.
+   id is looked up again after a failed publish. The stored hash is cleared
+   (`forget_product_push`) before a product or its price is written in
+   Shopify, so a push that fails or stops half way is sent again whole. The
+   status staff see (`reporting.shopify_sync_status`) and the public
+   Buy-online link (`reporting.public_items.buy_online_url`, D84) follow it.
 
 `tests/db/shopify-sync.test.ts` proves the database steps,
 `tests/unit/shopify-sync.test.ts` and `shopify-desired-state.test.ts` the

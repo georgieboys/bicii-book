@@ -158,13 +158,26 @@ export function buildDesiredState(state: SyncState, options: DesiredStateOptions
     };
   }
 
-  const hash = createHash("sha256")
+  const hash = desiredHash({ mode, input, price, quantity }, options);
+  return { mode, input, price, quantity, hash, problems };
+}
+
+/**
+ * The hash stored after a complete push. It takes the quantity as given, so
+ * the sync can ask what the hash would be with the quantity it pushed last:
+ * equal to the stored one means only the stock has changed since.
+ */
+export function desiredHash(
+  desired: Pick<DesiredState, "mode" | "input" | "price" | "quantity">,
+  options: DesiredStateOptions,
+): string {
+  return createHash("sha256")
     .update(
       canonicalJson({
-        mode,
-        input,
-        price,
-        quantity,
+        mode: desired.mode,
+        input: desired.input,
+        price: desired.price,
+        quantity: desired.quantity,
         locationId: options.locationId,
         apiVersion: options.apiVersion,
         // Added 2026-11-13: re-pushes every product once so the ones
@@ -173,8 +186,6 @@ export function buildDesiredState(state: SyncState, options: DesiredStateOptions
       }),
     )
     .digest("hex");
-
-  return { mode, input, price, quantity, hash, problems };
 }
 
 /** public.product_group_sync_state (jsonb): a member's group, or null (D243). */

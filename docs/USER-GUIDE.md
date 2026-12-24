@@ -1535,8 +1535,11 @@ website's account pages go live when the owner switches them on,
   is sent once, automatically. **Sync now** sends it again; on a failed
   sync the card shows the reason in red above it.
 - BICII sets the title, description, photos and tags of a product it put
-  on Shopify: a tag added in Shopify to such a product is removed on its
-  next sync (the only tag BICII sets is a frame's "Grade B+").
+  on Shopify: a tag added or a title changed in Shopify on such a product
+  is undone the next time its price, name, description, grade or photos
+  change in BICII, or on **Sync now** (the only tag BICII sets is a
+  frame's "Grade B+"). A sale or another stock change sends only the
+  quantity.
 - If the product later stops being public, is archived or made inactive,
   the switch stays on but the card says why it is not listed, for example
   "Not listed: the product is not public. It goes back online when you

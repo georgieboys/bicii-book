@@ -79,6 +79,7 @@ function harness(
       }
       if (name === "product_group_sync_state") return { data: group, error: null };
       if (name === "record_product_group_push") return { data: {}, error: null };
+      if (name === "forget_product_push") return { data: null, error: null };
       if (name === "record_product_sync_result") {
         if (recordError && args.outcome === "pushed") return { data: null, error: recordError };
         return { data: {}, error: null };
@@ -614,6 +615,289 @@ describe("runProductSync", () => {
       expect((await runProductSync(job(), deps)).outcome).toBe("unchanged");
       expect(fake.calls).toEqual([]);
       expect(recorded()[0]).toMatchObject({ outcome: "unchanged" });
+    });
+  });
+
+  describe("when only the stock changed (D87)", () => {
+    /**
+     * One product over several syncs: the stub stores what each push records
+     * the way record_product_sync_result and forget_product_push do, and
+     * Shopify is the same fake throughout.
+     */
+    function shop(first: Partial<SyncState> = {}, firstGroup: GroupSyncState | null = null) {
+      const fake = createFakeShopifyAdmin();
+      let row = state(first);
+      let group = firstGroup;
+      let rpcs: string[] = [];
+      /** What the database answers beside the row (a test may change them). */
+      const db = {
+        queuedBehind: false,
+        forget: null as { code: string; message: string } | null,
+      };
+      const answers: Record<string, (args: Record<string, unknown>) => unknown> = {
+        product_sync_state: () => row,
+        product_group_sync_state: () => group,
+        record_product_group_push: (args) => {
+          const variants = args.variants as { product_id: string; variant_id: string }[];
+          group = {
+            ...group!,
+            shopify_product_id: args.shopify_product_id as string,
+            last_pushed_hash: args.pushed_hash as string,
+            members: group!.members.map((m) => ({
+              ...m,
+              variant_id: variants.find((v) => v.product_id === m.product_id)!.variant_id,
+            })),
+          };
+          return {};
+        },
+        record_product_sync_result: (args) => {
+          if (args.outcome === "pushed") {
+            row = {
+              ...row,
+              shopify_origin: row.shopify_origin ?? "bicii",
+              shopify_product_id: args.shopify_product_id as string,
+              shopify_variant_id: args.shopify_variant_id as string,
+              shopify_inventory_item_id: args.shopify_inventory_item_id as string,
+              last_pushed_quantity: args.pushed_quantity as number,
+              last_desired_hash: args.desired_hash as string | null,
+            };
+          }
+          return { sync_status: db.queuedBehind ? "pending" : "synced" };
+        },
+        forget_product_push: () => {
+          row = { ...row, last_desired_hash: null };
+          return null;
+        },
+      };
+      const deps: IntegrationDeps = {
+        supabase: {
+          rpc: async (name: string, args: Record<string, unknown>) => {
+            rpcs.push(name);
+            if (name === "forget_product_push" && db.forget) {
+              return { data: null, error: db.forget };
+            }
+            return { data: answers[name](args), error: null };
+          },
+        } as unknown as IntegrationDeps["supabase"],
+        admin: fake,
+        log: pino({ level: "silent" }),
+        publicStorageBase: BASE,
+      };
+      return {
+        fake,
+        db,
+        get row() {
+          return row;
+        },
+        change: (o: Partial<SyncState>) => {
+          row = { ...row, ...o };
+        },
+        changeGroup: (o: Partial<GroupSyncState>) => {
+          group = { ...group!, ...o };
+        },
+        /** One sync: its outcome, the Shopify calls it made and the RPCs it used. */
+        sync: async (lastErrorCode: string | null = null) => {
+          fake.calls.length = 0;
+          rpcs = [];
+          const { outcome } = await runProductSync(job(lastErrorCode), deps);
+          return { outcome, calls: fake.calls.map((c) => c.kind), rpcs };
+        },
+      };
+    }
+
+    const FULL = ["productSet", "inventorySetQuantities", "publish"];
+    const STOCK = ["inventorySetQuantities"];
+    /** Made in Shopify and linked (D84); never synced yet. */
+    const LINKED: Partial<SyncState> = {
+      shopify_origin: "external",
+      handle: null,
+      shopify_product_id: IDS.productId,
+      shopify_variant_id: IDS.variantId,
+    };
+
+    it("sends the quantity alone, compared with the one pushed last", async () => {
+      const s = shop();
+      expect((await s.sync()).calls).toEqual(FULL);
+
+      s.change({ available_quantity: 49 });
+      expect(await s.sync()).toEqual({
+        outcome: "pushed",
+        calls: STOCK,
+        rpcs: ["product_sync_state", "product_group_sync_state", "record_product_sync_result"],
+      });
+      expect(s.fake.calls[0]).toMatchObject({ quantity: 49, compareQuantity: 50 });
+      expect(s.fake.quantities.get(IDS.inventoryItemId)).toBe(49);
+      // The next sync finds nothing to do, and the next sale is as cheap.
+      expect(await s.sync()).toMatchObject({ outcome: "unchanged", calls: [] });
+      // Units on a paid online order not recorded yet stay held (D262).
+      s.change({ unrecorded_online_quantity: 2 });
+      expect((await s.sync()).calls).toEqual(STOCK);
+      expect(s.fake.quantities.get(IDS.inventoryItemId)).toBe(47);
+    });
+
+    it.each<[string, Partial<SyncState>]>([
+      ["the price", { sale_price: 13 }],
+      ["the name", { name: "Stickers, new name" }],
+      ["the description", { description: "New." }],
+      ["the photos", { public_photo_paths: ["product/new.jpg"] }],
+      ["the brand", { brand: "Other" }],
+      ["the SKU", { sku: "STK-1" }],
+      ["a frame's grade (D260)", { frame_grade: "B+" }],
+      ["the stock location", { shopify_location_id: "gid://shopify/Location/1" }],
+      ["Sync now", { last_desired_hash: null }],
+      ["no quantity pushed yet", { last_pushed_quantity: null }],
+    ])("sends all of it when something else changed too: %s", async (_what, change) => {
+      const s = shop();
+      await s.sync();
+      s.change({ available_quantity: 49, ...change });
+      expect(await s.sync()).toMatchObject({ outcome: "pushed", calls: FULL });
+    });
+
+    it("a product taken offline, and put back, is sent whole", async () => {
+      const s = shop();
+      await s.sync();
+      s.change({ effective_online: false });
+      expect((await s.sync()).calls).toEqual(["productSet", "inventorySetQuantities"]);
+      expect(s.fake.products.get(IDS.productId)?.status).toBe("DRAFT");
+      s.change({ effective_online: true });
+      expect((await s.sync()).calls).toEqual(FULL);
+    });
+
+    it("a product made in Shopify: the quantity without its price (D84)", async () => {
+      const s = shop(LINKED);
+      s.fake.seedProduct(IDS, 3);
+      expect((await s.sync()).calls).toEqual(["variantsBulkUpdate", ...STOCK]);
+      s.change({ available_quantity: 49 });
+      expect((await s.sync()).calls).toEqual(STOCK);
+      s.change({ available_quantity: 48, sale_price: 13 });
+      expect((await s.sync()).calls).toEqual(["variantsBulkUpdate", ...STOCK]);
+      expect(s.fake.variants.get(IDS.variantId)?.price).toBe("13.00");
+    });
+
+    it("a member of a group: its own quantity, until the group or its price changes (D243)", async () => {
+      const member = (id: string, sku: string, price: number) => ({
+        product_id: id,
+        short_id: sku,
+        sku,
+        option_value: sku,
+        price,
+        variant_id: null,
+        inventory_item_id: null,
+        effective_online: true,
+        photo_paths: [],
+      });
+      const s = shop(
+        { handle: "bicii-g-000001", sku: "A" },
+        {
+          group_id: "a1000000-0000-4000-8000-000000000001",
+          short_id: "G-000001",
+          handle: "bicii-g-000001",
+          name: "Retro saddle",
+          description: null,
+          brand: null,
+          option_name: "Colour",
+          shopify_product_id: null,
+          last_pushed_hash: null,
+          members: [
+            member(PRODUCT_ID, "A", 12),
+            member("d1000000-0000-4000-8000-000000000007", "B", 14),
+          ],
+        },
+      );
+      // The first push learns the variants' ids, which the second one sends.
+      expect((await s.sync()).calls).toEqual(FULL);
+      expect((await s.sync()).calls).toEqual(FULL);
+
+      s.change({ available_quantity: 49 });
+      expect((await s.sync()).calls).toEqual(STOCK);
+      s.changeGroup({ name: "Retro saddle, wide" });
+      s.change({ available_quantity: 48 });
+      expect((await s.sync()).calls).toEqual(FULL);
+      // Sync now on a member goes past the quantity, as before.
+      s.change({ last_desired_hash: null });
+      expect((await s.sync()).calls).toEqual(["inventorySetQuantities", "publish"]);
+    });
+
+    it("waits for an online order, then waits once and overwrites when Shopify's count moved (D83)", async () => {
+      const s = shop();
+      await s.sync();
+      s.change({ available_quantity: 49, orders_in_flight: true });
+      expect(await s.sync()).toMatchObject({ outcome: "deferred", calls: [] });
+
+      s.change({ orders_in_flight: false });
+      s.fake.simulateCheckout(IDS.inventoryItemId, 3);
+      expect(await s.sync()).toMatchObject({ outcome: "deferred", calls: STOCK });
+      expect(await s.sync("shopify_quantity_changed")).toMatchObject({
+        outcome: "pushed",
+        calls: [...STOCK, ...STOCK],
+      });
+      expect(s.fake.calls.map((c) => c.compareQuantity)).toEqual([50, null]);
+      expect(s.fake.quantities.get(IDS.inventoryItemId)).toBe(49);
+      expect((await s.sync()).outcome).toBe("unchanged");
+    });
+
+    it("after a quantity that failed, the retry sends all of it", async () => {
+      const s = shop();
+      await s.sync();
+      s.change({ available_quantity: 49 });
+      s.fake.failNext(new ShopifyError("shopify_unavailable", true, "Shopify is unreachable."));
+      expect(await s.sync()).toMatchObject({ outcome: "failed", calls: STOCK });
+      expect(await s.sync("shopify_unavailable")).toMatchObject({ outcome: "pushed", calls: FULL });
+      expect(s.fake.quantities.get(IDS.inventoryItemId)).toBe(49);
+    });
+
+    it("after a publish that failed, a sale does not hide it: all of it is sent (A-09)", async () => {
+      const s = shop();
+      await s.sync();
+      s.change({ name: "Stickers, new name" });
+      s.fake.failNext(
+        new ShopifyError("shopify_unavailable", true, "Shopify is unreachable."),
+        "publish",
+      );
+      expect(await s.sync()).toMatchObject({ outcome: "failed", calls: FULL });
+      s.change({ available_quantity: 49 });
+      expect(await s.sync("shopify_unavailable")).toMatchObject({ outcome: "pushed", calls: FULL });
+    });
+
+    it.each<[string, Partial<SyncState>, string[]]>([
+      ["made in BICII", {}, FULL],
+      ["made in Shopify", LINKED, ["variantsBulkUpdate", ...STOCK]],
+    ])("a push that stopped half way is sent again whole: %s", async (_what, first, whole) => {
+      const s = shop(first);
+      s.fake.seedProduct(IDS, 0, "bicii-p-000032");
+      await s.sync();
+      s.change({ sale_price: 13 });
+      s.fake.failNext(
+        new ShopifyError("shopify_unavailable", true, "Shopify is unreachable."),
+        "inventorySetQuantities",
+      );
+      expect((await s.sync()).outcome).toBe("failed");
+      expect(s.fake.variants.get(IDS.variantId)?.price).toBe("13.00");
+      // The price goes back before the retry, and one is sold: with the old
+      // hash that would look like a stock change, and 13.00 would stay.
+      s.change({ sale_price: 12, available_quantity: 49 });
+      expect((await s.sync("shopify_unavailable")).calls).toEqual(whole);
+      expect(s.fake.variants.get(IDS.variantId)?.price).toBe("12.00");
+    });
+
+    it("Sync now pressed while the quantity is on its way still sends all of it next", async () => {
+      const s = shop();
+      await s.sync();
+      s.change({ available_quantity: 49 });
+      s.db.queuedBehind = true;
+      expect(await s.sync()).toMatchObject({ outcome: "pushed", calls: STOCK });
+      expect(s.row.last_desired_hash).toBeNull();
+      s.db.queuedBehind = false;
+      expect((await s.sync()).calls).toEqual(FULL);
+    });
+
+    it("pushes all the same while the database cannot forget a push yet", async () => {
+      const s = shop();
+      s.db.forget = { code: "PGRST202", message: "Could not find the function" };
+      await s.sync();
+      s.change({ sale_price: 13 });
+      expect(await s.sync()).toMatchObject({ outcome: "pushed", calls: FULL });
+      expect(s.fake.variants.get(IDS.variantId)?.price).toBe("13.00");
     });
   });
 });

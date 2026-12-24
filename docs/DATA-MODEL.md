@@ -3871,6 +3871,16 @@ D81, D83, D84, D86, D87):
   product to the Online Store the runner records `pushed` with `job_id` and
   `desired_hash` NULL, so a refused or throttled publish then fails the
   job but keeps what landed, and the retry pushes again by id (A-09).
+- **The stored hash** (`desired_hash`) says what Shopify holds after the
+  last complete push. The worker compares it twice: with the product's
+  present hash (equal: nothing to send) and with the hash it would have at
+  `last_pushed_quantity` (equal: only the stock changed, so only the
+  quantity is sent; D87 note of 2026-12-24). A hash that outlived what it
+  describes would hide a difference, so the worker clears it
+  (`forget_product_push`, `20261224001000_background_work_due`) before it
+  writes a product or its price in Shopify, and after a quantity-only push
+  that failed or that another queued sync overtook; the next complete push
+  stores it again.
 - **Settings** (`set_shopify_settings`, admin): the only editor of the row
   and of `storefront_url` (https or NULL, trailing slashes trimmed);
   creates the row when absent; the online location must exist (P0002) and,

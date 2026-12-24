@@ -43,7 +43,7 @@ on:
 # Any OTHER label gets a group of its own (its run skips the job), so adding
 # "ready" while e2e runs does not cancel it.
 concurrency:
-  group: e2e-${{ github.event.pull_request.number || github.ref }}-${{ inputs.browser || 'all' }}-${{ (github.event.action == 'labeled' && github.event.label.name != 'e2e') && format('ignored-{0}', github.run_id) || 'run' }}
+  group: e2e-${{ github.event.pull_request.number || github.ref }}-${{ inputs.browser || 'all' }}-${{ inputs.args || 'all' }}-${{ (github.event.action == 'labeled' && github.event.label.name != 'e2e') && format('ignored-{0}', github.run_id) || 'run' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
@@ -116,10 +116,11 @@ jobs:
           ARGS: ${{ inputs.args }}
         # Unquoted: each word is an argument.
         run: npm run test:e2e -- --shard=${{ matrix.shard }}/4 --pass-with-no-tests $ARGS
-      # So that a failure can be judged from the log, without the traces.
-      - name: What was on the page
-        if: failure()
-        run: find test-results -name error-context.md -print -exec head -c 6000 {} \;
+      # So that a failure, one that a retry got past too, can be judged from
+      # the log, without the traces.
+      - name: What was on the page where a test failed
+        if: ${{ !cancelled() }}
+        run: find . -path "./test-results/*" -name error-context.md -print -exec head -c 6000 {} \;
       # .devstack/mail/ holds the sign-in emails the mail catcher received:
       # local devstack codes for seeded .test logins, nothing secret.
       - name: Upload Playwright report and traces

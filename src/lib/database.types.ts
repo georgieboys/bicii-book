@@ -9930,6 +9930,7 @@ export type Database = {
           isSetofReturn: false;
         };
       };
+      job_page: { Args: { timeline_rows?: number; work_order_id: string }; Returns: Json };
       join_adventure_departure: {
         Args: {
           booking_id: string;
@@ -10389,7 +10390,7 @@ export type Database = {
         }[];
       };
       my_service_pay: {
-        Args: { p_month: string };
+        Args: { p_month?: string };
         Returns: {
           amount: number;
           carry_from: string;
@@ -10510,6 +10511,7 @@ export type Database = {
           since: string;
           subject_label: string;
           title: string;
+          total_count: number;
         }[];
       };
       order_part_requests: {
@@ -10522,6 +10524,28 @@ export type Database = {
         };
         Returns: string;
       };
+      part_options: {
+        Args: { q: string };
+        Returns: {
+          consignment_item_id: string;
+          consignment_short_id: string;
+          consignor_name: string;
+          currency: string;
+          default_location_id: string;
+          inventory_unit_id: string;
+          kind: string;
+          locations: Json;
+          on_hand: number;
+          ownership_type: Database["public"]["Enums"]["ownership_type"];
+          product_id: string;
+          serial_number: string;
+          short_id: string;
+          sku: string;
+          title: string;
+          unit_cost: number;
+          unit_price: number;
+        }[];
+      };
       part_request_arrivals: {
         Args: { work_order_id: string };
         Returns: {
@@ -10533,7 +10557,7 @@ export type Database = {
         }[];
       };
       payout_summary: {
-        Args: { p_month: string };
+        Args: { p_month?: string };
         Returns: {
           balance: number;
           carry_from: string;
@@ -10658,6 +10682,22 @@ export type Database = {
         }[];
       };
       product_group_sync_state: { Args: { product_id: string }; Returns: Json };
+      product_options: {
+        Args: { q: string };
+        Returns: {
+          currency: string;
+          default_sale_price: number;
+          id: string;
+          name: string;
+          on_hand: number;
+          on_order: number;
+          ownership_type: Database["public"]["Enums"]["ownership_type"];
+          short_id: string;
+          sku: string;
+          tracking_type: Database["public"]["Enums"]["tracking_type"];
+        }[];
+      };
+      product_page: { Args: { product_id: string }; Returns: Json };
       product_sync_state: {
         Args: { product_id: string };
         Returns: Database["public"]["CompositeTypes"]["shopify_product_sync_state"];
@@ -11138,6 +11178,10 @@ export type Database = {
           stripe_checkout_session_id: string;
         }[];
       };
+      record_labels: {
+        Args: { entity_id: string; kind: Database["public"]["Enums"]["label_kind"] };
+        Returns: Json;
+      };
       record_payout: {
         Args: {
           p_amount: unknown;
@@ -11154,6 +11198,10 @@ export type Database = {
           payout_id: string;
           replayed: boolean;
         }[];
+      };
+      record_photos: {
+        Args: { entity_id: string; entity_type: Database["public"]["Enums"]["attachment_entity"] };
+        Returns: Json;
       };
       record_product_group_push: {
         Args: {
@@ -11982,6 +12030,7 @@ export type Database = {
           rank: number;
           subtitle: string;
           title: string;
+          unit_cost: number;
           unit_price: number;
           unit_short_id: string;
         }[];
@@ -12943,6 +12992,17 @@ export type Database = {
           value_at_cost: number;
         }[];
       };
+      stock_movements: {
+        Args: {
+          before_id?: number;
+          location_id?: string;
+          max_rows?: number;
+          product_id?: string;
+          types?: Database["public"]["Enums"]["movement_type"][];
+          unit_id?: string;
+        };
+        Returns: Json;
+      };
       store_tracking_messages: {
         Args: {
           complete: boolean;
@@ -13023,7 +13083,7 @@ export type Database = {
         Returns: unknown;
       };
       today_dashboard: {
-        Args: { on_day?: string };
+        Args: { on_day?: string; with_exceptions?: boolean };
         Returns: {
           appointments_arrived: number;
           appointments_no_show: number;
@@ -13075,6 +13135,7 @@ export type Database = {
           yield_total: number;
         }[];
       };
+      today_lists: { Args: { on_day?: string }; Returns: Json };
       tracker_late_fee_if_returned_today: { Args: { return_on: string }; Returns: unknown };
       transfer_bike_ownership: {
         Args: { bike_id: string; reason: string; to_customer_id: string };
@@ -13158,6 +13219,7 @@ export type Database = {
           isSetofReturn: false;
         };
       };
+      unit_page: { Args: { unit_id: string }; Returns: Json };
       unlink_shopify_customer: {
         Args: { customer_id: string; reason: string };
         Returns: Database["public"]["CompositeTypes"]["shopify_customer_unlink_result"];

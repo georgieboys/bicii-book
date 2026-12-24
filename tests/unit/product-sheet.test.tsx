@@ -1,8 +1,8 @@
 /**
  * The product sheet. The frame grade (D260): offered for frames only; its
  * base price goes into Sale price with Use it; a failed save keeps the chosen
- * grade (React resets the form after every action, so the grade travels
- * in a hidden input). A new product: what makes it sellable is on one sheet,
+ * grade and category (React asks to reset the form after every action, see
+ * use-focus-invalid). A new product: what makes it sellable is on one sheet,
  * with how many are there already; the rest is folded away.
  */
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
@@ -98,7 +98,8 @@ describe("ProductSheet frame grade (D260)", () => {
     await waitFor(() => expect(updateProduct).toHaveBeenCalledTimes(1));
     expect((updateProduct.mock.calls[0][1] as FormData).get("frameGrade")).toBe("B+");
     await waitFor(() => expect(screen.getByText("Not saved.")).toBeTruthy());
-    expect((screen.getByLabelText("Frame grade") as HTMLSelectElement).value).toBe("B+");
+    expect(screen.getByLabelText("Frame grade")).toHaveValue("B+");
+    expect(screen.getByLabelText("Category")).toHaveValue(FRAMES.id);
     await act(async () => {
       fireEvent.click(save);
     });

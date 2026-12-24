@@ -325,16 +325,6 @@ function ProductSheetBody({
     }
     return result;
   }, null);
-  // React resets the form after every action, failed ones too, and a
-  // controlled <select> then shows its first option ("No grade"). The grade
-  // is submitted from a hidden input instead, and both selects are put back
-  // to what was chosen after each result.
-  const gradeSelect = useRef<HTMLSelectElement>(null);
-  const categorySelect = useRef<HTMLSelectElement>(null);
-  useEffect(() => {
-    if (gradeSelect.current) gradeSelect.current.value = grade;
-    if (categorySelect.current) categorySelect.current.value = categoryId;
-  }, [state, grade, categoryId]);
   // A field to put right may be folded away: open before it gets the focus.
   const more = useRef<HTMLDetailsElement>(null);
   useEffect(() => {
@@ -489,9 +479,8 @@ function ProductSheetBody({
           }
         >
           <Select
-            ref={categorySelect}
             name="categoryId"
-            defaultValue={value("categoryId", product?.categoryId)}
+            value={categoryId}
             onChange={(e) => setCategoryId(e.target.value)}
           >
             <option value="">No category</option>
@@ -508,8 +497,7 @@ function ProductSheetBody({
             hint="The frame itself, before any work done to it: C to S++, S best. Shown on its page, the site and Shopify (in the title). Its base price shows under Sale price; add any work (a disc conversion, a repaint, kintsugi) on top."
             error={errors?.frameGrade?.[0]}
           >
-            <input type="hidden" name="frameGrade" value={grade} />
-            <Select ref={gradeSelect} value={grade} onChange={(e) => setGrade(e.target.value)}>
+            <Select name="frameGrade" value={grade} onChange={(e) => setGrade(e.target.value)}>
               <option value="">No grade</option>
               {frameGrades.map((g) => (
                 <option key={g.grade} value={g.grade}>

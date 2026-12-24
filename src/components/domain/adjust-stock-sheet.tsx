@@ -257,10 +257,8 @@ function AdjustStockSheet({
               ) : (
                 <p className="flex items-baseline justify-between rounded-xl bg-sunken px-4 py-3 tabular-nums">
                   <span className="text-sm text-dust-700">After saving</span>
-                  {/* One string: a refusal resets the form, which puts a new text into
-                      an output, and React would go on writing into the old pieces. */}
                   <output className="text-lg font-bold">
-                    {`${location.name}: ${plain(location.onHand)} → ${plain(preview.after)}`}
+                    {location.name}: {plain(location.onHand)} → {plain(preview.after)}
                   </output>
                 </p>
               )

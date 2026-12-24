@@ -79,9 +79,9 @@ test("typing a label's code opens the record, in any case, and an unknown code s
   await expect(page).toHaveURL(new RegExp(`/products/${PRODUCT.brakePads}$`));
   await expect(page.getByText(PRODUCT_SHORT_ID.brakePads, { exact: true }).first()).toBeVisible();
 
-  // A bike, typed in lower case.
+  // A bike, typed in lower case without the dash and the zeros ("b1").
   await page.goto("/scan");
-  await typeCode(page, BIKE_SHORT_ID.tanTarmac.toLowerCase());
+  await typeCode(page, BIKE_SHORT_ID.tanTarmac.toLowerCase().replace(/-0+/, ""));
   await expect(page).toHaveURL(new RegExp(`/bikes/${BIKE.tanTarmac}$`));
 
   // Not a code at all: a field error, no navigation.

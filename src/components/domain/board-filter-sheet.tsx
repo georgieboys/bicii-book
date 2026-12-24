@@ -120,7 +120,7 @@ function BoardFilterSheet({
   const apply = () => {
     const jobNumber = normalizeJobNumber(number);
     if (number.trim() !== "" && jobNumber === null) {
-      setNumberError("Type all six digits, like J-000123.");
+      setNumberError("Type a job number, like J-28.");
       numberRef.current?.focus();
       return;
     }
@@ -266,7 +266,7 @@ function BoardFilterSheet({
               setNumber(e.target.value);
               setNumberError(undefined);
             }}
-            placeholder="J-000123"
+            placeholder="J-28"
             autoComplete="off"
             autoCorrect="off"
             autoCapitalize="characters"

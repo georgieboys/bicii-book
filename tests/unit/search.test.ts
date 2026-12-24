@@ -46,6 +46,28 @@ describe("groupHits", () => {
     expect(groups.map((g) => g.label)).toEqual(["Jobs", "Customers", "Bikes"]);
   });
 
+  it("puts Jobs first when a job was found by its customer or bike, whatever else matched", () => {
+    for (const rank of [0.9, 0.95, 1]) {
+      const groups = groupHits([
+        hit("customer", "c1", rank),
+        hit("bike", "b1", 0.85),
+        hit("work_order", "j1", 0.92),
+        hit("work_order", "j2", 0.9199),
+      ]);
+      expect(groups.map((g) => g.label)).toEqual(["Jobs", "Customers", "Bikes"]);
+      expect(groups[0].hits.map((h) => h.id)).toEqual(["j1", "j2"]);
+    }
+  });
+
+  it("part of a job number leaves Jobs in its place", () => {
+    const groups = groupHits([
+      hit("customer", "c1", 0.6),
+      hit("bike", "b1", 0.7),
+      hit("work_order", "j1", 0.6),
+    ]);
+    expect(groups.map((g) => g.label)).toEqual(["Bikes", "Customers", "Jobs"]);
+  });
+
   it("puts Products first for an exact P- number or SKU", () => {
     const groups = groupHits([
       hit("customer", "c1", 0.6),
@@ -141,9 +163,18 @@ describe("shortIdJump", () => {
     expect(shortIdJump("j-000004")).toBe("/q/J-000004");
   });
 
-  it("leaves everything else to the results page", () => {
-    for (const q of ["", "brompton", "P-0001", "J000004", "TT-123", "P-000001 tube"]) {
-      expect(shortIdJump(q), q).toBeNull();
+  it("reads a short number: a job's in any way, another kind's with a dash or space", () => {
+    for (const q of ["J-28", "J28", "j 28", " j28 "]) {
+      expect(shortIdJump(q)?.split("?")[0], q).toBe("/q/J-000028");
     }
+    // With what was typed: where nothing has the number, it is searched for.
+    expect(shortIdJump("B-7")).toBe("/q/B-000007?typed=B-7");
+    expect(shortIdJump(" C 60 ")).toBe("/q/C-000060?typed=C+60");
+  });
+
+  it("leaves everything else to the results page", () => {
+    const bikesAndSizes = ["S5", "P5", "C60", "B7", "28", "000028"];
+    const others = ["", "brompton", "TT-123", "S-Works", "P-000001 tube", "J-0", "J-1234567"];
+    for (const q of [...bikesAndSizes, ...others]) expect(shortIdJump(q), q).toBeNull();
   });
 });

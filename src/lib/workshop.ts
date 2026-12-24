@@ -8,6 +8,7 @@
  */
 import type { Database } from "@/lib/database.types";
 import { shopDateKey, shopDayStart } from "@/lib/dates";
+import { typedShortId } from "@/lib/ids";
 import { isUuid } from "@/lib/uuid";
 
 export type WorkOrderStatus = Database["public"]["Enums"]["work_order_status"];
@@ -346,12 +347,12 @@ function oneOf<T extends string>(v: ParamValue, allowed: readonly T[], fallback:
 }
 
 /**
- * A job number as staff type it: "J-000123", "j000123", "J 000123" or the
- * bare six digits "000123". Null for anything else.
+ * A job number as staff type it: "J-000123", "j123", "J 123" or just "123".
+ * Null for anything else.
  */
 export function normalizeJobNumber(value: string): string | null {
-  const m = /^(?:j\s*-?\s*)?(\d{6})$/i.exec(value.trim());
-  return m ? `J-${m[1]}` : null;
+  const shortId = typedShortId(value, "J");
+  return shortId?.startsWith("J-") ? shortId : null;
 }
 
 /** The board's filters from the URL's search params. */

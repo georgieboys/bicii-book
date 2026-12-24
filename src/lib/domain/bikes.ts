@@ -8,6 +8,7 @@ import type { ServerSupabase } from "@/lib/supabase/server";
 
 import { DomainError } from "./errors";
 import type { ListPage } from "./list";
+import { CLOSED, HISTORY_COLUMNS, toHistoryJob, type HistoryJob } from "./workshop";
 import { staffDirectory } from "@/lib/domain/staff-directory";
 
 /**
@@ -70,6 +71,8 @@ export type BikeDetail = {
   owner: BikeOwner | null;
   /** Newest first. */
   history: OwnershipEvent[];
+  /** Its jobs that are not collected or cancelled yet, newest check-in first. */
+  openJobs: HistoryJob[];
 };
 
 export type BikeInput = {
@@ -163,15 +166,17 @@ export async function listBikes(
   };
 }
 
-/** A bike with its current owner and ownership history, or null. */
+/** A bike with its current owner, ownership history and open jobs, or null. */
 export async function getBike(supabase: ServerSupabase, id: string): Promise<BikeDetail | null> {
   const [bikeResult, historyResult, directoryResult] = await Promise.all([
     supabase
       .from("bikes")
       .select(
-        "id, short_id, brand, model, variant, frame_size, colour, serial_number, description, internal_notes, archived_at, created_at, updated_at, owner:customers(id, first_name, last_name, display_name, email, phone, archived_at)",
+        `id, short_id, brand, model, variant, frame_size, colour, serial_number, description, internal_notes, archived_at, created_at, updated_at, owner:customers(id, first_name, last_name, display_name, email, phone, archived_at), open_jobs:work_orders!work_orders_bike_id_fkey(${HISTORY_COLUMNS})`,
       )
       .eq("id", id)
+      .not("open_jobs.status", "in", CLOSED)
+      .order("checked_in_at", { referencedTable: "open_jobs", ascending: false })
       .maybeSingle(),
     supabase
       .from("bike_ownership_events")
@@ -222,6 +227,7 @@ export async function getBike(supabase: ServerSupabase, id: string): Promise<Bik
       actorName: e.actor_staff_id ? (names.get(e.actor_staff_id) ?? "A former colleague") : null,
       at: e.created_at,
     })),
+    openJobs: row.open_jobs.map((j) => toHistoryJob(j, names)),
   };
 }
 

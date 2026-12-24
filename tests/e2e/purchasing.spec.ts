@@ -77,9 +77,10 @@ test("a buyer adds a supplier, orders from it, changes a line, submits and finds
   await expect(page.getByRole("button", { name: "Submit order" })).toHaveCount(0);
   await expect(lines).toContainText("0 of 20 received · 20 to come");
 
-  // The header search finds it however the number is typed.
+  // The header search finds it by its number without the dash too (with it,
+  // the order opens straight away).
   const header = page.getByRole("searchbox", { name: "Search customers, bikes, jobs and stock" });
-  await header.fill(poNumber.toLowerCase().replace("-", " "));
+  await header.fill(poNumber.toLowerCase().replace("-", ""));
   await header.press("Enter");
   await expect(page).toHaveURL(/\/search\?q=/);
   const hit = page

@@ -8,13 +8,14 @@ import type { ListPage } from "./list";
 
 /**
  * Global staff search (SPEC §20) over the staff_search RPC: customers and
- * bikes (Phase 1), jobs by J- number (Phase 3), products and unique units
- * (Phase 4), more kinds as later phases add them. Exact short IDs, SKUs
- * and serial numbers rank first; archived records are left out unless
- * `archived` asks for them instead (the Archived lists). At most `limit`
- * hits over every kind together; `more` says there were more. Without
- * `kinds` it asks for SEARCH_KINDS only, so a kind the database already
- * knows but the app cannot open yet never takes a result slot.
+ * bikes (Phase 1), jobs by J- number (Phase 3) and, while they are in the
+ * shop, by customer or bike, products and unique units (Phase 4), more kinds
+ * as later phases add them. Exact short IDs, SKUs and serial numbers rank
+ * first; archived records are left out unless `archived` asks for them
+ * instead (the Archived lists). At most `limit` hits over every kind
+ * together; `more` says there were more. Without `kinds` it asks for
+ * SEARCH_KINDS only, so a kind the database already knows but the app cannot
+ * open yet never takes a result slot.
  */
 export async function staffSearch(
   supabase: ServerSupabase,

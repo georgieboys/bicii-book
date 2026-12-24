@@ -6,6 +6,7 @@ import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from 
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { typedShortId } from "@/lib/ids";
 import { interpretScan, truncateScan } from "@/lib/scan";
 
 import { CameraPermission, cameraErrorState, type CameraState } from "./camera-permission";
@@ -381,8 +382,9 @@ export function Scanner({ publicBases }: { publicBases: readonly string[] }) {
 
 /**
  * Typing the code printed under the QR (works with no camera at all): a
- * short ID in any case, or a pasted BICII label URL; anything else asks
- * for a code like P-000123.
+ * short ID in any case, with or without its dash and zeros ("b7"), or a
+ * pasted BICII label URL. Anything else asks for a code like P-000123, as
+ * does a bare number: it could be of any kind.
  */
 function ManualEntry({
   publicBases,
@@ -397,7 +399,10 @@ function ManualEntry({
 
   const submit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    const result = interpretScan(value, { publicBases, adminOrigin: window.location.origin });
+    const result = interpretScan(typedShortId(value) ?? value, {
+      publicBases,
+      adminOrigin: window.location.origin,
+    });
     if (result.kind !== "record") {
       setError("Enter a code like P-000123");
       return;

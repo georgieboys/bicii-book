@@ -1,18 +1,22 @@
 // @vitest-environment node
 /**
  * Workshop reads and the status change (src/lib/domain/workshop.ts): which
- * requests intake and a status button make, and what the staff member is
- * told when the database refuses. The rules are the database's
- * (tests/db/work-orders.test.ts).
+ * requests intake, a bike's and a customer's page and a status button make,
+ * and what the staff member is told when the database refuses. The rules are
+ * the database's (tests/db/work-orders.test.ts).
  */
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
 
+import { getBike } from "@/lib/domain/bikes";
+import { getCustomer } from "@/lib/domain/customers";
 import { DomainError } from "@/lib/domain/errors";
 import {
   customerBikesForIntake,
   intakePreset,
+  listClosedJobsForBike,
+  listClosedJobsForCustomer,
   searchIntakeOptions,
   setWorkOrderStatus,
 } from "@/lib/domain/workshop";
@@ -47,12 +51,13 @@ const yukon = {
   openJob: { id: JOB, jobNumber: "J-000123" },
 };
 
-/** What makes the embedded jobs the newest open one of each bike. */
-const newestOpenJob = [
+/** What leaves only the open ones of the embedded jobs, newest first. */
+const openJobs = [
   ["not", "open_jobs.status", "in", "(collected,cancelled)"],
   ["order", "checked_in_at", { referencedTable: "open_jobs", ascending: false }],
-  ["limit", 1, { referencedTable: "open_jobs" }],
 ];
+/** What makes the embedded jobs the newest open one of each bike. */
+const newestOpenJob = [...openJobs, ["limit", 1, { referencedTable: "open_jobs" }]];
 
 describe("customerBikesForIntake", () => {
   it("reads the bikes with the job each is in the shop for in one request", async () => {
@@ -163,6 +168,80 @@ describe("intakePreset", () => {
     expect(result).toMatchObject({ customer: null, bike: null });
     expect(result.notice).toContain("B-000001");
     expect(result.notice).toContain("Wei Tan");
+  });
+});
+
+describe("the jobs on a bike's and a customer's page", () => {
+  const row = {
+    id: JOB,
+    job_number: "J-000123",
+    status: "in_progress",
+    checked_in_at: "2026-10-04T02:00:00Z",
+    completed_at: null,
+    collected_at: null,
+    requested_work: "Gears slipping\nand a noise at the back",
+    lead_mechanic_id: "s1",
+    bike: { short_id: "B-000001", brand: "Giant", model: "Yukon", variant: null },
+  };
+  const job = {
+    id: JOB,
+    jobNumber: "J-000123",
+    status: "in_progress",
+    checkedInAt: "2026-10-04T02:00:00Z",
+    completedAt: null,
+    collectedAt: null,
+    summary: "Gears slipping",
+    bikeTitle: "Giant Yukon",
+    bikeShortId: "B-000001",
+    leadName: "Marcus",
+  };
+  /** The staff names, no events, and `data` for the table that is asked for. */
+  const database = (name: string, data: unknown) =>
+    fakeDatabase((asked) => {
+      if (asked.name === "staff_directory") return { data: [{ id: "s1", display_name: "Marcus" }] };
+      return { data: asked.name === name ? data : [] };
+    });
+
+  it("reads the open jobs with the bike: no request more", async () => {
+    const db = database("bikes", { ...YUKON, customer: null, open_jobs: [row] });
+    await expect(getBike(db.client, "b1")).resolves.toMatchObject({
+      shortId: "B-000001",
+      openJobs: [job],
+    });
+    expect(db.names()).toEqual(["bikes", "bike_ownership_events", "staff_directory"]);
+    expect(db.asked[0].calls).toEqual(expect.arrayContaining(openJobs));
+  });
+
+  it("reads the open jobs with the customer, on whichever bike", async () => {
+    const db = database("customers", { ...WEI, bikes: [], open_jobs: [row] });
+    await expect(getCustomer(db.client, "c1")).resolves.toMatchObject({
+      label: "Wei Tan",
+      openJobs: [job],
+    });
+    expect(db.names()).toEqual(["customers", "staff_directory"]);
+    expect(db.asked[0].calls).toEqual(expect.arrayContaining(openJobs));
+  });
+
+  it("lists the closed ones apart, and says when there are more", async () => {
+    const closed = { ...row, status: "collected", lead_mechanic_id: null };
+    for (const [list, column] of [
+      [listClosedJobsForBike, "bike_id"],
+      [listClosedJobsForCustomer, "customer_id"],
+    ] as const) {
+      const db = database("work_orders", [closed, closed]);
+      await expect(list(db.client, "x1", { limit: 1 })).resolves.toEqual({
+        items: [{ ...job, status: "collected", leadName: null }],
+        more: true,
+      });
+      expect(db.asked[0].calls).toEqual(
+        expect.arrayContaining([
+          ["eq", column, "x1"],
+          ["in", "status", ["collected", "cancelled"]],
+          ["order", "checked_in_at", { ascending: false }],
+          ["limit", 2],
+        ]),
+      );
+    }
   });
 });
 

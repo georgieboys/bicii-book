@@ -19,11 +19,12 @@ export const metadata: Metadata = { title: "Search" };
 /**
  * Global search (SPEC §20) over staff_search: customers by name, phone or
  * email; bikes by B- number, serial number (ignoring case, spaces and
- * dashes), brand, model, colour or owner; jobs by J- number (an exact one
- * puts Jobs first); products by P- number, SKU, name or brand with their
- * stock ("N in stock", from the RPC's subtitle) and units by U- number,
- * serial or product name with their status. Exact short IDs, SKUs and
- * serial numbers come first. Later kinds join as their phases land.
+ * dashes), brand, model, colour or owner; jobs by J- number and, until they
+ * are collected or cancelled, by their customer or bike (either puts Jobs
+ * first); products by P- number, SKU, name or brand with their stock ("N in
+ * stock", from the RPC's subtitle) and units by U- number, serial or product
+ * name with their status. Otherwise exact short IDs, SKUs and serial numbers
+ * come first. Later kinds join as their phases land.
  */
 export default async function SearchPage({ searchParams }: PageProps<"/search">) {
   const [params, supabase] = await Promise.all([searchParams, createClient()]);
@@ -47,7 +48,7 @@ export default async function SearchPage({ searchParams }: PageProps<"/search">)
             <EmptyState
               icon={<SearchIcon />}
               title="Find a customer, bike, job or stock"
-              description="Type part of a name, the last digits of a phone number, a serial number, a SKU, or a B-, J-, P- or U- number."
+              description="Type part of a name, the last digits of a phone number, a serial number, a SKU, or a B-, J-, P- or U- number. Jobs still in the shop are found by their customer or bike too."
             />
           }
         />

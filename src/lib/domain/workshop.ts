@@ -112,7 +112,8 @@ const labelOf = (c: NameColumns) =>
     phone: c.phone,
   });
 
-const CLOSED = "(collected,cancelled)";
+/** The statuses of a job that is no longer in the shop, for a PostgREST filter. */
+export const CLOSED = "(collected,cancelled)";
 
 /** Timeline events the job page shows at first, and with "Show earlier events". */
 export const TIMELINE_ROWS = 200;
@@ -802,10 +803,12 @@ export async function boardFilterLabels(
 }
 
 // ---------------------------------------------------------------------------
-// Service history (bike and customer pages)
+// The jobs on a bike's and a customer's page: those still in the shop come
+// with the record itself, however old (getBike, getCustomer), the closed ones
+// as the lists below.
 // ---------------------------------------------------------------------------
 
-/** One job in a bike's or customer's service history. */
+/** One job on a bike's or customer's page. */
 export type HistoryJob = {
   id: string;
   jobNumber: string;
@@ -820,10 +823,38 @@ export type HistoryJob = {
   leadName: string | null;
 };
 
-const HISTORY_COLUMNS =
+/** What toHistoryJob reads of a work order. */
+export const HISTORY_COLUMNS =
   "id, job_number, status, checked_in_at, completed_at, collected_at, requested_work, lead_mechanic_id, bike:bikes(short_id, brand, model, variant)";
 
-async function listHistory(
+type HistoryRow = Pick<
+  Tables["work_orders"]["Row"],
+  | "id"
+  | "job_number"
+  | "status"
+  | "checked_in_at"
+  | "completed_at"
+  | "collected_at"
+  | "requested_work"
+  | "lead_mechanic_id"
+> & { bike: Pick<Tables["bikes"]["Row"], "short_id" | "brand" | "model" | "variant"> | null };
+
+export function toHistoryJob(r: HistoryRow, names: Map<string, string>): HistoryJob {
+  return {
+    id: r.id,
+    jobNumber: r.job_number,
+    status: r.status,
+    checkedInAt: r.checked_in_at,
+    completedAt: r.completed_at,
+    collectedAt: r.collected_at,
+    summary: r.requested_work.split("\n")[0].trim(),
+    bikeTitle: r.bike ? bikeTitle(r.bike) : "Bike",
+    bikeShortId: r.bike?.short_id ?? "",
+    leadName: r.lead_mechanic_id ? (names.get(r.lead_mechanic_id) ?? "A former colleague") : null,
+  };
+}
+
+async function listClosedHistory(
   supabase: ServerSupabase,
   column: "bike_id" | "customer_id",
   id: string,
@@ -834,6 +865,7 @@ async function listHistory(
       .from("work_orders")
       .select(HISTORY_COLUMNS)
       .eq(column, id)
+      .in("status", CLOSED_STATUSES)
       .order("checked_in_at", { ascending: false })
       .order("id", { ascending: false })
       .limit(limit + 1),
@@ -841,38 +873,27 @@ async function listHistory(
   ]);
   const rows = unwrap(result) ?? [];
   return {
-    items: rows.slice(0, limit).map((r) => ({
-      id: r.id,
-      jobNumber: r.job_number,
-      status: r.status,
-      checkedInAt: r.checked_in_at,
-      completedAt: r.completed_at,
-      collectedAt: r.collected_at,
-      summary: r.requested_work.split("\n")[0].trim(),
-      bikeTitle: r.bike ? bikeTitle(r.bike) : "Bike",
-      bikeShortId: r.bike?.short_id ?? "",
-      leadName: r.lead_mechanic_id ? (names.get(r.lead_mechanic_id) ?? "A former colleague") : null,
-    })),
+    items: rows.slice(0, limit).map((r) => toHistoryJob(r, names)),
     more: rows.length > limit,
   };
 }
 
-/** A bike's work orders, newest check-in first (whoever the customer was). */
-export function listWorkOrdersForBike(
+/** A bike's collected and cancelled jobs, newest check-in first (whoever the customer was). */
+export function listClosedJobsForBike(
   supabase: ServerSupabase,
   bikeId: string,
   { limit = 50 }: { limit?: number } = {},
 ): Promise<ListPage<HistoryJob>> {
-  return listHistory(supabase, "bike_id", bikeId, limit);
+  return listClosedHistory(supabase, "bike_id", bikeId, limit);
 }
 
-/** A customer's work orders (they are the job's customer), newest check-in first. */
-export function listWorkOrdersForCustomer(
+/** A customer's collected and cancelled jobs (as the job's customer), newest check-in first. */
+export function listClosedJobsForCustomer(
   supabase: ServerSupabase,
   customerId: string,
   { limit = 20 }: { limit?: number } = {},
 ): Promise<ListPage<HistoryJob>> {
-  return listHistory(supabase, "customer_id", customerId, limit);
+  return listClosedHistory(supabase, "customer_id", customerId, limit);
 }
 
 // ---------------------------------------------------------------------------

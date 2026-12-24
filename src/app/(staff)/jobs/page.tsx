@@ -48,6 +48,14 @@ const href = (filters: BoardFilters, patch: Partial<BoardFilters> = {}) =>
   `/jobs${boardQuery(filters, { closedLimit: 0, ...patch })}`;
 
 function emptyCopy(f: BoardFilters): { title: string; description: string } {
+  // Only a number: every job is looked at, so there is none.
+  if (f.jobNumber && f.view === "all" && !f.group && !hasBoardFilters({ ...f, q: "" })) {
+    return {
+      title: `No job ${f.jobNumber}`,
+      description:
+        "Check the number, or find the job by name, phone or bike with the search at the top.",
+    };
+  }
   if (hasBoardFilters(f)) {
     return {
       title: "No jobs match these filters",
@@ -213,8 +221,8 @@ export default async function JobsPage({ searchParams }: PageProps<"/jobs">) {
 
       {board.invalidQuery ? (
         <p role="status" className="rounded-xl bg-waiting-soft p-3 text-waiting-deep">
-          “{filters.q}” is not a job number: it needs all six digits, like J-000123. To find a job
-          by name, phone or bike, use the search at the top.
+          “{filters.q}” is not a job number like J-28. To find a job by name, phone or bike, use the
+          search at the top.
         </p>
       ) : null}
 

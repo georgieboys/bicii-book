@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
-import { BIKE, WORK_ORDER } from "../fixtures/ids";
+import { BIKE, CUSTOMER, WORK_ORDER } from "../fixtures/ids";
 import { createJobViaIntake, section, signIn, tagFor, toast } from "./helpers";
 import { expectNoSideScroll } from "./purchasing-helpers";
 
@@ -8,8 +8,9 @@ import { expectNoSideScroll } from "./purchasing-helpers";
  * M1.3 workshop, on a phone and an iPad: the board and My Jobs with their
  * filters (SPEC §7.2), a tap that shows before the server answers
  * (DESIGN.md "Loading"), the cost boundary for a mechanic without
- * view_costs (D14), job search (§20), service history, a service created
- * in settings reaching a job, and reassignment with notes (§7.2, §31).
+ * view_costs (D14), job search (§20), a job on its bike's and its
+ * customer's page, a service created in settings reaching a job, and
+ * reassignment with notes (§7.2, §31).
  * Seeded jobs are only read, so both projects share one database; every
  * record a test creates carries tagFor(testInfo); nothing counts rows
  * across the shared database.
@@ -89,17 +90,23 @@ test("the board: My jobs, Unassigned, the Overdue age and a single status", asyn
   await page.getByRole("link", { name: "Remove filter: Waiting on parts" }).click();
   await expect(job(page, "J-000006")).toBeVisible();
 
-  // A job number, typed loosely; half of one is refused in place.
+  // A job number without its zeros; a name is refused in place.
   sheet = await openFilters(page);
-  await sheet.getByLabel("Job number").fill("j0004");
+  await sheet.getByLabel("Job number").fill("chloe");
   await sheet.getByRole("button", { name: "Show jobs" }).click();
-  await expect(sheet.getByText("Type all six digits, like J-000123.")).toBeVisible();
-  await sheet.getByLabel("Job number").fill("j000004");
+  await expect(sheet.getByText("Type a job number, like J-28.")).toBeVisible();
+  await sheet.getByLabel("Job number").fill("j4");
   await sheet.getByRole("button", { name: "Show jobs" }).click();
   await expect(page).toHaveURL(/q=J-000004/);
   await expect(page.getByRole("list", { name: "Active filters" })).toContainText("Job: J-000004");
   await expect(job(page, "J-000004")).toBeVisible();
   await expect(job(page, "J-000006")).toHaveCount(0);
+
+  // A number that no job has.
+  sheet = await openFilters(page);
+  await sheet.getByLabel("Job number").fill("999999");
+  await sheet.getByRole("button", { name: "Show jobs" }).click();
+  await expect(page.getByText("No job J-999999")).toBeVisible();
 });
 
 test("a tap on a filter shows at once, before the server answers", async ({ page }) => {
@@ -161,18 +168,20 @@ test("a mechanic with cost access sees the job's Cult Commons", async ({ page })
   await expect(page.getByRole("button", { name: "Schedule a new rate" })).toHaveCount(0);
 });
 
-test("search finds a job by number; a bike lists its jobs", async ({ page }) => {
+test("search finds a job by number and by its bike; a bike and a customer start with theirs", async ({
+  page,
+}) => {
   await signIn(page, "admin");
   await page.goto("/");
-  // An exact J- number in the header opens the job straight away (via /q).
+  // A J- number in the header opens the job straight away (via /q).
   const header = page.getByRole("searchbox", { name: "Search customers, bikes, jobs and stock" });
-  await header.fill("j-000004");
+  await header.fill("j4");
   await header.press("Enter");
   await expect(page).toHaveURL(new RegExp(`/jobs/${WORK_ORDER.chloeGiantInProgress}$`));
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("J-000004");
 
   // The results page puts Jobs first for the same number.
-  await page.goto("/search?q=j-000004");
+  await page.goto("/search?q=j-4");
   const jobs = page.getByRole("list", { name: "Jobs", exact: true });
   await expect(page.getByRole("main").getByRole("heading", { level: 2 }).first()).toHaveText(
     /^Jobs/,
@@ -181,10 +190,46 @@ test("search finds a job by number; a bike lists its jobs", async ({ page }) => 
   await expect(page).toHaveURL(new RegExp(`/jobs/${WORK_ORDER.chloeGiantInProgress}$`));
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("J-000004");
 
+  // And for its bike and its customer's name, above the bike.
+  await page.goto("/search?q=giant+chloe");
+  await expect(page.getByRole("main").getByRole("heading", { level: 2 }).first()).toHaveText(
+    /^Jobs/,
+  );
+  await expect(jobs.getByRole("link").filter({ hasText: "J-000004" })).toContainText("Chloe Lim");
+  await expect(page.getByRole("list", { name: "Bikes" })).toContainText("Giant TCR Advanced Pro");
+
+  // A customer's page starts with the jobs they have in the shop, each with
+  // its bike. Priya has no internal notes, so below lg no card for them.
+  const cards = page.getByRole("main").getByRole("heading", { level: 2 });
+  const inTheShop = page.getByRole("list", { name: "In the shop" }).getByRole("link");
+  await page.goto(`/customers/${CUSTOMER.priya}`);
+  await expect(cards).toHaveText([
+    "In the shop",
+    "Contact",
+    "Jobs",
+    "Appointments",
+    "Bikes",
+    "Photos",
+    "Archive",
+  ]);
+  await expect(inTheShop.filter({ hasText: "J-000002" })).toContainText(
+    /Ready for collection.*Trek Domane/,
+  );
+
+  // And so does the bike's.
   await page.goto(`/bikes/${BIKE.chloeGiant}`);
-  const history = page.getByRole("list", { name: "Service history" });
-  await expect(history).toContainText("J-000004");
-  await history.getByRole("link").filter({ hasText: "J-000004" }).click();
+  await expect(cards).toHaveText([
+    "In the shop",
+    "Service history",
+    "Photos",
+    "Owner",
+    "Ownership history",
+    "Details",
+    "Internal notes",
+    "Labels",
+    "Archive",
+  ]);
+  await inTheShop.filter({ hasText: "J-000004" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("J-000004");
 });
 

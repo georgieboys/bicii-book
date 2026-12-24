@@ -326,93 +326,98 @@ test("journey 3, receiving: a double-tapped delivery is received once, sets the 
   await expect(draftLines).toContainText("$12.50");
 });
 
-test("a lost response is found, not received twice; a lost request is retried with the same key", async ({
-  page,
-}, testInfo) => {
-  test.setTimeout(240_000);
-  const tag = tagFor(testInfo);
-  const name = `Grip tape ${tag}`;
-  const sku = `GT-${tag}`;
-  const note = `DN-${tag}`;
+test.describe("a connection lost while receiving", () => {
+  // WebKit shows a test no request that passes the service worker, so none could be dropped here.
+  test.use({ serviceWorkers: "block" });
 
-  await signIn(page, "admin");
-  const product = await createProduct(page, {
-    name,
-    sku,
-    price: "9.00",
-    cost: "4.00",
-    reorderPoint: "2",
+  test("a lost response is found, not received twice; a lost request is retried with the same key", async ({
+    page,
+  }, testInfo) => {
+    test.setTimeout(240_000);
+    const tag = tagFor(testInfo);
+    const name = `Grip tape ${tag}`;
+    const sku = `GT-${tag}`;
+    const note = `DN-${tag}`;
+
+    await signIn(page, "admin");
+    const product = await createProduct(page, {
+      name,
+      sku,
+      price: "9.00",
+      cost: "4.00",
+      reorderPoint: "2",
+    });
+    const order = await createSubmittedOrder(page, {
+      supplierName: `Grips ${tag}`,
+      query: sku,
+      option: new RegExp(name),
+      quantity: "10",
+      unitCost: "4.00",
+    });
+
+    // Lost response: the server commits, the connection drops before the answer.
+    await openReceive(page, order.id);
+    const line = receiveLine(page, name);
+    await line.getByLabel("Receive now").fill("6");
+    await page.getByLabel("Delivery note reference").fill(note);
+    await interceptReceiveActions(page, order.id, ["lostResponse", "slow"]);
+    await page.getByRole("button", { name: "Receive 6 items" }).click();
+    await expect(
+      toast(page, "We could not confirm the receipt. Checking whether it was recorded…"),
+    ).toBeVisible();
+    await expect(page.getByText("Checking whether this delivery was recorded…")).toBeVisible();
+    await expect(line.getByLabel("Receive now")).toBeDisabled();
+    await expect(page.getByText(/^This delivery was recorded at .+ \(6 items\)\.$/)).toBeVisible();
+    await expect(page.getByRole("button", { name: "Retry" })).toHaveCount(0);
+    await page.unrouteAll({ behavior: "wait" });
+
+    // Exactly one receipt; stock rose by 6 once.
+    const orderPage = await page.context().newPage();
+    await orderPage.goto(`/purchasing/orders/${order.id}`);
+    await expect(
+      section(orderPage, "Receipts").getByRole("list", { name: "Receipts" }).locator(":scope > li"),
+    ).toHaveCount(1);
+    await expect(orderPage.getByRole("table", { name: "Order lines" })).toContainText(
+      "6 of 10 received · 4 to come",
+    );
+    await orderPage.goto(product.url);
+    await expect(section(orderPage, "Stock").getByText("6 in stock")).toBeVisible();
+
+    // A fresh form: 4 to come by default; the same delivery note is caught.
+    await page.getByRole("button", { name: "Receive another delivery" }).click();
+    await expect(line.getByLabel("Receive now")).toHaveValue("4");
+    await expect(page.getByLabel("Delivery note reference")).toHaveValue("");
+    await page.getByLabel("Delivery note reference").fill(note.toLowerCase());
+    await expect(
+      page.getByText(new RegExp(`^${note} was already recorded at .+ \\(6 items\\)$`)),
+    ).toBeVisible();
+    const commit = page.getByRole("button", { name: "Receive 4 items" });
+    await expect(commit).toBeDisabled();
+    await page.getByText("This is a different delivery").click();
+    await expect(commit).toBeEnabled();
+    await page.getByLabel("Delivery note reference").fill(`${note}-B`);
+
+    // Lost request: it never reached the server. Checked, not recorded, retried.
+    await interceptReceiveActions(page, order.id, ["lostRequest", "slow"]);
+    await commit.click();
+    await expect(page.getByText("Checking whether this delivery was recorded…")).toBeVisible();
+    await expect(line.getByLabel("Receive now")).toBeDisabled();
+    await expect(
+      page.getByText("It was not recorded. Retrying is safe: it will not be received twice."),
+    ).toBeVisible();
+    await page.getByRole("button", { name: "Retry" }).click();
+    await expect(toast(page, "Order fully received.")).toBeVisible();
+    await expect(page).toHaveURL(new RegExp(`/purchasing/orders/${order.id}$`));
+    // The finished order opens on the labels of the day's deliveries.
+    await expect(page.getByRole("link", { name: `Print 4 labels: ${name}` })).toBeInViewport();
+    await expect(page.getByRole("link", { name: `Print 6 labels: ${name}` })).toBeVisible();
+    await expect(
+      section(page, "Receipts").getByRole("list", { name: "Receipts" }).locator(":scope > li"),
+    ).toHaveCount(2);
+    await expect(page.locator("header").getByText("Received", { exact: true })).toBeVisible();
+    await page.goto(product.url);
+    await expect(section(page, "Stock").getByText("10 in stock")).toBeVisible();
   });
-  const order = await createSubmittedOrder(page, {
-    supplierName: `Grips ${tag}`,
-    query: sku,
-    option: new RegExp(name),
-    quantity: "10",
-    unitCost: "4.00",
-  });
-
-  // Lost response: the server commits, the connection drops before the answer.
-  await openReceive(page, order.id);
-  const line = receiveLine(page, name);
-  await line.getByLabel("Receive now").fill("6");
-  await page.getByLabel("Delivery note reference").fill(note);
-  await interceptReceiveActions(page, order.id, ["lostResponse", "slow"]);
-  await page.getByRole("button", { name: "Receive 6 items" }).click();
-  await expect(
-    toast(page, "We could not confirm the receipt. Checking whether it was recorded…"),
-  ).toBeVisible();
-  await expect(page.getByText("Checking whether this delivery was recorded…")).toBeVisible();
-  await expect(line.getByLabel("Receive now")).toBeDisabled();
-  await expect(page.getByText(/^This delivery was recorded at .+ \(6 items\)\.$/)).toBeVisible();
-  await expect(page.getByRole("button", { name: "Retry" })).toHaveCount(0);
-  await page.unrouteAll({ behavior: "wait" });
-
-  // Exactly one receipt; stock rose by 6 once.
-  const orderPage = await page.context().newPage();
-  await orderPage.goto(`/purchasing/orders/${order.id}`);
-  await expect(
-    section(orderPage, "Receipts").getByRole("list", { name: "Receipts" }).locator(":scope > li"),
-  ).toHaveCount(1);
-  await expect(orderPage.getByRole("table", { name: "Order lines" })).toContainText(
-    "6 of 10 received · 4 to come",
-  );
-  await orderPage.goto(product.url);
-  await expect(section(orderPage, "Stock").getByText("6 in stock")).toBeVisible();
-
-  // A fresh form: 4 to come by default; the same delivery note is caught.
-  await page.getByRole("button", { name: "Receive another delivery" }).click();
-  await expect(line.getByLabel("Receive now")).toHaveValue("4");
-  await expect(page.getByLabel("Delivery note reference")).toHaveValue("");
-  await page.getByLabel("Delivery note reference").fill(note.toLowerCase());
-  await expect(
-    page.getByText(new RegExp(`^${note} was already recorded at .+ \\(6 items\\)$`)),
-  ).toBeVisible();
-  const commit = page.getByRole("button", { name: "Receive 4 items" });
-  await expect(commit).toBeDisabled();
-  await page.getByText("This is a different delivery").click();
-  await expect(commit).toBeEnabled();
-  await page.getByLabel("Delivery note reference").fill(`${note}-B`);
-
-  // Lost request: it never reached the server. Checked, not recorded, retried.
-  await interceptReceiveActions(page, order.id, ["lostRequest", "slow"]);
-  await commit.click();
-  await expect(page.getByText("Checking whether this delivery was recorded…")).toBeVisible();
-  await expect(line.getByLabel("Receive now")).toBeDisabled();
-  await expect(
-    page.getByText("It was not recorded. Retrying is safe: it will not be received twice."),
-  ).toBeVisible();
-  await page.getByRole("button", { name: "Retry" }).click();
-  await expect(toast(page, "Order fully received.")).toBeVisible();
-  await expect(page).toHaveURL(new RegExp(`/purchasing/orders/${order.id}$`));
-  // The finished order opens on the labels of the day's deliveries.
-  await expect(page.getByRole("link", { name: `Print 4 labels: ${name}` })).toBeInViewport();
-  await expect(page.getByRole("link", { name: `Print 6 labels: ${name}` })).toBeVisible();
-  await expect(
-    section(page, "Receipts").getByRole("list", { name: "Receipts" }).locator(":scope > li"),
-  ).toHaveCount(2);
-  await expect(page.locator("header").getByText("Received", { exact: true })).toBeVisible();
-  await page.goto(product.url);
-  await expect(section(page, "Stock").getByText("10 in stock")).toBeVisible();
 });
 
 test("a received order shows the closed state on its receive page", async ({ page }) => {

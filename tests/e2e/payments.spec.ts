@@ -431,13 +431,16 @@ test("a cancelled Checkout can be paid later with the same session", async ({
   await expect(customer).toHaveURL(`${q.link}?deposit=returned`);
   const [firstAttempt] = await pendingPayment(q.job.jobNumber);
 
-  // Back from Stripe without paying.
-  await customer.goto(`${q.link}?deposit=cancelled`);
-  await expect(customer.getByText("Payment not finished. Nothing was charged.")).toBeVisible();
+  // Back from Stripe without paying: a page of its own, because Stripe's was
+  // in between. The one above still asks whether it is paid, and WebKit does
+  // not let such a page be left (TESTING.md).
+  const back = await context.newPage();
+  await back.goto(`${q.link}?deposit=cancelled`);
+  await expect(back.getByText("Payment not finished. Nothing was charged.")).toBeVisible();
 
   // Paying again reuses the open session: the same URL and still one pending row.
-  await customer.getByRole("button", { name: "Pay $120.00 deposit" }).click();
-  await expect(customer).toHaveURL(`${q.link}?deposit=returned`);
+  await back.getByRole("button", { name: "Pay $120.00 deposit" }).click();
+  await expect(back).toHaveURL(`${q.link}?deposit=returned`);
   const rows = await pendingPayment(q.job.jobNumber);
   expect(rows).toHaveLength(1);
   expect(rows[0].id).toBe(firstAttempt.id);

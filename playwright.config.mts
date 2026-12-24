@@ -13,24 +13,29 @@ import { SHOPIFY_TEST_SECRET, SHOPIFY_TEST_SHOP } from "./tests/fixtures/shopify
 import { STRIPE_TEST_WEBHOOK_SECRET } from "./tests/fixtures/stripe";
 
 /**
- * End-to-end tests (TESTING.md): Chromium only, an iPhone 13 and an iPad
- * viewport, against a production build (`next build && next start`) on
- * port 3100 wired to the local devstack (real Supabase Auth + PostgREST on
- * bicii_dev, reset and seeded by global-setup.ts unless E2E_RESET=0).
+ * End-to-end tests (TESTING.md): an iPhone 13 and an iPad viewport, against
+ * a production build (`next build && next start`) on port 3100 wired to the
+ * local devstack (real Supabase Auth + PostgREST on bicii_dev, reset and
+ * seeded by global-setup.ts unless E2E_RESET=0). In Chromium, or in WebKit,
+ * the engine of Safari and so of every iPhone and iPad in the shop.
  *
  *   npm run test:e2e
+ *   E2E_BROWSER=webkit npm run test:e2e   # `npx playwright install webkit` once
  *   E2E_REUSE_SERVER=1 npm run test:e2e   # use an app already on E2E_PORT
  *   E2E_RESET=0 npm run test:e2e          # keep bicii_dev as it is
  *   E2E_EXTERNAL_STACK=1 npm run test:e2e # `supabase start` instead of the devstack
  */
 const PORT = Number(process.env.E2E_PORT ?? 3100);
 const baseURL = `http://localhost:${PORT}`;
+const browserName = process.env.E2E_BROWSER === "webkit" ? "webkit" : "chromium";
 
 // The container's preinstalled Chromium may be an older build than the one
 // this @playwright/test wants; never download browsers here.
 const executablePath =
-  process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE ??
-  (existsSync("/opt/pw-browsers/chromium") ? "/opt/pw-browsers/chromium" : undefined);
+  browserName === "chromium"
+    ? (process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE ??
+      (existsSync("/opt/pw-browsers/chromium") ? "/opt/pw-browsers/chromium" : undefined))
+    : undefined;
 
 export default defineConfig({
   testDir: "tests/e2e",
@@ -53,8 +58,8 @@ export default defineConfig({
     launchOptions: executablePath ? { executablePath } : {},
   },
   projects: [
-    { name: "phone", use: { ...devices["iPhone 13"], browserName: "chromium" } },
-    { name: "tablet", use: { ...devices["iPad (gen 7)"], browserName: "chromium" } },
+    { name: "phone", use: { ...devices["iPhone 13"], browserName } },
+    { name: "tablet", use: { ...devices["iPad (gen 7)"], browserName } },
   ],
   webServer: {
     command: `npm run build && npx next start -p ${PORT}`,

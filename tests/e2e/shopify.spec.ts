@@ -310,6 +310,8 @@ test("an order for an unknown variant waits on Today and in the queue until it i
   await sheet.getByRole("button", { name: "Link and retry" }).click();
   await expect(toast(page, /^Recorded as S-\d{6}$/)).toBeVisible();
   await expect(sheet).toBeHidden();
+  // The closed sheet's job leaves the address: WebKit lets that stop the next page.
+  await expect(page).toHaveURL(/\/shopify\/queue$/);
 
   await openProduct(page, linkProduct(project));
   expect(await onHand(page)).toBe(m - 1);

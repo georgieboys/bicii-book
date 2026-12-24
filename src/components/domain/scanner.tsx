@@ -384,7 +384,8 @@ export function Scanner({ publicBases }: { publicBases: readonly string[] }) {
  * Typing the code printed under the QR (works with no camera at all): a
  * short ID in any case, with or without its dash and zeros ("b7"), or a
  * pasted BICII label URL. Anything else asks for a code like P-000123, as
- * does a bare number: it could be of any kind.
+ * does a bare number: it could be of any kind. The field keeps its own text:
+ * one typed before the page's script runs is there when Open is pressed.
  */
 function ManualEntry({
   publicBases,
@@ -394,12 +395,12 @@ function ManualEntry({
   onOpen: (shortId: string) => void;
 }) {
   const id = useId();
-  const [value, setValue] = useState("");
   const [error, setError] = useState<string | undefined>();
 
   const submit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    const result = interpretScan(typedShortId(value) ?? value, {
+    const typed = String(new FormData(e.currentTarget).get("code") ?? "");
+    const result = interpretScan(typedShortId(typed) ?? typed, {
       publicBases,
       adminOrigin: window.location.origin,
     });
@@ -419,9 +420,7 @@ function ManualEntry({
       <Field label="Or type the code on the label" error={error}>
         <Input
           name="code"
-          value={value}
-          onChange={(e) => {
-            setValue(e.target.value);
+          onChange={() => {
             if (error) setError(undefined);
           }}
           placeholder="P-000123"

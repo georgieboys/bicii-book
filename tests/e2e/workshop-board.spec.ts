@@ -109,33 +109,37 @@ test("the board: My jobs, Unassigned, the Overdue age and a single status", asyn
   await expect(page.getByText("No job J-999999")).toBeVisible();
 });
 
-test("a tap on a filter shows at once, before the server answers", async ({ page }) => {
-  // Signing in opens the board without a page load, so the link is ready.
-  await signIn(page, "mechanic2", "/jobs");
-  const mine = page
-    .getByRole("navigation", { name: "Show jobs" })
-    .getByRole("link", { name: "My jobs" });
-  await expect(mine).toBeVisible();
+test.describe("a slow answer", () => {
+  // WebKit shows a test no request that passes the service worker, so none could be held here.
+  test.use({ serviceWorkers: "block" });
 
-  // Slow shop Wi-Fi: the answer to the tap waits until the test lets it go.
-  let answer = () => {};
-  const held = new Promise<void>((resolve) => (answer = resolve));
-  // On the context: the service worker asks for a page's data, not the page.
-  await page.context().route(/\/jobs\?/, async (route) => {
-    if (route.request().headers()["rsc"]) await held;
-    await route.continue();
+  test("a tap on a filter shows at once, before the server answers", async ({ page }) => {
+    // Signing in opens the board without a page load, so the link is ready.
+    await signIn(page, "mechanic2", "/jobs");
+    const mine = page
+      .getByRole("navigation", { name: "Show jobs" })
+      .getByRole("link", { name: "My jobs" });
+    await expect(mine).toBeVisible();
+
+    // Slow shop Wi-Fi: the answer to the tap waits until the test lets it go.
+    let answer = () => {};
+    const held = new Promise<void>((resolve) => (answer = resolve));
+    await page.route(/\/jobs\?/, async (route) => {
+      if (route.request().headers()["rsc"]) await held;
+      await route.continue();
+    });
+    await mine.click();
+    // The mark has no box, so it is counted, not seen; the link dims from it.
+    const mark = mine.locator("[data-pending]");
+    await expect(mark).toHaveCount(1);
+    expect(await mine.evaluate((el) => Number(getComputedStyle(el).opacity))).toBeLessThan(0.8);
+    await expect(page).toHaveURL(/\/jobs$/);
+
+    answer();
+    await expect(page).toHaveURL(/\/jobs\?view=mine$/);
+    await expect(mine).toHaveAttribute("aria-current", "page");
+    await expect(mark).toHaveCount(0);
   });
-  await mine.click();
-  // The mark has no box, so it is counted, not seen; the link dims from it.
-  const mark = mine.locator("[data-pending]");
-  await expect(mark).toHaveCount(1);
-  expect(await mine.evaluate((el) => Number(getComputedStyle(el).opacity))).toBeLessThan(0.8);
-  await expect(page).toHaveURL(/\/jobs$/);
-
-  answer();
-  await expect(page).toHaveURL(/\/jobs\?view=mine$/);
-  await expect(mine).toHaveAttribute("aria-current", "page");
-  await expect(mark).toHaveCount(0);
 });
 
 test("a mechanic without cost access never sees a cost, yield or Cult Commons", async ({

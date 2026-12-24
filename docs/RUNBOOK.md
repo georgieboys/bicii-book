@@ -1885,7 +1885,8 @@ reason, never an edit.
 side on every pull request and every push to `main`.
 `.github/workflows/e2e.yml` runs `e2e` on manual dispatch, nightly, and on
 pull requests labelled `e2e`, in four shards on four machines: the checks
-`e2e (Playwright) (1)` to `(4)`. Neither needs secrets: the jobs that need a
+`e2e (Playwright) (chromium, 1)` to `(chromium, 4)`, and nightly `(webkit, 1)`
+to `(webkit, 4)` too, the engine of Safari. Neither needs secrets: the jobs that need a
 database (all but `unit` and `build`) have a Postgres 16 service container
 and the devstack with its local demo keys. See TESTING.md "CI" for what
 each job checks.
@@ -1907,7 +1908,11 @@ each job checks.
   of date and one had found a real fault
   ([R-010](RISKS.md#r-010--e2e-is-not-a-required-check-and-branch-protection-is-unverified)).
   Then prove the fix with a run by hand (Actions → E2E → Run workflow, on
-  the branch).
+  the branch, in the browser engine that failed). A step at the end of each
+  shard prints what was on the page where a test failed. Red only in
+  `webkit`: take it for something that fails on the shop's iPhones and iPads
+  until the page shows that the test asked for more than WebKit lets a test
+  do ([TESTING "End-to-end"](TESTING.md#end-to-end-spec-273)).
 - `.github/workflows/watch-main.yml` opens a GitHub issue for either
   ([R-139](RISKS.md#r-139--a-red-ci-run-on-main-holds-back-the-database-migrations)):
   "CI on main did not pass: new database migrations wait for a green run"
@@ -1933,4 +1938,4 @@ each job checks.
   run (a few minutes).
 - Each failed `e2e` shard uploads the Playwright HTML report, traces and
   devstack logs as an artifact of its own, for 14 days
-  (`playwright-<run>-<attempt>-shard-<number>`). The other shards run on.
+  (`playwright-<run>-<attempt>-<engine>-<shard>`). The other shards run on.

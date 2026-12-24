@@ -136,6 +136,27 @@ describe("a toast that was read", () => {
     expect(screen.queryByText("Customer saved")).toBeNull();
   });
 
+  it("stays while a pointer moves on it, not because one rests where it came up", () => {
+    show({ title: "Order submitted", tone: "success" });
+    const card = () => screen.getByText("Order submitted").closest("li")!;
+    // The pointer has not moved: the message rose, or dropped, under it.
+    fireEvent.pointerOver(card(), { clientX: 270, clientY: 540 });
+    fireEvent.pointerMove(card(), { clientX: 270, clientY: 540 });
+    fireEvent.pointerMove(card(), { clientX: 270, clientY: 540 });
+    wait(5000);
+    expect(screen.queryByText("Order submitted")).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "show" }));
+    fireEvent.pointerMove(card(), { clientX: 270, clientY: 540 });
+    fireEvent.pointerMove(card(), { clientX: 260, clientY: 538 });
+    wait(20_000);
+    fireEvent.pointerOut(card(), { relatedTarget: document.body });
+    wait(4900);
+    expect(screen.getByText("Order submitted")).toBeInTheDocument();
+    wait(100);
+    expect(screen.queryByText("Order submitted")).toBeNull();
+  });
+
   it("an error stays until it is dismissed", () => {
     show({ title: "Not saved", tone: "error" });
     wait(1000);

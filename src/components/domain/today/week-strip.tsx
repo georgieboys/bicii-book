@@ -113,7 +113,7 @@ export function WeekStrip({
                 data-day={day}
                 className={day === selected ? "bg-dust-100 font-bold" : undefined}
               >
-                <th scope="row" className="py-1 text-left font-[inherit] whitespace-normal">
+                <th scope="row" className="py-1 text-left [font-weight:inherit] whitespace-normal">
                   <TapLink
                     href={href(day)}
                     prefetch={false}

@@ -2372,7 +2372,7 @@ trackers and handovers needs **Manage adventures**.
   the counter (Cash)". A recorded deposit reads **Deposit paid** at once,
   whoever recorded it: the part is no longer held back from ordering and
   the customer's page stops asking for it. Recorded by someone who is not
-  an admin, the row also says "An admin will check this payment." until
+  an admin, the row also says "An admin or manager will check this payment." until
   an admin presses **Looks right** (on that row, or on Today).
 - When the customer had a Stripe page open for this job, BICII closes it.
   If a payment on it went through first, the sheet stays open and says
@@ -2431,7 +2431,7 @@ trackers and handovers needs **Manage adventures**.
   One that is wrong: open its job and void it there (see "Void a counter
   payment or record it as given back (admins and managers)").
 - Success looks like: the row leaves the list; on the job the note "An
-  admin will check this payment." goes. A voided payment leaves the list
+  admin or manager will check this payment." goes. A voided payment leaves the list
   too. The list is not shown when nothing waits, or on an earlier day.
 - If it fails: "Not saved" with the database's sentence; press **Looks
   right** again (it is safe to repeat). Covered by
@@ -2598,5 +2598,8 @@ unsettled consignments are listed only with Manage consignments or View
 costs, Shopify failures only for admins (D108),
 and only an admin changes the unsettled-consignment threshold (D107).
 
-There is no reschedule and no customer messaging; the only data exports
+There is no reschedule: cancel, then **Book a new time**. Customers get no
+messages by themselves except about bookings they made online and
+Adventures; a quote or a payment link goes out when you send it. The only
+data exports
 are the report CSVs. Help: ask the owner or an admin.

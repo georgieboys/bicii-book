@@ -595,8 +595,9 @@ URLs, or customer data in this file.
 - Trigger: a settings change leaves booked appointments outside the hours,
   or a customer needs another time.
 - Impact: existing bookings never move; there is no reschedule (cancel and
-  rebook) and no automatic customer message, so staff must call the
-  customers whose bookings no longer fit.
+  rebook), and nobody is told by itself that a settings change left their
+  booking outside the hours, so staff must call those customers. (Online
+  bookings have emails since D163, below.)
 - Evidence and confidence: high; PLAN Phase 2 and
   [RUNBOOK "Appointments: schedule before go-live"](RUNBOOK.md#appointments-schedule-before-go-live).
 - Why accepted: MVP scope ([ADR-013](decisions/ADR-013-appointments.md)).

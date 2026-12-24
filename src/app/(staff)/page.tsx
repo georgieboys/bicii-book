@@ -14,7 +14,13 @@ import { MyPayCard } from "@/components/domain/today/my-pay";
 import { ToPay } from "@/components/domain/today/to-pay";
 import { RefreshButton } from "@/components/domain/today/refresh-button";
 import { SectionPart, SectionSkeleton } from "@/components/domain/today/section-loader";
-import { MoneyTile, StatTile, TileGrid, TodaySection } from "@/components/domain/today/stat-tile";
+import {
+  MoneyTile,
+  StatTile,
+  TileGrid,
+  TodaySection,
+  longestAmount,
+} from "@/components/domain/today/stat-tile";
 import { WeekStrip } from "@/components/domain/today/week-strip";
 import { EmptyState } from "@/components/ui/empty-state";
 import { TapLink } from "@/components/ui/tap-link";
@@ -520,6 +526,16 @@ function MoneySection({ dash, children }: { dash: TodayDashboard; children: Reac
   const shopifyPending = costs
     ? shopifyFeePendingNote(costs.shopifyFeePendingSales, costs.shopifyFeePendingJobs)
     : null;
+  const chars = costs
+    ? longestAmount(c, [
+        costs.cogs,
+        costs.yield,
+        costs.cultCommons,
+        fees?.stripeFees,
+        shopify?.shopifyFees,
+        costs.biciiAfterCc,
+      ])
+    : 0;
   return (
     <TodaySection
       id="today-money"
@@ -529,12 +545,13 @@ function MoneySection({ dash, children }: { dash: TodayDashboard; children: Reac
       <MoneyTile label="Gross sales" amount={money.grossSales} currency={c} large />
       {costs ? (
         <TileGrid>
-          <MoneyTile label="Direct costs (COGS)" amount={costs.cogs} currency={c} />
-          <MoneyTile label="Yield" amount={costs.yield} currency={c} />
+          <MoneyTile label="Direct costs (COGS)" amount={costs.cogs} currency={c} chars={chars} />
+          <MoneyTile label="Yield" amount={costs.yield} currency={c} chars={chars} />
           <MoneyTile
             label="Cult Commons"
             amount={costs.cultCommons}
             currency={c}
+            chars={chars}
             hint={
               fees || shopify
                 ? feesLessHint(
@@ -551,6 +568,7 @@ function MoneySection({ dash, children }: { dash: TodayDashboard; children: Reac
               label="Stripe fees"
               amount={fees.stripeFees}
               currency={c}
+              chars={chars}
               hint="Less GST; borne by Cult Commons up to each job's share"
             />
           ) : null}
@@ -559,6 +577,7 @@ function MoneySection({ dash, children }: { dash: TodayDashboard; children: Reac
               label="Shopify fees"
               amount={shopify.shopifyFees}
               currency={c}
+              chars={chars}
               hint="Less GST; borne by Cult Commons up to each sale's or job's share"
             />
           ) : null}
@@ -566,6 +585,7 @@ function MoneySection({ dash, children }: { dash: TodayDashboard; children: Reac
             label={afterFeesLabel(Boolean(fees), Boolean(shopify))}
             amount={costs.biciiAfterCc}
             currency={c}
+            chars={chars}
           />
         </TileGrid>
       ) : (

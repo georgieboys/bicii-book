@@ -12,6 +12,7 @@ import {
   APPOINTMENT_STATUS_LABELS,
   SCHEDULE_WARNING_LABELS,
   appointmentTone,
+  isActiveStatus,
   isLate,
 } from "@/lib/appointments/status";
 import { cn } from "@/lib/cn";
@@ -191,22 +192,24 @@ export function AppointmentRow({ appt, now }: { appt: AppointmentListItem; now: 
         </div>
         <p className="text-lg leading-tight font-semibold">{appt.customer.label}</p>
         <p className="text-sm text-dust-500">{appt.type.name}</p>
-        <p className="flex flex-wrap items-center gap-2 text-sm text-dust-500">
-          {appt.bike ? (
-            <span className="flex items-center gap-2">
-              <ShortId value={appt.bike.shortId} />
-              <span>{appt.bike.title}</span>
-            </span>
-          ) : (
-            <span>No bike yet</span>
-          )}
-          {appt.job ? (
-            <>
-              <span aria-hidden="true">·</span>
-              <span>Job {appt.job.jobNumber}</span>
-            </>
-          ) : null}
-        </p>
+        {appt.bike || appt.job || isActiveStatus(appt.status) ? (
+          <p className="flex flex-wrap items-center gap-2 text-sm text-dust-500">
+            {appt.bike ? (
+              <span className="flex items-center gap-2">
+                <ShortId value={appt.bike.shortId} />
+                <span>{appt.bike.title}</span>
+              </span>
+            ) : appt.job ? null : (
+              <span>No bike yet</span>
+            )}
+            {appt.job ? (
+              <>
+                {appt.bike ? <span aria-hidden="true">·</span> : null}
+                <span>Job {appt.job.jobNumber}</span>
+              </>
+            ) : null}
+          </p>
+        ) : null}
         {notes.length > 0 ? (
           <p className="line-clamp-2 text-sm break-words">{notes.join(" · ")}</p>
         ) : null}

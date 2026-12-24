@@ -3,7 +3,7 @@
  * settlement-sheet.tsx): what it opens with, and when the rows follow the
  * amount. The split itself is autoAllocate (tests/unit/consignment.test.ts).
  */
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const recordSettlementAction = vi.fn();
@@ -56,6 +56,17 @@ beforeEach(() => {
 });
 
 describe("RecordPaymentButton", () => {
+  it("is solid while something is owed, an outline when nothing is", () => {
+    openSheet("455.00");
+    const [solid] = screen.getAllByRole("button", { name: "Record payment", hidden: true });
+    expect(solid).toHaveClass("bg-ink");
+    cleanup();
+    openSheet(null);
+    const [quiet] = screen.getAllByRole("button", { name: "Record payment", hidden: true });
+    expect(quiet).toHaveClass("border-2");
+    expect(quiet).not.toHaveClass("bg-ink");
+  });
+
   it("opens on all that is owed, spread over the items and ready to record", async () => {
     openSheet("455.00");
     expect(field("Amount paid")).toHaveValue("455.00");

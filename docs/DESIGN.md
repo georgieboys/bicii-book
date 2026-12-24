@@ -1379,9 +1379,11 @@ other controls are in `src/components/domain/payouts/`.
   something outstanding for the month, else an outline.** The button never
   goes away: paying early, or more than is owed, is allowed. Pay ad hoc
   labour has no amount due, so it is always an outline.
-- **Outstanding** (`outstandingWords`) says "$x to pay", "Paid", "Nothing
-  owed" when nothing was owed and nothing paid, or "Over by $x". My pay
-  uses the same words.
+- **Outstanding for <month>** (`outstandingWords`) says "$x to pay",
+  "Paid", "Nothing owed" when nothing was owed and nothing paid, or "Over by
+  $x". It names its month because "Still owed from earlier months: $x" may
+  stand right under it. My pay uses the same words after "Still to be paid
+  for <month>".
 - A recorded payment names its kind after the payee, unless the two are
   the same words ("Cult Commons").
 
@@ -1489,8 +1491,9 @@ table in `src/lib/report-exports.ts`.
   says "Money taken and given back in <range>, by the day it moved,
   whatever the basis." Export CSV (`payments`, the period's movements,
   file named by the range only). Five `MoneyTile`s
-  (`report_payment_summary`), two columns on a phone, five across at
-  `lg`, Net taken spanning both on a phone: Taken online ("3 payments",
+  (`report_payment_summary`), two columns on a phone, three from `md`,
+  five from `2xl`, Net taken spanning both on a phone, all amounts in one
+  size (`longestAmount`): Taken online ("3 payments",
   then "Deposits $x · balances $y"), Refunded online ("1 refund"),
   Recorded at the counter, Given back at the counter (each "n payments")
   and Net taken ("Taken less refunded and given back"; a real minus when

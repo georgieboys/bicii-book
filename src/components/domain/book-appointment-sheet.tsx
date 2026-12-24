@@ -344,6 +344,8 @@ function BookAppointmentBody({
         >
           {loadingTimes && types.length === 0 ? (
             <LoadingLine>Loading appointment types…</LoadingLine>
+          ) : scheduleError ? (
+            <p className="text-sm text-dust-500">They load with the times: Try again is below.</p>
           ) : types.length === 0 ? (
             <p className="text-sm text-dust-500">
               No active appointment types. An admin adds them in Settings.

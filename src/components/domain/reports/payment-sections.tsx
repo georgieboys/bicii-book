@@ -1,5 +1,5 @@
 import { lineDate } from "@/components/domain/reports/report-sections";
-import { MoneyTile } from "@/components/domain/today/stat-tile";
+import { MoneyTile, longestAmount } from "@/components/domain/today/stat-tile";
 import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/empty-state";
 import { RowLink, RowList } from "@/components/ui/row-list";
@@ -46,6 +46,14 @@ export function PaymentSummaryFigures({ summary }: { summary: PaymentSummary }) 
   const s = summary;
   const c = s.currency;
   const other = otherCurrencyNote(s.otherCurrencyCount);
+  const chars = longestAmount(c, [
+    s.onlineTotal,
+    s.refundTotal,
+    s.counterTotal,
+    s.givenBackTotal,
+    s.shopifyCount > 0 ? s.shopifyTotal : null,
+    s.netTotal,
+  ]);
   return (
     <div className="flex flex-col gap-2">
       <div
@@ -57,6 +65,7 @@ export function PaymentSummaryFigures({ summary }: { summary: PaymentSummary }) 
           label="Taken online"
           amount={s.onlineTotal}
           currency={c}
+          chars={chars}
           hint={
             <>
               {plural(s.onlineCount, "payment", "payments")}
@@ -74,18 +83,21 @@ export function PaymentSummaryFigures({ summary }: { summary: PaymentSummary }) 
           label="Refunded online"
           amount={s.refundTotal}
           currency={c}
+          chars={chars}
           hint={plural(s.refundCount, "refund", "refunds")}
         />
         <MoneyTile
           label="Recorded at the counter"
           amount={s.counterTotal}
           currency={c}
+          chars={chars}
           hint={plural(s.counterCount, "payment", "payments")}
         />
         <MoneyTile
           label="Given back at the counter"
           amount={s.givenBackTotal}
           currency={c}
+          chars={chars}
           hint={plural(s.givenBackCount, "payment", "payments")}
         />
         {s.shopifyCount > 0 ? (
@@ -93,6 +105,7 @@ export function PaymentSummaryFigures({ summary }: { summary: PaymentSummary }) 
             label="Builds paid on Shopify"
             amount={s.shopifyTotal}
             currency={c}
+            chars={chars}
             hint={plural(s.shopifyCount, "build", "builds")}
           />
         ) : null}
@@ -100,6 +113,7 @@ export function PaymentSummaryFigures({ summary }: { summary: PaymentSummary }) 
           label="Net taken"
           amount={s.netTotal}
           currency={c}
+          chars={chars}
           className="col-span-2 md:col-span-1"
           hint="Taken less refunded and given back"
         />

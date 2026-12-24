@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import {
   CultCommonsHeading,
   MoneyTile,
+  longestAmount,
   moneySizeClass,
   StatTile,
 } from "@/components/domain/today/stat-tile";
@@ -114,18 +115,15 @@ export function SummaryTiles({
     ? shopifyFeePendingNote(summary.shopifyFeePendingSales, summary.shopifyFeePendingJobs)
     : null;
   const counts = `${summary.jobCount} · ${summary.saleCount} · ${summary.lineCount}`;
-  // One size for the block: sized each on its own, the largest sum is the smallest print.
-  const chars = Math.max(
-    ...[
-      summary.saleTotal,
-      summary.costTotal,
-      summary.yieldTotal,
-      summary.cultCommons,
-      fees,
-      shopify,
-      summary.afterCc,
-    ].map((amount) => (amount === null ? 0 : formatSignedMoney(amount, c).length)),
-  );
+  const chars = longestAmount(c, [
+    summary.saleTotal,
+    summary.costTotal,
+    summary.yieldTotal,
+    summary.cultCommons,
+    fees,
+    shopify,
+    summary.afterCc,
+  ]);
   return (
     <div className="flex flex-col gap-2">
       <div role="group" aria-label="Period figures" className={tileGrid}>
@@ -164,12 +162,12 @@ export function SummaryTiles({
               hint={
                 fees || shopify
                   ? feesLessHint(
-                      "30% of each line's positive yield",
+                      "Each line's share of its positive yield",
                       fees ? (summary.stripeFeesBorne ?? "0") : null,
                       shopify ? (summary.shopifyFeesBorne ?? "0") : null,
                       c,
                     )
-                  : "Sum of 30% of each line's positive yield"
+                  : "Each line's share of its positive yield"
               }
             />
             {fees ? (

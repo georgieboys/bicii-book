@@ -55,7 +55,10 @@ export function RecordPaymentButton({
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Button onClick={() => setOpen(true)}>Record payment</Button>
+      {/* Solid while something is owed, as on Payouts; paying ahead stays possible. */}
+      <Button variant={outstanding ? "solid" : "outline"} onClick={() => setOpen(true)}>
+        Record payment
+      </Button>
       {open ? (
         <SettlementSheet
           consignorId={consignorId}

@@ -378,7 +378,8 @@ Escalation for any of these: the owner (George). A refusal message comes
 from the database's rules; quote it exactly.
 
 Missing administration capabilities (none exists in the code on
-2026-10-06): no customer messaging, no appointment
+2026-12-25): no message to customers beyond the quote, payment, online
+booking (D163) and Adventures (D183) emails, no appointment
 reschedule (cancel, then **Book a new time** on the cancelled booking;
 [R-017](RISKS.md#r-017--appointments-mvp-has-no-reschedule-and-no-customer-messages)),
 no customer data deletion

@@ -187,4 +187,15 @@ describe("BookAppointmentSheet with a booking to make again", () => {
     expect(await bikes.findByRole("radio", { name: /^Giant TCR/ })).toBeChecked();
     expect(bikes.queryByText("Couldn't load the bikes.")).toBeNull();
   });
+
+  it("does not say there are no types when they could not be loaded", async () => {
+    loadSchedule.mockRejectedValueOnce(new Error("offline"));
+    const sheet = openSheet(AGAIN);
+    const types = within(sheet.getByRole("group", { name: /^Type/ }));
+    expect(await types.findByText(/^They load with the times/)).toBeInTheDocument();
+    expect(types.queryByText(/No active appointment types/)).toBeNull();
+    const times = within(sheet.getByRole("group", { name: /^Time/ }));
+    fireEvent.click(times.getByRole("button", { name: "Try again" }));
+    expect(await types.findByRole("radio", { name: /^Service drop-off/ })).toBeInTheDocument();
+  });
 });

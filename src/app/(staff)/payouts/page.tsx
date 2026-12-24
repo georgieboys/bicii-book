@@ -64,7 +64,7 @@ function CarryOver({
           <TapLink
             href={`/payouts?month=${from}`}
             prefetch={false}
-            className="underline underline-offset-2"
+            className="tap-area underline underline-offset-2"
           >
             Pay {formatMonth(from)}
           </TapLink>
@@ -201,7 +201,7 @@ export default async function PayoutsPage({ searchParams }: PageProps<"/payouts"
                 <dd className="text-right">{formatMoney(mech.owed, c)}</dd>
                 <dt className="text-dust-700">Paid</dt>
                 <dd className="text-right">{formatMoney(mech.paid, c)}</dd>
-                <dt className="font-semibold">Outstanding</dt>
+                <dt className="font-semibold">Outstanding for {label}</dt>
                 <dd className="text-right font-semibold">
                   {outstandingWords(mech.outstanding, c, mech)}
                 </dd>
@@ -229,7 +229,7 @@ export default async function PayoutsPage({ searchParams }: PageProps<"/payouts"
           <dd className="text-right">{formatSignedMoney(cc.owed, c)}</dd>
           <dt className="text-dust-700">Paid</dt>
           <dd className="text-right">{formatMoney(cc.paid, c)}</dd>
-          <dt className="font-semibold">Outstanding</dt>
+          <dt className="font-semibold">Outstanding for {label}</dt>
           <dd className="text-right font-semibold">{outstandingWords(cc.outstanding, c, cc)}</dd>
         </dl>
         <CarryOver carry={cc.carryOver} carryFrom={cc.carryFrom} currency={c} />
@@ -305,7 +305,7 @@ export default async function PayoutsPage({ searchParams }: PageProps<"/payouts"
           <dd className="text-right">{formatSignedMoney(reserve.due, c)}</dd>
           <dt className="text-dust-700">Transferred</dt>
           <dd className="text-right">{formatMoney(reserve.transferred, c)}</dd>
-          <dt className="font-semibold">Outstanding</dt>
+          <dt className="font-semibold">Outstanding for {label}</dt>
           <dd className="text-right font-semibold">
             {outstandingWords(reserve.outstanding, c, {
               owed: reserve.due,

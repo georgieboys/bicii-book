@@ -1,7 +1,7 @@
 /**
  * The notes in the appointment list (src/components/domain/appointments/
  * appointment-list.tsx): printed in the day's rows, a badge in the week's
- * narrow columns.
+ * narrow columns; and what a row says of a bike.
  */
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
@@ -47,6 +47,21 @@ describe("a day's row", () => {
 
   it("has no line for a note without one", () => {
     expect(row({})).not.toHaveTextContent("note");
+  });
+
+  it("says there is no bike yet only while one is still expected", () => {
+    render(
+      <DayAppointments
+        appointments={[
+          booking({ status: "confirmed" }),
+          booking({ id: "e2000000-0000-4000-8000-000000000002", status: "cancelled" }),
+        ]}
+        now={NOW}
+      />,
+    );
+    const [expected, cancelled] = screen.getAllByRole("link");
+    expect(expected).toHaveTextContent("No bike yet");
+    expect(cancelled).not.toHaveTextContent("No bike");
   });
 });
 

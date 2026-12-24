@@ -55,7 +55,8 @@ site. Something drawn smaller (a chip, a segment, a link in a line of text)
 carries the `tap-area` utility (`globals.css`): an invisible 44px target
 around it that moves nothing. Two stacked links that both carry it need
 about 32px between their centres, or the lower one takes the upper one's
-taps.
+taps. It positions the link, so a sticky table head above such links takes
+`z-10`, or they slide over it.
 
 All ratios come from `npm run tokens:contrast` (`scripts/contrast.mjs`), which
 fails if a documented text pair drops under 4.5:1 or a UI pair under 3:1.

@@ -267,7 +267,8 @@ function LineTable({
     <div className="hidden max-h-[75dvh] overflow-auto rounded-2xl border border-hairline bg-card @2xl:block">
       <table className="w-full text-sm tabular-nums [&_thead_th]:font-semibold [&_thead_th]:whitespace-nowrap">
         <caption className="sr-only">{caption}</caption>
-        <thead className="sticky top-0 bg-card text-left">
+        {/* Above the links, which are positioned for their tap area. */}
+        <thead className="sticky top-0 z-10 bg-card text-left">
           <tr className="border-b border-hairline">
             <th scope="col" className="px-2 py-2">
               Sale or job

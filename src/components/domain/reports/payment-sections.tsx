@@ -292,7 +292,8 @@ export function PaymentItemTable({
     <div className="hidden max-h-[75dvh] overflow-auto rounded-2xl border border-hairline bg-card lg:block">
       <table className="w-full text-sm tabular-nums">
         <caption className="sr-only">{caption}</caption>
-        <thead className="sticky top-0 bg-card text-left">
+        {/* Above the links, which are positioned for their tap area. */}
+        <thead className="sticky top-0 z-10 bg-card text-left">
           <tr className="border-b border-hairline">
             <th scope="col" className={th}>
               Date

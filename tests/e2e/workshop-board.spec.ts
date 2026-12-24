@@ -1,14 +1,15 @@
 import { expect, test, type Page } from "@playwright/test";
 
-import { BIKE, WORK_ORDER } from "../fixtures/ids";
+import { BIKE, CUSTOMER, WORK_ORDER } from "../fixtures/ids";
 import { createJobViaIntake, section, signIn, tagFor, toast } from "./helpers";
 
 /**
  * M1.3 workshop, on a phone and an iPad: the board and My Jobs with their
  * filters (SPEC §7.2), a tap that shows before the server answers
  * (DESIGN.md "Loading"), the cost boundary for a mechanic without
- * view_costs (D14), job search (§20), service history, a service created
- * in settings reaching a job, and reassignment with notes (§7.2, §31).
+ * view_costs (D14), job search (§20), a job on its bike's and its
+ * customer's page, a service created in settings reaching a job, and
+ * reassignment with notes (§7.2, §31).
  * Seeded jobs are only read, so both projects share one database; every
  * record a test creates carries tagFor(testInfo); nothing counts rows
  * across the shared database.
@@ -159,7 +160,9 @@ test("a mechanic with cost access sees the job's Cult Commons", async ({ page })
   await expect(page.getByRole("button", { name: "Schedule a new rate" })).toHaveCount(0);
 });
 
-test("search finds a job by number and by its bike; a bike lists its jobs", async ({ page }) => {
+test("search finds a job by number and by its bike; its bike and its customer show it first", async ({
+  page,
+}) => {
   await signIn(page, "admin");
   await page.goto("/");
   // A J- number in the header opens the job straight away (via /q).
@@ -187,10 +190,18 @@ test("search finds a job by number and by its bike; a bike lists its jobs", asyn
   await expect(jobs.getByRole("link").filter({ hasText: "J-000004" })).toContainText("Chloe Lim");
   await expect(page.getByRole("list", { name: "Bikes" })).toContainText("Giant TCR Advanced Pro");
 
+  // The customer's page and the bike's open with the job it is in the shop for.
+  const first = page.getByRole("main").getByRole("heading", { level: 2 }).first();
+  const inTheShop = page
+    .getByRole("list", { name: "In the shop" })
+    .getByRole("link")
+    .filter({ hasText: "J-000004" });
+  await page.goto(`/customers/${CUSTOMER.chloe}`);
+  await expect(first).toHaveText("In the shop");
+  await expect(inTheShop).toContainText("Giant TCR Advanced Pro");
   await page.goto(`/bikes/${BIKE.chloeGiant}`);
-  const history = page.getByRole("list", { name: "Service history" });
-  await expect(history).toContainText("J-000004");
-  await history.getByRole("link").filter({ hasText: "J-000004" }).click();
+  await expect(first).toHaveText("In the shop");
+  await inTheShop.click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("J-000004");
 });
 

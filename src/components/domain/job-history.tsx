@@ -1,3 +1,4 @@
+import { Card } from "@/components/ui/card";
 import { ChevronRightIcon } from "@/components/ui/icons";
 import { RowLink, RowList } from "@/components/ui/row-list";
 import { StatusPill } from "@/components/ui/status-pill";
@@ -6,6 +7,20 @@ import type { HistoryJob } from "@/lib/domain/workshop";
 import { STATUS_LABELS, statusTone } from "@/lib/workshop";
 
 import { ShortId } from "./short-id";
+
+/**
+ * The jobs a bike or customer has in the shop now, first on their page:
+ * what somebody who scans the bike or rings up asks about. Nothing when
+ * there is none.
+ */
+export function InTheShop({ jobs, showBike }: { jobs: HistoryJob[]; showBike?: boolean }) {
+  if (jobs.length === 0) return null;
+  return (
+    <Card title="In the shop">
+      <JobHistoryList label="In the shop" jobs={jobs} showBike={showBike} />
+    </Card>
+  );
+}
 
 /**
  * A bike's or customer's jobs, newest first (SPEC §21 "service history"):

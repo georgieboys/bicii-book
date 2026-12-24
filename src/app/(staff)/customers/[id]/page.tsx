@@ -6,7 +6,7 @@ import { ArchiveControl } from "@/components/domain/archive-control";
 import { BookAppointmentButton } from "@/components/domain/book-appointment-sheet";
 import { NewBikeButton } from "@/components/domain/bike-sheet";
 import { EditCustomerButton } from "@/components/domain/customer-sheet";
-import { JobHistoryList } from "@/components/domain/job-history";
+import { InTheShop, JobHistoryList } from "@/components/domain/job-history";
 import { PhotoGrid } from "@/components/domain/photo-grid";
 import { ShortId } from "@/components/domain/short-id";
 import { Badge } from "@/components/ui/badge";
@@ -26,7 +26,7 @@ import { formatDate } from "@/lib/dates";
 import { CUSTOMER_PAST_APPOINTMENTS, customerAppointments } from "@/lib/domain/appointments";
 import { listPhotos } from "@/lib/domain/attachments";
 import { getCustomer } from "@/lib/domain/customers";
-import { listWorkOrdersForCustomer } from "@/lib/domain/workshop";
+import { listClosedJobsForCustomer } from "@/lib/domain/workshop";
 import { mailtoHref, telHref } from "@/lib/people";
 import { createClient } from "@/lib/supabase/server";
 import { isUuid } from "@/lib/uuid";
@@ -34,12 +34,12 @@ import { isUuid } from "@/lib/uuid";
 export const metadata: Metadata = { title: "Customer" };
 
 /**
- * One customer (SPEC §21): how to reach them, staff notes, the bikes they
- * own now (add one here), their appointments (upcoming first, then the
- * last CUSTOMER_PAST_APPOINTMENTS; "Book appointment" with the customer
- * fixed), their jobs (latest 20, "New job"), photos on their record (never
- * public, PLAN D13), and archiving. Archived customers can't be booked or
- * given bikes.
+ * One customer (SPEC §21): the jobs they have in the shop, how to reach
+ * them, staff notes, the bikes they own now (add one here), their
+ * appointments (upcoming first, then the last CUSTOMER_PAST_APPOINTMENTS;
+ * "Book appointment" with the customer fixed), their earlier jobs (latest
+ * 20, "New job"), photos on their record (never public, PLAN D13), and
+ * archiving. Archived customers can't be booked or given bikes.
  */
 export default async function CustomerPage({ params }: PageProps<"/customers/[id]">) {
   const [{ id }, supabase] = await Promise.all([params, createClient()]);
@@ -51,7 +51,7 @@ export default async function CustomerPage({ params }: PageProps<"/customers/[id
     Promise.all([
       getCustomer(supabase, id),
       listPhotos(supabase, { entityType: "customer", entityId: id }),
-      listWorkOrdersForCustomer(supabase, id),
+      listClosedJobsForCustomer(supabase, id),
       customerAppointments(supabase, id),
     ]),
   );
@@ -84,6 +84,7 @@ export default async function CustomerPage({ params }: PageProps<"/customers/[id
           </>
         }
       />
+      <InTheShop jobs={customer.openJobs} showBike />
       <div className="grid gap-6 lg:grid-cols-2">
         <Card title="Contact">
           {tel || mailto ? (
@@ -241,7 +242,9 @@ export default async function CustomerPage({ params }: PageProps<"/customers/[id
         {jobs.items.length === 0 ? (
           <p className="flex items-center gap-2 text-dust-700">
             <WrenchIcon className="size-5 shrink-0 text-dust-500" />
-            No jobs for {customer.label} yet.
+            {customer.openJobs.length > 0
+              ? "No earlier jobs."
+              : `No jobs for ${customer.label} yet.`}
           </p>
         ) : (
           <div className="flex flex-col gap-2">

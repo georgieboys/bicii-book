@@ -1157,7 +1157,8 @@ statuses with an approved or ordered item); `settleTitle`,
 the item count's words). `tests/unit/quote-answer-row.test.tsx`: the
 customer's answer at the top of the job, its link and tone, while an
 approved item is not ordered, fitted or cancelled; with nothing approved,
-until the declined items are cancelled or another quote is sent.
+until the declined items are cancelled or another quote is sent; after
+several quotes, the newest answer that leaves something to do.
 `tests/unit/job-status-actions.test.tsx`: Complete
 with items reads **Complete…**, opens "Before completing J-…" and calls
 nothing; **Complete job** is disabled until the page's list is empty, then

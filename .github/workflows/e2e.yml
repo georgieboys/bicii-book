@@ -78,7 +78,8 @@ jobs:
         # As many as the Playwright step divides the files by.
         shard: [1, 2, 3, 4]
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    # WebKit is slower, and needs ten times as many packages from Ubuntu.
+    timeout-minutes: ${{ matrix.browser == 'webkit' && 50 || 30 }}
     services:
       postgres:
         image: postgres:16
@@ -96,14 +97,14 @@ jobs:
       - uses: ./.github/actions/prepare
         with:
           devstack: "true"
-      # Tried twice: apt fails when any package mirror refuses, even one we
-      # need nothing from (a 403 stopped the nightly run of 2026-12-21 here).
+      # Tried twice, eight minutes each: apt fails when any package mirror
+      # refuses, even one we need nothing from (a 403 stopped the nightly run
+      # of 2026-12-21 here), and a slow one took a shard's whole time
+      # (2026-12-25). The second try goes on from what the first fetched.
       - name: Install the browser for Playwright
         run: |
-          npx playwright install --with-deps ${{ matrix.browser }} || {
-            sleep 30
-            npx playwright install --with-deps ${{ matrix.browser }}
-          }
+          install() { timeout --kill-after=10 8m npx playwright install --with-deps ${{ matrix.browser }}; }
+          install || { sudo pkill -x apt-get || true; sleep 30; install; }
       - name: Build bicii_dev and start the devstack
         run: |
           npm run db:reset

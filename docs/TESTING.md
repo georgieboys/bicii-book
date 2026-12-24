@@ -1946,9 +1946,12 @@ Each invariant from SPEC §23 has at least one test, named after it:
 
 ### End-to-end (SPEC §27.3)
 
-Harness (`playwright.config.mts`, `tests/e2e/`): Chromium only, two projects
-— `phone` (iPhone 13, 390 px: bottom tab bar) and `tablet` (iPad gen 7,
-810 px: side rail). `webServer` runs `npm run build && next start -p $E2E_PORT`
+Harness (`playwright.config.mts`, `tests/e2e/`): two projects, `phone`
+(iPhone 13, 390 px: bottom tab bar) and `tablet` (iPad gen 7, 810 px: side
+rail), in Chromium, or in WebKit with `E2E_BROWSER=webkit`: the engine of
+Safari, and so of every browser on the shop's iPhones and iPads. Playwright's
+WebKit is not Safari itself (no iOS keyboard, camera or Home Screen).
+`webServer` runs `npm run build && next start -p $E2E_PORT`
 (default 3100) with the devstack URL and local demo keys passed explicitly
 (so `.env.local` does not matter). `tests/e2e/global-setup.mts` resets and
 seeds the dev database, `PGDATABASE` (default `bicii_dev`; `E2E_RESET=0`
@@ -1958,15 +1961,33 @@ seeded admin can sign in through the gateway and call `my_staff_profile`
 verifies it, no email is sent) and the mail catcher answers `GET /health`
 (skipped for `E2E_EXTERNAL_STACK=1` unless `BICII_MAIL_KIND` is set).
 Tests run serially (one shared database); CI splits the files over four
-machines, each with its own ([CI](#ci)). The browser is
+machines, each with its own ([CI](#ci)). Chromium is
 `PLAYWRIGHT_CHROMIUM_EXECUTABLE` when set, else `/opt/pw-browsers/chromium`
 when it exists (the build agent's container, where browsers are never
-downloaded), else Playwright's own Chromium, installed once with
-`npx playwright install --with-deps chromium`
+downloaded), else Playwright's own, installed once with
+`npx playwright install --with-deps chromium`; WebKit is always
+Playwright's own (`npx playwright install --with-deps webkit`)
 ([ENGINEERING.md](ENGINEERING.md#prerequisites-and-access)).
+
+What a spec must know about WebKit, found in its first run (2026-12-25):
+
+- A request that passes the service worker is not shown to the test, neither
+  on the page nor on the context. A test that holds, drops or counts the
+  app's own requests (`page.route`) blocks the worker for itself with
+  `test.use({ serviceWorkers: "block" })`.
+- `context.setOffline(true)` stops the page's requests before the worker is
+  asked. A lost connection is made with `cable.ts` instead: `import { test }
+  from "./cable"`, then `cable.pull()` and `cable.mend()`.
+- `page.goto` fails ("interrupted by another navigation") while the page
+  before is still loading, or is asking the server for its own data
+  (`router.refresh()`, as the page that waits for Stripe does): WebKit cuts
+  that request off, and Next.js then opens the old page again. Safari does
+  the same. Wait for what the last press brings (its URL, a heading), or
+  open the next page in a tab of its own.
 
 ```sh
 npm run test:e2e                       # build + start on E2E_PORT (3100), reset PGDATABASE (bicii_dev), run
+E2E_BROWSER=webkit npm run test:e2e    # the same in WebKit, Safari's engine
 E2E_REUSE_SERVER=1 npm run test:e2e    # reuse an app already on E2E_PORT (3100)
 E2E_RESET=0 npm run test:e2e           # keep the dev database as it is
 ```
@@ -2058,12 +2079,13 @@ access", "You can't open this") and none of their data. The HTTP status
 is not asserted there: a page whose shell has started streaming keeps
 200 (Next's `forbidden()` docs).
 
-Lost connection (`connection.spec.ts`, phone and iPad, READ-ONLY; the
-browser's network switched off, with the service worker in control of the
-page): on a bike's page, whose tab is named after the bike, a tap on
+Lost connection (`connection.spec.ts`, phone and iPad, READ-ONLY; the app is
+reached through a cable the test pulls, `cable.ts`, with the service worker in
+control of the page): on a bike's page, whose tab is named after the bike, a tap on
 Inventory keeps the app open with "No connection." under the header, and
-Inventory opens by itself in the same app when the network is back; a page
-opened by its address shows "No connection" and then itself.
+Inventory opens by itself in the same app when the cable is back; a page
+opened by its address shows "No connection" and then itself; a device that
+is offline says so before anything is tapped.
 
 Period reports spec (`reports.spec.ts`, Phase 9 step 2, D30,
 D100–D105; read-only, on the seeded Phase 5 history counted from the seed's
@@ -3229,11 +3251,17 @@ run with the setting.
 - `build` (every PR and push): `next build` with placeholder public env.
 - `e2e` (its own workflow, `e2e.yml`: manual dispatch, nightly at 02:23
   Singapore time, and PRs labelled `e2e`; `ci.yml` never runs on `labeled`,
-  so a label can never post skipped required checks): `npx playwright install --with-deps chromium`, the devstack on the
-  service database, then `npm run test:e2e` (production build on :3100,
-  phone + iPad projects, one retry in CI). On failure the HTML report,
-  traces, devstack logs and the mail catcher's messages (`.devstack/mail/`,
-  local codes only) are uploaded as an artifact. `devstack:start` brings the
+  so a label can never post skipped required checks): the browser from
+  Playwright, the devstack on the service database, then `npm run test:e2e`
+  (production build on :3100, phone + iPad projects, one retry in CI). A
+  pull request is tested in Chromium, the nightly run in Chromium and in
+  WebKit; a run by hand asks which, and takes arguments for Playwright
+  (`today --project=tablet --repeat-each=6`, to catch a test that fails now
+  and then). The step "What was on the page where a test failed" prints the
+  page of every failed attempt into the log, a retry's success or not. On
+  failure the HTML report, traces, devstack logs and the mail catcher's
+  messages (`.devstack/mail/`, local codes only) are uploaded as an
+  artifact. `devstack:start` brings the
   mail catcher up in both workflows; `ci.yml`'s "Devstack logs" step prints
   `mail.log` with the others.
 

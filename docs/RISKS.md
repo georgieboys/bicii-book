@@ -4198,22 +4198,24 @@ URLs, or customer data in this file.
 - Next action: if a page's own read is ever seen above two seconds in the
   API's logs, give its slowest part a call of its own.
 
-## R-142 — A lost connection has only been tried in Chrome
+## R-142 — A lost connection has not been tried on a real iPhone
 
 - Category: unverified behaviour.
 - Status and owner: open; the build agent, then whoever is at the shop with
   an iPhone and the counter's iPad.
 - Trigger: Wi-Fi drops, or a phone or iPad wakes before its Wi-Fi does.
-- Impact: in Chrome the page stays, says "No connection", and what was tapped
-  opens when it is back ([DESIGN](DESIGN.md#app-shell-srccomponentsshell),
-  `ServiceWorkerRegistration`). Safari ends a service worker sooner than
+- Impact: in Chromium and in WebKit, the engine of Safari, the page stays,
+  says "No connection", and what was tapped opens when it is back
+  ([DESIGN](DESIGN.md#app-shell-srccomponentsshell),
+  `ServiceWorkerRegistration`). Safari on an iPhone ends a service worker sooner than
   Chrome does, after a time Apple does not state. If it ends one that is
   still asking for a page, Next loads the page afresh: staff see the small
   "No connection" page instead, and photos not sent yet are gone. The phone's
   back-swipe with a sheet open leaves the record too, since Safari does not
   tell a page about it; a note being typed is kept, other forms are not.
-- Evidence: `tests/e2e/connection.spec.ts` (Chromium, phone and iPad sizes);
-  nothing on a real device.
+- Evidence: `tests/e2e/connection.spec.ts` (Chromium and WebKit, phone and
+  iPad sizes, the connection really cut by `tests/e2e/cable.ts`); nothing on
+  a real device.
 - Workaround or containment: a photo that could not be sent stands in the
   header as "1 photo not saved" on every screen until it is.
 - Next action: on the shop's iPhone and iPad, installed on the Home Screen,

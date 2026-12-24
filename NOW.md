@@ -1,8 +1,24 @@
 # Current state
 
-Updated: 2026-12-25 SGT (the stock and sales screens; branch `ux/stock`,
-migrations `20261225000100_find_jobs_not_by_a_size` and
-`20261225000200_movement_sources`, PR to follow). From the audit of every
+Updated: 2026-12-25 SGT (the browser tests in Safari's engine; branch
+`test/webkit`, no migrations, see the pull request). The browser tests had
+only ever run in Chromium, while the shop works on iPhones and iPads. They now
+run in WebKit, the engine of Safari, too: every night, and by hand on a branch
+([TESTING, End-to-end](docs/TESTING.md#end-to-end-spec-273)). Their first runs
+found two faults, both put right: a message ("PO-000013 submitted") stayed for
+good, on top of a button, when it came up under a mouse that was not moving, and
+a code typed on Scan before the page was ready was gone when Open was pressed.
+The rest were tests that asked for more than WebKit lets a test do. Verified:
+a unit test for each; the whole suite in WebKit and in Chromium on the branch.
+Not verified: a real iPhone or iPad
+([R-142](docs/RISKS.md#r-142--a-lost-connection-has-not-been-tried-on-a-real-iphone)).
+First next action: the owner's open questions
+([PLAN §6](docs/PLAN.md#6-open-decisions-for-the-owner)).
+Before that,
+Updated: 2026-12-25 SGT (the stock and sales screens; PR #152, merged as
+`fd914f5`, migrations `20261225000100_find_jobs_not_by_a_size` and
+`20261225000200_movement_sources`, applied to the hosted project by
+`migrate.yml`). From the audit of every
 screen. **An item's page** begins with what a customer asks: the price and
 where it is. Costs, and what a consignor is owed, stay folded away there and on
 a sale until staff open them; one setting per device. **Selling:** a
@@ -19,8 +35,6 @@ delivery's labels lead back to its order. No figure, access or stock rule
 changes. Verified: unit tests for each, database tests for both migrations; the
 pages and sheets looked at on a local production build, phone and iPad; CI and
 E2E on the branch (see the pull request). Not verified: a real iPhone or iPad.
-First next action: merge when green, then the browser tests in Safari's engine
-(branch `test/webkit`) and a second audit of what has not been covered.
 Before that,
 Updated: 2026-12-25 SGT (the office's screens; PR #151, merged as `4158337`,
 no migrations). From the audit of every screen.
@@ -77,7 +91,7 @@ each; the connection really cut on a local production build, phone and iPad
 sizes (a tab, a reload, a search, a save, a photo, a note);
 `connection.spec.ts`; CI and E2E on the branch (see the pull request). Not
 verified: Safari on a real iPhone or iPad
-([R-142](docs/RISKS.md#r-142--a-lost-connection-has-only-been-tried-in-chrome)).
+([R-142](docs/RISKS.md#r-142--a-lost-connection-has-not-been-tried-on-a-real-iphone)).
 Before that,
 Updated: 2026-12-24 SGT (sheets and fields; PR #148, merged as `67d5bd4`, no
 migrations). From the audit of every

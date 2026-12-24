@@ -1234,9 +1234,13 @@ while an approved or ordered item is neither fitted nor cancelled:
 - Success looks like: "Received 18 items. 2 still to come.", the order
   Partially received with "18 of 20 received · 2 to come", or Received when
   everything has come. The stock goes up once, and the product's cost and
-  the supplier's last cost become the actual cost (D5, D63). Each line of
-  the order's **Receipts** has **Print N labels** (N = the count received):
-  it opens the product's print sheet at that count, for anyone signed in
+  the supplier's last cost become the actual cost (D5, D63).
+- Labels: each line of the order's **Receipts** has **Print N labels** (N =
+  the count received): it opens the product's print sheet at that count, for
+  anyone signed in. **Print labels** in the "Received…" message goes there;
+  an order that is complete shows the same links at the top for a day
+  ("Print 4 labels: Bottle cage"). After **Yes, all printed**, **Back to
+  PO-…** returns to the Receipts for the next product
   (`tests/e2e/purchasing.spec.ts`, journey 3).
 - If it fails: more than is to come is refused; raise the line's ordered
   quantity on the order first (D65). If the connection drops, the screen
@@ -1323,7 +1327,8 @@ while an approved or ordered item is neither fitted nor cancelled:
   all printed**, or **Something went wrong…**, say what went wrong and
   **Mark as failed**.
 - Success looks like: "Marked as printed" (or "Marked as failed") and
-  links **Back to P-…** and **Print history**. The record's Labels card
+  links **Back to P-…** (**Back to PO-…** when the labels were for a
+  delivery) and **Print history**. The record's Labels card
   lists its last three prints and **All label jobs**; **Labels** (More)
   lists every print newest first; **To confirm** shows jobs sent but not
   confirmed, **Failed** the failed ones with their reason; search by short

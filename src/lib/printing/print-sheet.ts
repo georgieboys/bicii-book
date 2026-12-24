@@ -116,24 +116,37 @@ export function printButtonLabel(quantity: string): string {
   return `Print ${n} ${n === 1 ? "label" : "labels"}`;
 }
 
+/** What a record page's deep link asks for (parsePrintParams). */
+export type PrintParams = {
+  open: boolean;
+  requestedQuantity: number | null;
+  reprintOfId: string | null;
+  /** The purchase order whose delivery is being labelled. */
+  orderId: string | null;
+};
+
 /**
- * The record page's deep link (`?print=1&qty=N&reprint={jobId}`, from
- * "Print again", reprintPath): whether to open the print sheet, the count
- * asked for and the job it reprints. Anything malformed is ignored.
+ * The record page's deep link (`?print=1&qty=N&reprint={jobId}&order={id}`,
+ * from reprintPath and printLabelsPath): whether to open the print sheet,
+ * the count asked for, the job it reprints and the purchase order to lead
+ * back to. Anything malformed is ignored.
  */
 export function parsePrintParams(params: {
   print?: string | string[];
   qty?: string | string[];
   reprint?: string | string[];
-}): { open: boolean; requestedQuantity: number | null; reprintOfId: string | null } {
+  order?: string | string[];
+}): PrintParams {
   const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
   const open = one(params.print) === "1";
   const qty = one(params.qty);
   const n = qty && /^\d{1,6}$/.test(qty) ? Number(qty) : null;
-  const reprint = one(params.reprint) ?? null;
+  const reprint = one(params.reprint);
+  const order = one(params.order);
   return {
     open,
     requestedQuantity: open && n !== null && n >= 1 ? n : null,
     reprintOfId: open && isUuid(reprint) ? reprint.toLowerCase() : null,
+    orderId: open && isUuid(order) ? order : null,
   };
 }

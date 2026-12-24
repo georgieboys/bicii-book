@@ -22,6 +22,7 @@ import { cn } from "@/lib/cn";
 import { toShopLocal } from "@/lib/dates";
 import type { PurchaseOrderStatus } from "@/lib/purchasing";
 import { formatMoney } from "@/lib/money";
+import { orderReceiptsPath } from "@/lib/printing/links";
 import {
   RECEIVE_INTO_KEY,
   buildReceiptLines,
@@ -265,12 +266,19 @@ export function ReceiveForm({
       clearReceiveDraft(order.id);
       dispatch({ type: "succeeded" });
       const { unitsReceived, outstandingAfter, status } = result.data;
+      const finished = status === "received";
       toast({
-        title:
-          status === "received"
-            ? "Order fully received."
-            : `Received ${itemsText(unitsReceived)}. ${outstandingAfter} still to come.`,
+        title: finished
+          ? "Order fully received."
+          : `Received ${itemsText(unitsReceived)}. ${outstandingAfter} still to come.`,
         tone: "success",
+        // The page of a finished order opens on its labels, unless the
+        // delivery is dated back. A toast with a button stays, and would lie
+        // on the print sheet: none where the page has the links in view.
+        action:
+          finished && at === undefined
+            ? undefined
+            : { label: "Print labels", onAction: () => router.push(orderReceiptsPath(order.id)) },
       });
       router.push(`/purchasing/orders/${order.id}`);
       return;

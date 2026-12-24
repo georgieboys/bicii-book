@@ -691,7 +691,12 @@ review, on `feat/staff-roles` in the second worktree, database
   the list, or when that read fails. `movement-list.test.tsx`: a movement
   links its sale or its purchase order, and shows the rest as before while
   the database names neither; `inventory.test.ts`: every kind of movement
-  has one filter chip.
+  has one filter chip. `delivery-labels.test.tsx`: a finished order offers
+  the labels of the last day's deliveries at the top, the print view of a
+  delivery leads back to its order (and to the record for an id that is
+  none), and the card named in the address is brought into view.
+  `receive-form-view.test.tsx`: the message after a part delivery leads to
+  its labels, the one of a finished order only when it was dated back.
 
 - Phase 5 (M1.5) app: shop days for people (`dates.test.ts`: today
   flips at 16:00:00Z, `shopDayToDate` is noon Singapore time and reads back
@@ -2137,8 +2142,8 @@ environment's scan-only base, `http://localhost:4001` by default) scanning
 lands on the unit; with `https://example.com/phish` the page shows "Not a BICII
 label" with the text, keeps detecting, stays on /scan and links nothing on
 example.com, and typing a code still works. The header search finds
-"shi-l05a-rf" as P-000001 with "N in stock", and `p-000001` + Enter opens
-the product directly (`customers-bikes.spec.ts` and
+"shi-l05a-rf" as P-000001 with its price and "N at Shop floor", and
+`p-000001` + Enter opens the product directly (`customers-bikes.spec.ts` and
 `workshop-board.spec.ts` now expect the same jump for a B- or J- number,
 and still check the results page for an exact J- number).
 
@@ -2384,12 +2389,13 @@ product (reorder point 20, cost 12.00) and a tagged supplier; an order of
 actual cost of $12.50 ("Differs"), the default location, the commit
 button DOUBLE-CLICKED; the order shows the toast "Received 18 items. 2
 still to come.", Partially received and "18 of 20 received · 2 to come"
-with one receipt, whose line's "Print 18 labels" opens the product's
-print sheet at 18 (closed without printing; R-029); the product shows 18
-in stock before and after a reload,
-exactly one `Received +18` movement, which stands under Deliveries and
-links the order, the supplier with "Last cost $12.50"
-and "On order: 2"; one part used on a job → 17; `/purchasing/reorder` for
+with one receipt; the toast's "Print labels" brings it into view, its
+"Print 18 labels" opens the product's print sheet at 18 (R-029), and once
+they are printed "Back to PO-…" is back on it; the product shows 18 in
+stock before and after a reload, exactly one `Received +18` movement,
+which stands under Deliveries and links the order, the supplier with "Last
+cost $12.50" and "On order: 2"; one part used on a job → 17;
+`/purchasing/reorder` for
 the supplier lists it ticked with on order 2 and "Suggested 21", and
 Create draft order opens a draft with it × 21 at $12.50. Lost response:
 the receive POST reaches the server and the connection is then reset →
@@ -2399,7 +2405,8 @@ was recorded … (6 items)" with no Retry; one receipt, stock +6 once;
 and typing the same note (any case) shows the duplicate warning with the
 commit disabled until "This is a different delivery" is ticked. Lost
 request: the next POST is reset before it leaves → checking → "It was not
-recorded. Retrying is safe…" → Retry → "Order fully received.", exactly
+recorded. Retrying is safe…" → Retry → "Order fully received.", the
+order opening on "Print 4 labels: …" and "Print 6 labels: …", exactly
 two receipts, 10 in stock. The receive page of PO-000001 shows the closed
 state; mechanic2 gets a real 403 on `/purchasing/receive/<PO-000002>` and
 `/purchasing/reorder` and sees no Receive or Reorder link; the admin sees

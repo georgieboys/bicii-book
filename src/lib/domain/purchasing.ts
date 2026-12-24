@@ -419,6 +419,17 @@ export async function getPurchaseOrder(
   return page && toPurchaseOrder(page);
 }
 
+/** Just the order's number, for the way back from printing its labels; null for an unknown id. */
+export async function getPurchaseOrderRef(
+  supabase: ServerSupabase,
+  id: string,
+): Promise<{ id: string; poNumber: string } | null> {
+  const po = unwrap(
+    await supabase.from("purchase_orders").select("id, po_number").eq("id", id).maybeSingle(),
+  );
+  return po && { id: po.id, poNumber: po.po_number };
+}
+
 const toProductRef = (p: Omit<ProductBrief, "sku">) => ({
   id: p.id,
   shortId: p.short_id,

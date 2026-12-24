@@ -117,36 +117,29 @@ describe("printButtonLabel", () => {
   });
 });
 
-describe("parsePrintParams (?print=1&qty=N&reprint=…)", () => {
+describe("parsePrintParams (?print=1&qty=N&reprint=…&order=…)", () => {
   const job = "a9000000-0000-4000-8000-000000000002";
+  const order = "d7100000-0000-4000-8000-000000000007";
 
   it("opens only with print=1", () => {
-    expect(parsePrintParams({})).toEqual({
-      open: false,
-      requestedQuantity: null,
-      reprintOfId: null,
-    });
-    expect(parsePrintParams({ print: "yes", qty: "3", reprint: job })).toEqual({
-      open: false,
-      requestedQuantity: null,
-      reprintOfId: null,
-    });
+    const closed = { open: false, requestedQuantity: null, reprintOfId: null, orderId: null };
+    expect(parsePrintParams({})).toEqual(closed);
+    expect(parsePrintParams({ print: "yes", qty: "3", reprint: job, order })).toEqual(closed);
   });
 
-  it("reads the count and the reprinted job", () => {
-    expect(parsePrintParams({ print: "1", qty: "12", reprint: job.toUpperCase() })).toEqual({
+  it("reads the count, the reprinted job and the purchase order", () => {
+    expect(parsePrintParams({ print: "1", qty: "12", reprint: job.toUpperCase(), order })).toEqual({
       open: true,
       requestedQuantity: 12,
       reprintOfId: job,
+      orderId: order,
     });
   });
 
-  it("ignores a malformed count or job", () => {
-    expect(parsePrintParams({ print: ["1", "0"], qty: "-2", reprint: "J-000001" })).toEqual({
-      open: true,
-      requestedQuantity: null,
-      reprintOfId: null,
-    });
+  it("ignores a malformed count, job or order", () => {
+    expect(
+      parsePrintParams({ print: ["1", "0"], qty: "-2", reprint: "J-000001", order: "/customers" }),
+    ).toEqual({ open: true, requestedQuantity: null, reprintOfId: null, orderId: null });
     expect(parsePrintParams({ print: "1", qty: "0" }).requestedQuantity).toBeNull();
   });
 });

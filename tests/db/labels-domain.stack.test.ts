@@ -39,6 +39,7 @@ import {
   PRINT_JOB,
   PRODUCT,
   PRODUCT_SHORT_ID,
+  PURCHASE_ORDER,
   SHOP,
   UNIT,
 } from "../fixtures/ids";
@@ -223,13 +224,14 @@ describe.skipIf(!reachable)("label context", () => {
   });
 
   it("resolves a record page's ?print=1 deep link into the sheet's preset", async () => {
-    const closed = { open: false, requestedQuantity: 4, reprintOfId: null };
+    const closed = { open: false, requestedQuantity: 4, reprintOfId: null, orderId: null };
     expect(await resolvePrintPreset(staff, "unit", UNIT.colnago, closed)).toBeNull();
     expect(
       await resolvePrintPreset(staff, "unit", UNIT.colnago, {
         open: true,
         requestedQuantity: 3,
         reprintOfId: PRINT_JOB.unitFailed,
+        orderId: null,
       }),
     ).toEqual({
       requestedQuantity: 3,
@@ -237,6 +239,7 @@ describe.skipIf(!reachable)("label context", () => {
       profileId: PRINTER_PROFILE.pdf,
       templateId: LABEL_TEMPLATE.unit,
       reprintPrice: "6800.00",
+      orderId: null,
     });
     // Another record's job: the sheet opens, without the link.
     expect(
@@ -244,6 +247,7 @@ describe.skipIf(!reachable)("label context", () => {
         open: true,
         requestedQuantity: null,
         reprintOfId: PRINT_JOB.unitFailed,
+        orderId: PURCHASE_ORDER.partial,
       }),
     ).toEqual({
       requestedQuantity: 1,
@@ -251,6 +255,7 @@ describe.skipIf(!reachable)("label context", () => {
       profileId: null,
       templateId: null,
       reprintPrice: null,
+      orderId: PURCHASE_ORDER.partial,
     });
   });
 

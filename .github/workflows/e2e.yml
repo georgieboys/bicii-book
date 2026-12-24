@@ -7,6 +7,10 @@
 # and then the iPad's: a spec file must pass alone on a fresh seed, and must
 # not count on an earlier file or on the phone's run of itself.
 #
+# In Chromium for a pull request. The nightly run does it all in WebKit too,
+# the engine of Safari and so of every iPhone and iPad in the shop; a manual
+# run asks which.
+#
 # Runs on manual dispatch, nightly, and on pull requests labelled "e2e" (when
 # the label is added, and on every push while it is on). Kept out of ci.yml
 # on purpose: this workflow reacts to `labeled`, and its job names are not
@@ -22,6 +26,12 @@ on:
   pull_request:
     types: [opened, synchronize, reopened, labeled]
   workflow_dispatch:
+    inputs:
+      browser:
+        description: The browser engine to test in
+        type: choice
+        options: [chromium, webkit]
+        default: chromium
   schedule:
     # 18:23 UTC = 02:23 in Singapore (the shop's timezone).
     - cron: "23 18 * * *"
@@ -30,7 +40,7 @@ on:
 # Any OTHER label gets a group of its own (its run skips the job), so adding
 # "ready" while e2e runs does not cancel it.
 concurrency:
-  group: e2e-${{ github.event.pull_request.number || github.ref }}-${{ (github.event.action == 'labeled' && github.event.label.name != 'e2e') && format('ignored-{0}', github.run_id) || 'run' }}
+  group: e2e-${{ github.event.pull_request.number || github.ref }}-${{ inputs.browser || 'all' }}-${{ (github.event.action == 'labeled' && github.event.label.name != 'e2e') && format('ignored-{0}', github.run_id) || 'run' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
@@ -61,8 +71,8 @@ jobs:
       # One red shard does not stop the others: a run reports every failure.
       fail-fast: false
       matrix:
-        # Numbered from 1 without a gap: the Playwright step runs part
-        # `shard` of as many parts as there are numbers here.
+        browser: ${{ fromJSON(github.event_name == 'schedule' && '["chromium", "webkit"]' || format('["{0}"]', inputs.browser || 'chromium')) }}
+        # As many as the Playwright step divides the files by.
         shard: [1, 2, 3, 4]
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -85,11 +95,11 @@ jobs:
           devstack: "true"
       # Tried twice: apt fails when any package mirror refuses, even one we
       # need nothing from (a 403 stopped the nightly run of 2026-12-21 here).
-      - name: Install Chromium for Playwright
+      - name: Install the browser for Playwright
         run: |
-          npx playwright install --with-deps chromium || {
+          npx playwright install --with-deps ${{ matrix.browser }} || {
             sleep 30
-            npx playwright install --with-deps chromium
+            npx playwright install --with-deps ${{ matrix.browser }}
           }
       - name: Build bicii_dev and start the devstack
         run: |
@@ -98,14 +108,16 @@ jobs:
       # playwright.config.mts builds the app and runs next start on :3100;
       # global setup resets bicii_dev again and checks a seeded login works.
       - name: Playwright
-        run: npm run test:e2e -- --shard=${{ matrix.shard }}/${{ strategy.job-total }}
+        env:
+          E2E_BROWSER: ${{ matrix.browser }}
+        run: npm run test:e2e -- --shard=${{ matrix.shard }}/4
       # .devstack/mail/ holds the sign-in emails the mail catcher received:
       # local devstack codes for seeded .test logins, nothing secret.
       - name: Upload Playwright report and traces
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: playwright-${{ github.run_id }}-${{ github.run_attempt }}-shard-${{ matrix.shard }}
+          name: playwright-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.browser }}-${{ matrix.shard }}
           path: |
             playwright-report/
             test-results/

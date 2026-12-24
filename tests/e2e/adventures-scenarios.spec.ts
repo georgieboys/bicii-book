@@ -8,13 +8,14 @@ import {
   paidBooking,
   prepareCheckout,
   type Query,
+  sendRide,
   stripeSays,
   submittedRide,
   supportedOn,
   trackerInService,
 } from "./adventure-helpers";
 import { sql, sqlTransaction } from "./db";
-import { signIn, toast } from "./helpers";
+import { section, signIn, toast } from "./helpers";
 
 /**
  * The handoff's required end-to-end scenarios (§20.6) that the other
@@ -100,6 +101,8 @@ test("two riders share a group date; cancelling it keeps both tickets", async ({
   await page.getByRole("dialog").getByLabel("Reason").fill("Thunderstorm warning");
   await page.getByRole("dialog").getByRole("button", { name: "Cancel date" }).click();
   await expect(toast(page, "Date cancelled")).toBeVisible();
+  // The page still says who was on it.
+  await expect(riders.getByRole("link")).toHaveCount(2);
 
   // S09: the tickets stand, and each rider is told by email.
   expect(await bookingStatus(a.bookingId)).toBe("confirmed");
@@ -112,17 +115,22 @@ test("two riders share a group date; cancelling it keeps both tickets", async ({
   expect(notices[0].n).toBe(2);
 });
 
-test("a supported date with its included tracker", async ({ page, request }, testInfo) => {
+test("a supported date with its included tracker, cancelled, moved and ridden", async ({
+  page,
+  request,
+}, testInfo) => {
   const t = tag(testInfo.project.name);
   await paidBooking(request, `Seed ${t}`); // publishes the self-supported offer
   const label = `S-${t}`;
   const meeting = `Van ${t}`;
   let date = { id: "", version: 0 };
+  let next = { id: "", version: 0 };
   let prepared = { bookingId: "", paymentId: "", amountCents: 0 };
   await sqlTransaction(async (q) => {
     await supportedOn(q);
     await trackerInService(q, label);
     date = await departureFor(q, "supported", meeting, 14, 2);
+    next = await departureFor(q, "supported", `Second van ${t}`, 20, 2);
     const rider = await newRider(q, `Sol ${t}`);
     prepared = await prepareCheckout(q, rider.authUserId, "supported", date.id);
   });
@@ -150,6 +158,55 @@ test("a supported date with its included tracker", async ({ page, request }, tes
   // The included tracker is collected like any hire, on the date's day.
   await page.goto(`/adventures/bookings/${prepared.bookingId}`);
   await expect(page.getByRole("heading", { name: "Tracker hire" })).toBeVisible();
+
+  // D223: BICII cancels the date. The rider is still on its page, and the
+  // booking still names it, so that they can be moved to another one.
+  await page.goto(`/adventures/departures/${date.id}`);
+  await page.getByRole("button", { name: "Cancel date" }).click();
+  const cancel = page.getByRole("dialog", { name: "Cancel this date?" });
+  await cancel.getByLabel("Reason").fill("The van broke down");
+  await cancel.getByRole("button", { name: "Cancel date" }).click();
+  await expect(toast(page, "Date cancelled")).toBeVisible();
+  await page
+    .getByRole("list", { name: "Riders" })
+    .getByRole("link", { name: `Sol ${t}` })
+    .click();
+  const rides = section(page, "Supported date");
+  await expect(rides).toContainText(meeting);
+  await expect(rides).toContainText("Cancelled");
+  await rides.getByRole("button", { name: "Move to another date" }).click();
+  const move = page.getByRole("dialog", { name: "Move to another date" });
+  await move.getByLabel("Date").selectOption(next.id);
+  await move.getByLabel("Reason").fill("Agreed by phone");
+  await move.getByRole("button", { name: "Move" }).click();
+  await expect(toast(page, "Moved")).toBeVisible();
+  await expect(rides).toContainText(`Second van ${t}`);
+  await expect(rides).not.toContainText("Cancelled");
+
+  // What the ride's staff saw stands on the review, beside the evidence
+  // (the check-in was on the date that was cancelled, so it doesn't).
+  await page.goto(`/adventures/departures/${next.id}`);
+  const observe = page.getByRole("dialog", { name: "Add an observation" });
+  for (const [who, what, said] of [
+    [prepared.bookingId, "deviation", "Cut the Changi loop."],
+    ["", "note", "Rain until noon."],
+  ]) {
+    await page.getByRole("button", { name: "Add observation" }).click();
+    await observe.getByLabel("Rider").selectOption(who);
+    await observe.getByLabel("What").selectOption(what);
+    await observe.getByLabel("Observation").fill(said);
+    await observe.getByRole("button", { name: "Save" }).click();
+    await expect(observe).toBeHidden();
+    await expect(section(page, "Observations")).toContainText(said);
+  }
+  const ride = await sendRide(prepared.bookingId);
+  await page.goto(`/adventures/reviews/${ride.submissionId}`);
+  const seen = section(page, "From the ride's staff").getByRole("listitem");
+  await expect(seen).toHaveCount(2);
+  await expect(seen.filter({ hasText: "Cut the Changi loop." })).toContainText(
+    `Left the route · Sol ${t}`,
+  );
+  await expect(seen.filter({ hasText: "Rain until noon." })).toContainText("whole group");
 });
 
 test("changes requested, then the rider sends the ride again", async ({

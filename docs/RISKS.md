@@ -2977,10 +2977,10 @@ URLs, or customer data in this file.
   the note are what the admin typed. The record moves the job's paid and
   still to pay, a deposit's state (so D152's ordering gate and the quote
   page's Pay) and the amount a balance link asks. "Recorded at the
-  counter" in Reports is only what an admin recorded, never the till's
+  counter" in Reports is only what staff recorded, never the till's
   takings, and nothing reconciles the till. A record is corrected only by
-  a void (recorded in error, or given back), never edited. Managers see
-  the counter issues in Exceptions, but only an admin can void.
+  a void (recorded in error, or given back), never edited, by an admin or,
+  since D272, a manager.
 - Evidence and confidence: high; `tests/db/counter-payments.test.ts` (34
   tests: 30 written first and failing before `20261014001300`, 4 added by
   the review, all pass on 2026-10-17): an active admin only (a manager and
@@ -3025,8 +3025,7 @@ URLs, or customer data in this file.
 - Residual: a Checkout tab the customer opened before the counter payment
   can still be paid when its expiry at Stripe failed
   ([R-092](#r-092--open-checkout-tabs-can-still-be-paid-for-up-to-60-minutes));
-  managers see counter problems on the card and in Exceptions but only an
-  admin can void, so a manager must ask an admin; money taken at
+  money taken at
   collection is not recorded (D161e), so the counter figure is a subset.
   No counter payment has been recorded in production yet (read-only,
   2026-10-18 SGT: `counter_payments` no rows), so the screens are proved
@@ -3042,6 +3041,9 @@ URLs, or customer data in this file.
   only; not run locally, the local database is the hosted one). Residual:
   an unreviewed payment is listed only on Today (and offered for
   **Looks right** on its own job's card), which an admin must open.
+- D272 (owner; `20261123000600`): a manager reviews and voids like an admin,
+  and what a manager records needs no review. The messages that still sent
+  managers to an admin say so since `20261225000300`.
 - Next action: the owner answers question 35 (forks 1, 5 and 7; fork 2
   is D270).
 - Revisit trigger: a request to reconcile the till; a disputed counter
@@ -4264,12 +4266,14 @@ URLs, or customer data in this file.
     without naming the line. The **Restocked** badge in the list does not count
     counted stock that was put back; the sale's own page shows it.
   - **Consignment.** A returned item's page still offers the camera.
-  - **Money.** Three messages say that an admin records counter money given
-    back; managers may too (D272). On Today, **Pay owners** stands under a
-    total that already includes it.
+  - **Money.** On Today, **Pay owners** stands under a total that already
+    includes it.
   - **Adventures.** The eight sections fill two to three rows on a phone, and
     each is titled "Adventures". The figures under Health in its settings are
-    links of 17px, 24px apart.
+    links of 17px, 24px apart. A tracker taken back as **Lost** after its grace
+    day is also charged the daily late fee, and its rider is thanked for
+    bringing it back; D213 settles a lost one by hand, so waive the fee on the
+    booking.
   - **Keyboard.** When saving removes the button that opened a sheet, the focus
     goes to the top of the page.
 - Evidence: the audit's walks of 2026-12-24 and 2026-12-25, each point read in

@@ -1,5 +1,6 @@
 import "server-only";
 
+import type { OBSERVATION_LABELS } from "@/lib/adventures";
 import { unwrap } from "@/lib/db-errors";
 import { customerLabel } from "@/lib/people";
 import type { ServerSupabase } from "@/lib/supabase/server";
@@ -12,6 +13,9 @@ import type { ServerSupabase } from "@/lib/supabase/server";
  */
 
 type Rows<T> = { data: T[] | null; error: Parameters<typeof unwrap>[0]["error"] };
+
+/** What cancel_adventure_departure writes on every place of the date it cancels. */
+const DATE_CANCELLED = "Departure cancelled";
 
 function rows<T>(result: Rows<T>): T[] {
   return unwrap(result) ?? [];
@@ -134,16 +138,19 @@ export async function getDeparture(
     },
   );
   if (!d) return null;
+  const seats = supabase
+    .from("adventure_departure_participants")
+    .select(
+      "booking_id, show_name, joined_at, checked_in_at, booking:booking_id (reference, customer:customer_id (display_name, first_name, last_name, email, phone))",
+    )
+    .eq("departure_id", id)
+    .is("hold_until", null)
+    .order("joined_at");
   const riders = rows(
-    (await supabase
-      .from("adventure_departure_participants")
-      .select(
-        "booking_id, show_name, joined_at, checked_in_at, booking:booking_id (reference, customer:customer_id (display_name, first_name, last_name, email, phone))",
-      )
-      .eq("departure_id", id)
-      .is("left_at", null)
-      .is("hold_until", null)
-      .order("joined_at")) as unknown as Rows<{
+    // Cancelling a date ends every place on it; its riders are the ones to call.
+    (await (d.status === "cancelled"
+      ? seats.eq("left_reason", DATE_CANCELLED)
+      : seats.is("left_at", null))) as unknown as Rows<{
       booking_id: string;
       show_name: boolean;
       joined_at: string;
@@ -273,9 +280,50 @@ export async function cancelDeparture(
 // D199: who works a departure, and what facilitators recorded.
 
 export type DepartureStaff = { staffId: string; name: string; role: "lead" | "facilitator" };
+type ObservationRow = {
+  id: string;
+  kind: DepartureObservation["kind"];
+  body: string;
+  booking_id: string | null;
+  created_at: string;
+  staff: unknown;
+};
+
+const observationFrom = (o: ObservationRow): DepartureObservation => ({
+  id: o.id,
+  kind: o.kind,
+  body: o.body,
+  bookingId: o.booking_id,
+  createdAt: o.created_at,
+  staffName: one<{ display_name: string }>(o.staff)?.display_name ?? null,
+});
+
+/**
+ * What the staff of a supported ride wrote about a booking's rider, or
+ * about the whole group they rode with, for whoever reviews the ride (D199).
+ * Only on the date the booking is on: one it was moved from says nothing of
+ * this ride.
+ */
+export async function getRideObservations(
+  supabase: ServerSupabase,
+  bookingId: string,
+): Promise<DepartureObservation[]> {
+  return rows(
+    (await supabase
+      .from("adventure_departure_observations")
+      .select(
+        "id, kind, body, booking_id, created_at, staff:staff_id (display_name), departure:departure_id!inner (riders:adventure_departure_participants!inner (booking_id))",
+      )
+      .eq("departure.riders.booking_id", bookingId)
+      .is("departure.riders.left_at", null)
+      .or(`booking_id.is.null,booking_id.eq.${bookingId}`)
+      .order("created_at")) as unknown as Rows<ObservationRow>,
+  ).map(observationFrom);
+}
+
 export type DepartureObservation = {
   id: string;
-  kind: "attendance" | "deviation" | "withdrawal" | "completion" | "note";
+  kind: keyof typeof OBSERVATION_LABELS;
   body: string;
   staffName: string | null;
   bookingId: string | null;
@@ -303,16 +351,7 @@ export async function getDepartureWork(
       .select("id, kind, body, booking_id, created_at, staff:staff_id (display_name)")
       .eq("departure_id", departureId)
       .order("created_at", { ascending: false })
-      .limit(200) as unknown as Promise<
-      Rows<{
-        id: string;
-        kind: DepartureObservation["kind"];
-        body: string;
-        booking_id: string | null;
-        created_at: string;
-        staff: unknown;
-      }>
-    >,
+      .limit(200) as unknown as Promise<Rows<ObservationRow>>,
     supabase.from("staff").select("id, display_name").eq("active", true).order("display_name"),
   ]);
   return {
@@ -321,14 +360,7 @@ export async function getDepartureWork(
       role: x.role,
       name: one<{ display_name: string }>(x.staff)?.display_name ?? "Staff",
     })),
-    observations: rows(observations).map((o) => ({
-      id: o.id,
-      kind: o.kind,
-      body: o.body,
-      bookingId: o.booking_id,
-      createdAt: o.created_at,
-      staffName: one<{ display_name: string }>(o.staff)?.display_name ?? null,
-    })),
+    observations: rows(observations).map(observationFrom),
     activeStaff: rows(active).map((a) => ({ id: a.id, name: a.display_name })),
   };
 }
@@ -391,25 +423,53 @@ export async function recordObservation(
 // ---------------------------------------------------- Phase F: moving ----
 // D202: a booking's current date, and the other dates it could move to.
 
+export type BookingSeat = {
+  departure_id: string;
+  left_at: string | null;
+  left_reason: string | null;
+  hold_until: string | null;
+  departure: { status: DepartureStatus } | null;
+  booking: { status: string } | null;
+};
+
+/**
+ * The date a booking moves from, as move_adventure_seat decides it: the one
+ * it is on, or for a paid booking the cancelled one it lost its place on
+ * (D223). Seats come latest first.
+ */
+export function dateToMoveFrom(seats: BookingSeat[]): string | null {
+  const open = seats.find((s) => s.left_at === null);
+  if (open) return open.hold_until === null ? open.departure_id : null;
+  const lost = seats.find(
+    (s) =>
+      s.booking?.status === "confirmed" &&
+      s.departure?.status === "cancelled" &&
+      s.left_reason === DATE_CANCELLED,
+  );
+  return lost?.departure_id ?? null;
+}
+
 export async function getBookingDate(
   supabase: ServerSupabase,
   bookingId: string,
 ): Promise<{ departure: Departure; others: Departure[] } | null> {
-  const current = rows(
-    (await supabase
-      .from("adventure_departure_participants")
-      .select("departure_id")
-      .eq("booking_id", bookingId)
-      .is("left_at", null)
-      .is("hold_until", null)
-      .limit(1)) as unknown as Rows<{ departure_id: string }>,
-  )[0];
-  if (!current) return null;
+  const from = dateToMoveFrom(
+    rows(
+      (await supabase
+        .from("adventure_departure_participants")
+        .select(
+          "departure_id, left_at, left_reason, hold_until, departure:departure_id (status), booking:booking_id (status)",
+        )
+        .eq("booking_id", bookingId)
+        .order("left_at", { ascending: false, nullsFirst: true })) as unknown as Rows<BookingSeat>,
+    ),
+  );
+  if (!from) return null;
   const d = unwrap(
     (await supabase
       .from("adventure_departures")
       .select(COLUMNS)
-      .eq("id", current.departure_id)
+      .eq("id", from)
       .maybeSingle()) as unknown as {
       data: DepartureRow | null;
       error: Parameters<typeof unwrap>[0]["error"];

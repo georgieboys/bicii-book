@@ -16,6 +16,7 @@ import {
 } from "@/lib/quote-page";
 import { createAnonClient } from "@/lib/supabase/anon";
 
+import { MovedOn } from "../../moved-on";
 import { DepositCard } from "./deposit-card";
 import { QuoteForm } from "./quote-form";
 import { ThankYou } from "./thank-you";
@@ -111,10 +112,10 @@ const ASK_AGAIN = "Check you opened the whole link, or ask the shop for a new on
 
 function Notice({ title, body }: { title: string; body: string }) {
   return (
-    <div className="flex flex-col gap-3">
+    <MovedOn className="flex flex-col gap-3">
       <h1 className="text-3xl">{title}</h1>
       <p className="text-dust-700">{body}</p>
-    </div>
+    </MovedOn>
   );
 }
 
@@ -177,7 +178,7 @@ function Answered({
   );
   return (
     <>
-      <ThankYou token={token}>
+      <ThankYou approved={quote.items.filter((i) => i.decision === "approved").map((i) => i.id)}>
         Thank you{quote.answered_name ? `, ${quote.answered_name}` : ""}. You approved {approved} of{" "}
         {of} {of === 1 ? "item" : "items"}
         {quote.answered_at ? ` on ${formatDate(quote.answered_at)}` : ""}. {next}

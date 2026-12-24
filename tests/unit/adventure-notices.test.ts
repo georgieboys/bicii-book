@@ -149,6 +149,14 @@ describe("departure emails (D195)", () => {
     const cancelled = adventureNoticeEmail(notice("departure_cancelled", at), null);
     expect(cancelled.subject).toBe("The BICII 125 group ride is cancelled");
     expect(cancelled.text).toContain("Your ticket still stands");
+    expect(cancelled.text).not.toContain("From BICII:");
+    // The sheet asks for the reason with "Riders see it in their email."
+    expect(
+      adventureNoticeEmail(
+        notice("departure_cancelled", { ...at, eventNote: "Haze: the PSI is above 200." }),
+        null,
+      ).text,
+    ).toContain("From BICII:\nHaze: the PSI is above 200.");
   });
 
   it("a supported place is worded for its fixed date and included tracker, never a peer group", () => {

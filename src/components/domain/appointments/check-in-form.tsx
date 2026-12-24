@@ -75,7 +75,9 @@ export function CheckInForm({
   const [leadId, setLeadId] = useState<string | null>(null);
   const [state, setState] = useState<ActionResult<unknown> | null>(null);
   const [pending, startTransition] = useTransition();
-  const formRef = useFocusFirstInvalid(state);
+  // One that marks no field is said beside the button (submit's toast): the
+  // page stays where it is.
+  const formRef = useFocusFirstInvalid(state && !state.ok && !state.fieldErrors ? null : state);
   const errors = state && !state.ok ? state.fieldErrors : undefined;
 
   const linkable = openJobs.filter((j) => j.bikeId === bikeId);

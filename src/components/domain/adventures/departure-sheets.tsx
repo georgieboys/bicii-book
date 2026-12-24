@@ -16,6 +16,7 @@ import {
 } from "@/app/(staff)/adventures/actions";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useToast } from "@/components/ui/toast";
+import { OBSERVATION_LABELS } from "@/lib/adventures";
 import { callAction, MAYBE_SAVED } from "@/lib/call-action";
 import { FormSheet, useOpen, type FormAction } from "@/components/domain/adventures/booking-sheets";
 import { Button } from "@/components/ui/button";
@@ -167,7 +168,13 @@ export function EditDepartureButton({ departure }: { departure: DepartureFields 
   );
 }
 
-export function CancelDepartureButton({ departureId }: { departureId: string }) {
+export function CancelDepartureButton({
+  departureId,
+  supported,
+}: {
+  departureId: string;
+  supported: boolean;
+}) {
   const { open, show, close } = useOpen();
   return (
     <>
@@ -177,7 +184,11 @@ export function CancelDepartureButton({ departureId }: { departureId: string }) 
       {open ? (
         <FormSheet
           title="Cancel this date?"
-          description="Every rider on it is emailed. Their tickets stand: they can ride on their own or join another date."
+          description={
+            supported
+              ? "Every rider on it is emailed that BICII will move or refund them. Each paid booking is flagged: move it to another date, or cancel and refund it."
+              : "Every rider on it is emailed. Their tickets stand: they can ride on their own or join another date."
+          }
           submitLabel="Cancel date"
           pendingLabel="Cancelling…"
           danger
@@ -360,11 +371,11 @@ export function ObservationButton({
               </Field>
               <Field label="What" error={errors?.kind?.[0]} required>
                 <Select name="kind" defaultValue="note">
-                  <option value="note">Note</option>
-                  <option value="deviation">Left the route</option>
-                  <option value="withdrawal">Withdrew</option>
-                  <option value="completion">Finished</option>
-                  <option value="attendance">Attendance</option>
+                  {Object.entries(OBSERVATION_LABELS).map(([value, text]) => (
+                    <option key={value} value={value}>
+                      {text}
+                    </option>
+                  ))}
                 </Select>
               </Field>
               <Field label="Observation" error={errors?.body?.[0]} required>

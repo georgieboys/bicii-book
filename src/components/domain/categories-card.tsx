@@ -11,6 +11,8 @@ import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/components/ui/toast";
+import { useFocusFirstInvalid } from "@/components/ui/use-focus-invalid";
+import type { ActionResult } from "@/lib/actions";
 import type { Category, CategoryKind } from "@/lib/domain/services";
 import { newId } from "@/lib/uuid";
 import { callAction } from "@/lib/call-action";
@@ -19,6 +21,14 @@ const EMPTY: Record<CategoryKind, string> = {
   service: "No categories yet. Services without one are listed under Other.",
   product: "No categories yet. Products can be added without one and filed later.",
 };
+
+/** A name that wasn't saved: the sentence for its field, which takes the focus. */
+function useRefusedName() {
+  const [result, setResult] = useState<ActionResult<unknown> | null>(null);
+  const formRef = useFocusFirstInvalid(result);
+  const error = result && !result.ok ? (result.fieldErrors?.name?.[0] ?? result.error) : undefined;
+  return { formRef, error, setResult };
+}
 
 /**
  * Service or product categories (manage_inventory): the list, add one,
@@ -65,17 +75,14 @@ function CategoryRow({ category, kind }: { category: Category; kind: CategoryKin
   const [pending, startTransition] = useTransition();
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState(category.name);
-  const [error, setError] = useState<string | undefined>();
+  const { formRef, error, setResult } = useRefusedName();
 
   const rename = (e: FormEvent) => {
     e.preventDefault();
     startTransition(async () => {
       const result = await callAction(() => updateCategory({ id: category.id, name, kind }));
-      if (!result.ok) {
-        setError(result.fieldErrors?.name?.[0] ?? result.error);
-        return;
-      }
-      setError(undefined);
+      setResult(result);
+      if (!result.ok) return;
       setEditing(false);
       toast({ title: `Renamed to ${name.trim()}`, tone: "success" });
     });
@@ -99,7 +106,7 @@ function CategoryRow({ category, kind }: { category: Category; kind: CategoryKin
   if (editing) {
     return (
       <li className="py-2">
-        <form onSubmit={rename} className="flex flex-wrap items-end gap-2" noValidate>
+        <form ref={formRef} onSubmit={rename} className="flex flex-wrap items-end gap-2" noValidate>
           <Field
             label={`Rename ${category.name}`}
             error={error}
@@ -135,6 +142,7 @@ function CategoryRow({ category, kind }: { category: Category; kind: CategoryKin
             aria-label={`Rename ${category.name}`}
             onClick={() => {
               setName(category.name);
+              setResult(null);
               setEditing(true);
             }}
           >
@@ -160,25 +168,22 @@ function AddCategory({ kind }: { kind: CategoryKind }) {
   const [pending, startTransition] = useTransition();
   const [id, setId] = useState(newId);
   const [name, setName] = useState("");
-  const [error, setError] = useState<string | undefined>();
+  const { formRef, error, setResult } = useRefusedName();
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
     startTransition(async () => {
       const result = await callAction(() => createCategory({ id, name, kind }));
-      if (!result.ok) {
-        setError(result.fieldErrors?.name?.[0] ?? result.error);
-        return;
-      }
+      setResult(result);
+      if (!result.ok) return;
       toast({ title: `${name.trim()} added`, tone: "success" });
-      setError(undefined);
       setName("");
       setId(newId());
     });
   };
 
   return (
-    <form onSubmit={submit} className="flex flex-wrap items-end gap-2" noValidate>
+    <form ref={formRef} onSubmit={submit} className="flex flex-wrap items-end gap-2" noValidate>
       <Field label="New category" error={error} className="min-w-0 flex-1 basis-48">
         <Input
           autoComplete="off"
@@ -186,7 +191,7 @@ function AddCategory({ kind }: { kind: CategoryKind }) {
           value={name}
           onChange={(e) => {
             setName(e.target.value);
-            setError(undefined);
+            setResult(null);
           }}
         />
       </Field>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useId, useState, useTransition } from "react";
+import { useActionState, useId, useRef, useState, useTransition } from "react";
 
 import {
   saveAdventureDraftAction,
@@ -21,7 +21,13 @@ import type { ActionResult } from "@/lib/actions";
 import { callAction } from "@/lib/call-action";
 import type { AdventureCheckpoint, AdventureRevision } from "@/lib/domain/adventures";
 
+import { isChanged, useDraftCard, type DraftCard } from "./draft-cards";
+
 type State = ActionResult<unknown> | null;
+
+/** A refusal in one sentence, for whoever pressed Publish at the top of the page. */
+const refusal = (result: Extract<ActionResult<unknown>, { ok: false }>) =>
+  Object.values(result.fieldErrors ?? {}).flat()[0] ?? result.error;
 
 const hours = (minutes: number | null) => (minutes === null ? "" : String(minutes / 60));
 
@@ -33,15 +39,27 @@ const hours = (minutes: number | null) => (minutes === null ? "" : String(minute
 export function DraftForm({ draft }: { draft: AdventureRevision }) {
   const { toast } = useToast();
   const formId = useId();
+  // Publish waits here for the save it asked for.
+  const saved = useRef<(result: Awaited<ReturnType<DraftCard["save"]>>) => void>(null);
   const [state, formAction, pending] = useActionState<State, FormData>(async (prev, formData) => {
     const result = await callAction(
       () => saveAdventureDraftAction(prev as ActionResult<{ version: number }> | null, formData),
       formData,
     );
     if (result.ok) toast({ title: "Draft saved", tone: "success" });
+    saved.current?.(result.ok ? { version: result.data.version } : { refusal: refusal(result) });
+    saved.current = null;
     return result;
   }, null);
   const formRef = useFocusFirstInvalid(state);
+  useDraftCard({
+    unsaved: () => formRef.current !== null && (state?.ok === false || isChanged(formRef.current)),
+    save: () =>
+      new Promise((resolve) => {
+        saved.current = resolve;
+        if (!pending) formRef.current?.requestSubmit();
+      }),
+  });
   const errors = state && !state.ok ? state.fieldErrors : undefined;
   const values = state && !state.ok ? state.values : undefined;
   const v = (key: string, fallback: string) => values?.[key] ?? fallback;
@@ -61,9 +79,10 @@ export function DraftForm({ draft }: { draft: AdventureRevision }) {
         action={formAction}
         className="flex flex-col gap-5"
         noValidate
-        // Saving refreshes the page with the new version; remount so the
-        // fields show what was saved.
-        key={draft.version}
+        // Saving refreshes the page: mounted again, the fields show what was
+        // saved. Another card's save raises the version too, and must not
+        // take what is typed here with it.
+        key={JSON.stringify({ ...draft, version: 0, checkpoints: [], offers: [] })}
       >
         <input type="hidden" name="revisionId" value={draft.id} />
         <input type="hidden" name="expectedVersion" value={draft.version} />
@@ -275,6 +294,20 @@ const toEditable = (c: AdventureCheckpoint): EditableCheckpoint => ({
   photoRequired: c.photoRequired,
 });
 
+/** The list as it is sent. */
+const payload = (items: EditableCheckpoint[]) =>
+  JSON.stringify(
+    items.map((c) => ({
+      label: c.label,
+      instructions: c.instructions,
+      latitude: c.latitude.trim() === "" ? null : c.latitude.trim(),
+      longitude: c.longitude.trim() === "" ? null : c.longitude.trim(),
+      reviewRadiusM: c.reviewRadiusM.trim() === "" ? null : c.reviewRadiusM.trim(),
+      mandatory: c.mandatory,
+      photoRequired: c.photoRequired,
+    })),
+  );
+
 /**
  * The draft's checkpoints, in order. Edited here and saved as a whole list
  * (set_adventure_checkpoints); coordinates are optional review aids.
@@ -286,7 +319,7 @@ export function CheckpointsEditor({
 }: {
   revisionId: string;
   /** The draft's version this list was loaded at (audit A-75). */
-  version?: number;
+  version: number;
   checkpoints: AdventureCheckpoint[];
 }) {
   const { toast } = useToast();
@@ -304,41 +337,36 @@ export function CheckpointsEditor({
       return next;
     });
 
-  const save = () =>
-    start(async () => {
-      setError(null);
-      const payload = JSON.stringify(
-        items.map((c) => ({
-          label: c.label,
-          instructions: c.instructions,
-          latitude: c.latitude.trim() === "" ? null : c.latitude.trim(),
-          longitude: c.longitude.trim() === "" ? null : c.longitude.trim(),
-          reviewRadiusM: c.reviewRadiusM.trim() === "" ? null : c.reviewRadiusM.trim(),
-          mandatory: c.mandatory,
-          photoRequired: c.photoRequired,
-        })),
-      );
-      const result = await callAction(() =>
-        setAdventureCheckpointsAction({
-          revisionId,
-          checkpoints: payload,
-          expectedVersion: version,
-        }),
-      );
-      if (result.ok) toast({ title: "Checkpoints saved", tone: "success" });
-      else {
-        const fieldError = result.fieldErrors
-          ? Object.values(result.fieldErrors).flat()[0]
-          : undefined;
-        setError(fieldError ?? result.error);
-      }
-    });
+  const save: DraftCard["save"] = (expectedVersion) =>
+    new Promise((resolve) =>
+      start(async () => {
+        setError(null);
+        const result = await callAction(() =>
+          setAdventureCheckpointsAction({
+            revisionId,
+            checkpoints: payload(items),
+            expectedVersion,
+          }),
+        );
+        if (result.ok) {
+          toast({ title: "Checkpoints saved", tone: "success" });
+          resolve({ version: expectedVersion + 1 });
+        } else {
+          setError(refusal(result));
+          resolve({ refusal: refusal(result) });
+        }
+      }),
+    );
+  useDraftCard({
+    unsaved: () => payload(items) !== payload(checkpoints.map(toEditable)),
+    save,
+  });
 
   return (
     <Card
       title="Checkpoints"
       actions={
-        <Button onClick={save} pending={pending} pendingLabel="Saving…">
+        <Button onClick={() => void save(version)} pending={pending} pendingLabel="Saving…">
           Save checkpoints
         </Button>
       }

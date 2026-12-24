@@ -685,7 +685,7 @@ function ProposeServiceSheet({
           />
         </Field>
         <Field label="Quantity" error={errors?.quantity?.[0]} required>
-          <NumberInput kind="quantity" value={quantity} onValueChange={setQuantity} />
+          <NumberInput kind="quantity" decimals={2} value={quantity} onValueChange={setQuantity} />
         </Field>
         <Field
           label="Price each for this job"

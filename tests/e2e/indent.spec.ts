@@ -82,6 +82,8 @@ test("indent part: proposed, quoted, answered, ordered, received and fitted", as
   const serviceSheet = page.getByRole("dialog", { name: "Propose service" });
   await serviceSheet.getByRole("combobox", { name: /^Service/ }).fill("Wheel True");
   await serviceSheet.getByRole("option", { name: /Wheel True/ }).click();
+  // Half an hour is 0.5, so a phone's keyboard needs its decimal point.
+  await expect(serviceSheet.getByLabel("Quantity")).toHaveAttribute("inputmode", "decimal");
   await serviceSheet.getByRole("button", { name: "Propose service" }).click();
   await expect(serviceSheet).toBeHidden();
 

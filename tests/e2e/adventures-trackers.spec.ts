@@ -27,10 +27,18 @@ test("the manager adds a tracker, gives it out and takes it back", async ({
 
   const device = page.getByRole("listitem").filter({ hasText: label });
   await expect(device.getByText("Maintenance")).toBeVisible();
-  await device.getByRole("button", { name: `Change the state of ${label}` }).click();
-  await page.getByRole("dialog").getByLabel("State").selectOption("in_service");
-  await page.getByRole("dialog").getByRole("button", { name: "Save" }).click();
+  const change = async (state: string, note?: string) => {
+    await device.getByRole("button", { name: `Change the state of ${label}` }).click();
+    await page.getByRole("dialog").getByLabel("State").selectOption(state);
+    if (note) await page.getByRole("dialog").getByLabel("Note").fill(note);
+    await page.getByRole("dialog").getByRole("button", { name: "Save" }).click();
+  };
+  await change("maintenance", "Charger in the grey box");
+  await expect(device).toContainText("Charger in the grey box");
+  // Its note outlives a change of state.
+  await change("in_service");
   await expect(device.getByText("In service")).toBeVisible();
+  await expect(device).toContainText("Charger in the grey box");
 
   const rider = `Hirer ${suffix}`;
   const hire = await paidBooking(request, rider, { hire: true });

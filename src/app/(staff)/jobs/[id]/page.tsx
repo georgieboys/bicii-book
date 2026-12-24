@@ -221,7 +221,11 @@ export default async function JobPage({ params, searchParams }: PageProps<"/jobs
   // D269: a completed job still takes new lines: the same shop day it is
   // completed again, a later day they go on a follow-up job.
   const afterComplete = afterCompleteMode(
-    { status: job.status, completedAt: job.stamps.completedAt },
+    {
+      status: job.status,
+      completedAt: job.stamps.completedAt,
+      hasLink: Boolean(payments?.link),
+    },
     now,
   );
   const canAddLines = open || afterComplete !== null;
@@ -238,6 +242,7 @@ export default async function JobPage({ params, searchParams }: PageProps<"/jobs
         status={job.status}
         heldUnits={heldUnits}
         collectedNotes={collectedNotes(payments?.totals ?? null)}
+        hasLink={Boolean(payments?.link)}
         emptyBill={emptyBill}
         settle={settle}
         badges={

@@ -148,6 +148,8 @@ export function ReceiveForm({
   });
   const inFlight = useRef(false);
   const [clock, setClock] = useState(() => new Date(serverNow));
+  const receivedAtRef = useRef<HTMLInputElement>(null);
+  const errorRef = useRef<HTMLParagraphElement>(null);
 
   // The clock behind the date-time input's "now" and its max.
   useEffect(() => {
@@ -212,6 +214,19 @@ export function ReceiveForm({
       saveReceiveDraft(order.id, { key: state.key, values: state.values, pending: false });
     }
   }, [order.id, state.phase, state.key, state.values]);
+
+  // A refusal shows where it applies, as in every form: the date takes the
+  // focus, else the message does. The button that led to it is in the bar at
+  // the foot, and either may stand off the screen or behind that bar.
+  useEffect(() => {
+    const at = state.receivedAtError
+      ? receivedAtRef.current
+      : state.error
+        ? errorRef.current
+        : null;
+    at?.focus({ preventScroll: true });
+    at?.scrollIntoView?.({ block: "center" });
+  }, [state.receivedAtError, state.error]);
 
   const editable = isEditable(state.phase);
   const values = state.values;
@@ -395,6 +410,8 @@ export function ReceiveForm({
 
       {state.error ? (
         <p
+          ref={errorRef}
+          tabIndex={-1}
           role="alert"
           className="flex items-start gap-2 rounded-2xl bg-danger-soft p-4 font-medium text-danger-deep"
         >
@@ -623,6 +640,7 @@ export function ReceiveForm({
             }
           >
             <Input
+              ref={receivedAtRef}
               type="datetime-local"
               value={values.receivedAtChanged ? values.receivedAt : toShopLocal(clock)}
               min={bounds.min}

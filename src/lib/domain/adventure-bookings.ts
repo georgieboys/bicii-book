@@ -12,6 +12,7 @@ import type {
   ReviewCheckKey,
 } from "@/lib/adventures";
 import { unwrap } from "@/lib/db-errors";
+import { getRideObservations, type DepartureObservation } from "@/lib/domain/departures";
 import { afterKeyset, type KeysetCursor } from "@/lib/keyset";
 import { customerLabel } from "@/lib/people";
 import type { ServerSupabase } from "@/lib/supabase/server";
@@ -483,6 +484,8 @@ export type ReviewWorkspace = {
   files: EvidenceFile[];
   checkpoints: CheckpointPass[];
   history: PastReview[];
+  /** What the staff of a supported ride wrote about it (D199). */
+  observations: DepartureObservation[];
   /** The hired tracker's track on this attempt (D191), when it has points or a window. */
   tracker: {
     attemptId: string;
@@ -511,7 +514,7 @@ export async function getReviewWorkspace(
     (await supabase
       .from("adventure_submissions")
       .select(
-        "id, attempt_id, version, state, submitted_at, rider_statement, claimer:review_claimed_by (display_name), attempt:attempt_id (booking:booking_id (id, reference, needs_attention, attention_reason, customer:customer_id (display_name, first_name, last_name, email), revision:revision_id (name, revision_number, distance_km, min_elapsed_minutes, max_elapsed_minutes, checkpoint_order, rules)))",
+        "id, attempt_id, version, state, submitted_at, rider_statement, claimer:review_claimed_by (display_name), attempt:attempt_id (booking:booking_id (id, reference, kind, needs_attention, attention_reason, customer:customer_id (display_name, first_name, last_name, email), revision:revision_id (name, revision_number, distance_km, min_elapsed_minutes, max_elapsed_minutes, checkpoint_order, rules)))",
       )
       .eq("id", submissionId)
       .maybeSingle()) as unknown as {
@@ -523,6 +526,7 @@ export async function getReviewWorkspace(
   const booking = one<{
     id: string;
     reference: string;
+    kind: AdventureParticipation;
     needs_attention: boolean;
     attention_reason: string | null;
     customer: unknown;
@@ -539,31 +543,35 @@ export async function getReviewWorkspace(
   }>(booking?.revision);
   if (!booking || !revision) return null;
 
-  const [files, passes, versions, trackerSummary, trackerOutline] = await Promise.all([
-    supabase
-      .from("adventure_evidence_files")
-      .select(
-        "id, kind, checkpoint_position, storage_path, original_name, size_bytes, state, parse_error, track:adventure_tracks (id, point_count, started_at, finished_at, distance_km, has_times, source_format)",
-      )
-      .eq("submission_id", submissionId)
-      .neq("state", "removed")
-      .order("kind")
-      .order("checkpoint_position", { nullsFirst: true })
-      .order("created_at"),
-    supabase.rpc("adventure_checkpoint_passes", { submission_id: submissionId }),
-    supabase
-      .from("adventure_submissions")
-      .select(
-        "version, reviews:adventure_reviews (decision, message_to_rider, internal_note, decided_at, reviewer:reviewer_id (display_name))",
-      )
-      .eq("attempt_id", sub.attempt_id)
-      .order("version", { ascending: false }),
-    supabase.rpc("adventure_tracker_summary", { submission_id: submissionId }),
-    supabase.rpc("adventure_tracker_outline", {
-      submission_id: submissionId,
-      max_points: OUTLINE_POINTS,
-    }),
-  ]);
+  const [files, passes, versions, trackerSummary, trackerOutline, observations] = await Promise.all(
+    [
+      supabase
+        .from("adventure_evidence_files")
+        .select(
+          "id, kind, checkpoint_position, storage_path, original_name, size_bytes, state, parse_error, track:adventure_tracks (id, point_count, started_at, finished_at, distance_km, has_times, source_format)",
+        )
+        .eq("submission_id", submissionId)
+        .neq("state", "removed")
+        .order("kind")
+        .order("checkpoint_position", { nullsFirst: true })
+        .order("created_at"),
+      supabase.rpc("adventure_checkpoint_passes", { submission_id: submissionId }),
+      supabase
+        .from("adventure_submissions")
+        .select(
+          "version, reviews:adventure_reviews (decision, message_to_rider, internal_note, decided_at, reviewer:reviewer_id (display_name))",
+        )
+        .eq("attempt_id", sub.attempt_id)
+        .order("version", { ascending: false }),
+      supabase.rpc("adventure_tracker_summary", { submission_id: submissionId }),
+      supabase.rpc("adventure_tracker_outline", {
+        submission_id: submissionId,
+        max_points: OUTLINE_POINTS,
+      }),
+      // Only a supported date has them.
+      booking.kind === "supported" ? getRideObservations(supabase, booking.id) : [],
+    ],
+  );
   const ts = rows(trackerSummary)[0] ?? null;
 
   const evidence: EvidenceFile[] = await Promise.all(
@@ -672,6 +680,7 @@ export async function getReviewWorkspace(
             })),
           }
         : null,
+    observations,
     history: rows(versions).flatMap((v) =>
       (v.reviews ? [v.reviews].flat() : []).map((raw: unknown) => {
         const r = raw as {

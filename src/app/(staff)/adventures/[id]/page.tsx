@@ -210,7 +210,8 @@ export default async function AdventurePage({ params }: PageProps<"/adventures/[
               <>
                 <DraftForm draft={adventure.draft} />
                 <CheckpointsEditor
-                  key={`${adventure.draft.id}:${adventure.draft.version}`}
+                  // As DraftForm: only its own save mounts it again.
+                  key={`${adventure.draft.id}:${JSON.stringify(adventure.draft.checkpoints)}`}
                   revisionId={adventure.draft.id}
                   version={adventure.draft.version}
                   checkpoints={adventure.draft.checkpoints}

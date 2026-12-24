@@ -294,7 +294,7 @@ describe("PaymentsCard totals", () => {
       { job: { ...OPEN_JOB, status: "collected", open: false } },
     );
     expect(totalsBlock(container)).toHaveTextContent(
-      "$45.00 was paid at the counter above this job's bill of $0.00. If it is given back, an admin records it as given back; or agree with the customer how it counts.",
+      "$45.00 was paid at the counter above this job's bill of $0.00. If it is given back, an admin or manager records it as given back; or agree with the customer how it counts.",
     );
   });
 

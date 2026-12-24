@@ -30,6 +30,8 @@ import {
 import { callAction } from "@/lib/call-action";
 import { formatMoney } from "@/lib/money";
 
+import { draftIsSaved, saveDraftCards } from "./draft-cards";
+
 type State = ActionResult<unknown> | null;
 
 /** The error line a sheet shows above its fields. */
@@ -391,14 +393,29 @@ export function PublishButton({
   firstPublish,
 }: {
   revisionId: string;
-  version?: number;
+  version: number;
   firstPublish: boolean;
 }) {
+  const { toast } = useToast();
   const [open, setOpen] = useState(false);
+  const [saving, start] = useTransition();
+  // What is typed on the draft's cards goes with it (draft-cards.ts).
+  const publish = () => {
+    if (saving) return;
+    if (draftIsSaved()) {
+      setOpen(true);
+      return;
+    }
+    start(async () => {
+      const refusal = await saveDraftCards(version);
+      if (refusal === null) setOpen(true);
+      else toast({ title: "Not published yet", description: refusal, tone: "error" });
+    });
+  };
   return (
     <>
-      <Button size="header" variant="accent" onClick={() => setOpen(true)}>
-        Publish
+      <Button size="header" variant="accent" aria-busy={saving || undefined} onClick={publish}>
+        {saving ? "Saving…" : "Publish"}
       </Button>
       {open ? (
         <PublishSheet

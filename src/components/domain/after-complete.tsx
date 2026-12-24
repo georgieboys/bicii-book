@@ -47,8 +47,12 @@ export function useAddedToast(): (title: string, placement?: LinePlacement) => v
         });
         return;
       }
-      const again = placement?.recompleted ? " The job is completed again." : "";
-      toast({ title: `${title}${again}`, tone: "success" });
+      toast({
+        title: placement?.recompleted
+          ? `${title.replace(/\.$/, "")}. The job is completed again.`
+          : title,
+        tone: "success",
+      });
     },
     [toast, router],
   );

@@ -9,6 +9,7 @@ import { CloseIcon } from "./icons";
 import { hintReturn, isTyped, returnMovesOn } from "./return-moves-on";
 import { SheetBodyContext } from "./sheet-context";
 import { useDragAway } from "./use-drag-away";
+import { showRefusal } from "./use-focus-invalid";
 import { useKeyboardInset } from "./use-keyboard-inset";
 
 /** CSS variable the toast viewport (toast.tsx) uses as its bottom inset while a sheet is open. */
@@ -285,7 +286,8 @@ export function Sheet({
   }, [open, initialFocus, guarded]);
 
   // The button that saves is disabled while it does, which drops the focus
-  // on the page. A refusal puts it back; a field marked wrong takes it next.
+  // on the page. After a refusal the field marked wrong takes it; without one
+  // it goes back where it was, and the refusal comes into view.
   const wasSaving = useRef(false);
   useEffect(() => {
     if (!open || !dismissible) {
@@ -294,6 +296,7 @@ export function Sheet({
     }
     if (!wasSaving.current) return;
     wasSaving.current = false;
+    showRefusal(panelRef.current);
     if (document.activeElement && document.activeElement !== document.body) return;
     const last = lastFocus.current;
     const back = last?.isConnected && !last.hasAttribute("disabled") ? last : panelRef.current;

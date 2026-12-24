@@ -463,9 +463,25 @@ describe("afterCompleteMode (D269)", () => {
     ).toBe("follow_up");
   });
 
+  it("names the payment link the customer holds only where the job itself changes", () => {
+    const today = {
+      status: "completed",
+      completedAt: "2026-11-23T01:00:00Z",
+      hasLink: true,
+    } as const;
+    expect(afterCompleteMode(today, now)).toBe("same_day_link");
+    expect(afterCompleteMode({ ...today, completedAt: "2026-11-22T15:30:00Z" }, now)).toBe(
+      "follow_up",
+    );
+    expect(afterCompleteMode({ ...today, status: "in_progress" }, now)).toBeNull();
+  });
+
   it("says beforehand what will happen", () => {
     expect(AFTER_COMPLETE_NOTES.same_day).toBe(
       "This job is completed: the line is added and the job completed again.",
+    );
+    expect(AFTER_COMPLETE_NOTES.same_day_link).toBe(
+      "This job is completed: the line is added and the job completed again. Its payment link is withdrawn: send a new one for the new total.",
     );
     expect(AFTER_COMPLETE_NOTES.follow_up).toBe(
       "Completed on an earlier day: this goes on a new follow-up job for the same bike.",

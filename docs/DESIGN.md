@@ -910,10 +910,14 @@ slot functions exactly, `status.ts`, `history.ts`, `time.ts`,
   (`useOptimistic` status shared by `AppointmentStatusPill` in the header
   and `AppointmentActionBar`), so Arrived changes the pill at once. The
   bar sticks above the tab bar on phones and sits under the header from
-  md: the next step first (Arrived, Check in, or Reinstate as arrived on
-  the no-show's own day), then Check in, Confirm, "No-show…" (confirm
+  md: the next step first and solid (`primaryAction`: Arrived from the
+  booking's shop day on, Confirm before it, because nothing takes back an
+  Arrived tapped days early; Check in once they are here; Reinstate as
+  arrived on the no-show's own day), then the other steps as outlines
+  (Check in, Arrived, Confirm), "No-show…" (confirm
   without a reason: focus on Cancel, "Mark no-show" disabled 400 ms) and
-  "Cancel appointment…" (`ReasonConfirm`, "Keep appointment"); every
+  "Cancel appointment…" (`ReasonConfirm`, "Keep appointment"). A booking
+  confirmed for a later day has no solid button until that day. Every
   button rests 400 ms after a status change (`useArmedAfter`). Cards:
   Job (once checked in), Customer (tap to call), Bike (Change before
   check-in), Notes (Edit sends only changed fields), Details, History

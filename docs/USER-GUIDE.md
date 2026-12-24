@@ -1370,7 +1370,8 @@ while an approved or ordered item is neither fitted nor cancelled:
   **Book**.
 - Steps (on the day): open the appointment from Appointments or Today.
   - **Arrived** when they arrive ("Marked as arrived"); **Confirm** marks
-    a booking confirmed.
+    a booking confirmed. Before the booking's day **Confirm** is the main
+    button, so that nobody is marked as arrived days early by a tap.
   - **Check in**: choose the bike, check **Requested work** (the customer's
     note is filled in), pick the **Lead mechanic**, and under **New or
     existing job** choose **New job** or the bike's open job; press **Check

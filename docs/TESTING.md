@@ -736,9 +736,13 @@ review, on `feat/staff-roles` in the second worktree, database
   `CHECK_IN` of `tests/fixtures/appointment-transitions.ts`, no-show only
   once started, reinstate on the appointment's own Singapore day and not
   the next (D39), staff cancel after the start (D37), never "complete"
-  (D36); `primaryAction`, labels, tones, `isLate` at 15 minutes and the
+  (D36); `primaryAction` (Confirm before the booking's shop day, Arrived
+  from it on), labels, tones, `isLate` at 15 minutes and the
   history sentences ("Reinstated as arrived by …", "Cancelled online by
-  the customer", "Job J-… opened", "Linked to job J-…"). Zone helpers
+  the customer", "Job J-… opened", "Linked to job J-…"). The page's bar
+  (`appointment-actions.test.tsx`, actions mocked): the order of the steps
+  and which one is solid, on the booking's day and before it, and the
+  400 ms rest of every step after a change, the Check in link's too. Zone helpers
   (`appointment-time.test.ts`): Singapore wall times, '24:00' as the next
   midnight, London and New York across daylight saving, `weekStart`
   (Monday), HH:MM parsing including Postgres's seconds.

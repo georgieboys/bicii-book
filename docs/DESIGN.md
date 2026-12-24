@@ -73,6 +73,7 @@ Server components unless they need state or browser APIs.
 | `Badge`, `StatusPill` | Tone = the status tokens; pills always carry text. |
 | `Card`, `EmptyState`, `Skeleton`, `Spinner`, `PageHeader` | Layout and feedback. `Card` never clips (no `overflow-hidden`), so pickers, menus and focus rings inside it can extend past its edge; flush content rounds its own corners. Its header wraps: an action too wide to sit beside the title (a half-width card on iPad) moves under it rather than squeezing it, and several actions wrap among themselves (a job's Add service, Add part, Add manual line on a phone). |
 | `RowList`, `RowLink` | Edge-to-edge list of tappable rows (More, Settings, Staff; later jobs, products, customers). Rows use the inset focus ring and round their own first/last corners; the list does not clip. |
+| `TapLink` (client) | A `next/link` that dims from the tap until the page it opens is there ([Loading](#loading)). `RowLink`, `ButtonLink` and every segment, chip, tile, arrow, strip and section link are one; a link inside a record's text may stay a plain `Link`. |
 | `SearchPicker` (client) | ARIA 1.2 combobox + listbox; async `search(query)` (may be a Server Action), debounce, stale-response guard, ↑/↓/Enter/Escape, hidden input for forms. `action` adds a last option ("Create new customer") reached with the arrows and Enter like any result. Optional pickers (`clearable`, default `!required`) can go back to nothing: a 44px clear button, emptying the field and leaving it, or Escape on an empty field; `onSelect(null)` reports it. Inside a `Sheet` (`InSheetBodyContext`, `src/components/ui/sheet-context.ts`) the results take space in the flow and are scrolled into view, because the sheet body clips an absolute popup behind its footer when the sheet is short (Add part on a phone); elsewhere they float under the input. SPEC §22: use it instead of any large `<select>`. |
 | `Chip`, `ChipRadioGroup` (client) | A 48px choice chip: a toggle button (`aria-pressed`) for several choices. `ChipRadioGroup` for one choice (the intake's lead, Assign's who, the board's mechanic filter): a radio group with one Tab stop (the chosen chip, or the first) and Arrow / Home / End moving and choosing, like `SegmentedControl`. |
 | `Select` (client) | A native select styled like `Input`, wired by `Field`. Only for short fixed lists (fewer than 15 options: a service's category); anything that grows uses `SearchPicker`. |
@@ -164,9 +165,17 @@ The pattern every Server Action form follows (`staffAction` +
   greeting and three section skeletons at once (`TodayLoading`, with a
   "Loading the day…" status), and the dashboard streams in behind one
   `<Suspense>`.
-- Every nav link (tab bar, rail) marks its icon while its navigation is
-  pending (`LinkPending`, `useLinkStatus`), which also covers the sections
-  without a `loading.tsx`.
+- A tap answers at once, also where no `loading.tsx` takes over (another
+  filter, day or page of the same list; the sections without one): the
+  link dims to 60% straight away and breathes slowly between 60% and 75%
+  until the page is there (`pending-look`, `globals.css`; where motion is
+  reduced it stays at 60%, ink text at 5.34:1). `TapLink` does it from a
+  hidden mark inside the link (`data-pending`, from `useLinkStatus`), which
+  has no box, so nothing moves, and nothing is read out. The tab bar marks
+  the icon only (`LinkPending`): a grey pill, and Scan's disc dims.
+- What moves with `router.push` runs it in a transition and shows that:
+  Today's date form and `StatusLink` dim the same way, and the header
+  search turns its icon into a spinner while a short ID opens.
 - The print view (`/print/labels/[jobId]`, route group `(print)`, outside
   the app shell: no tab bar, rail or header) has no `loading.tsx`; its
   layout and page both call `requireStaff()`, so a signed-in customer or
@@ -229,7 +238,7 @@ The pattern every Server Action form follows (`staffAction` +
 | `TabBar` (client) | Phones (< md): fixed bottom bar, Today · Jobs · **Scan** · Inventory · More. Scan is a raised 64px yellow disc. Pads for `env(safe-area-inset-bottom)`; pages pad their bottom to clear it. |
 | `SideRail` (client) | md and up: sticky labelled rail with the mark, the four primary sections (Scan in yellow) and every More destination this staff member can open (`moreItemsFor`: admin-only ones, Shopify, for admins only; the staff layout renders it through the server `StaffSideRail` under `Suspense`, whose fallback is the rail without them). |
 | `AppHeader` | Sticky; mark (phones only), `HeaderSearch`, and `ProfileChip` (initials → `/settings/profile`) streamed in `<Suspense>`. Clears `env(safe-area-inset-top)`. |
-| `HeaderSearch` (client) | The global search field ("Search customers, bikes, jobs and stock"): a `next/form` GET form to `/search?q=` (works before hydration), remembered in recent searches on submit; a query that is exactly a short ID in any case ("p-000123") opens the record straight away through `/q/{id}` instead (`shortIdJump`, `src/lib/search.ts`; still remembered); `/` focuses it from anywhere on a keyboard. On `/search` it steps aside for the page's own field. |
+| `HeaderSearch` (client) | The global search field ("Search customers, bikes, jobs and stock"): a `next/form` GET form to `/search?q=` (works before hydration), remembered in recent searches on submit; a query that is exactly a short ID in any case ("p-000123") opens the record straight away through `/q/{id}` instead (`shortIdJump`, `src/lib/search.ts`; still remembered), its icon a spinner until the record is there; `/` focuses it from anywhere on a keyboard. On `/search` it steps aside for the page's own field. |
 | `nav.ts` | Single source for tabs, More items and active-state matching. |
 | `ComingSoon` | `PageHeader` + `EmptyState` naming the phase that builds a section. |
 | `StatusScreen` | 401/403/404/500 pages. Every page of the app loads their scripts, shown or not, so they use a plain `<img>` and plain `<a>` links styled with `buttonClasses`, never `next/image` or `next/link` (`tests/unit/status-screens.test.tsx` follows their imports). |
@@ -752,7 +761,7 @@ consignor liability" (view_financial_reports and view_costs, D30) to
 |---|---|
 | `StatTile`, `MoneyTile`, `TileGrid`, `TodaySection` (`stat-tile.tsx`) | A figure as `<dl>` with label, value, hint, optional link, tone (value colour only) and `notTracked` ("—" and `NOT_TRACKED`, "Not tracked yet", for screen readers: the one source of that wording); money formatted with a real minus sign and its currency, scaled to the tile (see Layout); the grid; a section with its `<h2>`. |
 | `AppointmentsSection`, `TodayArrivals` (`appointments-section.tsx`) | The appointment tiles and the expected arrivals, above. |
-| `DayNavigator` (client) | ‹ Previous day / Today / Next day › links and a `next/form` GET form (`<input type="date" name="day">` with `min` and `max`, "Go"); works before hydration; once hydrated a picked date submits after a 600 ms pause (typing a year passes through "0002"). |
+| `DayNavigator` (client) | ‹ Previous day / Today / Next day › links and a GET form (`<input type="date" name="day">` with `min` and `max`, "Go"); works before hydration; once hydrated the router opens the day, the form dimmed meanwhile ([Loading](#loading)), and a picked date submits after a 600 ms pause (typing a year passes through "0002"). |
 | `RefreshButton` (client) | "Updated 10:42 am" and Refresh: `router.refresh()` in a transition with a spinner; returning to the tab refreshes once the figures are a minute old. |
 | `ActivityList` | One flow's jobs from `work_order_activity_on`: J- number, status pill, Overdue badge, customer, bike, sale total; the heading's id is the flow tile's anchor. Checked in, Completed and Collected always; Started, Ready for collection and Cancelled when not empty; "Nothing happened on this day" for a quiet day. |
 | `AdjustmentList` | The day's adjustments and damaged stock: signed delta, P- link, reason, type · location · actor · time, a "Significant" badge (D33) and the value at cost when present. Significant ones first, then newest first; the first `ADJUSTMENT_ROWS` (5) listed and the rest behind a `<details>` "Show N more" (no JavaScript), so an opening stock count does not push "Needs attention" screens down. |

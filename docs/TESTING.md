@@ -1421,7 +1421,10 @@ focus. The shell's own screens add `status-screens.test.tsx` (Go to Today
 on the 403 and 404 screens goes through the router, a tap with a modifier
 key stays the browser's, the root's error screen and the 401 load afresh,
 and no script of these screens imports `next/link` or `next/image`, which
-every page would then load twice).
+every page would then load twice), and `tap-feedback.test.tsx` (every
+shared control made of links carries the pending mark, with no box and no
+words; the date form, a short ID in the header and Go to Today wait in a
+transition and show it; a picked date opens once, after its pause).
 
 ### Database (SPEC §27.2 and §23)
 
@@ -1963,7 +1966,9 @@ board; Unassigned lists J-000007; the Overdue age filter lists J-000006
 with its Overdue badge (D20) and not J-000002 (ready for collection, so
 never overdue however old the seed is, as with `E2E_RESET=0`); the status filter "Waiting on parts" lists
 J-000005 and not J-000006 and its chip removes it; "j000004" in the job
-number box finds J-000004. On J-000002 she sees Total $300.00 and no
+number box finds J-000004. With the server's answer held back, a tap on My
+jobs marks and dims the link at once over the old board, and the mark is
+gone when the answer is in. On J-000002 she sees Total $300.00 and no
 "Cost", "Yield" or "Cult Commons" anywhere; on /settings/services prices
 but no cost, no New service, no Edit and no Cult Commons card. mechanic1
 sees Cult Commons $52.80 and BICII yield after Cult Commons $123.20 on

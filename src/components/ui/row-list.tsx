@@ -1,7 +1,8 @@
-import Link from "next/link";
 import type { ReactNode } from "react";
 
 import { cn } from "@/lib/cn";
+
+import { TapLink } from "./tap-link";
 
 /**
  * An edge-to-edge list of tappable rows in a rounded panel (More, Settings,
@@ -56,7 +57,7 @@ export function RowLink({
 }) {
   return (
     <li className="group/row">
-      <Link
+      <TapLink
         href={href}
         aria-label={label}
         className={cn(
@@ -67,7 +68,7 @@ export function RowLink({
         )}
       >
         {children}
-      </Link>
+      </TapLink>
       {after}
     </li>
   );

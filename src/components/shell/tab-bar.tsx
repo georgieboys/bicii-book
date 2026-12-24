@@ -39,7 +39,7 @@ export function TabBar() {
                       "flex size-16 items-center justify-center rounded-full border-4 border-paper bg-yellow text-ink shadow-[0_6px_16px_-6px_rgb(5_7_7/0.45)]",
                       "transition-transform duration-200 ease-[var(--ease-spring)] active:scale-[0.92] motion-reduce:active:scale-100",
                     )}
-                    pendingClassName="animate-pulse"
+                    pendingClassName="pending-look"
                   >
                     <Icon className="size-7" />
                   </LinkPending>

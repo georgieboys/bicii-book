@@ -1,10 +1,10 @@
-import Link from "next/link";
 import type { ComponentPropsWithoutRef } from "react";
 
 import { buttonClasses, type ButtonCommonProps } from "./button";
+import { TapLink } from "./tap-link";
 
 export type ButtonLinkProps = ButtonCommonProps &
-  Omit<ComponentPropsWithoutRef<typeof Link>, keyof ButtonCommonProps>;
+  Omit<ComponentPropsWithoutRef<typeof TapLink>, keyof ButtonCommonProps>;
 
 /**
  * Navigation that looks like a button. External URLs render a plain <a>.
@@ -32,9 +32,9 @@ export function ButtonLink({
     );
   }
   return (
-    <Link href={href} className={classes} {...props}>
+    <TapLink href={href} className={classes} {...props}>
       {icon}
       {children}
-    </Link>
+    </TapLink>
   );
 }

@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import { TapLink } from "@/components/ui/tap-link";
 import { cn } from "@/lib/cn";
 import { formatDateTime } from "@/lib/dates";
 import type { TimelineEntry } from "@/lib/domain/workshop";
@@ -42,9 +43,9 @@ export function Timeline({
           Showing the newest {entries.length.toLocaleString("en-SG")} events. Earlier ones,
           including the check-in, are not shown.{" "}
           {moreHref ? (
-            <Link href={moreHref} className="font-medium underline">
+            <TapLink href={moreHref} className="font-medium underline">
               Show earlier events
-            </Link>
+            </TapLink>
           ) : null}
         </p>
       ) : null}

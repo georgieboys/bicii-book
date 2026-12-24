@@ -4,6 +4,7 @@ import { ShortId } from "@/components/domain/short-id";
 import { Badge } from "@/components/ui/badge";
 import { RowList, RowLink } from "@/components/ui/row-list";
 import { StatusPill } from "@/components/ui/status-pill";
+import { TapLink } from "@/components/ui/tap-link";
 import { formatAppointmentWhen, formatClock, formatTimeRange } from "@/lib/appointments/format";
 import type { WindowUsage } from "@/lib/appointments/slots";
 import {
@@ -60,7 +61,7 @@ export function AppointmentWeekStrip({
           const marker = d.closedAllDay ? "Closed" : d.customHours ? d.customHours.label : null;
           return (
             <li key={d.day} className="min-w-0">
-              <Link
+              <TapLink
                 href={appointmentsHref(d.day, view)}
                 replace
                 scroll={false}
@@ -100,7 +101,7 @@ export function AppointmentWeekStrip({
                     "–"
                   )}
                 </span>
-              </Link>
+              </TapLink>
             </li>
           );
         })}
@@ -312,13 +313,13 @@ export function WeekAgenda({
             )}
           >
             <h2 className="flex flex-wrap items-center justify-between gap-1">
-              <Link
+              <TapLink
                 href={appointmentsHref(d.day, "day")}
                 className="flex min-h-tap items-center font-semibold underline-offset-4 hover:underline"
               >
                 {formatShopDayShort(d.day)}
                 {d.day === today ? <span className="sr-only"> (today)</span> : null}
-              </Link>
+              </TapLink>
               {d.closedAllDay ? (
                 <Badge tone="neutral">Closed</Badge>
               ) : d.customHours ? (

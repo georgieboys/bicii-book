@@ -1,5 +1,4 @@
-import Link from "next/link";
-
+import { TapLink } from "@/components/ui/tap-link";
 import { cn } from "@/lib/cn";
 import { withParam } from "@/lib/search-params";
 
@@ -38,7 +37,7 @@ export function ArchivedFilter({
       <ul className="inline-flex gap-1 rounded-full border-2 border-ink bg-card p-1">
         {options.map((o) => (
           <li key={o.key}>
-            <Link
+            <TapLink
               href={o.href}
               replace
               scroll={false}
@@ -49,7 +48,7 @@ export function ArchivedFilter({
               )}
             >
               {o.text}
-            </Link>
+            </TapLink>
           </li>
         ))}
       </ul>

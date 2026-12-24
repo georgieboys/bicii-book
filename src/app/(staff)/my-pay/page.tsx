@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 
 import { Card } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
+import { TapLink } from "@/components/ui/tap-link";
 import { requireStaff } from "@/lib/auth/session";
 import { cn } from "@/lib/cn";
 import { formatDate } from "@/lib/dates";
@@ -68,17 +68,17 @@ export default async function MyPayPage({ searchParams }: PageProps<"/my-pay">) 
 
       <nav aria-label="Months" className="flex flex-wrap items-center gap-1">
         {previous ? (
-          <Link href={`/my-pay?month=${previous}`} className={cn(navLink, "hover:bg-dust-100")}>
+          <TapLink href={`/my-pay?month=${previous}`} className={cn(navLink, "hover:bg-dust-100")}>
             <span aria-hidden="true">‹&nbsp;</span>Previous month
-          </Link>
+          </TapLink>
         ) : null}
         <span aria-current="page" className={cn(navLink, "bg-ink text-paper")}>
           {label}
         </span>
         {next ? (
-          <Link href={`/my-pay?month=${next}`} className={cn(navLink, "hover:bg-dust-100")}>
+          <TapLink href={`/my-pay?month=${next}`} className={cn(navLink, "hover:bg-dust-100")}>
             Next month<span aria-hidden="true">&nbsp;›</span>
-          </Link>
+          </TapLink>
         ) : null}
       </nav>
 
@@ -117,12 +117,12 @@ export default async function MyPayPage({ searchParams }: PageProps<"/my-pay">) 
               {carryMonth ? (
                 <>
                   {" "}
-                  <Link
+                  <TapLink
                     href={`/my-pay?month=${carryMonth}`}
                     className="underline underline-offset-2"
                   >
                     See {formatMonth(carryMonth)}
-                  </Link>
+                  </TapLink>
                 </>
               ) : null}
             </p>

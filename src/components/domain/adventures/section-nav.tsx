@@ -1,5 +1,4 @@
-import Link from "next/link";
-
+import { TapLink } from "@/components/ui/tap-link";
 import { cn } from "@/lib/cn";
 
 const SECTIONS = [
@@ -39,7 +38,7 @@ export function PillLink({
   children: React.ReactNode;
 }) {
   return (
-    <Link
+    <TapLink
       href={href}
       aria-current={active ? "page" : undefined}
       className={cn(
@@ -48,6 +47,6 @@ export function PillLink({
       )}
     >
       {children}
-    </Link>
+    </TapLink>
   );
 }

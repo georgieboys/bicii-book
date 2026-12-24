@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
 
 import { ActivityList } from "@/components/domain/today/activity-list";
@@ -18,6 +17,7 @@ import { SectionLoader, SectionSkeleton } from "@/components/domain/today/sectio
 import { MoneyTile, StatTile, TileGrid, TodaySection } from "@/components/domain/today/stat-tile";
 import { WeekStrip } from "@/components/domain/today/week-strip";
 import { EmptyState } from "@/components/ui/empty-state";
+import { TapLink } from "@/components/ui/tap-link";
 import { canVoidCounterPayment, hasPermission } from "@/lib/auth/permissions";
 import { requireStaff } from "@/lib/auth/session";
 import {
@@ -195,9 +195,12 @@ async function TodayContent({
             <p className="eyebrow text-dust-500">Past day</p>
             <h1 className="text-4xl sm:text-5xl">{formatShopDayLong(day)}</h1>
             <p>
-              <Link href="/" className="inline-flex min-h-tap items-center font-semibold underline">
+              <TapLink
+                href="/"
+                className="inline-flex min-h-tap items-center font-semibold underline"
+              >
                 Back to today
-              </Link>
+              </TapLink>
             </p>
           </>
         )}
@@ -375,19 +378,19 @@ async function TodayContent({
                 <div className="flex flex-wrap items-center justify-end gap-x-4">
                   {/* Purchasing (Phase 7): a draft order from what is low (D66). */}
                   {reorder ? (
-                    <Link
+                    <TapLink
                       href="/purchasing/reorder"
                       className="inline-flex min-h-tap items-center text-sm font-semibold underline"
                     >
                       Reorder
-                    </Link>
+                    </TapLink>
                   ) : null}
-                  <Link
+                  <TapLink
                     href="/inventory?filter=low"
                     className="inline-flex min-h-tap items-center text-sm font-semibold underline"
                   >
                     See all<span className="sr-only"> low stock</span>
-                  </Link>
+                  </TapLink>
                 </div>
               </div>
               {dash.now.lowStock > 0 ? (
@@ -477,12 +480,12 @@ async function TodayContent({
                 {dash.now.exceptions === 1 ? "1 item" : `${dash.now.exceptions} items`}
               </span>
               {/* Phase 9: the full list, grouped, on /reports/exceptions. */}
-              <Link
+              <TapLink
                 href="/reports/exceptions"
                 className="inline-flex min-h-tap items-center text-sm font-semibold underline"
               >
                 See all<span className="sr-only"> exceptions</span>
-              </Link>
+              </TapLink>
             </>
           }
         >

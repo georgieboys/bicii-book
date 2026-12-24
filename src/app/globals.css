@@ -425,6 +425,12 @@
   }
 }
 
+@keyframes pending {
+  50% {
+    opacity: 0.75;
+  }
+}
+
 /* Motion is opt-out at the source: every animated primitive keys off this. */
 @media (prefers-reduced-motion: reduce) {
   html {
@@ -449,4 +455,13 @@
     outline-offset: -3px;
     box-shadow: inset 0 0 0 6px var(--color-paper);
   }
+}
+
+/* A control whose answer is on its way (TapLink, StatusLink, Scan, the date
+   form). It dims at once, so the tap shows, then breathes slowly, always
+   dimmed and never below 60%: ink text stays at 5.34:1 on paper. Where
+   motion is reduced, the still dimming remains. */
+@utility pending-look {
+  opacity: 0.6;
+  animation: pending 1.6s ease-in-out infinite;
 }

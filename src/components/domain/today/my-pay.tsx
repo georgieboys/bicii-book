@@ -1,5 +1,4 @@
-import Link from "next/link";
-
+import { TapLink } from "@/components/ui/tap-link";
 import { formatMoney } from "@/lib/money";
 import { formatMonth, type MyServicePay } from "@/lib/payouts";
 
@@ -17,12 +16,12 @@ export function MyPayCard({ pay }: { pay: MyServicePay }) {
       id="today-my-pay"
       title={`Your service pay for ${formatMonth(pay.month)}: ${formatMoney(pay.figures.pay, pay.currency)}, ${formatMoney(pay.figures.paid, pay.currency)} paid`}
       actions={
-        <Link
+        <TapLink
           href={`/my-pay?month=${pay.month}`}
           className="inline-flex min-h-tap items-center text-sm font-semibold underline"
         >
           Open My pay
-        </Link>
+        </TapLink>
       }
     >
       {null}

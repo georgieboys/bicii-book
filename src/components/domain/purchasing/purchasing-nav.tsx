@@ -1,8 +1,8 @@
 "use client";
 
-import Link from "next/link";
 import { usePathname } from "next/navigation";
 
+import { TapLink } from "@/components/ui/tap-link";
 import { cn } from "@/lib/cn";
 
 /**
@@ -39,7 +39,7 @@ export function PurchasingNav({ canReorder = false }: { canReorder?: boolean }) 
           const current = l.active(pathname);
           return (
             <li key={l.href} className="shrink-0">
-              <Link
+              <TapLink
                 href={l.href}
                 aria-current={current ? "page" : undefined}
                 className={cn(
@@ -48,7 +48,7 @@ export function PurchasingNav({ canReorder = false }: { canReorder?: boolean }) 
                 )}
               >
                 {l.label}
-              </Link>
+              </TapLink>
             </li>
           );
         })}

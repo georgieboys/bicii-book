@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 
 import { CheckInForm } from "@/components/domain/appointments/check-in-form";
-import { buttonClasses } from "@/components/ui/button";
+import { ButtonLink } from "@/components/ui/button-link";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
 import { formatAppointmentWhen } from "@/lib/appointments/format";
@@ -56,12 +56,9 @@ export default async function CheckInPage({ params }: PageProps<"/appointments/[
               : "It can't be checked in. Start a walk-in job instead, or book a new appointment."
           }
           action={
-            <Link
-              href={`/jobs/new?customer=${appt.customer.id}`}
-              className={buttonClasses({ variant: "outline", size: "sm" })}
-            >
+            <ButtonLink href={`/jobs/new?customer=${appt.customer.id}`} variant="outline" size="sm">
               New job
-            </Link>
+            </ButtonLink>
           }
         />
       </>

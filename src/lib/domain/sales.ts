@@ -10,7 +10,7 @@ import type { SaleStatus } from "@/lib/sales";
 import type { ServerSupabase } from "@/lib/supabase/server";
 
 import { DomainError, STALE_EDIT_CODE } from "./errors";
-import { adjustStock } from "./inventory";
+import { adjustStock, searchParts } from "./inventory";
 import { currentCultCommonsRate } from "./services";
 import { staffNames } from "@/lib/domain/staff-directory";
 
@@ -27,6 +27,7 @@ import { staffNames } from "@/lib/domain/staff-directory";
  *     keyed by the sale line (a restocked line is a no-op);
  *   adjust_stock, for the shop's own stock counted by quantity
  *     keyed by the sale line too, so a line goes back once (putBackLine);
+ *     and before a sale, for what is there but not recorded (countIn);
  *   record_sale_refund(refund_id, sale_id, amount, reason)
  *     admins and managers (D94); financial only (D7).
  *
@@ -456,19 +457,30 @@ export type SaleableRow = {
    * unit (D44, D45).
    */
   cost?: Money | null;
+  /**
+   * Staff who hold more of it than `onHand` may count that in here: the
+   * shop's own counted stock, for adjust_stock holders (countIn).
+   */
+  mayCountIn: boolean;
 };
+
+/** The same stock has the same key in every search: found again, it joins its line. */
+const productKey = (productId: string, locationId: string, itemId: string | null) =>
+  `product:${productId}:${locationId}:${itemId ?? "shop"}`;
 
 /**
  * What the sale sheet can sell for `q` (saleable_stock), with, for
  * view_costs holders, each row's cost and the Cult Commons rate in force
  * now (for the labelled preview; the sale snapshots the rate at its own
- * recognized_at).
+ * recognized_at). `atZero`, when that is nothing: the shop's own counted
+ * products that do match but have nothing recorded anywhere, at the default
+ * location, so that the sheet can name them.
  */
 export async function searchSaleable(
   supabase: ServerSupabase,
   q: string,
-  { viewCosts }: { viewCosts: boolean },
-): Promise<{ rows: SaleableRow[]; rate: string | null }> {
+  { viewCosts, mayCountIn }: { viewCosts: boolean; mayCountIn: boolean },
+): Promise<{ rows: SaleableRow[]; atZero: SaleableRow[]; rate: string | null }> {
   const [found, rate] = await Promise.all([
     supabase.rpc("saleable_stock", { q, max_results: 20 }),
     viewCosts ? currentCultCommonsRate(supabase) : null,
@@ -477,7 +489,7 @@ export async function searchSaleable(
     key:
       r.kind === "unit"
         ? `unit:${r.inventory_unit_id}`
-        : `product:${r.product_id}:${r.location_id}:${r.consignment_item_id ?? "shop"}`,
+        : productKey(r.product_id, r.location_id, r.consignment_item_id),
     kind: r.kind === "unit" ? "unit" : "product",
     productId: r.product_id,
     productShortId: r.product_short_id,
@@ -498,13 +510,80 @@ export async function searchSaleable(
         }
       : null,
     ...(viewCosts ? { cost: money(r.unit_cost) } : {}),
+    mayCountIn: mayCountIn && r.kind !== "unit" && r.ownership_type === "shop_owned",
   }));
-  return { rows, rate };
+  const others = rows.length > 0 ? [] : await searchParts(supabase, q, { viewCosts });
+  const atZero = others.flatMap((p): SaleableRow[] => {
+    const home = p.byLocation.find((l) => l.locationId === p.defaultLocationId);
+    const own = p.kind === "product" && !p.consigned && !p.consignedEmpty;
+    if (!own || !home || p.byLocation.some((l) => l.onHand > 0)) return [];
+    return [
+      {
+        key: productKey(p.productId, home.locationId, null),
+        kind: "product",
+        productId: p.productId,
+        productShortId: p.shortId,
+        unitId: null,
+        unitShortId: null,
+        title: p.title,
+        subtitle: "",
+        locationId: home.locationId,
+        locationName: home.name,
+        onHand: home.onHand,
+        unitPrice: p.salePrice,
+        ownership: "shop_owned",
+        consignment: null,
+        ...(viewCosts ? { cost: p.cost ?? null } : {}),
+        mayCountIn,
+      },
+    ];
+  });
+  return { rows, atZero, rate };
 }
 
 // ---------------------------------------------------------------------------
 // Writes
 // ---------------------------------------------------------------------------
+
+export type CountInInput = {
+  requestId: string;
+  productId: string;
+  locationId: string;
+  /** How many a sale is to take from there. */
+  quantity: number;
+};
+
+/**
+ * Staff hold more of the shop's own counted stock than the record says:
+ * raises the count at that place to `quantity`, with a reason, so that the
+ * sale can take it (adjust_stock; a sale never takes stock below zero, D23).
+ * Adds only what is missing by now, so a retry whose first answer was lost,
+ * or a delivery booked meanwhile, adds nothing.
+ */
+export async function countIn(
+  supabase: ServerSupabase,
+  { quantity, ...stock }: CountInInput,
+): Promise<{ onHand: number }> {
+  const level = unwrap(
+    await supabase
+      .schema("reporting")
+      .from("stock_levels")
+      .select("on_hand")
+      .eq("product_id", stock.productId)
+      .eq("location_id", stock.locationId)
+      .maybeSingle(),
+  );
+  const onHand = level?.on_hand ?? 0;
+  if (onHand >= quantity) return { onHand };
+  const counted = await adjustStock(supabase, {
+    ...stock,
+    delta: quantity - onHand,
+    type: "stock_adjustment",
+    reason: "Counted in for a sale",
+    unitCost: null,
+  });
+  return { onHand: counted.onHand };
+}
 
 export type SaleLineInput =
   | { kind: "unit"; key: string; unitId: string; unitSalePrice: string | null }

@@ -1,17 +1,18 @@
 import { expect, test, type Page } from "@playwright/test";
 
 import { PRODUCT, PRODUCT_SHORT_ID } from "../fixtures/ids";
-import { section, signIn, tagFor, toast } from "./helpers";
+import { createProduct, section, signIn, tagFor, toast } from "./helpers";
 
 /**
  * Phase 6 in-store sales (SPEC §13, §22; D7, D46, D48, D49, D53), on a
  * phone and an iPad: a quantity sale through New sale and the picker, a
  * partial refund that leaves the stock alone (D7) and the item put back
- * from its line, a wrong sale undone in the refund sheet, a unique unit sold
- * from its page and restocked with a reason, and what a member without cost
- * access sees (D48: no cost, yield or Cult Commons; no Record refund,
- * D49). Stock is read before and asserted relative to it; the unique item
- * carries tagFor(testInfo); nothing depends on another spec.
+ * from its line, a wrong sale undone in the refund sheet, an item the count
+ * misses, a unique unit sold from its page and restocked with a reason, and
+ * what a member without cost access sees (D48: no cost, yield or Cult
+ * Commons; no Record refund, D49). Stock is read before and asserted
+ * relative to it; the test's own items carry tagFor(testInfo); nothing
+ * depends on another spec.
  */
 
 /** The "N in stock" figure on a product page's Stock card. */
@@ -159,6 +160,46 @@ test("a wrong sale is undone in the refund sheet: the money, and what is ticked"
   // What was not ticked is still sold, and goes back from its own line.
   await putBack(page, "DSP 3.2mm bar tape", "Wrong item");
   expect(await stockOf(page, PRODUCT.chainLube)).toBe(before - 1);
+});
+
+test("an item the count misses is named, and counted in from the sale", async ({
+  page,
+}, testInfo) => {
+  test.setTimeout(120_000);
+  const tag = tagFor(testInfo);
+  const name = `Grips ${tag}`;
+  const sku = `GRIP-${tag}`;
+  await signIn(page, "admin");
+  const { url } = await createProduct(page, { name, sku, price: "30.00", cost: "12.00" });
+
+  await page.goto("/sales");
+  await page.getByRole("button", { name: "New sale" }).click();
+  const sheet = page.getByRole("dialog", { name: "New sale" });
+  await sheet.getByRole("combobox").first().fill(sku);
+  await expect(sheet.getByText(`${name}: none recorded at Shop floor.`)).toBeVisible();
+  await sheet.getByRole("option", { name: `Count it in ${name}` }).click();
+  const line = sheet.getByRole("listitem", { name });
+  await expect(line).toContainText("1 in stock at Shop floor");
+  await expect(sheet.getByRole("button", { name: "Record sale · $30.00" })).toBeEnabled();
+
+  // The customer takes two: the other one is counted in on the line.
+  await line.getByRole("button", { name: "Increase" }).click();
+  await expect(line.getByText("Only 1 at Shop floor.")).toBeVisible();
+  await expect(sheet.getByRole("button", { name: "Record sale · $60.00" })).toBeDisabled();
+  await line.getByRole("button", { name: `Count it in ${name}` }).click();
+  await expect(line).toContainText("2 in stock at Shop floor");
+  await sheet.getByRole("button", { name: "Record sale · $60.00" }).click();
+  await expect(toast(page, /^S-\d{6} recorded$/)).toBeVisible();
+  await expect(page).toHaveURL(/\/sales\/[0-9a-f-]{36}$/);
+
+  await page.goto(url);
+  await expect(section(page, "Stock").getByText("Out of stock")).toBeVisible();
+  await page.goto(`/inventory/movements?product=${new URL(url).pathname.split("/").at(-1)}`);
+  const counted = page
+    .getByRole("list", { name: "Stock movements" })
+    .getByRole("listitem", { name: "Adjustment +1" });
+  await expect(counted).toHaveCount(2);
+  await expect(counted.first()).toContainText("Counted in for a sale");
 });
 
 test("a unique item is sold from its page and restocked from the sale", async ({

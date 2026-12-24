@@ -303,6 +303,56 @@ describe.skipIf(!isolatedDatabase())("record_retail_sale: quantities (D24, D53)"
     });
   });
 
+  it("staff hold one the count misses: the search does not offer it, part_options names it, and counted in first, once, it is sold and the count ends at zero", async () => {
+    await inTx(async (tx) => {
+      const productId = await quantityProduct(tx, { stock: 0, name: "Uncounted grips" });
+      const { rows: offered } = await tx.query("select * from public.saleable_stock($1)", [
+        "uncounted grips",
+      ]);
+      expect(offered).toEqual([]);
+      const { rows: named } = await tx.query<{
+        product_id: string;
+        home: string;
+        locations: { id: string; on_hand: number }[];
+      }>("select product_id, default_location_id as home, locations from public.part_options($1)", [
+        "uncounted grips",
+      ]);
+      expect(named).toMatchObject([{ product_id: productId }]);
+      const [{ home, locations }] = named;
+      expect(locations.find((l) => l.id === home)).toMatchObject({ on_hand: 0 });
+
+      const sell = () =>
+        recordSale(tx, { lines: [{ product_id: productId, quantity: 2, location_id: home }] });
+      await failsWith(tx, sell, { code: "P0001", message: "insufficient_stock" });
+      const requestId = randomUUID();
+      const countIn = () =>
+        addStock(tx, productId, 2, {
+          requestId,
+          locationId: home,
+          reason: "Counted in for a sale",
+        });
+      const counted = await countIn();
+      expect(counted.on_hand).toBe(2);
+      // The answer was lost, so it is asked again.
+      expect(await countIn()).toEqual(counted);
+
+      const sale = await sell();
+      const [line] = await saleLines(tx, sale.sale_id);
+      expect(line).toMatchObject({ unit_direct_cost_snapshot: "8.00", cost_total: "16.00" });
+      expect(await saleMovements(tx, productId)).toMatchObject([
+        {
+          movement_type: "stock_adjustment",
+          quantity_delta: 2,
+          reason: "Counted in for a sale",
+          sale_line_id: null,
+        },
+        { movement_type: "retail_sale", quantity_delta: -2, sale_line_id: line.id },
+      ]);
+      expect(await onHand(tx, productId, home)).toBe(0);
+      await assertLedgerConsistent(tx);
+    });
+  });
+
   it("refuses a unique product, customer-owned stock, an inactive or archived product, a missing price (sale_price_required) and a missing cost (sale_cost_missing)", async () => {
     await inTx(async (tx) => {
       const { productId: uniqueProduct } = await makeUniqueWithUnit(tx);

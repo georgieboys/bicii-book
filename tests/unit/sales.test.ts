@@ -18,6 +18,7 @@ import {
   saleStatusTone,
 } from "@/lib/sales";
 import {
+  countInSchema,
   priceInput,
   putBackSchema,
   refundSchema,
@@ -285,6 +286,19 @@ describe("sales form schemas", () => {
     expect(putBackSchema.parse(back)).toEqual({ ...back, locationId: null });
     for (const wrong of [{ quantity: 0 }, { quantity: 1.5 }, { reason: " " }]) {
       expect(putBackSchema.safeParse({ ...back, ...wrong }).success).toBe(false);
+    }
+  });
+
+  it("counts in for a sale what a line can hold, for a product at a place", () => {
+    const count = { requestId: SALE, productId: PRODUCT, locationId: LOCATION, quantity: 2 };
+    expect(countInSchema.parse(count)).toEqual(count);
+    for (const wrong of [
+      { quantity: 0 },
+      { quantity: 1.5 },
+      { quantity: 1000 },
+      { requestId: "" },
+    ]) {
+      expect(countInSchema.safeParse({ ...count, ...wrong }).success).toBe(false);
     }
   });
 

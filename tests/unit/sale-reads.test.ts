@@ -1,20 +1,153 @@
 // @vitest-environment node
 /**
- * A sale's goods (src/lib/domain/sales.ts): what the page learns of what
- * was put back, from the reads it already makes, and what putting a line
- * back sends. That a line goes back once is the database's rule
- * (tests/db/sales.test.ts).
+ * A sale's goods (src/lib/domain/sales.ts): what the sale sheet can offer,
+ * and what it names when that is nothing; what counting an item in for a
+ * sale adds; what the page learns of what was put back, from the reads it
+ * already makes, and what putting a line back sends. That a line goes back
+ * once is the database's rule (tests/db/sales.test.ts).
  */
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
 
 import { STALE_EDIT_CODE } from "@/lib/domain/errors";
-import { getSale, putBackLine } from "@/lib/domain/sales";
+import { countIn, getSale, putBackLine, searchSaleable } from "@/lib/domain/sales";
 
 import { fakeDatabase, type Answer } from "./fake-database";
 
 const LINE = "5a1e0000-0000-4000-8000-0000000000a1";
+
+describe("searchSaleable", () => {
+  const inStock = (over: object = {}) => ({
+    kind: "product",
+    product_id: "tube",
+    product_short_id: "P-000010",
+    inventory_unit_id: null,
+    unit_short_id: null,
+    title: "Inner tube",
+    subtitle: "",
+    location_id: "shop",
+    location_name: "Shop floor",
+    on_hand: 20,
+    unit_price: 8,
+    ownership_type: "shop_owned",
+    consignment_item_id: null,
+    unit_cost: null,
+    ...over,
+  });
+  const part = (id: string, shop: number, store: number, over: object = {}) => ({
+    kind: "product",
+    product_id: id,
+    inventory_unit_id: null,
+    short_id: "P-000041",
+    title: id,
+    unit_price: 30,
+    currency: "SGD",
+    on_hand: shop + store,
+    locations: [
+      { id: "store", name: "Store room", on_hand: store },
+      { id: "shop", name: "Shop floor", on_hand: shop },
+    ],
+    default_location_id: "shop",
+    ownership_type: "shop_owned",
+    consignment_item_id: null,
+    unit_cost: null,
+    ...over,
+  });
+  const shop = (stock: object[], parts: object[] = []) =>
+    fakeDatabase(({ name }): Answer => ({ data: name === "saleable_stock" ? stock : parts }));
+  const mechanic = { viewCosts: false, mayCountIn: false };
+  const manager = { viewCosts: false, mayCountIn: true };
+
+  it("with something in stock asks once, and only the shop's counted stock can be counted in", async () => {
+    const db = shop([
+      inStock(),
+      inStock({ kind: "unit", inventory_unit_id: "bike", unit_short_id: "U-000020" }),
+      inStock({ ownership_type: "consignment", consignment_item_id: "item" }),
+    ]);
+    const { rows, atZero } = await searchSaleable(db.client, "tube", manager);
+    expect(rows.map((r) => r.mayCountIn)).toEqual([true, false, false]);
+    expect(atZero).toEqual([]);
+    const { rows: hers } = await searchSaleable(db.client, "tube", mechanic);
+    expect(hers.some((r) => r.mayCountIn)).toBe(false);
+    expect(db.names()).toEqual(["saleable_stock", "saleable_stock"]);
+  });
+
+  it("with nothing in stock names the shop's own counted items that have none anywhere", async () => {
+    const db = shop(
+      [],
+      [
+        part("Lock-on grips", 0, 0),
+        part("Used on jobs", -2, 0),
+        part("In the store room", 0, 3),
+        part("A bike", 0, 0, { kind: "unit", inventory_unit_id: "bike" }),
+        part("Consigned", 0, 0, { ownership_type: "consignment", consignment_item_id: "item" }),
+        part("Consigned, all sold", 0, 0, { ownership_type: "consignment" }),
+        part("No place at all", 0, 0, { locations: [], default_location_id: null }),
+      ],
+    );
+    const { rows, atZero } = await searchSaleable(db.client, "grips", manager);
+    expect(rows).toEqual([]);
+    expect(atZero.map((r) => [r.title, r.onHand])).toEqual([
+      ["Lock-on grips", 0],
+      ["Used on jobs", -2],
+    ]);
+    expect(atZero[0]).toMatchObject({
+      key: "product:Lock-on grips:shop:shop",
+      locationName: "Shop floor",
+      unitPrice: "30.00",
+      mayCountIn: true,
+    });
+    expect(atZero[0]).not.toHaveProperty("cost");
+    const { atZero: hers } = await searchSaleable(db.client, "grips", mechanic);
+    expect(hers.map((r) => r.mayCountIn)).toEqual([false, false]);
+  });
+
+  it("counted in, the item is found under the key its line already has", async () => {
+    const none = await searchSaleable(shop([], [part("tube", 0, 0)]).client, "tube", manager);
+    const some = await searchSaleable(shop([inStock({ on_hand: 1 })]).client, "tube", manager);
+    expect(some.rows[0].key).toBe(none.atZero[0].key);
+  });
+});
+
+describe("countIn", () => {
+  const input = { requestId: LINE, productId: "grips", locationId: "shop", quantity: 3 };
+  const recorded = (onHand: number | null) =>
+    fakeDatabase(({ name }) =>
+      name === "adjust_stock"
+        ? { data: [{ movement_id: 7, on_hand: 3 }] }
+        : { data: onHand === null ? null : { on_hand: onHand } },
+    );
+
+  it.each([
+    [null, 3],
+    [1, 2],
+    [-2, 5],
+  ])("with %s recorded adds %i, with a reason", async (onHand, delta) => {
+    const db = recorded(onHand);
+    await expect(countIn(db.client, input)).resolves.toEqual({ onHand: 3 });
+    expect(db.asked.at(-1)?.calls).toEqual([
+      [
+        "rpc",
+        {
+          request_id: LINE,
+          product_id: "grips",
+          location_id: "shop",
+          quantity_delta: delta,
+          movement_type: "stock_adjustment",
+          reason: "Counted in for a sale",
+          unit_cost: undefined,
+        },
+      ],
+    ]);
+  });
+
+  it("adds nothing when enough is recorded by now", async () => {
+    const db = recorded(4);
+    await expect(countIn(db.client, input)).resolves.toEqual({ onHand: 4 });
+    expect(db.names()).toEqual(["stock_levels"]);
+  });
+});
 
 describe("getSale", () => {
   const row = (id: string, unit: string | null) => ({

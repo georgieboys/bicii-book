@@ -4,15 +4,22 @@ import { refresh } from "next/cache";
 import { z } from "zod";
 
 import { staffAction } from "@/lib/actions";
-import { canViewSaleCosts } from "@/lib/auth/permissions";
+import { canViewSaleCosts, hasPermission } from "@/lib/auth/permissions";
 import {
+  countIn,
   putBackLine,
   recordRetailSale,
   recordSaleRefund,
   restockUnit,
   searchSaleable,
 } from "@/lib/domain/sales";
-import { putBackSchema, refundSchema, restockSchema, saleSchema } from "@/lib/sales-forms";
+import {
+  countInSchema,
+  putBackSchema,
+  refundSchema,
+  restockSchema,
+  saleSchema,
+} from "@/lib/sales-forms";
 import { refreshWhenStale } from "@/lib/stale-edit";
 
 /**
@@ -20,6 +27,7 @@ import { refreshWhenStale } from "@/lib/stale-edit";
  * one domain function; the RPCs check again:
  *
  *   searchSaleableAction  any active staff (costs only for view_costs)
+ *   countInAction         adjust_stock; what a sale needs and the count misses
  *   recordSaleAction      any active staff (D48)
  *   restockUnitAction     adjust_stock; a consigned unit also needs
  *                         manage_consignments, which the database checks
@@ -36,8 +44,21 @@ export const searchSaleableAction = staffAction(
   { name: "sales.search_saleable" },
   async ({ q }, { supabase, staff }) =>
     q
-      ? searchSaleable(supabase, q, { viewCosts: canViewSaleCosts(staff) })
-      : { rows: [], rate: null },
+      ? searchSaleable(supabase, q, {
+          viewCosts: canViewSaleCosts(staff),
+          mayCountIn: hasPermission(staff, "adjust_stock"),
+        })
+      : { rows: [], atZero: [], rate: null },
+);
+
+export const countInAction = staffAction(
+  countInSchema,
+  { name: "sales.count_in", permission: "adjust_stock" },
+  async (input, { supabase }) => {
+    const result = await countIn(supabase, input);
+    refresh();
+    return result;
+  },
 );
 
 export const recordSaleAction = staffAction(

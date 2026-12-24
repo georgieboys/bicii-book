@@ -43,6 +43,11 @@ const productLine = z.object({
   unitSalePrice: optionalMoney("price"),
 });
 
+/** How many of it a sale is to take from there, more than are recorded. */
+export const countInSchema = productLine
+  .pick({ productId: true, locationId: true, quantity: true })
+  .extend({ requestId: z.guid({ error: "Add the item again." }) });
+
 export const saleSchema = z.object({
   saleId: z.guid({ error: "Start the sale again." }),
   lines: z

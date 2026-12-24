@@ -950,13 +950,23 @@ while an approved or ordered item is neither fitted nor cancelled:
   receives the rest from the product's usual consignor at the last amount
   owed (never consigned before: half the price, D268), listed under
   "Received on use · to check" on **Consignment**. Shop stock is still
-  capped at what is there. **Add another item**, under the items, adds more.
+  capped at what is recorded. **Add another item**, under the items, adds more.
   Choose the **Customer** if they are on
   file (empty is a walk-in); someone new can be added from the list
   (**New customer "…"**) without leaving the sale. **Sold earlier?** lets you enter when it was
   sold (not in the future, and not before the item came into the shop:
   a consigned item's intake, or the restock of a returned unit; D55).
   Press **Record sale · $x**.
+- If the count misses what you have in your hand: when nothing is in
+  stock, the search names the item, "Lock-on grips: none recorded at Shop
+  floor." With **Adjust stock**, press **Count it in**: one is added to
+  the count, with the reason "Counted in for a sale", and put on the
+  sale. If several such items are listed, choose yours and press **Count
+  it in** on it. For more than are recorded, set the **Quantity** and
+  press **Count it in** under it; **Record sale** stays off until then.
+  Without Adjust stock, ask someone who has it. An item from a delivery
+  that is not received yet would be counted twice: receive the delivery
+  instead.
 - Success looks like: "S-000123 recorded" and the sale's page: the items,
   the total and who recorded it; the stock is lower, a unique item reads
   Sold ("Sold on S-…" on its page) and a consigned item is owed to its
@@ -970,7 +980,8 @@ while an approved or ordered item is neither fitted nor cancelled:
   money" are warnings, not blocks (D53). "That item has already been
   sold." outlines the line that went meanwhile: remove it and record the
   rest. "There isn't that much stock at that location." means the count
-  changed: lower the quantity. "This item has no selling price. Enter
+  changed: lower the quantity, or press **Count it in** if you do have it
+  (Adjust stock). "This item has no selling price. Enter
   one." needs a price. A date in the future is marked on **Sold at**;
   "A sale can't be dated before the item came into the shop." needs a
   later date. "That consigned item is no longer with the shop." means the
@@ -2432,7 +2443,7 @@ from your role or as extra access:
 |---|---|
 | View costs | Cost, yield and Cult Commons on jobs, lines, products, units, movements and sales (the sale sheet's preview and "Below cost" warning); Unit cost on manual lines and adjustments; the Cult Commons rate card; consignment money (balances, amounts owed, charges, payments, item history, agreement photos) read-only |
 | View financial reports | The Money section on Today, and on Reports the figures, date basis, breakdown, line drill-down, stock at cost now, Customer payments (with **See each payment**) and their CSV exports (costs inside them also need View costs) |
-| Adjust stock | **Adjust stock** on a product; **Restock…** a unit sold on a sale (a consigned one also needs Manage consignments) and **Put back in stock…** what the shop sold by quantity |
+| Adjust stock | **Adjust stock** on a product; **Count it in** while selling; **Restock…** a unit sold on a sale (a consigned one also needs Manage consignments) and **Put back in stock…** what the shop sold by quantity |
 | Manage inventory | New and edited products and units, **Transfer**, publication, **Publish online** and **Sync now**, services, categories and locations; with Adjust stock also **Split off as unique item** |
 | Manage staff | Settings → Staff: invite (the colleague signs in with an emailed code; no password to hand over), extra access and deactivation (it ends their sessions at once). Without the Admin role: mechanics only, only within your own permissions, never Manage staff and never your own row ([OPERATIONS.md](OPERATIONS.md#product-administration), D93) |
 | Manage consignments | **Receive item**, **New consignor**, edit and archive consignors, **Show payout details**, **Edit terms**, **Add charge** and **Void…**, **Return to consignor…**, **Record payment** and **Reverse…**; with Adjust stock, **Restock…** a consigned unit; sees consignment money |

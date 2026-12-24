@@ -1388,10 +1388,10 @@ while an approved or ordered item is neither fitted nor cancelled:
     that the shop cancelled it (your reason stays in BICII); a booking you
     made sends nothing, so tell the customer yourself.
   - To move a booking, cancel it and press **Book a new time** on the same
-    page: the booking sheet opens on the old day with the customer, the
-    type, the bike and the notes filled in, so only the new time (and
-    another day) is left to choose. A no-show has the same button. An
-    archived customer does not: restore them first.
+    page: the booking sheet opens on the old day (today once that has
+    passed) with the customer, the type, the bike and the notes filled in,
+    so only the day and the time are left to choose. A no-show has the same
+    button. An archived customer does not: restore them first.
 - Success looks like: "Checked in. J-… opened." and the job linked both
   ways; "Appointment cancelled"; the appointment's History records each
   step and who did it.

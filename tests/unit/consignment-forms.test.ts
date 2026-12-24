@@ -3,12 +3,12 @@ import { describe, expect, it } from "vitest";
 import {
   chargeSchema,
   intakeSchema,
-  RECLASSIFY_REASON_MAX,
   reclassifySchema,
   returnSchema,
   settlementSchema,
   termsSchema,
 } from "@/lib/consignment-forms";
+import { RECLASSIFY_REASON_MAX } from "@/lib/form-limits";
 
 const ID = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 

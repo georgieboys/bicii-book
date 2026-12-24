@@ -18,8 +18,6 @@ import { money, optionalMoney, reason } from "@/lib/inventory-forms";
 import { parseMoney } from "@/lib/money";
 import { REASON_MAX_LENGTH } from "@/lib/reasons";
 
-export { RECLASSIFY_REASON_MAX };
-
 /** Optional text: trimmed, at most `max` characters, blank is null. */
 const text = (max: number, what: string) =>
   z

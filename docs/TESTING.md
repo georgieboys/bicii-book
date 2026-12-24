@@ -702,10 +702,11 @@ review, on `feat/staff-roles` in the second worktree, database
   M" only when capped, keeps the rows after `first` behind "Show N more"
   and is one line on a quiet day; AdjustmentList puts significant ones
   first, lists `ADJUSTMENT_ROWS` and puts the rest behind "Show N more").
-  E2E (`today.spec.ts`) also checks that every visible box in each Money
-  tile stays inside the tile's padding at the project's size, 1024 × 1366
-  and 390 × 844 (the page never scrolls sideways, so nothing else catches a
-  figure running into the next card), that "Right now" says "Awaiting
+  E2E (`today.spec.ts`) also checks that every label and amount of the
+  Money tiles stays inside its tile's padding (`tileOverflow`) at the
+  project's size, 1024 × 1366 and 390 × 844 (the page never scrolls
+  sideways, so nothing else catches a figure running into the next card),
+  that "Right now" says "Awaiting
   collection", and that a `?day=` before `EARLIEST_SHOP_DAY` shows today.
   It also books an arrival for today for a customer with a name of 31
   letters, and the page must not scroll sideways.
@@ -1882,7 +1883,9 @@ J-000013 row opens `/jobs/<id>`; Product then the wheelset row opens
 `expectNoSideScroll` leaves out): at 768 and 1024 px the breakdown by
 product, category and job, and J-000013's lines, rows at 768 and a table
 at 1024. `today.spec.ts` checks the Last 7 days the same way, and
-`report-sections.test.tsx` which columns of the breakdown stay.
+`report-sections.test.tsx` which columns of the breakdown stay. **No label
+or amount leaves its tile** (`tileOverflow`, on both devices);
+`report-summary-tiles.test.tsx`: all amounts have one size.
 **The export**: the breakdown's Export CSV link has `target=_blank` and
 `rel=noopener`; `page.request.get` returns 200, `text/csv`,
 `attachment; filename="bicii-breakdown-completion-<day>_<day>.csv"` and

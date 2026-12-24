@@ -6,7 +6,7 @@ import { shopToday } from "../../src/lib/dates";
 import { REPORT_JOB, REPORT_JOB_NUMBER, SERVICE, STAFF_EMAIL } from "../fixtures/ids";
 import { insert, rpc, signInApi } from "./api";
 import { anchorDay, isPhone, readMoney, section, signIn, tagFor, todayTile } from "./helpers";
-import { expectNoSideScroll, expectTablesFit } from "./purchasing-helpers";
+import { expectNoSideScroll, expectTablesFit, tileOverflow } from "./purchasing-helpers";
 
 /**
  * Period reports (Phase 9 step 2; SPEC §19.2, §21, §22; PLAN D30,
@@ -171,6 +171,17 @@ test("a breakdown row opens its job, and a product opens its lines", async ({ pa
     "href",
     /\/reports\?.*basis=completion/,
   );
+});
+
+test("no figure or label of Reports ends outside its tile", async ({ page }) => {
+  await signIn(page, "admin");
+  await page.goto(`/reports?period=week&date=${anchorDay(3)}`);
+  const main = page.getByRole("main");
+  // The sections arrive one by one.
+  for (const name of ["Period figures", "Customer payment figures", "Jobs"]) {
+    await expect(main.getByRole("group", { name, exact: true })).toBeVisible();
+  }
+  expect(await tileOverflow(main)).toEqual([]);
 });
 
 test("an iPad shows every column of the breakdown and its lines", async ({ page }) => {

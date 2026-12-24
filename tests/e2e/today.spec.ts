@@ -37,7 +37,7 @@ import {
   tagFor,
   toast,
 } from "./helpers";
-import { expectNoSideScroll, expectTablesFit } from "./purchasing-helpers";
+import { expectNoSideScroll, expectTablesFit, tileOverflow } from "./purchasing-helpers";
 
 /**
  * M1.5 Today, on a phone and an iPad (PLAN §3 exit criteria; SPEC §27.3
@@ -378,37 +378,6 @@ test("Several days of history reconcile on Today", async ({ page }) => {
   );
 });
 
-/**
- * Every visible box inside each Money tile's value ends inside the tile's
- * padding: the amount scales and the currency code wraps, so neither runs
- * into the next card (the page itself never scrolls sideways, so this is
- * the only check that catches it).
- */
-async function moneyOverflow(page: Page): Promise<string[]> {
-  return moneySection(page).evaluate((root) => {
-    const bad: string[] = [];
-    for (const dd of root.querySelectorAll("dd")) {
-      const tile = dd.closest("dl")?.parentElement;
-      if (!tile) continue;
-      const box = tile.getBoundingClientRect();
-      const style = getComputedStyle(tile);
-      const left = box.left + parseFloat(style.paddingLeft) - 0.5;
-      const right = box.right - parseFloat(style.paddingRight) + 0.5;
-      for (const el of dd.querySelectorAll("span")) {
-        if (el.classList.contains("sr-only") || el.childElementCount > 0) continue;
-        const r = el.getBoundingClientRect();
-        if (r.width === 0) continue;
-        if (r.left < left || r.right > right) {
-          bad.push(
-            `${dd.textContent}: ${r.left.toFixed(1)}-${r.right.toFixed(1)} outside ${left.toFixed(1)}-${right.toFixed(1)}`,
-          );
-        }
-      }
-    }
-    return bad;
-  });
-}
-
 test("Money tiles keep their amounts inside the card on a phone and an iPad", async ({ page }) => {
   await signIn(page, "admin");
   const sizes = [page.viewportSize()!, { width: 1024, height: 1366 }, { width: 390, height: 844 }];
@@ -417,7 +386,7 @@ test("Money tiles keep their amounts inside the card on a phone and an iPad", as
     for (const url of [`/?day=${anchorDay(3)}`, "/"]) {
       await page.goto(url);
       await expect(moneySection(page)).toContainText("BICII after Cult Commons");
-      expect(await moneyOverflow(page), `${size.width}px ${url}`).toEqual([]);
+      expect(await tileOverflow(moneySection(page)), `${size.width}px ${url}`).toEqual([]);
     }
   }
 });

@@ -109,10 +109,22 @@ export function SummaryTiles({
     ? shopifyFeePendingNote(summary.shopifyFeePendingSales, summary.shopifyFeePendingJobs)
     : null;
   const counts = `${summary.jobCount} · ${summary.saleCount} · ${summary.lineCount}`;
+  // One size for the block: sized each on its own, the largest sum is the smallest print.
+  const chars = Math.max(
+    ...[
+      summary.saleTotal,
+      summary.costTotal,
+      summary.yieldTotal,
+      summary.cultCommons,
+      fees,
+      shopify,
+      summary.afterCc,
+    ].map((amount) => (amount === null ? 0 : formatSignedMoney(amount, c).length)),
+  );
   return (
     <div className="flex flex-col gap-2">
       <div role="group" aria-label="Period figures" className={tileGrid}>
-        <MoneyTile label="Gross sales" amount={summary.saleTotal} currency={c} />
+        <MoneyTile label="Gross sales" amount={summary.saleTotal} currency={c} chars={chars} />
         <StatTile
           label="Jobs · sales · lines"
           value={
@@ -121,11 +133,17 @@ export function SummaryTiles({
         />
         {costs ? (
           <>
-            <MoneyTile label="Direct costs" amount={summary.costTotal!} currency={c} />
+            <MoneyTile
+              label="Direct costs"
+              amount={summary.costTotal!}
+              currency={c}
+              chars={chars}
+            />
             <MoneyTile
               label="Yield"
               amount={summary.yieldTotal!}
               currency={c}
+              chars={chars}
               tone={isNegative(summary.yieldTotal) ? "danger" : "neutral"}
               hint={
                 isNegative(summary.yieldTotal) ? (
@@ -137,6 +155,7 @@ export function SummaryTiles({
               label="Cult Commons"
               amount={summary.cultCommons!}
               currency={c}
+              chars={chars}
               hint={
                 fees || shopify
                   ? feesLessHint(
@@ -153,6 +172,7 @@ export function SummaryTiles({
                 label="Stripe fees"
                 amount={fees}
                 currency={c}
+                chars={chars}
                 hint="Less GST; borne by Cult Commons up to each job's share"
               />
             ) : null}
@@ -161,6 +181,7 @@ export function SummaryTiles({
                 label="Shopify fees"
                 amount={shopify}
                 currency={c}
+                chars={chars}
                 hint="Less GST; borne by Cult Commons up to each sale's or job's share"
               />
             ) : null}
@@ -168,6 +189,7 @@ export function SummaryTiles({
               label={afterFeesLabel(Boolean(fees), Boolean(shopify))}
               amount={summary.afterCc!}
               currency={c}
+              chars={chars}
             />
           </>
         ) : null}

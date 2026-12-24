@@ -1323,7 +1323,9 @@ table in `src/lib/report-exports.ts`.
   changes only `basis`; changing it keeps the period and `by`.
 - **Tiles and cost gating.** The figures are `dl/dt/dd` tiles (Today's
   `StatTile` and `MoneyTile`), two columns on a phone, three beside an
-  iPad's sidebar and six across at `2xl`: Gross sales and "Jobs · sales · lines" always; Direct costs,
+  iPad's sidebar and six across at `2xl`, every amount in the size the
+  longest one needs (`chars`), so that the largest sum is not the smallest
+  print: Gross sales and "Jobs · sales · lines" always; Direct costs,
   Yield (danger and the word "Loss" when negative), Cult Commons ("Sum of
   30% of each line's positive yield") and BICII after Cult Commons with
   View costs only. A withheld figure (NULL from the database, D30) is

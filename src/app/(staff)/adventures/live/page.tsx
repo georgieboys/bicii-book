@@ -81,7 +81,7 @@ export default async function LiveRidesPage() {
                   <span className="flex flex-wrap items-center gap-2">
                     <Link
                       href={`/adventures/bookings/${r.bookingId}`}
-                      className="font-medium underline"
+                      className="tap-area font-medium underline"
                     >
                       {r.riderName}
                     </Link>

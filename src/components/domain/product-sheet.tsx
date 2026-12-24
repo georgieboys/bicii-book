@@ -568,7 +568,7 @@ export function EditProductButton(props: {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Button variant="outline" size="sm" onClick={() => setOpen(true)}>
+      <Button variant="outline" size="header" onClick={() => setOpen(true)}>
         Edit details
       </Button>
       <ProductSheet

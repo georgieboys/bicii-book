@@ -14,6 +14,7 @@ import { ButtonLink } from "@/components/ui/button-link";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ChevronRightIcon, PlusIcon, WrenchIcon } from "@/components/ui/icons";
+import { RecordHeader } from "@/components/ui/record-header";
 import { requireStaff, requireStaffWith } from "@/lib/auth/session";
 import { formatDate, formatDateTime } from "@/lib/dates";
 import { listPhotos } from "@/lib/domain/attachments";
@@ -85,50 +86,53 @@ export default async function BikePage({ params, searchParams }: PageProps<"/bik
 
   return (
     <>
-      <header className="flex flex-col gap-4 pt-6 pb-4 sm:flex-row sm:items-end sm:justify-between">
-        <div className="flex min-w-0 flex-col gap-3">
-          <div className="flex flex-wrap items-center gap-2">
+      <RecordHeader
+        badges={
+          <>
             <ShortId value={bike.shortId} large />
             {archived ? <Badge tone="waiting">Archived</Badge> : null}
-          </div>
-          <h1 className="text-4xl sm:text-5xl">{bike.title}</h1>
-          <p className="text-dust-700">
-            {bike.owner ? (
-              <>
-                Owned by{" "}
-                <Link href={`/customers/${bike.owner.id}`} className="font-medium underline">
-                  {bike.owner.label}
-                </Link>
-              </>
-            ) : (
-              "Shop bike · no customer"
-            )}
-            {" · "}Registered {formatDate(bike.createdAt)}
-          </p>
-        </div>
-        <div className="flex flex-wrap items-start gap-2">
-          <HeaderPrintLabel
-            kind="bike"
-            entityId={bike.id}
-            shortId={bike.shortId}
-            ctx={labels}
-            preset={preset}
-          />
-          <EditBikeButton
-            bike={{
-              id: bike.id,
-              brand: bike.brand,
-              model: bike.model,
-              variant: bike.variant,
-              frameSize: bike.frameSize,
-              colour: bike.colour,
-              serialNumber: bike.serialNumber,
-              description: bike.description,
-              internalNotes: bike.internalNotes,
-            }}
-          />
-        </div>
-      </header>
+          </>
+        }
+        title={bike.title}
+        actions={
+          <>
+            <HeaderPrintLabel
+              kind="bike"
+              entityId={bike.id}
+              shortId={bike.shortId}
+              ctx={labels}
+              preset={preset}
+            />
+            <EditBikeButton
+              bike={{
+                id: bike.id,
+                brand: bike.brand,
+                model: bike.model,
+                variant: bike.variant,
+                frameSize: bike.frameSize,
+                colour: bike.colour,
+                serialNumber: bike.serialNumber,
+                description: bike.description,
+                internalNotes: bike.internalNotes,
+              }}
+            />
+          </>
+        }
+      >
+        <p className="text-dust-700">
+          {bike.owner ? (
+            <>
+              Owned by{" "}
+              <Link href={`/customers/${bike.owner.id}`} className="tap-area font-medium underline">
+                {bike.owner.label}
+              </Link>
+            </>
+          ) : (
+            "Shop bike · no customer"
+          )}
+          {" · "}Registered {formatDate(bike.createdAt)}
+        </p>
+      </RecordHeader>
 
       {stockUnit ? (
         <Card title="Stock">

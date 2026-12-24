@@ -61,7 +61,7 @@ const FILTER_LINK = { prefetch: false, replace: true, scroll: false } as const;
  * Filters with a count each, as links (the board's groups, SPEC §7.2; the
  * kinds of stock movement). They wrap, on a phone too, so that every one is
  * in view without a hidden sideways scroll (U1-8). A chip is drawn 36px
- * tall and `before` fills the gap to its neighbours: a 44px target.
+ * tall and takes a tap 44px tall (`tap-area`).
  */
 export function GroupChips({ label, options }: { label: string; options: readonly LinkOption[] }) {
   return (
@@ -74,7 +74,7 @@ export function GroupChips({ label, options }: { label: string; options: readonl
               {...FILTER_LINK}
               aria-current={o.current ? "page" : undefined}
               className={cn(
-                "relative inline-flex min-h-9 items-center gap-1.5 rounded-full border-2 px-3 text-sm font-semibold whitespace-nowrap transition-colors before:absolute before:-inset-1.5",
+                "tap-area inline-flex min-h-9 items-center gap-1.5 rounded-full border-2 px-3 text-sm font-semibold whitespace-nowrap transition-colors",
                 o.current
                   ? "border-ink bg-ink text-paper"
                   : "border-hairline bg-card text-ink hover:border-ink",

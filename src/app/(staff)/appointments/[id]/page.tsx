@@ -15,6 +15,7 @@ import { ShortId } from "@/components/domain/short-id";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { StatusPill } from "@/components/ui/status-pill";
+import { PageHeader } from "@/components/ui/page-header";
 import { formatAppointmentWhen, formatClock } from "@/lib/appointments/format";
 import {
   APPOINTMENT_SOURCE_LABELS,
@@ -56,15 +57,10 @@ export default async function AppointmentPage({ params }: PageProps<"/appointmen
 
   return (
     <AppointmentStatusScope status={appt.status}>
-      <header className="flex flex-col gap-3 pt-6 pb-2">
-        <p className="eyebrow text-dust-500">
-          <Link href={`/appointments?date=${day}`} className="underline-offset-4 hover:underline">
-            Appointments
-          </Link>
-        </p>
-        <h1 className="text-3xl sm:text-4xl">
-          {formatAppointmentWhen(appt.startsAt, appt.endsAt)}
-        </h1>
+      <PageHeader
+        back={{ href: `/appointments?date=${day}`, text: "Appointments" }}
+        title={formatAppointmentWhen(appt.startsAt, appt.endsAt)}
+      >
         <div className="flex flex-wrap items-center gap-2">
           <AppointmentStatusPill />
           <Badge tone={appt.source === "customer" ? "info" : "neutral"}>
@@ -88,7 +84,7 @@ export default async function AppointmentPage({ params }: PageProps<"/appointmen
               : "This booking is outside the opening hours (they may have changed since it was made). It stands until it is cancelled; call the customer if it needs moving."}
           </p>
         ) : null}
-      </header>
+      </PageHeader>
 
       <AppointmentActionBar
         appointmentId={appt.id}
@@ -123,7 +119,7 @@ export default async function AppointmentPage({ params }: PageProps<"/appointmen
             <div className="flex flex-col gap-1">
               <Link
                 href={`/customers/${appt.customer.id}`}
-                className="text-lg font-semibold underline underline-offset-4"
+                className="flex min-h-tap items-center text-lg font-semibold underline underline-offset-4"
               >
                 {appt.customer.label}
               </Link>

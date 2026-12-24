@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useId, useRef, useState, useTransition } from "react";
+import { useEffect, useId, useRef, useState, useTransition, type ReactNode } from "react";
 
 import { setWorkOrderStatus } from "@/app/(staff)/jobs/actions";
 import { Button } from "@/components/ui/button";
@@ -49,10 +49,12 @@ function cancelRefusal<T>(result: ActionResult<T>): ActionResult<T> {
 }
 
 /**
- * A job's status controls (D15, D16): the usual next steps as large
- * one-tap buttons (primaryActions), and "Change status" for every other
- * allowed move, with an optional note. The database checks every move
- * again; the page refreshes after each.
+ * A job page's first lines and its status controls (D15, D16): the job
+ * number and status (`badges`) with "Change" beside them for every allowed
+ * move, with an optional note; what the page says about the job
+ * (`children`); then the usual next steps as large one-tap buttons
+ * (primaryActions). The database checks every move again; the page
+ * refreshes after each.
  *
  * Double taps (DESIGN.md "Forms"): the refreshed page puts the next
  * status's button where the finger is, so the row stays disabled for
@@ -79,6 +81,8 @@ export function JobStatusActions({
   heldUnits = [],
   paid = null,
   settle = null,
+  badges,
+  children,
 }: {
   workOrderId: string;
   jobNumber: string;
@@ -100,6 +104,10 @@ export function JobStatusActions({
    * checklist needs; null (or no items) moves straight on.
    */
   settle?: SettleContext | null;
+  /** The page's first line: the job number and its status, which Change sits beside. */
+  badges?: ReactNode;
+  /** What the page says about the job, between that line and the main buttons. */
+  children?: ReactNode;
 }) {
   const { toast } = useToast();
   const router = useRouter();
@@ -167,43 +175,69 @@ export function JobStatusActions({
   const toCollected = () =>
     settleNeeded("collected", items) ? startSettling("collected") : setConfirmingCollected(true);
 
-  if (transitions.length === 0) return null;
+  const header = (
+    <header className="flex flex-col gap-2 pt-4 sm:gap-3 sm:pt-6">
+      <div className="flex flex-wrap items-center gap-2">
+        {badges}
+        {transitions.length > 0 && !confirmingCollected ? (
+          <Button
+            variant="ghost"
+            size="sm"
+            aria-label="Change status"
+            disabled={pending}
+            onClick={() => setSheetOpen(true)}
+            className="px-3 underline underline-offset-4"
+          >
+            Change
+          </Button>
+        ) : null}
+      </div>
+      {children}
+    </header>
+  );
+
+  if (transitions.length === 0) return header;
 
   if (confirmingCollected) {
     return (
-      <CollectedConfirm
-        jobNumber={jobNumber}
-        customerLabel={customerLabel}
-        notes={notes}
-        pending={pending}
-        onBack={() => {
-          setConfirmingCollected(false);
-          setSettleNote(undefined);
-        }}
-        onConfirm={() => move("collected", settleNote)}
-      />
+      <>
+        {header}
+        <CollectedConfirm
+          jobNumber={jobNumber}
+          customerLabel={customerLabel}
+          notes={notes}
+          pending={pending}
+          onBack={() => {
+            setConfirmingCollected(false);
+            setSettleNote(undefined);
+          }}
+          onConfirm={() => move("collected", settleNote)}
+        />
+      </>
     );
   }
 
   return (
-    <div className="flex flex-wrap items-center gap-2">
-      {primary.map((action, i) => (
-        <Button
-          key={action.to}
-          size="lg"
-          variant={i === 0 ? "solid" : "outline"}
-          pending={pending && moving === action.to}
-          disabled={pending || !armed}
-          onClick={() => (action.to === "collected" ? toCollected() : move(action.to))}
-        >
-          {action.to === "collected" || settleNeeded(action.to, items)
-            ? `${action.label}…`
-            : action.label}
-        </Button>
-      ))}
-      <Button variant="ghost" disabled={pending} onClick={() => setSheetOpen(true)}>
-        Change status
-      </Button>
+    <>
+      {header}
+      {primary.length > 0 ? (
+        <div className="flex flex-wrap items-center gap-2">
+          {primary.map((action, i) => (
+            <Button
+              key={action.to}
+              size="lg"
+              variant={i === 0 ? "solid" : "outline"}
+              pending={pending && moving === action.to}
+              disabled={pending || !armed}
+              onClick={() => (action.to === "collected" ? toCollected() : move(action.to))}
+            >
+              {action.to === "collected" || settleNeeded(action.to, items)
+                ? `${action.label}…`
+                : action.label}
+            </Button>
+          ))}
+        </div>
+      ) : null}
       {sheetOpen ? (
         <ChangeStatusSheet
           workOrderId={workOrderId}
@@ -254,7 +288,7 @@ export function JobStatusActions({
           onCancelled={stopSettling}
         />
       ) : null}
-    </div>
+    </>
   );
 }
 

@@ -54,7 +54,11 @@ export default async function StaffSettingsPage() {
         title="Staff"
         description="Who can sign in, and what they can see and change."
         actions={
-          <ButtonLink href="/settings/staff/new" icon={<PlusIcon className="size-5" />}>
+          <ButtonLink
+            href="/settings/staff/new"
+            size="header"
+            icon={<PlusIcon className="size-5" />}
+          >
             Invite staff
           </ButtonLink>
         }

@@ -243,7 +243,7 @@ export function EditBikeButton({ bike }: { bike: BikeFields }) {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Button variant="outline" onClick={() => setOpen(true)}>
+      <Button variant="outline" size="header" onClick={() => setOpen(true)}>
         Edit
       </Button>
       <BikeSheet open={open} onOpenChange={setOpen} bike={bike} />

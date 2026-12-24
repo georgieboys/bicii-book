@@ -116,7 +116,7 @@ export function AddPartButton({
         disabled={disabled}
         onClick={() => setSheet("part")}
       >
-        Add part
+        <span className="max-sm:sr-only">Add </span>part
       </Button>
       {sheet === "part" ? (
         <AddPartSheet

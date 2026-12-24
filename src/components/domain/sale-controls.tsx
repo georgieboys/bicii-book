@@ -38,7 +38,7 @@ export function RecordRefundButton({
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Button variant="outline" onClick={() => setOpen(true)}>
+      <Button variant="outline" size="header" onClick={() => setOpen(true)}>
         Record refund
       </Button>
       {open ? (

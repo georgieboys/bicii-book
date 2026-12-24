@@ -64,6 +64,7 @@ export function HeaderPrintLabel({
       setup={setup}
       unavailable={unavailable}
       preset={preset}
+      size="header"
     />
   );
 }

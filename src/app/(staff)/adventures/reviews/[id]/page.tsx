@@ -119,7 +119,7 @@ export default async function AdventureReviewPage({
 
       <div className="flex flex-col gap-6">
         <p className="text-sm">
-          <Link href={`/adventures/bookings/${w.booking.id}`} className="underline">
+          <Link href={`/adventures/bookings/${w.booking.id}`} className="tap-area underline">
             Open the booking
           </Link>
         </p>

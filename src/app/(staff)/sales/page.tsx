@@ -115,15 +115,12 @@ export default async function SalesPage({ searchParams }: PageProps<"/sales">) {
                       {s.firstDescription}
                       {more}
                     </span>
-                    <span className="text-sm text-dust-500">
+                    <span className="text-sm text-dust-700 tabular-nums">
                       {s.customer ? s.customer.label : "Walk-in"}
+                      {costs && s.yieldTotal !== null && s.cultCommons !== null
+                        ? ` · Yield ${formatMoney(s.yieldTotal)} · Cult Commons ${formatMoney(s.cultCommons)}`
+                        : null}
                     </span>
-                    {costs && s.yieldTotal !== null && s.cultCommons !== null ? (
-                      <span className="text-dense text-dust-700 tabular-nums">
-                        Yield {formatMoney(s.yieldTotal)} · Cult Commons{" "}
-                        {formatMoney(s.cultCommons)}
-                      </span>
-                    ) : null}
                     {costs && s.shopifyFees ? (
                       // D274: an online sale's Shopify fees and net Cult Commons.
                       <span className="text-dense text-dust-700 tabular-nums">

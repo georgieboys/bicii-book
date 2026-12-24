@@ -76,7 +76,10 @@ export default async function TrackersPage() {
                 </span>
                 {d.holder ? (
                   <span className="text-sm">
-                    <Link href={`/adventures/bookings/${d.holder.bookingId}`} className="underline">
+                    <Link
+                      href={`/adventures/bookings/${d.holder.bookingId}`}
+                      className="tap-area underline"
+                    >
                       {d.holder.riderName} ({d.holder.reference})
                     </Link>{" "}
                     since {formatDateTime(d.holder.issuedAt)}

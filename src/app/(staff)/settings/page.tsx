@@ -3,7 +3,6 @@ import type { Metadata } from "next";
 import {
   BoxIcon,
   CalendarIcon,
-  ChevronRightIcon,
   ClockIcon,
   PrinterIcon,
   ReceiptIcon,
@@ -15,7 +14,7 @@ import {
   WrenchIcon,
 } from "@/components/ui/icons";
 import { PageHeader } from "@/components/ui/page-header";
-import { RowLink, RowList } from "@/components/ui/row-list";
+import { MenuRow, RowList } from "@/components/ui/row-list";
 import { hasPermission } from "@/lib/auth/permissions";
 import { requireStaff } from "@/lib/auth/session";
 
@@ -23,6 +22,7 @@ export const metadata: Metadata = { title: "Settings" };
 
 export default async function SettingsPage() {
   const staff = await requireStaff();
+  // prefetch: false where the page has no loading.tsx (DESIGN.md "Loading").
   const items = [
     {
       href: "/settings/profile",
@@ -39,6 +39,7 @@ export default async function SettingsPage() {
             label: "Staff",
             description: "Invite staff, roles, extra access and deactivation",
             icon: UsersIcon,
+            prefetch: false as const,
           },
         ]
       : []),
@@ -87,18 +88,21 @@ export default async function SettingsPage() {
             label: "Labels and printers",
             description: "QR address, printers and label sizes",
             icon: PrinterIcon,
+            prefetch: false as const,
           },
           {
             href: "/settings/payments",
             label: "Customer payments",
             description: "Stripe and the deposit on indent parts",
             icon: ReceiptIcon,
+            prefetch: false as const,
           },
           {
             href: "/settings/adventures",
             label: "Adventure sales",
             description: "Whether riders can buy certified rides, and the terms",
             icon: RouteIcon,
+            prefetch: false as const,
           },
         ]
       : []),
@@ -113,26 +117,9 @@ export default async function SettingsPage() {
     <>
       <PageHeader title="Settings" />
       <RowList>
-        {items.map((item) => {
-          const Icon = item.icon;
-          return (
-            <RowLink key={item.href} href={item.href}>
-              <span
-                aria-hidden="true"
-                className="flex size-10 shrink-0 items-center justify-center rounded-full bg-sunken"
-              >
-                <Icon className="size-5" />
-              </span>
-              <span className="flex min-w-0 flex-1 flex-col">
-                <span className="font-display text-base font-bold tracking-wide uppercase">
-                  {item.label}
-                </span>
-                <span className="truncate text-sm text-dust-500">{item.description}</span>
-              </span>
-              <ChevronRightIcon className="size-5 shrink-0 text-dust-500" />
-            </RowLink>
-          );
-        })}
+        {items.map((item) => (
+          <MenuRow key={item.href} {...item} />
+        ))}
       </RowList>
     </>
   );

@@ -68,13 +68,9 @@ export default async function MovementsPage({ searchParams }: PageProps<"/invent
   return (
     <>
       <PageHeader
+        back={{ href: "/inventory", text: "Inventory" }}
         title="Stock movements"
         about="Every change to stock, newest first. Nothing is edited or deleted: a correction is a reversal linked to the original."
-        actions={
-          <ButtonLink href="/inventory" variant="outline">
-            Inventory
-          </ButtonLink>
-        }
       />
       <div className="flex flex-col gap-3">
         <ActiveFilterChips

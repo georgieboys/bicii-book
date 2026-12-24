@@ -1,7 +1,8 @@
-import type { ReactNode } from "react";
+import type { ComponentType, ReactNode, SVGProps } from "react";
 
 import { cn } from "@/lib/cn";
 
+import { ChevronRightIcon } from "./icons";
 import { TapLink } from "./tap-link";
 
 /**
@@ -75,5 +76,38 @@ export function RowLink({
       </TapLink>
       {after}
     </li>
+  );
+}
+
+/** A row of a menu page (More, Settings): what it is called and what is there. */
+export function MenuRow({
+  href,
+  icon: Icon,
+  label,
+  description,
+  prefetch,
+}: {
+  href: string;
+  icon: ComponentType<SVGProps<SVGSVGElement>>;
+  label: string;
+  description?: string;
+  prefetch?: false;
+}) {
+  return (
+    <RowLink href={href} prefetch={prefetch}>
+      <span
+        aria-hidden="true"
+        className="flex size-10 shrink-0 items-center justify-center rounded-full bg-sunken"
+      >
+        <Icon className="size-5" />
+      </span>
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="font-display text-base font-bold tracking-wide uppercase">{label}</span>
+        {description ? (
+          <span className="text-sm leading-snug text-dust-500">{description}</span>
+        ) : null}
+      </span>
+      <ChevronRightIcon className="size-5 shrink-0 text-dust-500" />
+    </RowLink>
   );
 }

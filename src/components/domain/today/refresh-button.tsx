@@ -47,7 +47,7 @@ export function RefreshButton({ generatedAt, label }: { generatedAt: string; lab
         disabled={pending}
         aria-busy={pending || undefined}
         aria-label="Refresh"
-        className="relative inline-flex size-8 items-center justify-center rounded-full text-ink before:absolute before:-inset-1.5 hover:bg-dust-100 disabled:opacity-60"
+        className="tap-area inline-flex size-8 cursor-pointer items-center justify-center rounded-full text-ink hover:bg-dust-100 disabled:opacity-60"
       >
         {pending ? <Spinner className="size-4" /> : <RefreshIcon className="size-5" />}
       </button>

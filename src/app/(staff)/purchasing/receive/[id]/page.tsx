@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 
 import { PurchaseOrderStatusPill } from "@/components/domain/purchasing/purchase-order-status-pill";
 import { ReceiveForm } from "@/components/domain/purchasing/receive-form";
+import { PageHeader } from "@/components/ui/page-header";
 import { requireStaff, requireStaffWith } from "@/lib/auth/session";
 import { getReceiveForm } from "@/lib/domain/purchasing";
 import { itemsText, receiptTimeText } from "@/lib/receive-form";
@@ -32,27 +33,25 @@ export default async function ReceivePage({ params }: PageProps<"/purchasing/rec
 
   return (
     <>
-      <header className="flex flex-col gap-3 pt-6 pb-4">
-        <Link
-          href={`/purchasing/orders/${form.id}`}
-          className="inline-flex min-h-tap w-fit items-center text-sm font-semibold underline underline-offset-4"
-        >
-          ← Back to {form.poNumber}
-        </Link>
-        <h1 className="text-3xl leading-tight sm:text-4xl">Receive {form.poNumber}</h1>
-        <p className="flex flex-wrap items-center gap-2 text-dust-700">
-          <span>
-            From{" "}
-            <Link
-              href={`/purchasing/suppliers/${form.supplier.id}`}
-              className="font-semibold text-ink underline underline-offset-4"
-            >
-              {form.supplier.name}
-            </Link>
+      <PageHeader
+        back={{ href: `/purchasing/orders/${form.id}`, text: `Back to ${form.poNumber}` }}
+        title={`Receive ${form.poNumber}`}
+        description={
+          <span className="flex flex-wrap items-center gap-2">
+            <span>
+              From{" "}
+              <Link
+                href={`/purchasing/suppliers/${form.supplier.id}`}
+                className="tap-area font-semibold text-ink underline underline-offset-4"
+              >
+                {form.supplier.name}
+              </Link>
+            </span>
+            <PurchaseOrderStatusPill status={form.status} />
           </span>
-          <PurchaseOrderStatusPill status={form.status} />
-        </p>
-      </header>
+        }
+        className="mb-4"
+      />
 
       {form.recentReceipts.length > 0 ? (
         <section

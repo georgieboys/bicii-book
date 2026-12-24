@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 
 import { CheckInForm } from "@/components/domain/appointments/check-in-form";
@@ -33,11 +32,7 @@ export default async function CheckInPage({ params }: PageProps<"/appointments/[
   const when = formatAppointmentWhen(appt.startsAt, appt.endsAt);
   const header = (
     <PageHeader
-      eyebrow={
-        <Link href={`/appointments/${appt.id}`} className="underline-offset-4 hover:underline">
-          {appt.type.name} · {when}
-        </Link>
-      }
+      back={{ href: `/appointments/${appt.id}`, text: `${appt.type.name} · ${when}` }}
       title="Check in"
       description={appt.customer.label}
     />

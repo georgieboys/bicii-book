@@ -205,18 +205,28 @@ export default async function JobPage({ params, searchParams }: PageProps<"/jobs
 
   return (
     <>
-      <header className="flex flex-col gap-3 pt-6 pb-2">
-        <div className="flex flex-wrap items-center gap-2">
-          <h1>
-            <ShortId value={job.jobNumber} large />
-          </h1>
-          <StatusPill status={statusTone(job.status)}>{STATUS_LABELS[job.status]}</StatusPill>
-          {overdue ? (
-            <Badge tone="danger" emphasis="solid">
-              Overdue
-            </Badge>
-          ) : null}
-        </div>
+      <JobStatusActions
+        workOrderId={job.id}
+        jobNumber={job.jobNumber}
+        customerLabel={job.customer.label}
+        status={job.status}
+        heldUnits={heldUnits}
+        paid={paid}
+        settle={settle}
+        badges={
+          <>
+            <h1>
+              <ShortId value={job.jobNumber} large />
+            </h1>
+            <StatusPill status={statusTone(job.status)}>{STATUS_LABELS[job.status]}</StatusPill>
+            {overdue ? (
+              <Badge tone="danger" emphasis="solid">
+                Overdue
+              </Badge>
+            ) : null}
+          </>
+        }
+      >
         <p className="flex flex-wrap items-center gap-2 text-2xl leading-tight font-semibold">
           <Link href={`/bikes/${job.bike.id}`} className="underline-offset-4 hover:underline">
             {job.bike.title}
@@ -224,14 +234,14 @@ export default async function JobPage({ params, searchParams }: PageProps<"/jobs
           <ShortId value={job.bike.shortId} />
         </p>
         <p className="text-dust-700">
-          <Link href={`/customers/${job.customer.id}`} className="font-medium underline">
+          <Link href={`/customers/${job.customer.id}`} className="tap-area font-medium underline">
             {job.customer.label}
           </Link>
           {job.customer.phone ? (
             <>
               {" · "}
               {tel ? (
-                <a href={tel} className="font-medium underline">
+                <a href={tel} className="tap-area font-medium underline">
                   {job.customer.phone}
                 </a>
               ) : (
@@ -258,17 +268,7 @@ export default async function JobPage({ params, searchParams }: PageProps<"/jobs
             </Link>
           </p>
         ) : null}
-      </header>
-
-      <JobStatusActions
-        workOrderId={job.id}
-        jobNumber={job.jobNumber}
-        customerLabel={job.customer.label}
-        status={job.status}
-        heldUnits={heldUnits}
-        paid={paid}
-        settle={settle}
-      />
+      </JobStatusActions>
 
       {canTellCustomer(job.status) ? (
         // The bike is ready: the counter tells the customer in place, with
@@ -389,7 +389,7 @@ export default async function JobPage({ params, searchParams }: PageProps<"/jobs
             {!closed && Number(job.totals.saleTotal) > 0 ? (
               // D271: any staff member, open or completed (it reopens and
               // completes again); the database spreads it over the lines.
-              <div className="flex justify-end px-4 pb-3 sm:px-5">
+              <div className="flex justify-end px-4 py-3 sm:px-5">
                 <DiscountButton
                   workOrderId={job.id}
                   currency={job.currency}

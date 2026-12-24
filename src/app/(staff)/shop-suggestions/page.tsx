@@ -111,7 +111,7 @@ export default async function ShopSuggestionsPage({
                 <span className="text-sm text-dust-700">
                   From{" "}
                   {s.customer ? (
-                    <Link href={`/customers/${s.customer.id}`} className="underline">
+                    <Link href={`/customers/${s.customer.id}`} className="tap-area underline">
                       {s.customer.label}
                     </Link>
                   ) : (

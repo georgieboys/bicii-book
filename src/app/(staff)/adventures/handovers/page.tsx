@@ -63,7 +63,10 @@ export default async function HandoversPage() {
     <li key={h.reservationId} className="flex flex-col gap-3 px-4 py-3 sm:px-5">
       <span className="flex flex-col gap-1">
         <span className="flex flex-wrap items-center gap-2">
-          <Link href={`/adventures/bookings/${h.bookingId}`} className="font-medium underline">
+          <Link
+            href={`/adventures/bookings/${h.bookingId}`}
+            className="tap-area font-medium underline"
+          >
             {h.riderName}
           </Link>
           <span className="text-sm text-dust-500 tabular-nums">{h.reference}</span>

@@ -457,6 +457,21 @@
   }
 }
 
+/* A 44px target around something drawn smaller (a chip, a link in a line of
+   text), without moving what is around it. */
+@utility tap-area {
+  position: relative;
+  &::before {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: max(100%, var(--spacing-tap));
+    height: max(100%, var(--spacing-tap));
+    transform: translate(-50%, -50%);
+  }
+}
+
 /* A control whose answer is on its way (TapLink, StatusLink, Scan, the date
    form). It dims at once, so the tap shows, then breathes slowly, always
    dimmed and never below 60%: ink text stays at 5.34:1 on paper. Where

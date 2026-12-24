@@ -147,9 +147,7 @@ export default async function PayoutsPage({ searchParams }: PageProps<"/payouts"
             {formatMoney(summary.total, c)}
           </p>
           <p className="text-sm text-dust-700">
-            Service pay, Cult Commons and the services reserve transfer still to pay, including
-            earlier months, and what consignors are owed today. Record payment fills in this
-            month&apos;s amount; pay an earlier month from its own page (follow its link below).
+            Service pay, Cult Commons, the services reserve and consignors, earlier months included.
           </p>
         </div>
       </Card>

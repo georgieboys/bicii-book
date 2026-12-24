@@ -61,7 +61,7 @@ export default async function AdventurePacksPage({ searchParams }: PageProps<"/a
                 <span className="flex flex-wrap items-center gap-2">
                   <Link
                     href={`/adventures/bookings/${p.bookingId}`}
-                    className="font-medium underline"
+                    className="tap-area font-medium underline"
                   >
                     {p.customerName}
                   </Link>

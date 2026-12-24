@@ -7,6 +7,7 @@ import { SaleShopifyFeeRows, saleShopifyFeeNotes } from "@/components/domain/sal
 import { ShortId } from "@/components/domain/short-id";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
+import { RecordHeader } from "@/components/ui/record-header";
 import { StatusPill } from "@/components/ui/status-pill";
 import {
   canRecordRefund,
@@ -88,46 +89,19 @@ export default async function SalePage({ params }: PageProps<"/sales/[id]">) {
 
   return (
     <>
-      <header className="flex flex-col gap-4 pt-6 pb-4 sm:flex-row sm:items-end sm:justify-between">
-        <div className="flex min-w-0 flex-col gap-3">
-          <div className="flex flex-wrap items-center gap-2">
+      <RecordHeader
+        badges={
+          <>
             <h1>
               <ShortId value={sale.saleNumber} large />
             </h1>
             <StatusPill status={saleStatusTone(sale.status)}>
               {saleStatusLabel(sale.status)}
             </StatusPill>
-          </div>
-          <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-dust-700">
-            <time dateTime={sale.recognizedAt}>{formatDateTime(sale.recognizedAt)}</time>
-            <span>{SOURCE_LABELS[sale.source] ?? sale.source}</span>
-            {sale.customer ? (
-              <Link href={`/customers/${sale.customer.id}`} className="font-medium underline">
-                {sale.customer.label}
-              </Link>
-            ) : sale.shopifyCustomer?.linked ? (
-              // D86: linked after this sale was recorded; the sale itself is unchanged.
-              <span>
-                <Link
-                  href={`/customers/${sale.shopifyCustomer.linked.id}`}
-                  className="font-medium underline"
-                >
-                  {sale.shopifyCustomer.linked.label}
-                </Link>{" "}
-                (linked through Shopify)
-              </span>
-            ) : sale.shopifyCustomer ? (
-              <span>Shopify customer, not linked</span>
-            ) : (
-              <span>Walk-in</span>
-            )}
-          </p>
-          {sale.recordedByName ? (
-            <p className="text-sm text-dust-500">Recorded by {sale.recordedByName}</p>
-          ) : null}
-        </div>
-        {canRecordRefund(staff) && toDecimal(refundable).greaterThan(0) ? (
-          <div className="flex flex-wrap items-center gap-2">
+          </>
+        }
+        actions={
+          canRecordRefund(staff) && toDecimal(refundable).greaterThan(0) ? (
             <RecordRefundButton
               saleId={sale.id}
               saleNumber={sale.saleNumber}
@@ -135,9 +109,40 @@ export default async function SalePage({ params }: PageProps<"/sales/[id]">) {
               currency={c}
               stockNote={refundStockNote(sale.lines)}
             />
-          </div>
+          ) : null
+        }
+      >
+        <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-dust-700">
+          <time dateTime={sale.recognizedAt}>{formatDateTime(sale.recognizedAt)}</time>
+          <span>{SOURCE_LABELS[sale.source] ?? sale.source}</span>
+          {sale.customer ? (
+            <Link
+              href={`/customers/${sale.customer.id}`}
+              className="tap-area font-medium underline"
+            >
+              {sale.customer.label}
+            </Link>
+          ) : sale.shopifyCustomer?.linked ? (
+            // D86: linked after this sale was recorded; the sale itself is unchanged.
+            <span>
+              <Link
+                href={`/customers/${sale.shopifyCustomer.linked.id}`}
+                className="tap-area font-medium underline"
+              >
+                {sale.shopifyCustomer.linked.label}
+              </Link>{" "}
+              (linked through Shopify)
+            </span>
+          ) : sale.shopifyCustomer ? (
+            <span>Shopify customer, not linked</span>
+          ) : (
+            <span>Walk-in</span>
+          )}
+        </p>
+        {sale.recordedByName ? (
+          <p className="text-sm text-dust-500">Recorded by {sale.recordedByName}</p>
         ) : null}
-      </header>
+      </RecordHeader>
 
       <Card title="Items">
         <ul
@@ -161,7 +166,10 @@ export default async function SalePage({ params }: PageProps<"/sales/[id]">) {
                 className="flex flex-col gap-2 px-4 py-3 sm:px-5"
               >
                 <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
-                  <Link href={lineHref(line)} className="min-w-0 font-medium break-words underline">
+                  <Link
+                    href={lineHref(line)}
+                    className="tap-area min-w-0 font-medium break-words underline"
+                  >
                     {line.description}
                   </Link>
                   <span className="shrink-0 font-semibold tabular-nums">{fmt(line.total)}</span>
@@ -178,14 +186,14 @@ export default async function SalePage({ params }: PageProps<"/sales/[id]">) {
                     Consigned by{" "}
                     <Link
                       href={`/consignment/consignors/${line.consignment.consignorId}`}
-                      className="underline"
+                      className="tap-area underline"
                     >
                       {line.consignment.consignorName}
                     </Link>{" "}
                     ·{" "}
                     <Link
                       href={`/consignment/items/${line.consignment.itemId}`}
-                      className="underline"
+                      className="tap-area underline"
                     >
                       {line.consignment.shortId}
                     </Link>
@@ -195,7 +203,7 @@ export default async function SalePage({ params }: PageProps<"/sales/[id]">) {
                 {line.bike ? (
                   <p className="text-sm text-dust-700">
                     Bike{" "}
-                    <Link href={`/bikes/${line.bike.id}`} className="underline">
+                    <Link href={`/bikes/${line.bike.id}`} className="tap-area underline">
                       {line.bike.shortId}
                     </Link>
                     . {BIKE_NOT_TRANSFERRED}

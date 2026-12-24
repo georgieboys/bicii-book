@@ -72,7 +72,7 @@ export function AddServiceButton({
         disabled={disabled}
         onClick={() => setSheet("service")}
       >
-        Add service
+        <span className="max-sm:sr-only">Add </span>service
       </Button>
       {sheet === "service" ? (
         <AddServiceSheet

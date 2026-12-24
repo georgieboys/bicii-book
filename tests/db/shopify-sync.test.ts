@@ -14,9 +14,17 @@
  * call them.
  */
 import { createHash, randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
+import path from "node:path";
 
 import type pg from "pg";
+import pino from "pino";
 import { beforeAll, describe, expect, it } from "vitest";
+
+import { ShopifyError } from "@/lib/integrations/shopify/admin";
+import type { IntegrationDeps } from "@/lib/integrations/shopify/deps";
+import { createFakeShopifyAdmin } from "@/lib/integrations/shopify/fake-admin";
+import { runProductSync } from "@/lib/integrations/shopify/sync";
 
 import {
   LOCATION,
@@ -1448,6 +1456,200 @@ describe.skipIf(!isolatedDatabase())(
 );
 
 // ---------------------------------------------------------------------------
+// The app's sync on these functions
+// ---------------------------------------------------------------------------
+
+describe.skipIf(!isolatedDatabase())("A sync that only the stock changed for (D87)", () => {
+  /**
+   * The app's own runProductSync with a fake Shopify: its RPCs run in this
+   * transaction as the service role, answered in PostgREST's shape.
+   */
+  function worker(tx: pg.Client, productId: string) {
+    const fake = createFakeShopifyAdmin();
+    let rpcs: string[] = [];
+    const rpc = (name: string, args: Record<string, unknown>) =>
+      asService(tx, async () => {
+        rpcs.push(name);
+        const named = Object.keys(args).map((key, i) => `${key} => $${i + 1}`);
+        await tx.query("savepoint rpc");
+        try {
+          const { rows } = await tx.query<{ data: unknown }>(
+            `select to_jsonb(r) as data from public.${name}(${named.join(", ")}) r`,
+            Object.values(args),
+          );
+          return { data: rows[0].data, error: null };
+        } catch (e) {
+          await tx.query("rollback to savepoint rpc");
+          return { data: null, error: e as { code: string; message: string } };
+        }
+      });
+    const deps: IntegrationDeps = {
+      supabase: { rpc } as unknown as IntegrationDeps["supabase"],
+      admin: fake,
+      log: pino({ level: "silent" }),
+      publicStorageBase: "http://localhost/storage/v1/object/public/media-public",
+    };
+    return {
+      fake,
+      /** Claims the product's one queued sync and runs it, as the cron does. */
+      run: async () => {
+        await flush(tx);
+        const queued = await queuedJobs(tx, productId);
+        expect(queued).toHaveLength(1);
+        const [job] = queued;
+        await asService(tx, () => claim(tx, job.id));
+        fake.calls.length = 0;
+        rpcs = [];
+        const { outcome } = await runProductSync(
+          { id: job.id, product_id: productId, last_error_code: job.last_error_code },
+          deps,
+        );
+        return { outcome, calls: fake.calls.map((c) => c.kind), rpcs };
+      },
+    };
+  }
+
+  const FULL = ["productSet", "inventorySetQuantities", "publish"];
+  const STOCK = ["variantsBulkUpdate", "inventorySetQuantities"];
+
+  it("sends the price and the quantity; after a price change, a push that stopped half way and Sync now, all of it", async () => {
+    await inTx(async (tx) => {
+      const productId = await publicQuantityProduct(tx, { price: "20.00", stock: 5 });
+      await setPublish(tx, productId, true);
+      const { fake, run } = worker(tx, productId);
+      const price = () => [...fake.variants.values()][0].price;
+      const quantity = () => [...fake.quantities.values()][0];
+      expect(await run()).toMatchObject({ outcome: "pushed", calls: FULL });
+      expect([price(), quantity()]).toEqual(["20.00", 5]);
+
+      // Two sold at the counter: two small Shopify calls, three to the
+      // database. A price typed in Shopify meanwhile is put back.
+      [...fake.variants.values()][0].price = "2.00";
+      await addStock(tx, productId, -2);
+      expect(await run()).toEqual({
+        outcome: "pushed",
+        calls: STOCK,
+        rpcs: ["product_sync_state", "product_group_sync_state", "record_product_sync_result"],
+      });
+      expect([price(), quantity()]).toEqual(["20.00", 3]);
+      const synced = await syncRow(tx, productId);
+      expect(synced).toMatchObject({ sync_status: "synced", last_pushed_quantity: 3 });
+      expect(synced?.desired_hash).toMatch(/^[0-9a-f]{64}$/);
+
+      // A new price reaches Shopify, then the quantity fails.
+      const setPrice = (to: string) =>
+        tx.query("update public.products set default_sale_price = $2 where id = $1", [
+          productId,
+          to,
+        ]);
+      await setPrice("25.00");
+      await addStock(tx, productId, 1);
+      fake.failNext(
+        new ShopifyError("shopify_unavailable", true, "Shopify could not be reached."),
+        "inventorySetQuantities",
+      );
+      expect(await run()).toMatchObject({ outcome: "failed", calls: FULL.slice(0, 2) });
+      expect(price()).toBe("25.00");
+      expect((await syncRow(tx, productId))?.desired_hash).toBeNull();
+      // Back to the old price before the retry: only the stock differs from
+      // the last complete push, but Shopify still shows 25.00.
+      await setPrice("20.00");
+      expect(await run()).toMatchObject({ outcome: "pushed", calls: FULL });
+      expect([price(), quantity()]).toEqual(["20.00", 4]);
+
+      // Sync now, pressed while Shopify takes the new quantity.
+      const set = fake.setAvailableQuantity;
+      fake.setAvailableQuantity = async (args) => {
+        fake.setAvailableQuantity = set;
+        await actAs(tx, ADMIN);
+        await tx.query("select public.request_product_sync($1)", [productId]);
+        return set(args);
+      };
+      await addStock(tx, productId, -1);
+      expect(await run()).toMatchObject({ outcome: "pushed", calls: STOCK });
+      expect(await syncRow(tx, productId)).toMatchObject({
+        sync_status: "pending",
+        last_pushed_quantity: 3,
+        desired_hash: null,
+      });
+      expect(await run()).toMatchObject({ outcome: "pushed", calls: FULL });
+      expect((await syncRow(tx, productId))?.sync_status).toBe("synced");
+    });
+  });
+
+  it("20261224001500 clears every hash once, so what an old one hides is put right by the next stock change", async () => {
+    await inTx(async (tx) => {
+      const productId = await publicQuantityProduct(tx, { price: "20.00", stock: 5 });
+      await setPublish(tx, productId, true);
+      const { fake, run } = worker(tx, productId);
+      const listing = () => [...fake.products.values()][0];
+      expect(await run()).toMatchObject({ outcome: "pushed", calls: FULL });
+      // What a push from before the migration could leave: a new name reached
+      // Shopify and it stopped, then the name was changed back to the one the
+      // stored hash still speaks of.
+      const name = listing().title;
+      listing().title = "A name taken back";
+
+      // The migration's own last statement, run again as the owner.
+      const sql = readFileSync(
+        path.join(process.cwd(), "supabase/migrations/20261224001500_background_work_due.sql"),
+        "utf8",
+      );
+      await ownerMode(tx);
+      await tx.query(sql.slice(sql.lastIndexOf("update public.shopify_product_sync")));
+      expect(
+        await scalar(
+          tx,
+          "select count(*)::int from public.shopify_product_sync where desired_hash is not null",
+        ),
+      ).toBe(0);
+      await actAs(tx, ADMIN);
+      await flush(tx);
+      expect(await queuedJobs(tx, productId)).toEqual([]);
+
+      await addStock(tx, productId, -1);
+      expect(await run()).toMatchObject({ outcome: "pushed", calls: FULL });
+      expect(listing().title).toBe(name);
+      await addStock(tx, productId, -1);
+      expect(await run()).toMatchObject({ outcome: "pushed", calls: STOCK });
+    });
+  });
+
+  it("forget_product_push clears that product's hash and nothing else", async () => {
+    await inTx(async (tx) => {
+      const { productId } = await syncedProduct(tx);
+      const { productId: other } = await syncedProduct(tx);
+      const rows = () =>
+        readAsOwner(
+          tx,
+          async () =>
+            (
+              await tx.query<{ id: string; hash: string | null; rest: unknown }>(
+                `select product_id as id, desired_hash as hash,
+                        to_jsonb(s) - 'desired_hash' - 'updated_at' as rest
+                   from public.shopify_product_sync s order by product_id`,
+              )
+            ).rows,
+        );
+      const before = await rows();
+      expect(before.find((r) => r.id === productId)?.hash).toMatch(/^[0-9a-f]{64}$/);
+      await asService(tx, async () => {
+        for (const id of [productId, productId, randomUUID()]) {
+          await tx.query("select public.forget_product_push($1)", [id]);
+        }
+      });
+      expect(await rows()).toEqual(
+        before.map((r) => (r.id === productId ? { ...r, hash: null } : r)),
+      );
+      expect((await syncRow(tx, other))?.desired_hash).toMatch(/^[0-9a-f]{64}$/);
+      // Nothing is queued: the sync that asked is the one running.
+      await flush(tx);
+      expect(await queuedJobs(tx, productId)).toEqual([]);
+    });
+  });
+});
+
+// ---------------------------------------------------------------------------
 // Settings
 // ---------------------------------------------------------------------------
 
@@ -1761,6 +1963,7 @@ describe("Who can reach it (DATA-MODEL §15; D86)", () => {
         `select * from public.product_sync_state('${SHOPIFY_PRODUCT.syncedTyre}')`,
         `select * from public.record_product_sync_result('${SHOPIFY_PRODUCT.syncedTyre}', null, 'unchanged',
            null, null, null, null, null, null, null, null, null, null, null)`,
+        `select public.forget_product_push('${SHOPIFY_PRODUCT.syncedTyre}')`,
       ];
       for (const claims of [ANON, ADMIN, MECHANIC2]) {
         for (const sql of calls) {

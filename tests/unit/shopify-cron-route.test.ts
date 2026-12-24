@@ -1,15 +1,22 @@
 // @vitest-environment node
 /**
  * GET /api/cron/integrations (D87): off without CRON_SECRET, refused
- * without the bearer, otherwise one bounded run of due jobs.
+ * without the bearer, otherwise one bounded run of due jobs. And the time
+ * budget it shares with /api/cron/work (background-work.test.ts) and the
+ * Shopify webhooks.
  */
 import pino from "pino";
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
 
-const { bearerMatches, handleCronRequest, SHOPIFY_FEE_BUDGET_MS, STRIPE_FEE_BUDGET_MS } =
-  await import("@/lib/integrations/shopify/cron");
+const {
+  bearerMatches,
+  handleCronRequest,
+  JOBS_PER_RUN,
+  SHOPIFY_FEE_BUDGET_MS,
+  STRIPE_FEE_BUDGET_MS,
+} = await import("@/lib/integrations/shopify/cron");
 const {
   MAX_JOB_MS,
   RUNNER_MARGIN_MS,
@@ -19,6 +26,7 @@ const {
   lastClaimAt,
 } = await import("@/lib/integrations/shopify/config");
 const { runDueJobs } = await import("@/lib/integrations/shopify/queue");
+const { createFakeShopifyAdmin } = await import("@/lib/integrations/shopify/fake-admin");
 
 const SUMMARY = { claimed: 2, done: 1, failed: 0, needsAttention: 1, deferred: 0 };
 const log = pino({ level: "silent" });
@@ -82,7 +90,7 @@ describe("handleCronRequest", () => {
     expect(STRIPE_FEE_BUDGET_MS).toBe(20_000);
     // A job claimed at the last instant still ends 5 s before maxDuration.
     expect(runDue).toHaveBeenCalledExactlyOnceWith(
-      { limit: 25, claimUntil: 1_800_000_000_000 + 10_000 },
+      { limit: 100, claimUntil: 1_800_000_000_000 + 220_000 },
       expect.any(String),
     );
   });
@@ -145,25 +153,33 @@ describe("handleCronRequest", () => {
 });
 
 describe("the route modules", () => {
-  it("run on Node with a 90 s budget and export only their method", async () => {
+  it("run on Node with a 300 s budget and export only their method", async () => {
     vi.doMock("@/lib/integrations/shopify/cron", () => ({
       handleCronRequest: async () => new Response("cron"),
     }));
     vi.doMock("@/lib/integrations/shopify/webhooks", () => ({
       handleShopifyWebhook: async () => new Response("webhook"),
     }));
+    vi.doMock("@/lib/integrations/background-work", () => ({
+      handleBackgroundWork: async () => new Response("work"),
+    }));
+    const work = await import("@/app/api/cron/work/route");
     const cron = await import("@/app/api/cron/integrations/route");
     const webhooks = await import("@/app/api/shopify/webhooks/route");
-    expect(cron.runtime).toBe("nodejs");
-    expect(cron.maxDuration).toBe(90);
     // config's budget arithmetic assumes exactly this limit.
-    expect(cron.maxDuration * 1000).toBe(RUNNER_MAX_DURATION_MS);
+    expect(RUNNER_MAX_DURATION_MS).toBe(300_000);
+    for (const [route, method, answer] of [
+      [work, work.GET, "work"],
+      [cron, cron.GET, "cron"],
+      [webhooks, webhooks.POST, "webhook"],
+    ] as const) {
+      expect(route.runtime).toBe("nodejs");
+      expect(route.maxDuration * 1000).toBe(RUNNER_MAX_DURATION_MS);
+      expect(await (await method(req())).text()).toBe(answer);
+    }
+    expect(Object.keys(work).sort()).toEqual(["GET", "maxDuration", "runtime"]);
     expect(Object.keys(cron).sort()).toEqual(["GET", "maxDuration", "runtime"]);
-    expect(await (await cron.GET(req())).text()).toBe("cron");
-    expect(webhooks.runtime).toBe("nodejs");
-    expect(webhooks.maxDuration).toBe(90);
     expect(Object.keys(webhooks).sort()).toEqual(["POST", "maxDuration", "runtime"]);
-    expect(await (await webhooks.POST(req())).text()).toBe("webhook");
   });
 });
 
@@ -185,8 +201,8 @@ describe("the runner's time budget (D87)", () => {
           error: null,
         };
       }
-      // process_shopify_event: each job takes 4 s of the clock.
-      clock += 4_000;
+      // process_shopify_event: each job takes a minute of the clock.
+      clock += 60_000;
       return { data: [{ event_status: "processed", outcome: "sale_recorded" }], error: null };
     });
     const deps = {
@@ -196,12 +212,12 @@ describe("the runner's time budget (D87)", () => {
       publicStorageBase: "http://localhost/storage",
     };
     const summary = await runDueJobs(
-      { limit: 25, claimUntil: lastClaimAt(0), now: () => clock },
+      { limit: JOBS_PER_RUN, claimUntil: lastClaimAt(0), now: () => clock },
       deps,
     );
-    // Claimed at 0, 4 and 8 s; at 12 s a job's worst case would end past 55 s.
-    expect(claims).toEqual([0, 4_000, 8_000]);
-    expect(summary).toMatchObject({ claimed: 3, done: 3 });
+    // Claimed until 3 minutes; at 4 a job's worst case would end past 295 s.
+    expect(claims).toEqual([0, 60_000, 120_000, 180_000]);
+    expect(summary).toMatchObject({ claimed: 4, done: 4 });
     for (const at of claims)
       expect(at + MAX_JOB_MS + RUNNER_MARGIN_MS).toBeLessThanOrEqual(RUNNER_MAX_DURATION_MS);
 
@@ -209,8 +225,59 @@ describe("the runner's time budget (D87)", () => {
     clock = lastClaimAt(0) + 1;
     claims.length = 0;
     expect(
-      await runDueJobs({ limit: 25, claimUntil: lastClaimAt(0), now: () => clock }, deps),
+      await runDueJobs({ limit: JOBS_PER_RUN, claimUntil: lastClaimAt(0), now: () => clock }, deps),
     ).toMatchObject({ claimed: 0 });
     expect(claims).toEqual([]);
+  });
+
+  it("one run finishes 30 waiting product syncs, first pushes at five seconds each", async () => {
+    let clock = 0;
+    const waiting = Array.from({ length: 30 }, (_, i) => `P-0001${String(i).padStart(2, "0")}`);
+    const pushed: string[] = [];
+    const rpc = async (name: string, args: Record<string, unknown>) => {
+      if (name === "claim_integration_jobs") {
+        const id = waiting.shift();
+        return { data: id ? [{ id, kind: "product_sync", product_id: id }] : [], error: null };
+      }
+      if (name === "product_sync_state") {
+        const id = args.product_id as string;
+        const data = {
+          product_id: id,
+          short_id: id,
+          handle: `bicii-${id.toLowerCase()}`,
+          name: id,
+          sale_price: 12,
+          effective_online: true,
+          available_quantity: 2,
+          shopify_location_id: "gid://shopify/Location/1",
+        };
+        return { data, error: null };
+      }
+      if (name === "product_group_sync_state") return { data: null, error: null };
+      // The push's own record (the one with the job) ends it.
+      if (args.job_id) {
+        pushed.push(args.job_id as string);
+        clock += 5_000;
+      }
+      return { data: {}, error: null };
+    };
+    const admin = createFakeShopifyAdmin();
+    const res = await handleCronRequest(req("Bearer secret-1"), {
+      secret: "secret-1",
+      log,
+      now: () => clock,
+      sweepFees: async () => null,
+      sweepShopifyFees: async () => null,
+      runDue: (options) =>
+        runDueJobs(
+          { ...options, now: () => clock },
+          { supabase: { rpc } as never, admin, log, publicStorageBase: "http://localhost/storage" },
+        ),
+    });
+    expect(await res.json()).toMatchObject({ claimed: 30, done: 30, failed: 0 });
+    expect(new Set(pushed).size).toBe(30);
+    expect(admin.products.size).toBe(30);
+    expect([...admin.quantities.values()]).toEqual(Array(30).fill(2));
+    expect(clock).toBe(150_000);
   });
 });

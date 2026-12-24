@@ -1517,7 +1517,20 @@ URLs, or customer data in this file.
   tests/unit/shopify-desired-state.test.ts). Residual: a unit sold by hand
   while its order still needs attention is held back twice until the
   order is dismissed (the RUNBOOK says to dismiss it right after).
-- Next action: kept as built in step 3 (no database change); revisit the
+  Two gaps in what counts as unchanged, found on 2026-12-24 by running the
+  sync from before and after the short push of a stock change (D87) over
+  the same random events; both versions have them. (1) An online sale and an equal
+  arrival before the product's next sync, or during its 2-minute wait,
+  bring the quantity back to the one pushed last: the sync ends
+  `unchanged` and Shopify shows too few until the next stock change or
+  Sync now. (2) A product group's push that Shopify took but BICII could
+  not record, undone in BICII before the retry, is not sent again: Shopify
+  keeps the undone text until the group changes again, and an undone price
+  until that member's next stock change or Sync now (which sends a member's
+  price and quantity, not its group).
+- Next action: compare Shopify's own count before ending `unchanged` after
+  an online sale, and forget a group's hash before its push; otherwise
+  kept as built in step 3 (no database change); revisit the
   in-flight scope (only orders naming the product's variant) and the
   per-order deferral (compare with Shopify's count less the order just
   recorded) after measuring on a development store.
@@ -1645,10 +1658,14 @@ URLs, or customer data in this file.
 
 - Category: operational dependency (D87).
 - Status and owner: open; owner (the Vercel plan), build agent.
-- Trigger: a Vercel Hobby plan; a quiet shop; a failed result write.
+- Trigger: a Vercel Hobby plan; a missed cron run; a failed result write.
 - Impact: nothing runs jobs on its own except the cron
-  (`/api/cron/integrations`, every 5 minutes in `vercel.json`) and the
-  work after each webhook (its own event, then up to 5 due jobs). Vercel's
+  (`/api/cron/work`, every minute in `vercel.json` since 2026-12-24, every
+  5 minutes before) and the work after each webhook (its own event, then up
+  to 5 due jobs). So a sale at the counter leaves the online shop within
+  about a minute, or two when a run is missed (Vercel does not promise
+  every run), and a customer can still buy the last one online in that
+  time (D82 then needs a person). Vercel's
   Hobby plan allows only crons that run at most once a day and **fails
   the deployment** of a more frequent one, so with `vercel.json` as
   committed the Admin cannot deploy on Hobby at all; the Hobby fallback is
@@ -1657,9 +1674,12 @@ URLs, or customer data in this file.
   (D83) or a refund waiting for its order can wait until the next
   webhook, staff action or the daily run. A runner claims a job only
   while that job's worst case (seven Shopify calls at the 10 s timeout plus
-  5 s) still ends 5 s before the function's `maxDuration` (90 s), so a
+  5 s) still ends 5 s before the function's `maxDuration` (300 s), so a
   slow Shopify no longer runs a claimed job past the limit
   (`tests/unit/shopify-cron-route.test.ts` "the runner's time budget").
+  A runner that dies also keeps the cron off the rest of the queue for 80
+  seconds (`background_work_due`), and a webhook's or a staff action's job
+  that is running when the cron asks makes the queue wait one minute more.
   If the platform stops the function anyway, or a runner cannot store a
   result (the database unreachable), the job stays `running` and is
   reclaimed only after 10 minutes, and only while it has attempts left:
@@ -1670,16 +1690,20 @@ URLs, or customer data in this file.
 - Evidence and confidence: high for the Hobby limit: Vercel's page
   "Cron jobs: usage and pricing" (last updated 2026-07-15) says
   expressions that run more than once a day fail during deployment on
-  Hobby; not checked against the owner's account (no Vercel project,
-  R-001).
+  Hobby. The Admin's project has been deployed with a 5-minute cron since
+  2026-10-06 ([OPERATIONS](OPERATIONS.md)), so its plan allows more than
+  one run a day.
 - Workaround or containment: a Pro plan, or on Hobby a daily schedule plus
-  an external scheduler calling the cron route with the bearer every 5
-  minutes ([RUNBOOK](RUNBOOK.md#shopify-the-cron-and-the-queue)); staff
+  an external scheduler calling the cron route with the bearer every
+  minute ([RUNBOOK](RUNBOOK.md#shopify-the-cron-and-the-queue)); staff
   Retry and Sync now run their job immediately.
-- Next action: the owner chooses the Vercel plan before the first
-  deployment of this branch (RUNBOOK "Verify before go-live" item 9).
-- Revisit trigger: the Vercel project is created.
-- Last checked: 2026-10-06, Phase 10 review fixes.
+- Next action: after the first deployment with the one cron, see in
+  Vercel's log that `/api/cron/work` runs every minute and answers 200, and
+  that a sale at the counter lowers the online quantity within about two
+  minutes.
+- Revisit trigger: the Vercel plan changes; a run reaches its 300 seconds.
+- Last checked: 2026-12-24 (the one-minute cron and the 300-second runs,
+  with a fake clock and a scratch database; not on Vercel).
 
 ## R-050 — Managers record refunds with no second approval
 
@@ -3676,7 +3700,9 @@ URLs, or customer data in this file.
 - Impact: since D260 the sync sends a BICII-made product's tags with every
   push ("Grade B+" on a graded frame, none otherwise), so a tag added in
   Shopify is removed on the product's next sync, and the product drops out
-  of a collection built on it. Shopify's tag handles drop "+", so "Grade
+  of a collection built on it. Since 2026-12-24 that is the next change of
+  the product itself or Sync now: a stock change sends only the price and
+  the quantity (D87). Shopify's tag handles drop "+", so "Grade
   B", "Grade B+" and "Grade B++" share the handle `grade-b`: an exact-value
   collection condition or filter tells them apart, a legacy tag URL does
   not. A grouped product's grade is not on Shopify at all (its listing is
@@ -4108,6 +4134,39 @@ URLs, or customer data in this file.
   merge. The owner can make Vercel wait for the migrations instead, by
   requiring the `db push` check in its Deployment Checks
   ([RUNBOOK](RUNBOOK.md#from-github-actions-the-hosted-project)).
+
+## R-140 — Every push of a whole product sends its photos to Shopify again
+
+- Category: Shopify, efficiency; unverified against a real store.
+- Status and owner: open; the build agent (the check and the change), the
+  owner (a test store).
+- Trigger: any push of the whole product: its price, name, description,
+  frame grade, photos, status or group changed, Sync now, or the push after
+  a failure. Not a stock change since 2026-12-24 (only the price and the
+  quantity are sent, D87).
+- Impact: `productSet` gets every public photo as a file with an
+  `originalSource` address (`graphql-admin.ts`, up to 20 for a frame).
+  Shopify's documentation names an existing file by its id, which BICII
+  does not store, and an address is for a new one; it does not say what the
+  same address sent again does. So a changed price may make Shopify fetch
+  and store every photo again: copies can pile up in the store's Files, and
+  photos may be missing from the listing while they are processed. No wrong
+  price, stock or order can follow from it.
+- Evidence and confidence: high that every photo is sent each time (the
+  code); low on what Shopify does with it. On 2026-11-20 three frames with
+  12, 20 and 20 photos were pushed again and their product data showed none
+  twice; the store's Files and the moments after a push were not looked at.
+- Workaround or containment: none needed so far; unused copies can be
+  deleted in Shopify under Content → Files.
+- Next action: on a test store, press Sync now twice on a product with
+  photos and compare its media ids and the Files list. If they change, keep
+  a hash of the photo list with the sync state (one column) and leave
+  `files` out of a push while it is the same, after checking there that a
+  push without it keeps the photos.
+- Revisit trigger: a test store is connected (R-011, R-047); photos missing
+  or doubled in the online shop.
+- Last checked: 2026-12-24 (the code and Shopify's documentation; nothing
+  tried on a store).
 
 ## R-141 — The parts of a screen share one time limit
 

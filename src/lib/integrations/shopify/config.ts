@@ -66,11 +66,15 @@ export const MAX_JOB_MS = SHOPIFY_CALLS_PER_JOB_MAX * SHOPIFY_TIMEOUT_MS + JOB_O
 
 /**
  * How long the runner routes may run: `maxDuration` (seconds) in
- * src/app/api/cron/integrations/route.ts and src/app/api/shopify/webhooks/route.ts,
- * which must stay literals (route segment config is read statically);
- * tests/unit/shopify-cron-route.test.ts checks they match.
+ * src/app/api/cron/work/route.ts, src/app/api/cron/integrations/route.ts and
+ * src/app/api/shopify/webhooks/route.ts, which must stay literals (route
+ * segment config is read statically); tests/unit/shopify-cron-route.test.ts
+ * checks they match. 300 seconds, so one run clears a long queue: mostly
+ * spent waiting for Shopify. The cron starts again every minute meanwhile;
+ * public.background_work_due keeps those runs off the queue while a job was
+ * locked in the last 80 seconds (more than MAX_JOB_MS).
  */
-export const RUNNER_MAX_DURATION_MS = 90_000;
+export const RUNNER_MAX_DURATION_MS = 300_000;
 
 /** Kept free at the end of the function (the response, the summary log). */
 export const RUNNER_MARGIN_MS = 5_000;
@@ -78,7 +82,7 @@ export const RUNNER_MARGIN_MS = 5_000;
 /**
  * The last instant (epoch ms) a runner that started at `startedAt` may
  * claim a job: the job's worst case still ends `RUNNER_MARGIN_MS` before
- * the function's limit (startedAt + 10 s with the values above).
+ * the function's limit (startedAt + 220 s with the values above).
  */
 export function lastClaimAt(startedAt: number): number {
   return startedAt + RUNNER_MAX_DURATION_MS - RUNNER_MARGIN_MS - MAX_JOB_MS;

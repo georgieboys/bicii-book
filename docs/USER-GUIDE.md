@@ -1540,11 +1540,16 @@ website's account pages go live when the owner switches them on,
   not archived and not customer-owned. When something is missing the reason
   sits beside the switch, for example "Make the product public first."
 - Afterwards every stock, price, name, frame grade or public-photo change
-  is sent once, automatically. **Sync now** sends it again; on a failed
-  sync the card shows the reason in red above it.
-- BICII sets the title, description, photos and tags of a product it put
-  on Shopify: a tag added in Shopify to such a product is removed on its
-  next sync (the only tag BICII sets is a frame's "Grade B+").
+  is sent once, automatically, within about a minute. **Sync now** sends
+  it again; on a failed sync the card shows the reason in red above it.
+- BICII sets the price, title, description, photos and tags of a product
+  it put on Shopify, and the price of one linked to a product made in
+  Shopify. Change them in BICII: a price typed in Shopify is put back the
+  next time the product's stock, price or anything else about it changes
+  in BICII. A title, description, photo or tag changed there stays through
+  stock changes, until the product's price, name, description, grade or
+  photos change in BICII or you press **Sync now** (the only tag BICII
+  sets is a frame's "Grade B+").
 - If the product later stops being public, is archived or made inactive,
   the switch stays on but the card says why it is not listed, for example
   "Not listed: the product is not public. It goes back online when you

@@ -152,7 +152,7 @@ async function readAndCount(
 }
 
 /**
- * The integration cron's step (D274): up to `max` online sales with no fee
+ * The cron's step (D274): up to `max` online sales with no fee
  * row, those within Shopify's 60 days first, never-tried first and newest
  * first among them (the restated history is the same list), none started
  * after `deadlineMs`. Off (null) while Shopify is off.

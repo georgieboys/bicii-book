@@ -92,7 +92,7 @@ export const serverEnvSchema = z
      * store (its handles bicii-<short id> collide with production's).
      */
     SHOPIFY_ALLOW_PREVIEW: z.enum(["true"]).optional(),
-    /** Bearer secret of /api/cron/integrations (the Vercel cron sends it). Secret. */
+    /** Bearer secret of the /api/cron routes (the Vercel cron sends it). Secret. */
     CRON_SECRET: nonEmpty.optional(),
     /**
      * Phase 13 step 3 (D144): Resend API key for quote emails the Admin sends

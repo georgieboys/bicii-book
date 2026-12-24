@@ -839,8 +839,8 @@ key). The shop's recipients are
 resolved when a row is queued: the active staff in
 `shop_settings.booking_alert_staff_ids` (their login email) and the
 addresses in `booking_alert_emails`, set by `set_booking_alert_recipients`
-(admin; §16). The Admin's sender, a Vercel cron every minute
-(`/api/cron/appointment-notices`), claims due rows with
+(admin; §16). The Admin's sender, run by the Vercel cron every minute one
+is due (`/api/cron/work`), claims due rows with
 `claim_appointment_notices` (at most 5 a run, each for 5 minutes under a
 claim token) and records each result with `finish_appointment_notice`
 under that token (both service_role only; R-100, `20261122000700`): an
@@ -3890,6 +3890,20 @@ D81, D83, D84, D86, D87):
   product to the Online Store the runner records `pushed` with `job_id` and
   `desired_hash` NULL, so a refused or throttled publish then fails the
   job but keeps what landed, and the retry pushes again by id (A-09).
+- **The stored hash** (`desired_hash`) says what Shopify holds after the
+  last complete push. The worker compares it twice: with the product's
+  present hash (equal: nothing to send) and with the hash it would have at
+  `last_pushed_quantity` (equal: only the stock changed, so only the
+  price and the quantity are sent; D87 note of 2026-12-24). A hash that outlived what it
+  describes would hide a difference, so the worker clears it
+  (`forget_product_push`, `20261224001500_background_work_due`) before it
+  writes a product or a changed price in Shopify, and after a short push
+  that failed or that another queued sync overtook; the next complete push
+  stores it again. A product group's push goes by the group's own hash,
+  which is not cleared
+  ([R-046](RISKS.md#r-046--the-product-sync-queue-is-coarse)). That
+  migration also cleared every stored hash once: the worker before it had
+  not, so some could describe a push that never finished.
 - **Settings** (`set_shopify_settings`, admin): the only editor of the row
   and of `storefront_url` (https or NULL, trailing slashes trimmed);
   creates the row when absent; the online location must exist (P0002) and,
@@ -4541,6 +4555,7 @@ and would print the hidden columns (costs; a customer's internal notes) to any c
 | `create_purchase_order_from_low_stock(id, supplier_id, product_ids uuid[])` → `purchase_orders` | P(manage_purchasing) | Built (Phase 7, D66). 22004 for a null id/supplier or a null element; null or empty selection → `reorder_nothing_selected`; more than 100 ids → 22023. Replay by id with `create_purchase_order`'s mechanism (FOR UPDATE first, insert only when absent, `purchase_orders_pkey` unique_violation fallback, never ON CONFLICT): the same supplier returns the PO unchanged with no line added and the PO sequence untouched; another supplier → `purchase_order_conflict`. Else `supplier_archived` / P0002, a draft in `private.shop_currency()`, then one line per DISTINCT product in ascending id with `set_purchase_order_line`'s checks (P0002, `purchase_line_unique_product`, `purchase_line_not_shop_owned`, `purchase_line_product_inactive`, `purchase_currency_mismatch`, `purchase_line_duplicate_product`): quantity max(suggestion computed now, 1), capped at the line limit 100000; unit cost `private.default_purchase_unit_cost` (supplier last cost, else product cost incl. 0, else 0). `line_added` events come from the trigger, without a reason. Locks only the new PO row; products and stock are read unlocked. |
 | `record_shopify_webhook(topic, webhook_id, shopify_event_id, shop_domain, api_version, triggered_at, headers jsonb, payload jsonb, body_sha256, body_bytes, hmac_valid, rejection_reason, correlation_id)` → `event_id, duplicate, event_status, job_id` | service role only | Built (Phase 10 step 1, D88, D89). 22004 / 22023 on shape; headers capped (16 lower-cased keys, ≤ 512 characters, `x-bicii-truncated`); rejected → one row per (reason, body sha) with no payload and no job; verified → dedupe on the webhook id (a repeat counts the delivery, no new job); a new event is skipped (`topic_not_handled`, `test_order`, `pos_order`) or gets a queued `shopify_event` job (`job_id`). |
 | `claim_integration_jobs(max_jobs integer, only_job_id uuid = null)` → setof `integration_retry_queue` | service role only | Built (Phase 10 step 1, D87). Dismisses a running product sync stalled 10 minutes when its product has a queued one; claims up to clamp(max_jobs, 1, 50) jobs: queued and due (or the one named, even before it is due) or running and stalled 10 minutes with attempts left, oldest due first, `FOR UPDATE SKIP LOCKED`, one product sync per product and never beside a fresh running one; each → running, `locked_at` now, attempts + 1. A job stalled 10 minutes with `attempts >= max_attempts` is never reclaimed: it becomes `needs_attention` (`integration_job_stalled`, "The last runs did not finish. Retry, or dismiss with a reason.") and, for a `shopify_event` job, its pending or failed event `failed` with the same code (`20261122000600_audit_integration_queue`, audit A-17). |
+| `background_work_due(p_fees boolean = false, p_livemode boolean = null)` → text[] | service role only | Built (D87 note of 2026-12-24, `20261224001500_background_work_due`). The one question the Admin's cron (`/api/cron/work`) asks every minute: the names of the steps with something to do, among `booking_emails`, `adventure_emails`, `payments`, `feeds`, `files`, `jobs` and, with `p_fees`, `stripe_fees` (for `p_livemode`, the key's mode; null while Stripe is off) and `shopify_fees`; an empty array when nothing is. Each condition is its claim function's own, true whenever that function would hand out or change a row: `claim_appointment_notices` and `claim_adventure_notices` (due with fewer than 15 claims, or 15 claims and the last one lapsed), `stale_adventure_payments`, `claim_tracking_feed`, `claim_adventure_parse_jobs`, `claim_integration_jobs`, `stripe_fees_due`, `shopify_fees_due`. One exception: `jobs` is left out while a job was locked in the last 80 seconds, longer than a job can run (75): another runner is working and takes the rest. Reads only. Change a claim function and its condition here together (`tests/db/background-work-due.test.ts` compares them state by state). |
 | `process_shopify_order_paid(event_id)` / `process_shopify_refund(event_id)` / `process_shopify_event(event_id)` → `event_status, outcome, sale_id, error_code, error_message` | service role only | Built (Phase 10 step 1, D80–D82, D85, D87, D89): §13's algorithm; `process_shopify_event` dispatches by topic (others → skipped `topic_not_handled`). P0002 unknown event; 22023 wrong topic. Business failures never raise: they return `failed` with the code and the human message and leave the job `needs_attention` (or queued with backoff when transient). |
 | `retry_integration_job(job_id)` → `integration_retry_queue` | A; P(manage_inventory) for product-sync jobs only (42501 otherwise) | Built (Phase 10 step 1, D86, D87). The job FOR UPDATE (P0002); done/dismissed → `integration_job_closed`; running → unchanged; else queued now with `max_attempts` ≥ attempts + 3, `last_retried_by/at`; audit `job_retried`. |
 | `dismiss_integration_job(job_id, reason)` → `integration_retry_queue` | A | Built (Phase 10 step 1, D86, D87). `reason_required` / `reason_too_long` (`private.require_reason`); running → `integration_job_running`; done/dismissed → `integration_job_closed`; dismissed with the reason; a `shopify_event` job's event → skipped / `dismissed` (keeps its last error); an `orders/paid` event of an order with no sale is final for the order (D87): every `orders/paid` event of the order is locked in id order, its other open deliveries' queued or needs_attention jobs are dismissed ('Another delivery of this order was dismissed: ' ‖ reason; their events skipped / `dismissed`), and the order's waiting refund jobs close ('The order was dismissed: ' ‖ reason; their events skipped / `order_not_recorded`); a later delivery of the order is `earlier_delivery_skipped`. audit `job_dismissed` {closed_refund_job_ids, closed_order_job_ids}. |
@@ -4575,6 +4590,7 @@ and would print the hidden columns (costs; a customer's internal notes) to any c
 | `set_shopify_settings(online_location_id, storefront_url, accept_test_orders, reason)` → `shopify_settings` | A | Built (Phase 10 step 2, D83, D84, D89). 22004 without a location or `accept_test_orders`; the location must exist (P0002) and be active when it changes (`location_inactive`); storefront https or NULL (`shopify_settings_storefront_url_check`), trailing slashes trimmed; a reason is required when `accept_test_orders` changes (`reason_required`), optional otherwise; creates the row when absent; same values: unchanged, no audit. A new online location queues every published or pushed product. One `settings_changed {from, to}` audit row. |
 | `product_sync_state(product_id)` → `shopify_product_sync_state` (§13's fields) | service role only | Built (Phase 10 step 2, D81, D83, D84). The sync worker's input (§13). P0002 unknown product; `shopify_settings_missing`. Never a cost. |
 | `record_product_sync_result(product_id, job_id, outcome, shopify_product_id, shopify_variant_id, shopify_inventory_item_id, shopify_location_id, pushed_quantity, pushed_price, desired_hash, api_version, error_code, error_message, retriable)` → `shopify_product_sync` | service role only | Built (Phase 10 step 2, D83, D84, D87). Outcomes `pushed`, `unchanged`, `deferred`, `failed` (§13); 22023 for another; 22004 when a push lacks its ids or quantity or a failure its message; `shopify_ids_conflict`; lock order settings → product → sync row → job. |
+| `forget_product_push(p_product_id uuid)` → void | service role only | Built (D87 note of 2026-12-24, `20261224001500_background_work_due`). Sets the product's `desired_hash` to NULL and nothing else (no job, no audit row), so its next sync sends the whole product, as after Sync now (§13 "The stored hash"). An unknown product, or one with no hash, changes nothing. |
 | `product_group_sync_state(product_id)` → jsonb | service_role | D243: the member's group, or NULL when it has none: handle `bicii-g-<n>`, name, description, brand, option name, the group's Shopify product and last pushed hash, and its variants in member order (created, then short ID): every member pushed before and every live member published online with an online price, each with its SKU (else short ID), option value, online price, variant and inventory item ids, whether it is effectively online and its public photo paths. P0002 unknown product. |
 | `record_product_group_push(group_id, product_id, shopify_product_id, pushed_hash, variants jsonb)` → `product_groups` | service_role | D243: after a group productSet, stores the group's Shopify product and hash, each member's variant ids (products, reason "Created in Shopify by the BICII sync") and inventory item, origin bicii and the group's handle on its sync row; different ids → `shopify_ids_conflict`. When the hash changed, queues every other member. 22004/22023 on a bad shape; P0002 unknown group. `record_product_sync_result` accepts a member pushing the group's Shopify product (D243) and stores the group's handle (D245). |
 | `private.shopify_online_price(product_id)` → money_amount; `private.enqueue_product_sync(product_id)` → uuid | no API role | Built (Phase 10 step 2): §13. |
@@ -5758,9 +5774,9 @@ fees and adventure payments. History is restated (no effective date).
 - `private.integration_exceptions` (stripe_attention, admins): the
   currency problem's own sentence, and a warning per completed job with a
   Stripe payment paid more than a day ago whose fee is still not read.
-- Reads: the integration cron's step (`sweepStripeFees`, 5 a run, nothing
-  started after 20 seconds, beside the Shopify jobs; each failed read
-  noted), **Check with Stripe** on a paid payment, and once, best effort,
+- Reads: the cron's step every five minutes (`sweepStripeFees`, 5 a run,
+  nothing started after 20 seconds, beside the Shopify jobs; each failed
+  read noted), **Check with Stripe** on a paid payment, and once, best effort,
   when the customer's deposit or balance Checkout return finds the payment
   paid (a failure never changes what the customer is told), all
   `GET /v1/payment_intents/{id}?expand[]=latest_charge.balance_transaction`
@@ -5880,8 +5896,8 @@ before the 30%.
   from Shopify… BICII keeps trying"), or whose read needs attention or stopped after
   20 pending reads (danger). A sale never tried (Shopify off) is pending
   in the reports but not an exception.
-- Reads: the integration cron's step (`sweepShopifyFees`, 5 sales a run,
-  none started after 20 seconds, beside the Shopify jobs and the Stripe
+- Reads: the cron's step every five minutes (`sweepShopifyFees`, 5 sales a
+  run, none started after 20 seconds, beside the Shopify jobs and the Stripe
   sweep; a refusal or a throttle stops the run, and a throttle is not
   counted against the sale's backoff) and once, best effort, after the
   webhook's own run of the job records the sale (not inside the cron's
@@ -6121,7 +6137,7 @@ Migrations `20261114000200_adventure_evidence_enums.sql` (booking history `evide
 
 Access: attempts and submissions for any staff; files, tracks and points for staff with `verify_adventures` or `manage_adventures` (`private.can_read_adventure_evidence`). The bucket `adventure-evidence` (private, 25 MB) lets a rider insert only at a path allocated to their own draft and not yet uploaded (`private.adventure_upload_allowed`), and read their own objects; verifying staff read all (`private.adventure_evidence_readable`). No UPDATE policy: no overwrite.
 
-RPCs (rider): `prepare_my_adventure_upload(booking_id, kind, checkpoint_position, original_name, content_type, declared_bytes)` (a paid booking of theirs; creates the attempt and draft; GPX or FIT, or a photo for a checkpoint of the bought revision; size and count limits); `finalise_my_adventure_upload(file_id)` (the object must exist; its size is Storage's); `remove_my_adventure_file(file_id)` (drafts only); `submit_my_adventure_evidence(booking_id, rider_statement)` (no file still uploading or being read, at least one parsed recording with times; freezes the version); `my_adventure_evidence(booking_id)`. Worker (service role): `claim_adventure_parse_jobs(max_jobs)` (SKIP LOCKED, 5-minute claims, failed after 3), `finish_adventure_parse(file_id, ok, error, sha256, parser_version, track)` (once; a late or duplicate result is ignored). The worker is `GET /api/cron/adventure-work` (every minute, `CRON_SECRET` required).
+RPCs (rider): `prepare_my_adventure_upload(booking_id, kind, checkpoint_position, original_name, content_type, declared_bytes)` (a paid booking of theirs; creates the attempt and draft; GPX or FIT, or a photo for a checkpoint of the bought revision; size and count limits); `finalise_my_adventure_upload(file_id)` (the object must exist; its size is Storage's); `remove_my_adventure_file(file_id)` (drafts only); `submit_my_adventure_evidence(booking_id, rider_statement)` (no file still uploading or being read, at least one parsed recording with times; freezes the version); `my_adventure_evidence(booking_id)`. Worker (service role): `claim_adventure_parse_jobs(max_jobs)` (SKIP LOCKED, 5-minute claims, failed after 3), `finish_adventure_parse(file_id, ok, error, sha256, parser_version, track)` (once; a late or duplicate result is ignored). The worker is a step of the background cron (`GET /api/cron/work`, every minute a file waits, after every other step; `CRON_SECRET` required).
 
 ### Review, certificates and packs (Phase B, D178-D180)
 
@@ -6202,7 +6218,7 @@ Supported departures (Phase E, D196-D199; `20261114001600_supported_departures.s
 
 ### Cancelling, moving and retention (Phase F, D200-D203)
 
-Migrations `20261114001700_hardening_enums.sql` (booking history `cancellation_requested`, `booking_cancelled`, `seat_moved`; emails `cancellation_requested` to the shop, `booking_cancelled` to the rider) and `20261114001800_hardening.sql`. RPCs: `request_my_adventure_cancellation(booking_id, reason)` (the rider's own paid booking; changes nothing); `cancel_adventure_booking(booking_id, reason)` (admin; not certified, no tracker out; releases the date and hire); `move_adventure_seat(booking_id, departure_id, reason)` (manage_adventures; same route and kind, within places; a supported seat's tracker dates move under the pool lock); `purge_unattributed_tracking(max_rows)` (service role, the cron: messages with no attempt, received over 30 days ago); `adventure_health()` (admin: counts as JSON). The adventure email type gains `event_note` (the event's reason).
+Migrations `20261114001700_hardening_enums.sql` (booking history `cancellation_requested`, `booking_cancelled`, `seat_moved`; emails `cancellation_requested` to the shop, `booking_cancelled` to the rider) and `20261114001800_hardening.sql`. RPCs: `request_my_adventure_cancellation(booking_id, reason)` (the rider's own paid booking; changes nothing); `cancel_adventure_booking(booking_id, reason)` (admin; not certified, no tracker out; releases the date and hire); `move_adventure_seat(booking_id, departure_id, reason)` (manage_adventures; same route and kind, within places; a supported seat's tracker dates move under the pool lock); `purge_unattributed_tracking(max_rows)` (service role, the cron once an hour: messages with no attempt, received over 30 days ago); `adventure_health()` (admin: counts as JSON). The adventure email type gains `event_note` (the event's reason).
 
 ### The rider's optional surfaces (Phase F, D204-D206)
 

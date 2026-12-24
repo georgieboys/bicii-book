@@ -21,12 +21,16 @@ import {
 } from "./parse-worker";
 
 /**
- * GET /api/cron/adventure-work (Adventures Phase B, D176, D184): the Vercel
- * cron sends due adventure emails, reads due tracking feeds (D190), reads
- * uploaded ride files, then purges old unattributed positions; each step
- * runs even when another fails. Fails closed (handoff §16): without CRON_SECRET it answers 503; a missing or
- * wrong bearer, 401. At most 3 files and 5 emails a run; nothing starts
- * after 40 seconds (maxDuration 60), and emails not reached are released.
+ * GET /api/cron/adventure-work (Adventures Phase B, D176, D184): sends due
+ * adventure emails, reads due tracking feeds (D190), reads uploaded ride
+ * files, then purges old unattributed positions; each step runs even when
+ * another fails. The Vercel cron calls /api/cron/work instead since
+ * 2026-12-24 (../background-work.ts, the same steps when they are due, the
+ * clean-ups once an hour); this route stays for a run by hand and a
+ * deployment in flight. Fails closed (handoff §16): without CRON_SECRET it
+ * answers 503; a missing or wrong bearer, 401. At most 3 files and 5 emails
+ * a run; nothing starts after 40 seconds (maxDuration 60), and emails not
+ * reached are released.
  */
 
 export type WorkSummary = {
@@ -97,54 +101,71 @@ export async function runWorkSteps(
   return summary;
 }
 
-async function defaultRun(deadlineMs: number): Promise<WorkSummary> {
-  const correlationId = newRequestId();
+/** What each step does, for this route and /api/cron/work. */
+export function adventureSteps(correlationId: string) {
   const supabase = createServiceClient({ correlationId });
   const log = child(correlationId, { integration: "adventure-work" });
   const deps: ParseWorkerDeps = { supabase, log, now: Date.now };
+  return {
+    // Payments whose webhook never came are read back from Stripe (D225).
+    payments: (deadlineMs: number) =>
+      checkStaleAdventurePayments(defaultStripeDeps(correlationId), { max: 3, deadlineMs }),
+    emails: (deadlineMs: number) =>
+      sendDueAdventureNotices(supabase, getServerEnv(), { max: 5, deadlineMs }),
+    // Feed access lives in TRACKING_FEED_* variables, read by name (D190).
+    feeds: (deadlineMs: number) =>
+      runTrackingFeeds(
+        { supabase, env: process.env, log, now: Date.now },
+        { maxFeeds: 2, deadlineMs },
+      ),
+    files: (deadlineMs: number) => runAdventureParse(deps, { max: 3, deadlineMs }),
+    // Tracker messages that belong to no ride go after 30 days (D203).
+    oldMessages: async () => {
+      const { data, error } = await supabase.rpc("purge_unattributed_tracking", { max_rows: 1000 });
+      if (error) throw Object.assign(new Error("purge failed"), { code: error.code });
+      return Number(data ?? 0);
+    },
+    // Waiver signatures never used for a booking go after 7 days (D236).
+    unusedSignatures: async () => {
+      const { data, error } = await supabase.rpc("purge_unused_waiver_signatures", {
+        max_rows: 500,
+      });
+      if (error) throw Object.assign(new Error("purge failed"), { code: error.code });
+      return Number(data ?? 0);
+    },
+    // Objects of removed or abandoned evidence files leave Storage (D230).
+    removedFiles: async (maxRows: number) => {
+      const due = await supabase.rpc("adventure_evidence_objects_to_delete", { max_rows: maxRows });
+      if (due.error) throw Object.assign(new Error("objects failed"), { code: due.error.code });
+      const rows = due.data ?? [];
+      if (rows.length === 0) return 0;
+      const removed = await supabase.storage
+        .from(EVIDENCE_BUCKET)
+        .remove(rows.map((r) => r.storage_path));
+      if (removed.error)
+        throw Object.assign(new Error("storage remove failed"), { code: "storage" });
+      const marked = await supabase.rpc("mark_adventure_objects_deleted", {
+        file_ids: rows.map((r) => r.file_id),
+      });
+      if (marked.error) throw Object.assign(new Error("mark failed"), { code: marked.error.code });
+      return rows.length;
+    },
+  };
+}
+
+async function defaultRun(deadlineMs: number): Promise<WorkSummary> {
+  const correlationId = newRequestId();
+  const work = adventureSteps(correlationId);
   return runWorkSteps(
     {
-      // Payments whose webhook never came are read back from Stripe (D225).
-      payments: () =>
-        checkStaleAdventurePayments(defaultStripeDeps(correlationId), { max: 3, deadlineMs }),
-      emails: () => sendDueAdventureNotices(supabase, getServerEnv(), { max: 5, deadlineMs }),
-      // Feed access lives in TRACKING_FEED_* variables, read by name (D190).
-      feeds: () =>
-        runTrackingFeeds(
-          { supabase, env: process.env, log, now: Date.now },
-          { maxFeeds: 2, deadlineMs },
-        ),
-      files: () => runAdventureParse(deps, { max: 3, deadlineMs }),
-      // Tracker messages that belong to no ride go after 30 days (D203).
-      purge: async () => {
-        const purge = await supabase.rpc("purge_unattributed_tracking", { max_rows: 1000 });
-        if (purge.error) throw Object.assign(new Error("purge failed"), { code: purge.error.code });
-        // Waiver signatures never used for a booking go after 7 days (D236).
-        const unused = await supabase.rpc("purge_unused_waiver_signatures", { max_rows: 500 });
-        if (unused.error)
-          throw Object.assign(new Error("purge failed"), { code: unused.error.code });
-        return Number(purge.data ?? 0) + Number(unused.data ?? 0);
-      },
-      // Objects of removed or abandoned evidence files leave Storage (D230).
-      objects: async () => {
-        const due = await supabase.rpc("adventure_evidence_objects_to_delete", { max_rows: 50 });
-        if (due.error) throw Object.assign(new Error("objects failed"), { code: due.error.code });
-        const rows = due.data ?? [];
-        if (rows.length === 0) return 0;
-        const removed = await supabase.storage
-          .from(EVIDENCE_BUCKET)
-          .remove(rows.map((r) => r.storage_path));
-        if (removed.error)
-          throw Object.assign(new Error("storage remove failed"), { code: "storage" });
-        const marked = await supabase.rpc("mark_adventure_objects_deleted", {
-          file_ids: rows.map((r) => r.file_id),
-        });
-        if (marked.error)
-          throw Object.assign(new Error("mark failed"), { code: marked.error.code });
-        return rows.length;
-      },
+      payments: () => work.payments(deadlineMs),
+      emails: () => work.emails(deadlineMs),
+      feeds: () => work.feeds(deadlineMs),
+      files: () => work.files(deadlineMs),
+      purge: async () => (await work.oldMessages()) + (await work.unusedSignatures()),
+      objects: () => work.removedFiles(50),
     },
-    log,
+    child(correlationId, { integration: "adventure-work" }),
   );
 }
 

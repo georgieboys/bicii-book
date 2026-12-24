@@ -35,7 +35,7 @@ flowchart LR
   public -.-> storage
   shopify["Shopify<br/>(Phase 10: built against a fake;<br/>no store connected)"] -. "webhooks (HMAC)" .-> app
   app -. "Admin API (GraphQL)" .-> shopify
-  cron["Vercel cron (vercel.json)<br/>integrations every 5 min (bearer, not set up);<br/>booking emails every minute"] -.-> app
+  cron["Vercel cron (vercel.json)<br/>/api/cron/work every minute (bearer):<br/>runs only what is due"] -.-> app
   printer["Label printer<br/>(browser print / PDF since Phase 8;<br/>hardware adapter Phase 12)"] --- app
   auth --> mail["Email (SMTP)<br/>sign-in codes; Resend on production"]
   customer["Customer's phone<br/>(quote link, signed out)"] --> app
@@ -206,12 +206,13 @@ event inspector and links under `/shopify`, Today's exception row)
    (`queue.ts`) with `FOR UPDATE SKIP LOCKED`, so two runners never run one
    job; a run stalled for 10 minutes is reclaimed (D87). After the
    response, in `after()`, the route runs the new event's own job
-   (`runJobById`), then up to 5 due jobs; `GET /api/cron/integrations`
-   (Vercel cron every 5 minutes, bearer `CRON_SECRET`) runs up to 25. A
+   (`runJobById`), then up to 5 due jobs; the cron, every minute, runs up
+   to 100 when one is due ([Background work](#background-work)). A
    claimed job always runs to its end, so each runner claims a job only
    while that job's worst case (`MAX_JOB_MS`: seven Shopify calls at the
-   10 s timeout plus 5 s) still ends 5 s before the routes' 90 s
-   `maxDuration` (`lastClaimAt` in `config.ts`). A Server Action that
+   10 s timeout plus 5 s) still ends 5 s before the routes' 300 s
+   `maxDuration`, that is in its first 220 s (`lastClaimAt` in
+   `config.ts`). A Server Action that
    runs a job after its committed write (Publish online, Sync now, Retry,
    link) treats that run as best effort (`after-commit.ts`): if it
    throws, the action still succeeds with "Saved. The sync runs from the
@@ -276,10 +277,14 @@ Publish online toggle and sync status on the product page in step 4
    recorded yet (`unrecorded_online_quantity`, A-04). No adapter →
    failed, retried; a missing price or a unit priced differently → failed,
    a person acts; the same hash as the last push → `unchanged` with no
-   Shopify call; an order in flight → `deferred` with no call. The
-   absolute quantity is set with the last pushed quantity as the compare
-   quantity; when Shopify's count moved the job is deferred once, then
-   overwritten without a compare (BICII is the stock truth, D83). Every
+   Shopify call; an order in flight → `deferred` with no call. When the
+   last push's hash is the one the product would have with the quantity
+   pushed then, only the stock has changed: the price and the quantity are
+   sent, not the product (D87, ADR-020 amendment of 2026-12-24). The
+   absolute quantity is
+   set with the last pushed quantity as the compare quantity; when
+   Shopify's count moved the job is deferred once, then overwritten
+   without a compare (BICII is the stock truth, D83). Every
    call goes through the `ShopifyAdmin` interface: `graphql-admin.ts`
    (live, pinned version, 10 s timeout, retriable vs person-must-act error
    mapping; off in a Vercel Preview unless `SHOPIFY_ALLOW_PREVIEW=true`
@@ -290,9 +295,12 @@ Publish online toggle and sync status on the product page in step 4
    attempt used) or `failed` (backoff or needs attention, D87). An ACTIVE
    product's ids and quantity are recorded (no hash, no job) before its
    Online Store publish, so a failed publish keeps them; the publication
-   id is looked up again after a failed publish. The status
-   staff see (`reporting.shopify_sync_status`) and the public Buy-online
-   link (`reporting.public_items.buy_online_url`, D84) follow it.
+   id is looked up again after a failed publish. The stored hash is cleared
+   (`forget_product_push`) before a product or its price is written in
+   Shopify, so a push that fails or stops half way is sent again whole (a
+   product group's own hash is not, R-046). The
+   status staff see (`reporting.shopify_sync_status`) and the public
+   Buy-online link (`reporting.public_items.buy_online_url`, D84) follow it.
 
 `tests/db/shopify-sync.test.ts` proves the database steps,
 `tests/unit/shopify-sync.test.ts` and `shopify-desired-state.test.ts` the
@@ -412,9 +420,10 @@ counter deposit given back (`tests/unit/stripe-balance-checkout.test.ts`
 the balance loop and `expireOpenCheckouts`).
 
 D273 (Stripe fees borne by Cult Commons, `20261124000100_stripe_fees.sql`,
-`fees.ts`): Stripe's fee is read, never computed. The integration cron
-runs `sweepStripeFees` beside the Shopify jobs (5 payments a run, none
-started after 20 s) over `stripe_fees_due`, and *Check with Stripe* does
+`fees.ts`): Stripe's fee is read, never computed. The cron runs
+`sweepStripeFees` every five minutes beside the Shopify jobs (5 payments a
+run, none started after 20 s) over `stripe_fees_due`, and *Check with
+Stripe* does
 the same for a paid payment: `GET /v1/payment_intents/{id}?expand[]=
 latest_charge.balance_transaction` (`retrievePaymentIntentWithFee`), then
 `record_stripe_read`, whose apply stores the fee in
@@ -426,7 +435,7 @@ so every report inherits it ([DATA-MODEL §19](DATA-MODEL.md#stripe-fees-borne-b
 D274 (Shopify Payments fees, `20261125000100_shopify_fees.sql`,
 `src/lib/integrations/shopify/fees.ts`): the same shape for online sales.
 The cron runs `sweepShopifyFees` beside the jobs and the Stripe sweep (5
-sales a run, none started after 20 s, `shopifyFees` in its answer) over
+sales a run, none started after 20 s, `shopify_fees` in its answer) over
 `shopify_fees_due`, and the queue reads once after `sale_recorded`: Admin
 GraphQL `order(id) { transactions { … fees { amount taxAmount } } }`
 (`ShopifyAdmin.orderTransactionFees`, live and fake), then
@@ -434,6 +443,45 @@ GraphQL `order(id) { transactions { … fees { amount taxAmount } } }`
 `shopify_sale_fees`. Postgres splits it between the sale and its build
 orders' jobs; each share is one `shopify_fee` entry in
 `reporting.financial_lines` ([DATA-MODEL §19](DATA-MODEL.md#shopify-payments-fees-borne-by-cult-commons-d274)).
+
+## Background work
+
+One Vercel cron, `GET /api/cron/work`, every minute
+(`handleBackgroundWork` in `src/lib/integrations/background-work.ts`; D87,
+[ADR-020](decisions/ADR-020-shopify.md) amendment "one cron, every
+minute"). Until 2026-12-24 three crons did this and asked for work about
+12,400 times a day, nearly always for nothing.
+
+1. **One question.** `background_work_due` names the steps with something
+   to do; each condition is that step's own claim function's. A quiet
+   minute is that one call. When Postgres gives no answer (it failed, or
+   the app is live before its migration) every step is tried, as the three
+   crons did, and one warning is logged.
+2. **The steps.** Booking emails (D163), adventure emails (D184), Shopify
+   jobs (D87), adventure payments whose webhook never came (D225), tracker
+   feeds (D190) and ride files (D176), when they are due; the Stripe and
+   Shopify fee reads (D273, D274) every five minutes, when they are due;
+   and once an hour, at minute 7, one batch of each clean-up: 1,000
+   tracker messages (D203), 500 unused waiver signatures (D236), 200
+   removed ride files (D230). The minute is the one the run began in.
+3. **Order.** The steps start together, the emails first, so no email
+   waits for Shopify; payments, feeds and clean-ups go one after the
+   other. Ride files run last and alone: reading one keeps the CPU busy.
+   Each step is caught and logged by itself, so one that fails never stops
+   another; the answer `{due, ran, failed}` then names it, with a 500.
+4. **Long runs.** A run may last 300 s while many syncs wait, and Vercel
+   starts the next one on time all the same. The question leaves the queue
+   out while a job was locked in the last 80 s, more than one job can take
+   (75 s), so the next run does everything else and leaves the queue to
+   the first. Emails, feeds and files are claimed under a lease; payments
+   and fees start nothing after 40 s, and they and the clean-ups can be
+   repeated safely. A runner that died holds the queue back for 80 s at
+   most; its own job is handed out again after 10 minutes.
+
+The bearer is `CRON_SECRET`; without it the route sends the booking emails
+only (D163d). `api/cron/integrations`, `api/cron/appointment-notices` and
+`api/cron/adventure-work`, the routes of the three crons, still do their
+part when called by hand and are no longer scheduled.
 
 ## Component map
 
@@ -460,8 +508,9 @@ orders' jobs; each share is one `shopify_fee` entry in
 | Supabase clients | [server.ts](../src/lib/supabase/server.ts), [browser.ts](../src/lib/supabase/browser.ts) (photo uploads; reads its two public variables by name, without the zod check of `src/lib/env.ts`), [service.ts](../src/lib/supabase/service.ts), [anon.ts](../src/lib/supabase/anon.ts) (the customer pages, quote and payment: anon key, no session, whoever is signed in) | anon key + session; service-role key (server only) | no data access |
 | Indent parts and quotes (Phase 13; D140–D147 and D149, [ADR-024](decisions/ADR-024-indent-parts-and-customer-quotes.md); on completed and closed jobs `20261014000700`, R-082; closing indent items `20261014000900`, D149a–c; voiding a fitted indent line `20261014001100`, D160: a trigger on the line's void, not a client step) | Staff (step 2): [src/lib/domain/indent.ts](../src/lib/domain/indent.ts), `src/app/(staff)/jobs/indent-actions.ts`, [indent-card.tsx](../src/components/domain/indent-card.tsx), the Fit and Cancel sheets in [indent-sheets.tsx](../src/components/domain/indent-sheets.tsx) (Bought outside BICII, D149a), the settle checklist [settle-items-sheet.tsx](../src/components/domain/settle-items-sheet.tsx) opened by `JobStatusActions` (D149b), the void confirmation's indent sentence in [void-line-control.tsx](../src/components/domain/void-line-control.tsx) (D160), the product page's reserved line; pure rules in [src/lib/indent.ts](../src/lib/indent.ts). Customer (step 3): `src/app/(customer)/quote/[token]/` (page, form, `answerQuoteAction`) over `quote_by_token` and `answer_quote` as anon, [src/lib/quote-page.ts](../src/lib/quote-page.ts) (token shape, the RPC's JSON parsed with zod), its limits in [src/lib/quote-limits.ts](../src/lib/quote-limits.ts) and [src/lib/admin/quote-throttle.ts](../src/lib/admin/quote-throttle.ts) (over the shared `link-throttle.ts`). Email: [src/lib/integrations/email/](../src/lib/integrations/email/) (Resend's HTTP API, `quoteEmailEnabled`, `sendQuoteEmail`) | the step 1 RPCs; `note_sign_in_attempt` (service role) for the page's limits; Resend when `RESEND_API_KEY` and `EMAIL_FROM` are set | staff quote by WhatsApp or a copied link; without the service-role key the page is not rate-limited (it fails open, logged); a failed email keeps the quote and staff copy the link |
 | Service-role use | [src/lib/admin/](../src/lib/admin/) (staff logins via the Auth admin API, created without a password; the sign-in counters) | `SUPABASE_SERVICE_ROLE_KEY` (required in every deployment) | without it, or with a wrong one, nobody can sign in (every code request and verification is counted with it first, D72; sign-in says it is unavailable and the error log names the cause) and staff cannot be invited; bypasses RLS, so imports are restricted by ESLint |
-| Booking emails (D163, [ADR-013](decisions/ADR-013-appointments.md)) | Postgres queues them with the booking or cancellation (trigger `appointments_queue_notices` into `private.appointment_notices`, DATA-MODEL §3); [src/lib/appointment-notices.ts](../src/lib/appointment-notices.ts) (pure: the four emails' words and the sending loop); [src/lib/integrations/notifications/appointments.ts](../src/lib/integrations/notifications/appointments.ts) (service-role claim and result under a claim token, at most 5 a run and no send started after 40 seconds, the rest released (R-100); Resend through `integrations/email/resend.ts`); route [api/cron/appointment-notices](../src/app/api/cron/appointment-notices/route.ts) (GET from the Vercel cron every minute, or POST; Node runtime, `maxDuration` 60, outside the proxy matcher with the other `/api/cron` routes; bearer `CRON_SECRET` only when it is set); recipients on Settings → Shop hours and closures (`setBookingAlerts`, admin) | `claim_appointment_notices`, `finish_appointment_notice` (service role), `set_booking_alert_recipients` (admin); `RESEND_API_KEY`, `EMAIL_FROM`, `ADMIN_ORIGIN` for the alert's link | emails wait in the queue (none are sent while email is off) and are retried for about 50 minutes; staff still see every booking on Today and Appointments ([R-096](RISKS.md#r-096--booking-emails-can-fail-without-anyone-seeing)) |
-| Shopify integration layer (Phase 10 step 3; D80–D89, [ADR-020](decisions/ADR-020-shopify.md)) | [src/lib/integrations/shopify/](../src/lib/integrations/shopify/): `config.ts` (pinned API version, topics, limits), `ids.ts` (gids, handles), `hmac.ts`, `admin.ts` (the `ShopifyAdmin` interface and `ShopifyError`), `graphql-admin.ts` (live), `fake-admin.ts` / `fake-ids.ts` (in memory), `client.ts` (`getShopifyAdmin`, `shopifyConnection`), `desired-state.ts` (pure), `deps.ts` (`IntegrationDeps`), `sync.ts` (`runProductSync`), `queue.ts` (`runJob`, `runJobById`, `runDueJobs`), `webhooks.ts` (`handleShopifyWebhook`), `cron.ts` (`handleCronRequest`); routes [api/shopify/webhooks](../src/app/api/shopify/webhooks/route.ts) (POST, HMAC) and [api/cron/integrations](../src/app/api/cron/integrations/route.ts) (GET, bearer), both Node runtime with `maxDuration` 60, both outside the proxy matcher; [vercel.json](../vercel.json) cron every 5 minutes | the service-role client and the Shopify RPCs (DATA-MODEL §16); `SHOPIFY_*`, `CRON_SECRET` | webhooks are refused or not stored (Shopify retries for a while); syncs wait in the queue with a human message; no sale or stock is ever recorded outside the RPCs |
+| Booking emails (D163, [ADR-013](decisions/ADR-013-appointments.md)) | Postgres queues them with the booking or cancellation (trigger `appointments_queue_notices` into `private.appointment_notices`, DATA-MODEL §3); [src/lib/appointment-notices.ts](../src/lib/appointment-notices.ts) (pure: the four emails' words and the sending loop); [src/lib/integrations/notifications/appointments.ts](../src/lib/integrations/notifications/appointments.ts) (service-role claim and result under a claim token, at most 5 a run and no send started after 40 seconds, the rest released (R-100); Resend through `integrations/email/resend.ts`), run every minute by the background cron ([Background work](#background-work)); route [api/cron/appointment-notices](../src/app/api/cron/appointment-notices/route.ts) (GET or POST, by hand; Node runtime, `maxDuration` 60, outside the proxy matcher with the other `/api/cron` routes; bearer `CRON_SECRET` only when it is set); recipients on Settings → Shop hours and closures (`setBookingAlerts`, admin) | `claim_appointment_notices`, `finish_appointment_notice` (service role), `set_booking_alert_recipients` (admin); `RESEND_API_KEY`, `EMAIL_FROM`, `ADMIN_ORIGIN` for the alert's link | emails wait in the queue (none are sent while email is off) and are retried for about 50 minutes; staff still see every booking on Today and Appointments ([R-096](RISKS.md#r-096--booking-emails-can-fail-without-anyone-seeing)) |
+| Background work (D87, [ADR-020](decisions/ADR-020-shopify.md) amendment "one cron, every minute") | [src/lib/integrations/background-work.ts](../src/lib/integrations/background-work.ts) (`handleBackgroundWork`: what is due, which steps run in which minute, how late each may start something); route [api/cron/work](../src/app/api/cron/work/route.ts) (GET, bearer; Node runtime, `maxDuration` 300, outside the proxy matcher); [vercel.json](../vercel.json) cron every minute. The steps live with their features: `notifications/`, `adventures/` (`adventureSteps`), `tracking/`, `shopify/`, `stripe/` | `background_work_due` and each step's service-role RPCs; `CRON_SECRET` | emails, syncs, fees, feeds and ride files wait; nothing is lost, each stays due until a run does it. Webhooks and staff actions still run their own job |
+| Shopify integration layer (Phase 10 step 3; D80–D89, [ADR-020](decisions/ADR-020-shopify.md)) | [src/lib/integrations/shopify/](../src/lib/integrations/shopify/): `config.ts` (pinned API version, topics, limits), `ids.ts` (gids, handles), `hmac.ts`, `admin.ts` (the `ShopifyAdmin` interface and `ShopifyError`), `graphql-admin.ts` (live), `fake-admin.ts` / `fake-ids.ts` (in memory), `client.ts` (`getShopifyAdmin`, `shopifyConnection`), `desired-state.ts` (pure), `deps.ts` (`IntegrationDeps`), `sync.ts` (`runProductSync`), `queue.ts` (`runJob`, `runJobById`, `runDueJobs`), `webhooks.ts` (`handleShopifyWebhook`), `cron.ts` (`handleCronRequest`); routes [api/shopify/webhooks](../src/app/api/shopify/webhooks/route.ts) (POST, HMAC) and [api/cron/integrations](../src/app/api/cron/integrations/route.ts) (GET, bearer; the queue by hand), both Node runtime with `maxDuration` 300, both outside the proxy matcher; the background cron runs the queue every minute | the service-role client and the Shopify RPCs (DATA-MODEL §16); `SHOPIFY_*`, `CRON_SECRET` | webhooks are refused or not stored (Shopify retries for a while); syncs wait in the queue with a human message; no sale or stock is ever recorded outside the RPCs |
 | Shopify screens (Phase 10 step 4; D84, D86) | [src/lib/domain/shopify.ts](../src/lib/domain/shopify.ts) (reads over the RLS client: `toProductOnline` for the product page, for any staff, `getShopifyOverview`, `listSyncedProducts`, `listQueue`, `getQueueJob`, `listEvents`, `getEvent` for admins; writes only through the staff RPCs; `describeRun` reads back a job's result for the toast); [src/lib/shopify.ts](../src/lib/shopify.ts) (pure words and tones) and [shopify-forms.ts](../src/lib/shopify-forms.ts); Publish online and Sync now in `src/app/(staff)/inventory/actions.ts` (manage_inventory) and the admin actions in `src/app/(staff)/shopify/actions.ts`, which run only the job id an RPC returned through `runJobById` with the service-role deps; the product page's `OnlineCard`; `/shopify`, `/shopify/queue`, `/shopify/products`, `/shopify/events`, `/shopify/events/[id]` (admins only, no `loading.tsx`); components in `src/components/domain/shopify/`; Today's `integration_failed` row through `src/lib/reports.ts` | RLS-scoped client and the staff RPCs; the integration layer for running a job | the screens error; online orders keep being stored and processed by the routes and the cron |
 | Stripe integration layer (Phase 14; D150–D159, [ADR-025](decisions/ADR-025-stripe-payments.md)) | [src/lib/integrations/stripe/](../src/lib/integrations/stripe/): `config.ts` (pinned API version, the 7 event types, limits, id shapes, idempotency keys), `form.ts` (the Checkout Session body), `gateway.ts` (the `StripeGateway` interface, `StripeError`, the parsers), `signature.ts`, `http-gateway.ts` (live, over fetch), `fake-gateway.ts` (in memory), `client.ts` (`stripeConfig`, `getStripeGateway`, `stripeConnection`, `stripeIsOn`, which never throws), `deps.ts`, `records.ts` (the RPC wrappers), `checkout.ts` (the shared Pay loop for the deposit and the balance, the return checks, `expireOpenCheckouts`, *Check with Stripe*), `webhooks.ts` (`handleStripeWebhook`), `limits.ts` (*Check with Stripe*'s counter); route [api/stripe/webhooks](../src/app/api/stripe/webhooks/route.ts) (POST, signature, Node runtime, `maxDuration` 30, outside the proxy matcher); the shared [limiter.ts](../src/lib/integrations/limiter.ts) | the service-role client and `record_stripe_event` / `record_stripe_read` / `prepare_deposit_checkout` / `record_deposit_checkout` / `prepare_balance_checkout` / `record_balance_checkout` (DATA-MODEL §16, §19); `STRIPE_*`, `ADMIN_ORIGIN` | Stripe off: the route answers 503 (kept as evidence), and Pay deposit, Pay on the payment page and Send payment link are not offered; counter payments still work. A failed store answers 500 and Stripe retries; the payment stays pending meanwhile ([R-086](RISKS.md#r-086--a-payment-stays-pending-until-stripes-webhook-arrives)) |
 | Customer payments screens (Phase 14 steps 2 and 3; D151, D152, D154, D156, D157, D159, D161) | Customer: `src/app/(customer)/quote/[token]/` (`deposit-card.tsx`, `pay-deposit-button.tsx`, `confirming-payment.tsx`, the deposit actions in `actions.ts`) and `answeredNext` in [src/lib/quote-page.ts](../src/lib/quote-page.ts); the payment page `src/app/(customer)/pay/[token]/` (`page.tsx`, `actions.ts` with `startBalanceCheckoutAction` and `checkBalanceAction`, `pay-balance-button.tsx`, `balance-return.tsx`) over [src/lib/balance-page.ts](../src/lib/balance-page.ts) (token shape, the zod schema, the words), its limits in [src/lib/balance-limits.ts](../src/lib/balance-limits.ts) and [src/lib/admin/balance-throttle.ts](../src/lib/admin/balance-throttle.ts), both pages' counting in [src/lib/admin/link-throttle.ts](../src/lib/admin/link-throttle.ts), and the shared privacy line `src/app/(customer)/stripe-privacy-line.tsx`. Staff: [src/lib/domain/payments.ts](../src/lib/domain/payments.ts) (`toJobPayments` over `job_page`, with counter payments, voids and the live link; the deposit setting; recent deliveries; the `sendBalanceLink`, `recordCounterPayment`, `voidCounterPayment` wrappers), [payments-card.tsx](../src/components/domain/payments-card.tsx) (with `CounterRow`), [balance-link-sheets.tsx](../src/components/domain/balance-link-sheets.tsx), [counter-payment-sheet.tsx](../src/components/domain/counter-payment-sheet.tsx), `src/app/(staff)/jobs/payment-actions.ts` (*Check with Stripe*, `sendBalanceLinkAction`, `recordCounterPaymentAction`, `voidCounterPaymentAction`), the payment link email [src/lib/integrations/email/balance.ts](../src/lib/integrations/email/balance.ts), the order sheet's override in [indent-card.tsx](../src/components/domain/indent-card.tsx), the paid line and Collected confirmation (`paidSummary`, `collectedNotes`, [job-status-actions.tsx](../src/components/domain/job-status-actions.tsx)), `canRecordCounterPayment` in [src/lib/auth/permissions.ts](../src/lib/auth/permissions.ts), and `src/app/(staff)/settings/payments/` (admins); pure words, states and rules in [src/lib/payments.ts](../src/lib/payments.ts); runbook links from [src/lib/docs-links.ts](../src/lib/docs-links.ts) | the RLS-scoped client over `quote_deposits`, `payments`, `payment_refunds`, `payment_issues`, `work_order_payment_totals`, `counter_payments`, `counter_payment_voids`, `balance_links`; anon `balance_by_token`; the staff RPCs `send_balance_link`, `record_counter_payment`, `void_counter_payment`; the Stripe layer for Pay, *Check with Stripe* and `expireOpenCheckouts` | a failed read hides the card (logged) and the job page still renders; the D152 gate holds in SQL whatever the screen shows; without the service-role key the payment page is not rate-limited (it fails open, logged) |

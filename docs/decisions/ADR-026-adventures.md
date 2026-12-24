@@ -131,6 +131,15 @@ review), not stored, so it can't drift. Late fees are recorded rows with
 their arithmetic in a check constraint, collected at the counter, not
 charged to a card: BICII keeps no saved cards (D185).
 
+## Amendment 2026-12-24: the steps run from the one cron
+
+The adventure-work cron became steps of `/api/cron/work`, the Admin's one
+cron ([ADR-020](ADR-020-shopify.md) amendment "one cron, every minute"). A
+step runs in the minutes it is due: emails start first, reading ride files
+comes last and alone, and what each step does and how much it takes a run
+are unchanged. The clean-ups of D203, D230 and D236 run once an hour, one
+batch each (200 removed files instead of 50 a minute).
+
 ## Alternatives considered
 
 | Alternative | Why not |

@@ -40,7 +40,7 @@ const order = JSON.stringify(
   }),
 );
 
-/** The fake clock's request time: due jobs may be claimed until T0 + 10 s (lastClaimAt). */
+/** The fake clock's request time: due jobs may be claimed until T0 + 220 s (lastClaimAt). */
 const T0 = 1_800_000_000_000;
 
 function deps(overrides: Partial<WebhookDeps> = {}) {
@@ -231,7 +231,7 @@ describe("handleShopifyWebhook", () => {
     await tasks[0]();
     expect(runEvent).toHaveBeenCalledExactlyOnceWith("j-1", correlationId);
     expect(runDue).toHaveBeenCalledExactlyOnceWith(
-      { limit: 5, claimUntil: T0 + 10_000 },
+      { limit: 5, claimUntil: T0 + 220_000 },
       correlationId,
     );
     expect(runEvent.mock.invocationCallOrder[0]).toBeLessThan(runDue.mock.invocationCallOrder[0]);

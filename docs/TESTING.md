@@ -946,7 +946,8 @@ quantity less `unrecorded_online_quantity` floored at 0 (A-04),
 `variant_only` with no input for an external product, the two problems
 only while effectively online, the hash stable under key order and
 changing with price, quantity, photos, API version, location, mode,
-status and frame grade; D260: a graded frame's title suffix, "Grade" tag
+status and frame grade, and its value pinned, since another one would push
+every product again; D260: a graded frame's title suffix, "Grade" tag
 and last description paragraph, an ungraded product pushed with no tags,
 an external product untouched whatever its grade); `shopify-graphql-admin.test.ts` (mocked fetch: tags sent when given, an empty list kept to clear them, left out otherwise (D260); the pinned version
 in the URL, the token header, productSet by handle on create and by id on
@@ -969,7 +970,18 @@ never productSet, the other variant untouched; unpublishing a priceless
 external product sets only its quantity; a moved count defers first and
 overwrites on the next attempt; retriable and userError failures; a unit
 price conflict and no adapter; a record refusal after the push → not
-retriable with the mapped message; crashes recorded, never thrown);
+retriable with the mapped message; crashes recorded, never thrown; "when
+only the stock changed (D87)": the price and the quantity alone, with the
+last pushed quantity as the compare, for a single product, a Shopify-made
+one and a group member; a price typed in Shopify put back by the next sale;
+a short push that fails, or is refused, tried once more as a whole one; the
+whole product when its price, name, description,
+photos, brand, SKU, grade, location, status or group changed too, on a
+first push, after a failure and after Sync now, also one pressed while the
+quantity was on its way; an order in flight and a moved count wait as
+before; a push that wrote the product and then failed, or that Shopify took
+without answering, is sent again whole; no `forget_product_push` yet: the
+push goes on);
 `shopify-webhook-handler.test.ts` (injected deps: 413 by header and by
 size with nothing stored; 503 secret or shop domain unset stored as
 rejected; 401 bad HMAC stored with capped allow-listed headers, size and
@@ -982,11 +994,20 @@ no event run; record failure → 500, nothing scheduled; a failing
 follow-up is logged); `shopify-cron-route.test.ts` (503 without
 `CRON_SECRET`, 401 for missing, malformed or wrong bearers, 200 with the
 summary and `no-store`, the route modules' `runtime`, `maxDuration` and
-exports; "the runner's time budget": a job's worst case, four Shopify
-calls at the timeout plus the overhead, fits inside `maxDuration` with
+exports; "the runner's time budget": a job's worst case, every Shopify
+call at the timeout plus the overhead, fits inside `maxDuration` with
 the margin, the routes' `maxDuration` literals equal
-`RUNNER_MAX_DURATION_MS`, and with a fake clock no job is claimed once it
-could not finish before the limit); `shopify-after-commit.test.ts`
+`RUNNER_MAX_DURATION_MS` (300 s), with a fake clock no job is claimed once
+it could not finish before the limit, and one run finishes 30 waiting
+product syncs with the fake Shopify); `background-work.test.ts` (the one
+cron, `/api/cron/work`, D87: a bad bearer is 401 before anything runs;
+without `CRON_SECRET` only the booking emails; only the due steps run, a
+quiet minute asks once and logs nothing; fees every five minutes and
+clean-ups at minute 7, by the minute the run began; no answer → every step
+of that minute, logged once; a failing step stops no other, the answer is
+500 naming it and the log has its class and code, also when Postgres
+refuses an email or feed claim; emails start first, ride files last; how
+late each step may start something; the real steps' limits); `shopify-after-commit.test.ts`
 (Publish online, Sync now and Retry whose follow-up run throws after the
 committed write: ok with the committed state and "Saved. The sync runs
 from the queue in a moment.", `refresh()` called, the error logged; a
@@ -1662,6 +1683,7 @@ Each invariant from SPEC §23 has at least one test, named after it:
 | Refunds are financial only (Phase 10; D7, D85, D49) | `shopify-webhooks.test.ts`: one `sale_refunds` row (recorded_by null, restocked false), sale `partially_refunded`, no movement, unit and item still sold, lines and `reporting.financial_lines` identical; a full refund with shipping → the sale total, `refunded`, shipping and the excess in the result; amount-only → the transactions total capped at what is left, then `refund_not_allocated`, `no_money_refunded`; replay and a second webhook id → one row; a refund before its order → queued with backoff, re-queued when the order lands (also from needs_attention) and then recorded; a dismissed order's refunds → `order_not_recorded`, and dismissing an order closes its waiting refunds; a refund of a test order (`accept_test_orders` false, the refund itself unflagged) and of a POS order → skipped `order_not_recorded`, no open job, no `sale_refunds` row, no `integration_failed` exception. |
 | Rejected deliveries and evidence (Phase 10; D88) | `shopify-webhooks.test.ts`: rejected → no payload (even when one is passed), no job; the same bad body twice → one row, `delivery_count` 2; headers capped at 16 lower-cased keys and 512 characters with `x-bicii-truncated`; processing a rejected event is a no-op; a later valid delivery with the same webhook id is processed; updates of payload, headers, topic, id or verification and deletes → `integration_event_immutable` even for the owner; audit rows → `integration_history_append_only`; `private.purge_integration_events` (owner) deletes old rejected rows and clears old processed payloads, refuses < 30 days, leaves failed events, and no API role may run it. |
 | Retry policy and the queue (Phase 10; D87) | `shopify-webhooks.test.ts`: backoff 1, 2, 4 … 64 minutes, capped at 6 hours, needs attention after 8 attempts; claim skips jobs not yet due unless named, reclaims runs stalled 10 minutes while attempts remain (a stalled job out of attempts, and a product sync, end `needs_attention` with `integration_job_stalled`, the event failed; A-17), dismisses a stalled product sync beside a queued one and never runs two syncs of one product; two concurrent claimers share no job (committed); dismiss needs an admin and a reason, closes the job, skips the event, writes an audit row; closed jobs → `integration_job_closed`, running → `integration_job_running`; `manage_inventory` retries product-sync jobs only. |
+| What is due matches what each claim would do (D87 note of 2026-12-24; `20261224001500_background_work_due`) | `background-work-due.test.ts` (10): rows are put in every state (statuses, attempts, 0, 14 and 15 claims, times just before, at and just after now, leases, locks) and `background_work_due` is compared with what the step's own claim function then hands out or changes: 108 states each for the booking and the adventure emails, 444 payments and bookings, 24 feeds, 144 ride files, 804 queues of one or two jobs; a step is named whenever its claim would act. `jobs` is never named while a job was locked in the last 80 seconds, longer than `MAX_JOB_MS`; a runner that died holds the queue for those 80 seconds and its own job for ten minutes; the other steps do not wait for the queue's runner. The fee sweeps are named only when asked for, Stripe's only for the key's mode. anon, staff and admins get 42501 |
 | Integration failures are exceptions (Phase 10; SPEC §26, D86) | `shopify-webhooks.test.ts`: a needs_attention job is an `integration_failed` danger row for admins (label = the order, subject = the message); mechanics see none and otherwise the same rows; `today_dashboard.exceptions_now` differs by exactly the failing jobs; retrying to done removes it. P5's kinds and tests are untouched. |
 | Customer and variant links (Phase 10; SPEC §17.2, D84, D86) | `shopify-webhooks.test.ts`: a matching email links nothing; `link_shopify_customer` needs an admin and a reason, reports earlier online sales, never edits them, refuses a different id and a taken one, replays as a no-op; a later order gets the customer; `link_shopify_variant` likewise, two products may link two variants of one Shopify product, a BICII-created Shopify product belongs to its product, the change is in the product's history. |
 | Who reaches the integration (Phase 10; DATA-MODEL §15, D86) | `shopify-webhooks.test.ts`: anon and authenticated (admin included) get 42501 from the five service RPCs; admins read events, queue and audit, mechanics none of them but the settings and sync rows; a signed-in customer reads zero rows of every new table; anon cannot select them; nothing is writable through the API; products' and customers' Shopify columns are not updatable. `meta.test.ts`: the service role executes exactly `SERVICE_ROLE_FUNCTIONS` and nothing in `private`; no API role executes `private.integration_exceptions` or `private.purge_integration_events`. |
@@ -1671,6 +1693,7 @@ Each invariant from SPEC §23 has at least one test, named after it:
 | Shopify-made products (Phase 10 step 2; D84) | `shopify-sync.test.ts`: two BICII products link two variants of one Shopify product (origin `external`, handle null); once published the sync state is external with no handle and a push keeps it so; a variant of a BICII-created Shopify product cannot be linked to another product (`shopify_ids_conflict`) |
 | What the sync worker reads (Phase 10 step 2; D81, D83, D45, D58) | `shopify-sync.test.ts`: a quantity product's quantity is the ledger at the online location (stock elsewhere ignored), 0 when a job part took it below zero; a unique product counts available units there (not written-off or elsewhere), its price is the oldest unit's own price and a unit at another price is a conflict, or the product default; a consigned unit at its asking price, not the product default; a consigned quantity product at its FIFO item's asking price; `effective_online` false when unpublished, not public or archived; `orders_in_flight` true while a recent orders/paid event is pending; `unrecorded_online_quantity` counts the variant's units on a needs-attention mixed order and a pending one (current quantity), not a recorded sale or another product (A-04) |
 | What a sync records (Phase 10 step 2; D83, D84, D87) | `shopify-sync.test.ts`: pushed stores the ids on the product (with the product-history reason), origin `bicii`, the handle and inventory item, clears errors, finishes the job and fills the missing Shopify location; pushed while another job is queued → `pending`; different ids or a BICII-created Shopify product another product carries → `shopify_ids_conflict`; an unknown outcome → 22023; deferred → queued 2 minutes out, attempts back to 0, the row unchanged; deferred with a newer change queued → this job dismissed, the successor 2 minutes out with the deferral's code and message (A-19); failed and retriable → queued 1 minute out, `error` with the message; failed and not retriable → `needs_attention` |
+| A sync that only the stock changed for (D87 note of 2026-12-24) | `shopify-sync.test.ts`: the app's own `runProductSync` with the fake Shopify on the real functions: a movement sends the price and the quantity alone and puts back a price typed in Shopify; a price change, a push that wrote the product and then stopped (the price changed back meanwhile) and Sync now send the whole product, and the fake store ends at the ledger's price and quantity; `forget_product_push` clears that product's hash and nothing else, and only the service role may call it; the migration's one-time clearing queues nothing, and a wrong name that an older hash hides is put right by the next stock change |
 | Shopify settings (Phase 10 step 2; D83, D86, D89) | `shopify-sync.test.ts`: mechanic1 gets 42501; same values write no audit; changing test orders without a reason → `reason_required`, with one → one audit row `{from, to}` with the reason; the storefront trims a trailing slash, refuses http (`shopify_settings_storefront_url_check`) and may be cleared; an unknown location → P0002, an inactive one → `location_inactive`; a new online location queues every published product (the seeded one too) but no link-only product |
 | Buy online link (Phase 10 step 2; D84, Phase 11's rule) | `shopify-sync.test.ts`: as anon, `buy_online_url` = storefront + `/products/` + handle on a published, synced, available product row and on a unique product's product and unit rows; `public_items` has exactly the 14 public columns and no Shopify id or sync state; null when a change is pending, the last sync failed, unpublished, external origin, sold out (synced again), and with no storefront; a written-off unit leaves the list. "links only what Shopify sells" (D81): a second, newer unit at the online location and a unit at another location get no link (only the oldest online unit does), and a unique product whose online unit is priced differently from its default shows no link on its product row. `inventory-publication.test.ts`'s exact column list gains `buy_online_url`; `labels.test.ts` still sees identical anon and staff rows |
 | Who reaches the outbound sync (Phase 10 step 2; DATA-MODEL §15, D86) | `shopify-sync.test.ts`: anon and authenticated (admin included) get 42501 from `product_sync_state` and `record_product_sync_result`; anon cannot publish or read `reporting.shopify_sync_status`; an admin reads the open job there, mechanic2 the same row with the job columns null; `meta.test.ts` checks the grants against `tests/fixtures/api-surface.ts` |
@@ -2440,7 +2463,8 @@ no JSON; on-hand unchanged. Boundaries: mechanic2's More list and iPad
 rail have no Shopify entry (Sales is listed), and mechanic2 gets a real 403 on
 `/shopify` and `/shopify/queue`, sees the product's sync status with the
 switch disabled and "Needs Manage inventory" and no Sync now; an anonymous
-GET of `/api/cron/integrations` is 401, not a redirect. Overview: More →
+GET of `/api/cron/work` and `/api/cron/integrations` is 401, not a
+redirect. Overview: More →
 Shopify (the link in the More list; on the iPad the admin's rail lists
 Shopify too); the test-orders warning, Connection "Test (fake)" and the webhook
 address, the Needs attention tile; switching the test-order setting and

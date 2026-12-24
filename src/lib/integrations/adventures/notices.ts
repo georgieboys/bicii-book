@@ -11,8 +11,8 @@ import type { ServiceSupabase } from "@/lib/integrations/shopify/deps";
 
 /**
  * The adventure email sender (D184): claims due rows and sends them through
- * Resend, inside the adventure-work cron. Off while RESEND_API_KEY or
- * EMAIL_FROM is unset: the rows wait and no claim is made.
+ * Resend, inside the background cron (/api/cron/work). Off while
+ * RESEND_API_KEY or EMAIL_FROM is unset: the rows wait and no claim is made.
  */
 export async function sendDueAdventureNotices(
   supabase: ServiceSupabase,
@@ -25,7 +25,8 @@ export async function sendDueAdventureNotices(
     {
       claim: async (max) => {
         const { data, error } = await supabase.rpc("claim_adventure_notices", { max_count: max });
-        if (error) throw new Error(`claim_adventure_notices failed: ${error.code}`);
+        if (error)
+          throw Object.assign(new Error("claim_adventure_notices failed"), { code: error.code });
         return ((data ?? []) as AdventureNoticeRow[]).map(adventureNoticeFromRow);
       },
       finish: async (notice, result, message) => {

@@ -83,7 +83,7 @@ export type FeeSweepSummary = {
 };
 
 /**
- * The integration cron's step (D273): up to `max` paid payments with no fee
+ * The cron's step (D273): up to `max` paid payments with no fee
  * recorded, oldest first (the backfill of earlier payments is the same
  * list), none started after `deadlineMs`. Off (null) while Stripe or the
  * service client is off.

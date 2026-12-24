@@ -391,10 +391,12 @@ test("boundaries: only admins open Shopify; other staff see the sync status; the
   await expect(online.getByText(/^(Synced|Syncing|Offline|Not synced|Sync failed)$/)).toBeVisible();
   await expect(online.getByRole("button", { name: "Sync now" })).toHaveCount(0);
 
-  // Anonymous: a 401 from the cron, never a redirect to /login.
+  // Anonymous: a 401 from the crons, never a redirect to /login.
   // (The `request` fixture carries no session.)
-  const cron = await request.get("/api/cron/integrations", { maxRedirects: 0 });
-  expect(cron.status()).toBe(401);
+  for (const path of ["/api/cron/work", "/api/cron/integrations"]) {
+    const cron = await request.get(path, { maxRedirects: 0 });
+    expect(cron.status(), path).toBe(401);
+  }
 });
 
 test("the Shopify overview shows the connection, the settings and the lists (admins)", async ({

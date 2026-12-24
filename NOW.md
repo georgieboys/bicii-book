@@ -1,7 +1,22 @@
 # Current state
 
-Updated: 2026-12-24 SGT (speed, lighter pages; branch `perf/lighter-pages`
-off `main` at `a0bd096`, no migrations). Two batches together. **Less
+Updated: 2026-12-24 SGT (background work; branch `perf/background-work` off
+`main` at `2ca1d64`, migration `20261224001500_background_work_due`, PR
+open). **One cron, every minute** (`/api/cron/work`): it asks Postgres what
+is due and runs only that, instead of three crons that ran everything
+(about 12,400 database calls on an idle day, now about 1,500; counted from
+the schedules). A stock change is online within about a minute instead of
+up to five. **A stock change sends Shopify the price and the quantity**,
+not the whole product with its photos (ADR-020, two amendments; D87,
+R-046, R-140). Verified: what is due compared with every step's own claim
+function in every state; the app's own sync on the real functions with the
+stand-in for Shopify; CI and E2E on the branch (see the pull request). Not
+verified: a real store. First next action: merge when green; then look in
+Vercel's log that `/api/cron/work` answers 200 every minute, and that a
+counter sale lowers the online quantity within about two minutes.
+Before that,
+Updated: 2026-12-24 SGT (speed, lighter pages; PR #144, merged as
+`2ca1d64`, no migrations). Two batches together. **Less
 script:** zod no longer reaches a page, long fixed sentences are made on the
 server, the label preview reads a small table of letter widths instead of
 the three fonts, the print sheet and the Supabase client load when they are
@@ -14,8 +29,7 @@ anything are no longer fetched ahead. No rule, figure or access changes.
 Verified: each batch built and reviewed on its own (old and new builds
 compared page by page); CI and E2E on the branch (see the pull request).
 Not verified: a real iPhone (scan one label, take one photo, print one
-label there after the release). First next action: merge when green, then
-the background batch, and an audit of the screens on a phone and an iPad.
+label there after the release).
 Before that,
 Updated: 2026-12-24 SGT (speed, the app half; PR #143, merged as `a0bd096`,
 no migrations). The Admin now calls the functions of

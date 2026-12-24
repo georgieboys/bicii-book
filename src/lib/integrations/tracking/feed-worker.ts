@@ -13,8 +13,8 @@ import {
 } from "@/lib/tracking/providers";
 
 /**
- * The tracking feed worker (D190; handoff §12.3), run by the adventure-work
- * cron. For each due feed: claim it under a lease (the database spaces
+ * The tracking feed worker (D190; handoff §12.3), run by the background
+ * cron (/api/cron/work). For each due feed: claim it under a lease (the database spaces
  * requests to the provider's limit), read its access from the server
  * variable it names (TRACKING_FEED_* only, never another secret), fetch one
  * bounded window, store the messages and move the cursor in one call, or
@@ -72,7 +72,7 @@ export async function runTrackingFeeds(
   const summary: FeedSummary = { feeds: 0, stored: 0, failed: 0 };
   for (let i = 0; i < options.maxFeeds && deps.now() < options.deadlineMs; i++) {
     const { data, error } = await deps.supabase.rpc("claim_tracking_feed");
-    if (error) throw new Error(`claim_tracking_feed failed: ${error.code}`);
+    if (error) throw Object.assign(new Error("claim_tracking_feed failed"), { code: error.code });
     const feed = (Array.isArray(data) ? data[0] : data) as
       | {
           feed_id: string;

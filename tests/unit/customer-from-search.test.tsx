@@ -122,6 +122,8 @@ describe("a new customer who is on file already", () => {
   it("is found by the whole email address; on Customers their page opens", async () => {
     const other = { id: "c2", label: "Ana Lim", description: "ana.seng@example.com" };
     searchCustomers.mockResolvedValue({ ok: true, data: [other, SENG] });
+    let arrive = () => {};
+    push.mockImplementation(() => new Promise<void>((resolve) => (arrive = resolve)));
     await openOnCustomers();
     type("Email", "Seng@Example.com");
     const use = await screen.findByRole("button", { name: "Use Skeptic Seng" });
@@ -130,6 +132,9 @@ describe("a new customer who is on file already", () => {
     await waitFor(() => expect(use).toBeEnabled());
     await press("Use Skeptic Seng");
     expect(push).toHaveBeenCalledWith("/customers/c1");
+    // The tap shows until the page is there.
+    expect(use).toBeDisabled();
+    await act(async () => arrive());
     // Another address: nobody is named any more.
     type("Email", "mei@example.com");
     expect(screen.queryByText(/already has/)).toBeNull();

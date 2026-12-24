@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useActionState, useEffect, useId, useRef, useState } from "react";
+import { useActionState, useEffect, useId, useRef, useState, useTransition } from "react";
 
 import { createCustomer, searchCustomers, updateCustomer } from "@/app/(staff)/customers/actions";
 import { Button } from "@/components/ui/button";
@@ -105,7 +105,7 @@ function OnFile({
   onUse,
 }: {
   typed: string;
-  /** The form is being saved, or was. */
+  /** The form is being saved, or was, or somebody's page is opening. */
   sent: boolean;
   onUse: (customer: Chosen) => void;
 }) {
@@ -176,9 +176,10 @@ function CustomerSheetBody({
   const [email, setEmail] = useState(start.email ?? "");
   // With the name there already, the phone number is what comes next.
   const phoneRef = useRef<HTMLInputElement>(null);
+  const [opening, startOpening] = useTransition();
   // To whoever asked for a customer, or else to the customer's page.
   const handOn = (chosen: Chosen) => {
-    if (!onCreated) return router.push(`/customers/${chosen.id}`);
+    if (!onCreated) return startOpening(() => router.push(`/customers/${chosen.id}`));
     onCreated(chosen);
     onOpenChange(false);
   };
@@ -212,8 +213,9 @@ function CustomerSheetBody({
   const values = state && !state.ok ? state.values : undefined;
   const value = (key: keyof Omit<CustomerFields, "id" | "updatedAt">) =>
     values?.[key] ?? start[key] ?? "";
+  const sent = pending || opening || state?.ok === true;
   const onFile = (detail: string) =>
-    customer ? null : <OnFile typed={detail} sent={pending || state?.ok === true} onUse={handOn} />;
+    customer ? null : <OnFile typed={detail} sent={sent} onUse={handOn} />;
 
   return (
     <Sheet

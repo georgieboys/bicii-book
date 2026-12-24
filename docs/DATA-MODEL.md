@@ -251,7 +251,7 @@ the `20261004` prefix; Phase 7's keep `20261005`). For planned tables, the rows 
 |---|---|---|
 | §1 Identity and authorization | Implemented | `000200_staff`, `000300_staff_management`, `000500_staff_history`; staff email sign-in: `20261005005000_staff_session_revocation` (D71) and `20261005006000_sign_in_throttle` (D72); staff roles (D90–D94): `20261006000100_staff_role_values`, `20261006000200_staff_role_permissions`, `20261006000300_staff_role_administration`, all three applied locally (`47\|20261006000300`; screens: `src/app/(staff)/settings/staff/`, `src/app/(staff)/settings/profile/`; integration-reviewed 2026-10-06) |
 | §2 Customers, bikes, attachments | Implemented | `000600_customers`, `000700_bikes`, `000800_media_storage`, `000900_attachments`, `001000_customer_access`, `001100_staff_search`; Phase 11's customer link and photo policy in `20261006103000_public_site` |
-| §3 Shop hours and appointments | Implemented | `002700_appointment_enum_values` to `003200_appointment_reporting` (Phase 2); `bookable_slots` in `20261006103000_public_site` (Phase 11) |
+| §3 Shop hours and appointments | Implemented | `002700_appointment_enum_values` to `003200_appointment_reporting` (Phase 2); `bookable_slots` in `20261006103000_public_site` (Phase 11); the bookable times of a range in one statement in `20261224001100_booking_slots` |
 | §4 Workshop | Implemented | `001300_work_orders`, `001500_workshop_rpcs`, `001600_workshop_customer_access`, `001700_workshop_search` |
 | §5 Services and line items | Implemented | `001200_workshop_catalog`, `001400_work_order_lines`, `001500_workshop_rpcs`; consigned-part columns `003300_consignment`, their rules `003400_consignment_job_parts` (D44); indent parts and quotes `20261014000100`, `20261014000200` (D140–D147), their deposits `20261014000500` (D151, D152, D158), and on completed and closed jobs `20261014000700_indent_closed_jobs` (D149's cancel, the order and withdraw guards, `work_order_unfitted_requests`, the quote page's `job_closed`; R-082), and its `refunded` since `20261019000100_customer_refunded_amounts` (U2-11, with the pay page's); closing indent items `20261014000800_outside_purchase_enum`, `20261014000900_indent_settle_and_outside_purchase` (D149a's `fit_part_bought_outside`, D149b's settle guard, D149c's quote withdrawal); voiding a fitted indent line `20261014001000_part_unfitted_enum`, `20261014001100_indent_unfit_on_void` (D160's un-fit trigger, the live-line guard and the one-off; R-083); a counter deposit makes a deposit paid since `20261014001300_counter_payments` (D161f, §19) |
 | §6 Catalog and inventory | Implemented | `001800_inventory`, `002100_inventory_publication`, `002200_inventory_search`; `003300_consignment` adds the units' consignment foreign key, ownership rules and the consignment branch of `private.selling_price`; the sale-line columns have their foreign keys since `003500_sales`; the Shopify id rules (gid checks; `shopify_product_id` no longer unique, D84) since `003900_shopify_integration`; `supplier_products` is Phase 7's (§10) |
@@ -887,8 +887,29 @@ skills) and nothing else reads `intake_capacity_units` for capacity.
 starts of `day` that pass, with `remaining_units` (the least free capacity
 over the overlapped windows before the booking); staff keep slots that
 have not ended, everyone else only starts within the notice and horizon of
-public active types (D37). Settings changes never move, shrink or cancel an
-appointment: `ends_at` and `capacity_units` are snapshots (D38).
+public active types (D37). It is the one-day call of
+`private.available_slots_between(from_day, to_day, type_id, as_of,
+for_staff)` (`20261224001100_booking_slots`), which works a whole range out
+in one statement: the settings, the time zone, the closed blocks and the
+live appointments are read once, `capacity_for_window` is asked once per
+window, and a start is offered when its time lies inside one open stretch
+and every window it overlaps has room. Making a booking still goes through
+`appointment_slot_problem` alone; `appointment-slots.test.ts` holds the two
+together (a start is listed exactly when that check accepts it). Settings
+changes never move, shrink or cancel an appointment: `ends_at` and
+`capacity_units` are snapshots (D38).
+
+Cost of the bookable times on a first call (2026-12-24, a scratch Postgres
+17 on a busy laptop, a schedule with few bookings; CPU time of the server
+process, medians over 5 to 11 sessions per figure, each call in a new
+session because the API opens a new connection for almost every call): one
+day 22 ms (135 ms before `20261224001100`), 4 days 51 ms (859 ms), 14 days
+49 ms (1.9 s), 31 days 74 ms (5.5 s). Most of it is planning the one
+statement, so a longer range adds little. With 61,281 appointments and a
+nearly full month, 31 days took 68 to 248 ms elapsed. Two things keep it
+that way: a booking is compared with the windows of its own day only, and
+the windows use a time zone read once (`private.shop_day_start` would read
+it again for every row).
 
 **Status machine (D39).** booked → confirmed | arrived | checked_in |
 cancelled | no_show; confirmed → arrived | checked_in | cancelled |
@@ -4354,8 +4375,8 @@ and would print the hidden columns (costs; a customer's internal notes) to any c
 | `save_appointment_type(appointment_type_id, is_new, name, description, duration_minutes, capacity_units, public, active, sort_order = 0)` → `appointment_types` | A | Built (Phase 2). Same insert-or-replay semantics (`appointment_type_conflict`, P0002); an active type above the intake capacity → `appointment_type_capacity_too_large`; 23505 `appointment_types_name_key` (ignoring case); existing appointments keep their snapshot (D38). |
 | `public_appointment_types()` → `id, name, description, duration_minutes` | everyone (anon, authenticated) | Built (Phase 2). Active and public types by sort_order, name; never capacity units. |
 | `public_shop_hours()` → `weekday, opens_at, closes_at` | everyone | Built (Phase 2). Active weekly rows by weekday, opens_at; closures are not listed. |
-| `available_slots(day date, appointment_type_id uuid)` → `slot_start, slot_end, remaining_units` | everyone (D37; Phase 11 must not revoke anon) | Built (Phase 2). `private.available_slots_at(day, type, now(), private.is_staff())`; `remaining_units` NULL for non-staff; null arguments → 22004. Phase 11's `bookable_slots` range wrapper calls `private.available_slots_at`. |
-| `bookable_slots(from_day date, to_day date, appointment_type_id uuid)` → `slot_day, slot_start, slot_end` | everyone (D123) | Built (Phase 11). For each day from `from_day` to `to_day` (at most 31 days: `slot_range_too_long`; reversed: `slot_range_invalid`; null arguments → 22004), `private.available_slots_at(day, type, now(), private.is_staff())`, ordered by start; equal to `available_slots` day by day. |
+| `available_slots(day date, appointment_type_id uuid)` → `slot_start, slot_end, remaining_units` | everyone (D37; Phase 11 must not revoke anon) | Built (Phase 2). `private.available_slots_at(day, type, now(), private.is_staff())`; `remaining_units` NULL for non-staff; null arguments → 22004. `bookable_slots` below answers for a range from the same function underneath. |
+| `bookable_slots(from_day date, to_day date, appointment_type_id uuid)` → `slot_day, slot_start, slot_end` | everyone (D123) | Built (Phase 11). The bookable starts from `from_day` to `to_day` (at most 31 days: `slot_range_too_long`; reversed: `slot_range_invalid`; null arguments → 22004), ordered by start: one call of `private.available_slots_between(from_day, to_day, type, now(), private.is_staff())`, so equal to `available_slots` day by day. |
 | `book_appointment(appointment_id, customer_id, appointment_type_id, starts_at timestamptz, bike_id = null, customer_note = null, internal_note = null)` → `appointments` | S | Built (Phase 2). `private.book_appointment_core(…, 'staff')`, in order: 22004 on nulls; `shop_settings` FOR SHARE; the day lock; replay by id (same customer, type and start → the row, no event; else `appointment_conflict`); P0002 / `appointment_type_unavailable` (inactive); P0002 / `customer_archived`; bike P0002 / `appointment_bike_archived` / `appointment_bike_not_owned`; `appointment_in_past` (ends_at ≤ now); `private.appointment_slot_problem` (misaligned, outside hours, closed, capacity); insert with the snapshots. |
 | `mark_appointment_status(appointment_id, status, reason = null)` → `appointments` | S | Built (Phase 2, D39). `shop_settings` FOR SHARE, the row FOR UPDATE (P0002); targets confirmed / arrived / no_show only (`appointment_use_check_in`, `appointment_use_cancel`, `appointment_transition_invalid` for booked/completed); same status → replay; `appointment_transition_invalid`; `appointment_not_started`; no_show → arrived only on its own shop-local date, then the day lock and `appointment_capacity_exceeded`. One event with the optional reason. |
 | `cancel_appointment(appointment_id, reason)` → `appointments` | S | Built (Phase 2). `reason_required` / `reason_too_long` first; the row FOR UPDATE (P0002); already cancelled → the row (no event); only booked, confirmed or arrived (`appointment_transition_invalid`); `cancelled_via` = staff. |

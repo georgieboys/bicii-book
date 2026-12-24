@@ -7,12 +7,18 @@
  * (settings, weekly hours, closures, one fresh type, its appointments), so
  * the seed's schedule never changes a result. Step 3's TypeScript mirror
  * runs the same cases.
+ *
+ * private.available_slots_between answers a whole range in one statement
+ * and does not call the booking check, so a week of awkward days holds the
+ * two together: the list offers a start exactly when
+ * private.appointment_slot_problem would accept the booking.
  */
 import type pg from "pg";
 import { beforeAll, describe, expect, it } from "vitest";
 
 import {
   problemCases,
+  SETTINGS,
   slotCases,
   type ExpectedSlot,
   type SlotContext,
@@ -20,6 +26,7 @@ import {
 import { AUTH_USER, CUSTOMER, STAFF } from "../fixtures/ids";
 import {
   addClosure,
+  addDays,
   futureDay,
   insertAppointment,
   makeType,
@@ -124,6 +131,271 @@ describe("D38 APPT-GRID: the first rule a booking breaks (private.appointment_sl
   });
 });
 
+describe("a range of days in one statement (private.available_slots_between)", () => {
+  type Offered = { day: string; start: number; end: number; remaining: number | null };
+
+  /** Tuesday 10:15 in the shop: some of the day is over, or too soon to book online. */
+  const AS_OF = sgt("2031-03-04", "10:15");
+  const FROM = "2031-03-03"; // Monday
+  const TO = "2031-03-09"; // Sunday
+
+  /**
+   * One week with every rule in play. Monday closed; Tuesday with two
+   * overlapping closed blocks and full or half-full windows; Wednesday on
+   * custom hours; Thursday in two touching stretches, its bookings
+   * cancelled or missed; Friday opening off the grid and closing at 24:00,
+   * with a closed block over midnight into Saturday, itself closed all day;
+   * Sunday from midnight, with a three-hour booking.
+   */
+  const WEEK_OF_EVERYTHING: Omit<SlotContext, "type"> = {
+    settings: { ...SETTINGS, slotMinutes: 60, minNoticeMinutes: 120, horizonDays: 3 },
+    hours: [
+      { weekday: 0, opens: "00:00", closes: "12:00", active: true },
+      { weekday: 1, opens: "09:00", closes: "18:00", active: false },
+      { weekday: 2, opens: "09:00", closes: "18:00", active: true },
+      { weekday: 3, opens: "09:00", closes: "18:00", active: true },
+      { weekday: 4, opens: "09:00", closes: "13:00", active: true },
+      { weekday: 4, opens: "13:00", closes: "18:00", active: true },
+      { weekday: 5, opens: "10:15", closes: "24:00", active: true },
+      { weekday: 6, opens: "09:00", closes: "18:00", active: true },
+    ],
+    closures: [
+      { kind: "closed", startsAt: sgt("2031-03-04", "14:20"), endsAt: sgt("2031-03-04", "15:10") },
+      { kind: "closed", startsAt: sgt("2031-03-04", "15:00"), endsAt: sgt("2031-03-04", "16:00") },
+      {
+        kind: "custom_hours",
+        startsAt: sgt("2031-03-05", "00:00"),
+        endsAt: sgt("2031-03-06", "00:00"),
+        opens: "12:00",
+        closes: "20:30",
+      },
+      { kind: "closed", startsAt: sgt("2031-03-07", "22:00"), endsAt: sgt("2031-03-08", "02:00") },
+      { kind: "closed", startsAt: sgt("2031-03-08", "00:00"), endsAt: sgt("2031-03-09", "00:00") },
+    ],
+    appointments: (
+      [
+        ["2031-03-04", "12:00", "13:00", 1, "booked"],
+        ["2031-03-04", "13:00", "14:00", 2, "confirmed"],
+        ["2031-03-05", "13:00", "14:30", 1, "arrived"],
+        ["2031-03-05", "14:10", "14:20", 1, "completed"],
+        ["2031-03-06", "10:00", "11:00", 2, "cancelled"],
+        ["2031-03-06", "11:00", "12:00", 2, "no_show"],
+        ["2031-03-07", "12:30", "13:30", 1, "checked_in"],
+        ["2031-03-09", "08:00", "11:00", 2, "booked"],
+      ] as const
+    ).map(([day, from, to, capacityUnits, status]) => ({
+      startsAt: sgt(day, from),
+      endsAt: sgt(day, to),
+      capacityUnits,
+      status,
+    })),
+  };
+
+  const rangeOf = (
+    tx: pg.Client,
+    from: string | null,
+    to: string | null,
+    typeId: string | null,
+    asOf: string | null,
+    forStaff: boolean | null,
+  ): Promise<Offered[]> =>
+    tx
+      .query<{ day: string; slot_start: Date; slot_end: Date; remaining_units: number | null }>(
+        `select to_char(s.slot_day, 'YYYY-MM-DD') as day, s.slot_start, s.slot_end, s.remaining_units
+           from private.available_slots_between($1, $2, $3, $4, $5) s`,
+        [from, to, typeId, asOf, forStaff],
+      )
+      .then(({ rows }) =>
+        rows.map((r) => ({
+          day: r.day,
+          start: r.slot_start.getTime(),
+          end: r.slot_end.getTime(),
+          remaining: r.remaining_units,
+        })),
+      );
+
+  for (const type of [
+    { name: "a 45-minute type, shorter than the grid", durationMinutes: 45, capacityUnits: 1 },
+    {
+      name: "a 90-minute type of 2 units, over two windows",
+      durationMinutes: 90,
+      capacityUnits: 2,
+    },
+    { name: "a 4-hour type", durationMinutes: 240, capacityUnits: 1 },
+  ]) {
+    it(`offers exactly the starts the booking check accepts, over a week: ${type.name}`, async () => {
+      await inTransaction(conn, async (tx) => {
+        const typeId = await applyContext(tx, {
+          ...WEEK_OF_EVERYTHING,
+          type: { ...type, public: true, active: true },
+        });
+        // Every grid start of the week, asked one by one as booking does.
+        const { rows: starts } = await tx.query<{
+          day: string;
+          starts: Date;
+          ends: Date;
+          problem: string | null;
+        }>(
+          `select to_char(g.day, 'YYYY-MM-DD') as day, g.starts, g.ends,
+                  private.appointment_slot_problem(g.starts, g.ends, $4, null) as problem
+             from (select d.day::date as day, a.starts, a.starts + make_interval(mins => $3) as ends
+                     from generate_series($1::date, $2::date, interval '1 day') as d(day)
+                    cross join generate_series(0, 23) as h(hour)
+                    cross join lateral (select (d.day::date + make_interval(hours => h.hour))
+                                               at time zone 'Asia/Singapore' as starts) a) g
+            order by g.starts`,
+          [FROM, TO, type.durationMinutes, type.capacityUnits],
+        );
+        expect(starts.length).toBe(7 * 24);
+        const accepted = starts.filter((s) => s.problem === null);
+        expect(new Set(starts.map((s) => s.problem)).size).toBeGreaterThanOrEqual(4);
+
+        const asOf = Date.parse(AS_OF);
+        const HOUR = 3_600_000;
+        const seenBy = {
+          // Staff: every accepted start whose slot has not ended.
+          staff: accepted.filter((s) => s.ends.getTime() > asOf),
+          // Everyone else: from the notice ahead to the horizon ahead (D37).
+          public: accepted.filter(
+            (s) =>
+              s.starts.getTime() >= asOf + 2 * HOUR && s.starts.getTime() <= asOf + 3 * 24 * HOUR,
+          ),
+        };
+        expect(seenBy.staff.length).toBeGreaterThan(seenBy.public.length);
+        expect(seenBy.public.length).toBeGreaterThan(0);
+
+        for (const caller of ["staff", "public"] as const) {
+          const offered = await rangeOf(tx, FROM, TO, typeId, AS_OF, caller === "staff");
+          expect(offered.map(({ day, start, end }) => ({ day, start, end }))).toEqual(
+            seenBy[caller].map((s) => ({
+              day: s.day,
+              start: s.starts.getTime(),
+              end: s.ends.getTime(),
+            })),
+          );
+          // remaining_units is the most units the check would still accept there.
+          const { rows: limits } = await tx.query<{ fits: string | null; over: string | null }>(
+            `select private.appointment_slot_problem(o.starts, o.ends, o.units, null) as fits,
+                    private.appointment_slot_problem(o.starts, o.ends, o.units + 1, null) as over
+               from unnest($1::timestamptz[], $2::timestamptz[], $3::int[]) as o(starts, ends, units)`,
+            [
+              offered.map((o) => new Date(o.start)),
+              offered.map((o) => new Date(o.end)),
+              offered.map((o) => o.remaining),
+            ],
+          );
+          expect(limits.length).toBe(offered.length);
+          expect(limits.filter((l) => l.fits !== null)).toEqual([]);
+          expect(limits.filter((l) => l.over !== "appointment_capacity_exceeded")).toEqual([]);
+        }
+      });
+    });
+  }
+
+  it("a range is its days one after another, and a day asked for alone is the same", async () => {
+    await inTransaction(conn, async (tx) => {
+      const typeId = await applyContext(tx, {
+        ...WEEK_OF_EVERYTHING,
+        type: { durationMinutes: 60, capacityUnits: 1, public: true, active: true },
+      });
+      for (const forStaff of [true, false]) {
+        const week = await rangeOf(tx, FROM, TO, typeId, AS_OF, forStaff);
+        expect(week.length).toBeGreaterThan(10);
+        const days: Offered[] = [];
+        for (let i = 0; i < 7; i += 1) {
+          const day = addDays(FROM, i);
+          const { rows } = await tx.query<{
+            slot_start: Date;
+            slot_end: Date;
+            remaining_units: number;
+          }>("select * from private.available_slots_at($1, $2, $3, $4)", [
+            day,
+            typeId,
+            AS_OF,
+            forStaff,
+          ]);
+          days.push(
+            ...rows.map((r) => ({
+              day,
+              start: r.slot_start.getTime(),
+              end: r.slot_end.getTime(),
+              remaining: r.remaining_units,
+            })),
+          );
+        }
+        expect(days).toEqual(week);
+      }
+    });
+  });
+
+  it("D2: asks private.capacity_for_window about each window, so a later rule can vary it by time", async () => {
+    await inTransaction(conn, async (tx) => {
+      const typeId = await applyContext(tx, {
+        ...WEEK_OF_EVERYTHING,
+        settings: { ...WEEK_OF_EVERYTHING.settings, slotMinutes: 30 },
+        closures: [],
+        appointments: [
+          {
+            startsAt: sgt("2031-03-06", "15:30"),
+            endsAt: sgt("2031-03-06", "16:00"),
+            capacityUnits: 1,
+            status: "booked",
+          },
+        ],
+        type: { durationMinutes: 60, capacityUnits: 1, public: true, active: true },
+      });
+      // Nobody from 11:00 to 12:00, one mechanic until 15:00, then three.
+      await tx.query(
+        `create or replace function private.capacity_for_window(window_start timestamptz, window_end timestamptz)
+         returns integer language sql stable set search_path = ''
+         as $$
+           select case when t.at < time '11:00' then 1 when t.at < time '12:00' then 0
+                       when t.at < time '15:00' then 1 else 3 end
+           from (select (capacity_for_window.window_start at time zone 'Asia/Singapore')::time as at) t;
+         $$`,
+      );
+      const { rows } = await tx.query<ExpectedSlot>(SLOT_SQL, ["2031-03-06", typeId, AS_OF, true]);
+      const slot = (start: string, end: string, remaining: number) => ({ start, end, remaining });
+      expect(rows).toEqual([
+        slot("09:00", "10:00", 1),
+        slot("09:30", "10:30", 1),
+        slot("10:00", "11:00", 1),
+        // 10:30 to 11:30 have a window nobody works
+        slot("12:00", "13:00", 1),
+        slot("12:30", "13:30", 1),
+        slot("13:00", "14:00", 1),
+        slot("13:30", "14:30", 1),
+        slot("14:00", "15:00", 1),
+        slot("14:30", "15:30", 1),
+        slot("15:00", "16:00", 2),
+        slot("15:30", "16:30", 2),
+        slot("16:00", "17:00", 3),
+        slot("16:30", "17:30", 3),
+        slot("17:00", "18:00", 3),
+      ]);
+    });
+  });
+
+  it("nothing for a missing day, type or instant, or a range that ends before it starts", async () => {
+    await inTransaction(conn, async (tx) => {
+      const typeId = await applyContext(tx, {
+        ...WEEK_OF_EVERYTHING,
+        type: { durationMinutes: 60, capacityUnits: 1, public: true, active: true },
+      });
+      expect(await rangeOf(tx, null, TO, typeId, AS_OF, true)).toEqual([]);
+      expect(await rangeOf(tx, FROM, null, typeId, AS_OF, true)).toEqual([]);
+      expect(await rangeOf(tx, FROM, TO, null, AS_OF, true)).toEqual([]);
+      expect(await rangeOf(tx, FROM, TO, typeId, null, true)).toEqual([]);
+      expect(await rangeOf(tx, FROM, TO, typeId, null, false)).toEqual([]);
+      expect(await rangeOf(tx, TO, FROM, typeId, AS_OF, true)).toEqual([]);
+      // Not told who asks: the public's answer.
+      expect(await rangeOf(tx, FROM, TO, typeId, AS_OF, null)).toEqual(
+        await rangeOf(tx, FROM, TO, typeId, AS_OF, false),
+      );
+    });
+  });
+});
+
 describe("D37 APPT-SELF-BOOKING: public.available_slots is readable by everyone, units for staff only", () => {
   /** Standard schedule, one public and one staff-only type; returns them and the day. */
   async function setup(tx: pg.Client) {
@@ -205,6 +477,7 @@ describe("D37 APPT-SELF-BOOKING: public.available_slots is readable by everyone,
   it("the owner-run helpers stay private: anonymous and signed-in callers cannot reach them", async () => {
     for (const sql of [
       "select * from private.available_slots_at(current_date, gen_random_uuid(), now(), true)",
+      "select * from private.available_slots_between(current_date, current_date, gen_random_uuid(), now(), true)",
       "select private.appointment_slot_problem(now(), now() + interval '30 minutes', 1, null)",
     ]) {
       await expect(asAnon(conn, (tx) => tx.query(sql))).rejects.toMatchObject({ code: "42501" });

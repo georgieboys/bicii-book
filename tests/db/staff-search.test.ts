@@ -416,6 +416,30 @@ describe("jobs by their customer and bike", () => {
     expect(jobs(hits)).toEqual([JOB_NUMBER.chloeGiantInProgress]);
   });
 
+  it("three digits are a size or a model, not part of somebody's phone or serial number", async () => {
+    await inTransaction(conn, async (tx) => {
+      await tx.query("update public.customers set phone = '+65 8105 0700' where id = $1", [
+        CUSTOMER.priya,
+      ]);
+      await tx.query("update public.bikes set serial_number = 'WTU 700 K105 9' where id = $1", [
+        BIKE.chloeSurly,
+      ]);
+      await tx.query("update public.bikes set model = 'FX 700' where id = $1", [BIKE.nurulBianchi]);
+      await actAs(tx, staffClaims(AUTH_USER.mechanic2));
+      const found = { 105: await search(tx, "105"), 700: await search(tx, "700") };
+      expect(jobs(found[105])).toEqual([]);
+      // A bike's name still brings its job.
+      expect(jobs(found[700])).toEqual([JOB_NUMBER.nurulBianchiReceived]);
+      // The customer and the bike themselves are still there, after the words.
+      for (const hits of Object.values(found)) {
+        expect(ids(hits)).toEqual(expect.arrayContaining([CUSTOMER.priya, BIKE.chloeSurly]));
+      }
+      // From four digits on they are part of a number.
+      expect(jobs(await search(tx, "0700"))).toEqual(PRIYAS);
+      expect(jobs(await search(tx, "k105"))).toEqual([JOB_NUMBER.chloeSurlyAwaitingParts]);
+    });
+  });
+
   it("a name without Latin letters or digits finds the jobs too", async () => {
     await inTransaction(conn, async (tx) => {
       await tx.query("update public.customers set display_name = '陈伟明' where id = $1", [

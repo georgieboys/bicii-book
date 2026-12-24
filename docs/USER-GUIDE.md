@@ -878,11 +878,13 @@ while an approved or ordered item is neither fitted nor cancelled:
 
 - Before you start: you need **Manage consignments**.
 - Steps: open the consignor (Consignment → Consignors) → **Record
-  payment**. Enter **Amount paid**, **Paid on** (today by default) and the
-  **Reference**. Each item with something owed has a row, oldest sale
-  first: type an amount per item, or press **Auto-fill**. **Add another
-  item** pays an item that is not owed yet. Press **Record payment of
-  $x**.
+  payment**. **Amount paid** is filled in with everything that is owed,
+  and split over the items owed, oldest sale first: for a full payment
+  add the **Reference** and press **Record payment of $x**. For a part
+  payment change the amount, and it is split again. Type an amount in an
+  item's row to split it your own way; **Auto-fill** goes back to oldest
+  first. **Paid on** is today unless you change it. **Add another
+  item** pays an item that is not owed yet.
 - Success looks like: "Payment of $200.00 recorded for <name>"; **Balance**
   shows Owed, Paid and Outstanding, and the payment appears under
   **Payments** with its allocations. "Settled" means everything owed has

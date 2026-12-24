@@ -806,7 +806,12 @@ review, on `feat/staff-roles` in the second worktree, database
   `allocationProblems` (sum mismatch named, override needs a reason, a
   negative outstanding caps at 0, zero and malformed amounts refused,
   D47); `paidAtFromDate` (null for today, noon Singapore otherwise, around
-  Singapore midnight and month ends). `consignment-forms.test.ts`: an
+  Singapore midnight and month ends). `settlement-sheet.test.tsx` (action
+  mocked): Record payment opens on all that is owed, split and ready to
+  record, on the balance and not the sum of the rows when an item was
+  overpaid, and empty when nothing is owed; a changed amount is split
+  again until a row was changed by hand, and Auto-fill goes back to
+  that. `consignment-forms.test.ts`: an
   agreed amount of 0 is accepted (D24) and a missing one refused; a
   consignor or a new one is required; a single item is one at a time and
   only it may link a bike (D51); a charge needs an explicit bearer and an
@@ -2324,7 +2329,8 @@ public preview then reads Sold (D26); the consignor shows Outstanding
 $500.00 with the item under Awaiting payment; mechanic2 sees $1,000.00 but
 no "Yield", "Cult Commons", "Direct cost" or "$500.00" on the sale, and no
 "Outstanding", "Owed", "$500.00", Record payment or Show payout details on
-the consignor (D48); $200.00 ("PayNow <tag>") leaves $300.00 and $300.00
+the consignor (D48); $200.00 ("PayNow <tag>") leaves $300.00, which the
+next Record payment opens on, already allocated, and one tap
 settles it ("Settled", D47); Today's "Consignment sales" tile is at least
 $1,000.00, says "sales or jobs with consigned items", and opens
 `/sales?day=<today>`, which lists the sale. `sales.spec.ts`: an

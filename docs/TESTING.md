@@ -1996,7 +1996,11 @@ What a spec must know about WebKit, found in its first run (2026-12-25):
   (`scroll-behavior`), and WebKit presses while the page still moves (1 press in
   131 on a page with nothing but a button). The run in WebKit therefore asks for
   reduced motion (`playwright.config.mts`), where nothing glides; the run in
-  Chromium keeps the motion staff see.
+  Chromium keeps the motion staff see. Staff can ask for reduced motion too:
+  the presses on Next at check-in still lost in that run (13 of 1,476) had
+  landed on a toast, a fault of the app
+  ([DESIGN](DESIGN.md), "Reduced motion"). Record what lies under a
+  lost press before changing the test.
 - After `page.setViewportSize` the page can have its new width a moment before
   the styles for that width. Read a position or a width with `expect.poll`
   (`expectTablesFit` does).

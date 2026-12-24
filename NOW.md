@@ -15,7 +15,9 @@ and the words that take a button's place are read out. **Counter money:** the
 messages name managers beside admins (D272), and a job paid only at the counter
 is no longer told to refund in Stripe (words only, in the view
 `payment_issues`). **Forms:** a refusal out of sight is brought into view.
-**Buttons** spring when they are pressed, as DESIGN says; they used to jump. No
+**Buttons** spring when they are pressed, as DESIGN says; they used to jump.
+**Less motion:** on a phone set to it, a message ("Bike added") no longer comes
+down onto the button it should leave free, where it took the tap. No
 figure, access or stock rule changes. Verified: unit tests for each, the
 counter payments' database tests, the browser tests in Chromium and in
 Safari's engine (see the pull request). Not verified: a real iPhone or iPad

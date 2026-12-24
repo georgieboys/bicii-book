@@ -24,6 +24,12 @@ production builds).
 | `font-display` / `font-sans` | Archivo / Inter (next/font, variable) | Uppercase Archivo for labels and buttons |
 | `ease-spring` `ease-soft` `ease-pop` `ease-glide` | spring curves | Press-compress, sheets, toasts |
 
+**Reduced motion** (`prefers-reduced-motion`, an iPhone's Reduce Motion):
+nothing glides, and a transition takes no time at all (`globals.css`): `0s`,
+never "almost none". With 0.01 ms every change of a style was still a
+transition, so a toast that measured its place right after moving read the old
+one, and came down onto the button it should leave free (Next at check-in).
+
 ## Operational layer (Admin only)
 
 **Surfaces**, back to front: `paper` (page) → `sunken` (= dust-100: wells,

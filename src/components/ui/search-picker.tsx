@@ -18,6 +18,7 @@ import { controlClasses } from "./input";
 import { SheetBodyContext } from "./sheet-context";
 import { Spinner } from "./spinner";
 import { CONFIRM_GUARD_MS } from "./use-armed";
+import { putKeyboardAway } from "./use-keyboard-inset";
 
 export type PickerOption = {
   /** Stable key; submitted under `name` when the picker is in a form. */
@@ -309,6 +310,9 @@ export function SearchPicker<T extends PickerOption = PickerOption>({
     close();
     setSaid(`${option.label} chosen`);
     onSelect?.(option);
+    // Nothing more to type: the choice, and what comes after it, can be read.
+    // A frame later, when the field has left its search.
+    window.requestAnimationFrame(() => putKeyboardAway(inputRef.current));
   };
 
   const choose = (option: T) => {

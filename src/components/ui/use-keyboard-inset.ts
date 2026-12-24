@@ -2,6 +2,13 @@
 
 import { useEffect, type RefObject } from "react";
 
+/** How much of the layout viewport's bottom is covered, in px; zooming in with two fingers is no keyboard. */
+const covered = (vv: VisualViewport) =>
+  vv.scale > 1.01 ? 0 : Math.max(0, window.innerHeight - vv.height - vv.offsetTop);
+
+/** An iPad with a real keyboard still shows a bar of shortcuts, lower than this. */
+const KEYBOARD_FROM = 100;
+
 /**
  * How much of the screen an on-screen keyboard covers, as CSS variables on
  * the element: `--keyboard-inset` (px of the layout viewport's bottom) and
@@ -17,12 +24,10 @@ export function useKeyboardInset(ref: RefObject<HTMLElement | null>, active = tr
     const el = ref.current;
     if (!active || !vv || !el) return;
     const update = () => {
-      const zoomed = vv.scale > 1.01;
-      const inset = zoomed ? 0 : Math.max(0, window.innerHeight - vv.height - vv.offsetTop);
-      el.style.setProperty("--keyboard-inset", `${Math.round(inset)}px`);
+      el.style.setProperty("--keyboard-inset", `${Math.round(covered(vv))}px`);
       el.style.setProperty(
         "--visual-height",
-        `${Math.round(zoomed ? window.innerHeight : vv.height)}px`,
+        `${Math.round(vv.scale > 1.01 ? window.innerHeight : vv.height)}px`,
       );
     };
     update();
@@ -33,4 +38,15 @@ export function useKeyboardInset(ref: RefObject<HTMLElement | null>, active = tr
       vv.removeEventListener("scroll", update);
     };
   }, [ref, active]);
+}
+
+/**
+ * Closes the on-screen keyboard when typing in `field` is done (a search was
+ * sent, a result chosen), so that what it covered can be read. With a real
+ * keyboard, or a scanner that types, the field keeps the focus.
+ */
+export function putKeyboardAway(field: Element | null): void {
+  const vv = window.visualViewport;
+  if (!vv || covered(vv) < KEYBOARD_FROM) return;
+  if (field instanceof HTMLElement && field === document.activeElement) field.blur();
 }

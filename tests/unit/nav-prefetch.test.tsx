@@ -5,7 +5,7 @@
  * are held against the files, so a loading.tsx that is added or removed
  * later cannot leave one behind.
  */
-import { existsSync, readdirSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 
 import { render, screen } from "@testing-library/react";
@@ -52,6 +52,9 @@ function hasLoading(href: string): boolean {
   return false;
 }
 
+/** A link's opening tag, as the source has it. */
+const LINK = /<(?:TapLink|ButtonLink|RowLink|Link)\b(?:[^>]|=>)*>/g;
+
 describe("what the menus fetch ahead", () => {
   it("knows both kinds of page", () => {
     expect(hasLoading("/jobs")).toBe(true);
@@ -78,4 +81,19 @@ describe("what the menus fetch ahead", () => {
       expect(link.dataset.prefetch !== "false", href).toBe(hasLoading(href));
     }
   });
+});
+
+// The page is open, so its loading screen does not show again. The shared
+// controls are rendered in tap-feedback.test.tsx; these links stand in the
+// pages' own files.
+it("a page's links to itself, for another month or search, are never fetched ahead", () => {
+  const links = [...PAGES].flatMap(([address, folders]) => {
+    const folder = path.join(STAFF, ...folders);
+    return readdirSync(folder)
+      .filter((file) => file.endsWith(".tsx"))
+      .flatMap((file) => readFileSync(path.join(folder, file), "utf8").match(LINK) ?? [])
+      .filter((link) => link.includes(`href={\`${address}?`));
+  });
+  expect(links.join()).toContain("/my-pay?month="); // the scan does find them
+  for (const link of links) expect(link).toContain("prefetch={false}");
 });

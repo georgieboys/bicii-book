@@ -41,6 +41,7 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: (href: string) => open(href) }),
 }));
 
+import { RecentSearches } from "@/app/(staff)/search/recent-searches";
 import { AdventuresSectionNav } from "@/components/domain/adventures/section-nav";
 import { AppointmentWeekStrip } from "@/components/domain/appointments/appointment-list";
 import { ArchivedFilter } from "@/components/domain/list-filter";
@@ -64,13 +65,16 @@ import { RowLink } from "@/components/ui/row-list";
 import { TapLink } from "@/components/ui/tap-link";
 import type { WeekDay } from "@/lib/domain/appointments";
 import type { BreakdownRow } from "@/lib/period-reports";
+import { clearRecentSearches, rememberSearch } from "@/lib/recent-searches";
 
 beforeEach(() => {
   waiting = false;
   opened.length = 0;
+  rememberSearch("giant");
 });
 afterEach(() => {
   vi.useRealTimers();
+  clearRecentSearches();
   window.history.replaceState(null, "", "/");
 });
 
@@ -139,6 +143,7 @@ const CONTROLS: Record<string, ReactNode> = {
   "Active / Archived": (
     <ArchivedFilter basePath="/bikes" q="" archived={false} label="Show bikes" />
   ),
+  "a recent search": <RecentSearches empty={null} />,
   "Today's day links": (
     <DayNavigator
       day="2026-12-22"
@@ -186,6 +191,7 @@ describe("the controls made of links", () => {
     "the board's groups",
     "the active filters and Clear",
     "Active / Archived",
+    "a recent search",
     "Today's day links",
     "Today's last seven days",
     "the appointments' week",

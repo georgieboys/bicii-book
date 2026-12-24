@@ -61,7 +61,11 @@ function CarryOver({
       {from ? (
         <>
           {" "}
-          <TapLink href={`/payouts?month=${from}`} className="underline underline-offset-2">
+          <TapLink
+            href={`/payouts?month=${from}`}
+            prefetch={false}
+            className="underline underline-offset-2"
+          >
             Pay {formatMonth(from)}
           </TapLink>
         </>

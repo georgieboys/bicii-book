@@ -127,6 +127,7 @@ export default async function MyPayPage({ searchParams }: PageProps<"/my-pay">) 
                   {" "}
                   <TapLink
                     href={`/my-pay?month=${carryMonth}`}
+                    prefetch={false}
                     className="underline underline-offset-2"
                   >
                     See {formatMonth(carryMonth)}

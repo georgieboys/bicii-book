@@ -179,10 +179,11 @@ The pattern every Server Action form follows (`staffAction` +
   search turns its icon into a spinner while a short ID opens.
 - A link on screen fetches its page ahead, which here brings only the
   `loading.tsx`. Links it cannot help fetch nothing (`prefetch={false}`):
-  another filter, day, month or tab of the page that is open (its skeleton
-  does not show again), and the menu entries whose page has no
-  `loading.tsx` (`prefetch: false` in `nav.ts`; the marks, which link to
-  Today; the Purchasing and Adventures section links).
+  another filter, day, month or tab of the page that is open, or a recent
+  search on Search (its skeleton does not show again), and the menu
+  entries whose page has no `loading.tsx` (`prefetch: false` in `nav.ts`;
+  the marks, which link to Today; the Purchasing and Adventures section
+  links).
   `tests/unit/nav-prefetch.test.tsx` holds the menus against the files, so
   a `loading.tsx` added or removed later changes its flag too. Never
   `prefetch={true}`: it keeps a page's data for five minutes.

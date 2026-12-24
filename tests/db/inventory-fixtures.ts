@@ -344,13 +344,14 @@ export const publication = (tx: pg.Client, productId: string) =>
   ]);
 
 /**
- * A photo of a product, unit or bike inserted as the owner (no storage
- * object needed for a direct insert); public unless `visibility` says
- * otherwise; `createdAt` backdates or postdates it. Returns its id.
+ * A photo of a product, unit, bike or consignment item inserted as the
+ * owner (no storage object needed for a direct insert); public unless
+ * `visibility` says otherwise; `createdAt` backdates or postdates it.
+ * Returns its id.
  */
 export async function addPublicPhoto(
   tx: pg.Client,
-  entityType: "product" | "inventory_unit" | "bike",
+  entityType: "product" | "inventory_unit" | "bike" | "consignment_item",
   entityId: string,
   {
     visibility = "public",

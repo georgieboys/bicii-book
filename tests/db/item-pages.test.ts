@@ -32,6 +32,7 @@ import {
   isolatedDatabase,
   rowsAsJson,
   scalar,
+  valuesAt,
   type Claims,
   type Connection,
 } from "./harness";
@@ -144,13 +145,7 @@ const labelsOf = (tx: Connection, kind: "product" | "unit" | "bike", id: string)
   scalar<Labels>(tx, "select public.record_labels($1, $2)", [kind, id]);
 const ids = (rows: Json[]) => rows.map((r) => r.id);
 /** Where the document holds a cost, a yield, a share or an amount owed. */
-function costsIn(value: unknown, path = ""): string[] {
-  if (Array.isArray(value)) return [...new Set(value.flatMap((v) => costsIn(v, path)))];
-  if (value === null || typeof value !== "object") {
-    return value !== null && /cost|yield|commons|owed|payout/.test(path) ? [path] : [];
-  }
-  return Object.entries(value).flatMap(([k, v]) => costsIn(v, path ? `${path}.${k}` : k));
-}
+const costsIn = (page: unknown) => valuesAt(page, /cost|yield|commons|owed|payout/);
 
 async function build(tx: Connection): Promise<World> {
   const buyer = await staffWith(tx, ["manage_purchasing"]);

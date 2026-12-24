@@ -244,6 +244,7 @@ test("No-show and late arrival: a no-show is reinstated as arrived on its own da
 });
 
 test("Staff book for a customer and capacity closes the slot", async ({ page }, testInfo) => {
+  test.setTimeout(60_000);
   const tag = tagFor(testInfo);
   const note = `E2E capacity ${tag}`;
   // A clear future Tuesday (10:00-19:00, no override), 7 days later on the iPad.

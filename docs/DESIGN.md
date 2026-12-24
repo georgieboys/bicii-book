@@ -889,7 +889,11 @@ slot functions exactly, `status.ts`, `history.ts`, `time.ts`,
   column rather than run into the next day.
 - **Booking** (`BookAppointmentSheet`, props `open`, `onOpenChange`,
   `presetCustomer`, `lockCustomer`, `presetDate` (a past date falls back
-  to today); `BookAppointmentButton` with the same presets, `label`,
+  to today), `again` (a booking to make again: its type, bike and notes
+  are the first values; a type that is no longer active leaves none chosen
+  and says "<type> can no longer be booked. Choose a type.", a bike that
+  left the customer becomes "Decide at check-in");
+  `BookAppointmentButton` with the same presets, `label`,
   `buttonVariant`, `size`, `disabled` and `variant` "button" (md+) or "fab", the phones' yellow Book above the tab bar,
   right of Scan): customer (`CustomerPicker`, or a fixed name when locked;
   somebody new is added over the booking), type
@@ -917,7 +921,11 @@ slot functions exactly, `status.ts`, `history.ts`, `time.ts`,
   (Check in, Arrived, Confirm), "No-show…" (confirm
   without a reason: focus on Cancel, "Mark no-show" disabled 400 ms) and
   "Cancel appointment…" (`ReasonConfirm`, "Keep appointment"). A booking
-  confirmed for a later day has no solid button until that day. Every
+  confirmed for a later day has no solid button until that day. A
+  cancelled booking keeps the bar with one solid "Book a new time", which
+  opens the booking sheet with the customer locked and `again`; a no-show
+  has it too, as an outline beside Reinstate as arrived on its own day and
+  solid after that. An archived customer has none. Every
   button rests 400 ms after a status change (`useArmedAfter`). Cards:
   Job (once checked in), Customer (tap to call), Bike (Change before
   check-in), Notes (Edit sends only changed fields), Details, History

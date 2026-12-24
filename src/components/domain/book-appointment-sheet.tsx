@@ -45,6 +45,15 @@ const SLOT_CODES = new Set([
   "appointment_in_past",
 ]);
 
+/** What a booking was for, to make it again at a new time. */
+export type BookAgain = {
+  typeId: string;
+  typeName: string;
+  bikeId: string | null;
+  customerNote: string | null;
+  internalNote: string | null;
+};
+
 export type BookAppointmentSheetProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -54,6 +63,8 @@ export type BookAppointmentSheetProps = {
   lockCustomer?: boolean;
   /** Start on this shop day (the day the list shows); today when earlier or missing. */
   presetDate?: string;
+  /** Start with the type, the bike and the notes of this booking. */
+  again?: BookAgain;
 };
 
 /**
@@ -65,7 +76,8 @@ export type BookAppointmentSheetProps = {
  * ("Decide at check-in" by default) and the notes. The booking's id is made
  * when the sheet opens, so a retry books once. A time that filled up
  * meanwhile is refused by the database: the sheet says so, reloads the
- * times and keeps everything else. The body is mounted only while open.
+ * times and keeps everything else. With `again` only the new time is left
+ * to choose. The body is mounted only while open.
  */
 export function BookAppointmentSheet(props: BookAppointmentSheetProps) {
   return props.open ? <BookAppointmentBody {...props} /> : null;
@@ -82,6 +94,7 @@ function BookAppointmentBody({
   presetCustomer,
   lockCustomer = false,
   presetDate,
+  again,
 }: BookAppointmentSheetProps) {
   const router = useRouter();
   const { toast } = useToast();
@@ -93,14 +106,14 @@ function BookAppointmentBody({
   const [customer, setCustomer] = useState<PickerOption | null>(
     presetCustomer ? { id: presetCustomer.id, label: presetCustomer.label } : null,
   );
-  const [typeId, setTypeId] = useState<string | null>(null);
+  const [typeId, setTypeId] = useState<string | null>(again?.typeId ?? null);
   const [date, setDate] = useState(startDay);
   const [windowFrom, setWindowFrom] = useState(startDay);
   const [reloads, setReloads] = useState(0);
   const [startsAt, setStartsAt] = useState<string | null>(null);
-  const [bikeId, setBikeId] = useState("");
-  const [customerNote, setCustomerNote] = useState("");
-  const [internalNote, setInternalNote] = useState("");
+  const [bikeId, setBikeId] = useState(again?.bikeId ?? "");
+  const [customerNote, setCustomerNote] = useState(again?.customerNote ?? "");
+  const [internalNote, setInternalNote] = useState(again?.internalNote ?? "");
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [bikes, setBikes] = useState<BikesLoaded | null>(null);
   const [state, setState] = useState<ActionResult<unknown> | null>(null);
@@ -158,8 +171,12 @@ function BookAppointmentBody({
     loaded && loaded.key === scheduleKey && "error" in loaded ? loaded.error : null;
   const loadingTimes = !schedule && !scheduleError;
   const types = schedule?.data.types ?? [];
+  const chosenType = types.find((t) => t.id === typeId) ?? null;
+  // The type of the booking made again may be gone: staff choose the new one.
+  const goneType =
+    again && typeId === again.typeId && types.length > 0 && !chosenType ? again.typeName : null;
   // The first type until one is chosen (or when the chosen one is no longer active).
-  const type = types.find((t) => t.id === typeId) ?? types[0] ?? null;
+  const type = chosenType ?? (goneType ? null : (types[0] ?? null));
 
   /** Every loaded day's free times for the chosen type. */
   const slotsByDay = useMemo(() => {
@@ -190,6 +207,8 @@ function BookAppointmentBody({
     customerId && bikes && bikes.customerId === customerId && "bikes" in bikes ? bikes.bikes : null;
   const bikesError =
     customerId && bikes && bikes.customerId === customerId && "error" in bikes ? bikes.error : null;
+  // The bike of the booking made again may no longer be this customer's.
+  const chosenBike = customerBikes && !customerBikes.some((b) => b.id === bikeId) ? "" : bikeId;
 
   const chooseDate = (next: string) => {
     if (parseShopDay(next) === null) return;
@@ -218,7 +237,7 @@ function BookAppointmentBody({
           customerId: customer!.id,
           appointmentTypeId: type!.id,
           startsAt: chosenSlot!.start.toISOString(),
-          bikeId: bikeId || null,
+          bikeId: chosenBike || null,
           customerNote,
           internalNote,
         }),
@@ -311,7 +330,15 @@ function BookAppointmentBody({
           </Field>
         )}
 
-        <RadioFieldset legend="Type" error={errors?.appointmentTypeId?.[0]} required>
+        <RadioFieldset
+          legend="Type"
+          error={
+            goneType
+              ? `${goneType} can no longer be booked. Choose a type.`
+              : errors?.appointmentTypeId?.[0]
+          }
+          required
+        >
           {loadingTimes && types.length === 0 ? (
             <LoadingLine>Loading appointment types…</LoadingLine>
           ) : types.length === 0 ? (
@@ -456,7 +483,7 @@ function BookAppointmentBody({
               <RadioCard
                 name="bikeId"
                 value=""
-                checked={bikeId === ""}
+                checked={chosenBike === ""}
                 onChange={() => setBikeId("")}
               >
                 <span className="font-semibold">Decide at check-in</span>
@@ -467,7 +494,7 @@ function BookAppointmentBody({
                   key={b.id}
                   name="bikeId"
                   value={b.id}
-                  checked={bikeId === b.id}
+                  checked={chosenBike === b.id}
                   onChange={() => setBikeId(b.id)}
                 >
                   <span className="font-semibold">{b.title}</span>
@@ -603,6 +630,7 @@ export function BookAppointmentButton({
   presetDate,
   presetCustomer,
   lockCustomer,
+  again,
   variant = "button",
   label = "Book appointment",
   buttonVariant = "solid",
@@ -612,6 +640,7 @@ export function BookAppointmentButton({
   presetDate?: string;
   presetCustomer?: { id: string; label: string };
   lockCustomer?: boolean;
+  again?: BookAgain;
   variant?: "button" | "fab";
   label?: string;
   /** The "button" variant's look (the customer page uses outline, like Add bike). */
@@ -651,6 +680,7 @@ export function BookAppointmentButton({
         presetDate={presetDate}
         presetCustomer={presetCustomer}
         lockCustomer={lockCustomer}
+        again={again}
       />
     </>
   );

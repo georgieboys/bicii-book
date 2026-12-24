@@ -1383,13 +1383,20 @@ while an approved or ordered item is neither fitted nor cancelled:
     **Cancel appointment**. A customer who booked online gets an email
     that the shop cancelled it (your reason stays in BICII); a booking you
     made sends nothing, so tell the customer yourself.
+  - To move a booking, cancel it and press **Book a new time** on the same
+    page: the booking sheet opens on the old day with the customer, the
+    type, the bike and the notes filled in, so only the new time (and
+    another day) is left to choose. A no-show has the same button. An
+    archived customer does not: restore them first.
 - Success looks like: "Checked in. J-… opened." and the job linked both
   ways; "Appointment cancelled"; the appointment's History records each
   step and who did it.
 - If it fails: "That time has just filled up. Pick another time." (the
   times reload; the rest of the form is kept). "The shop is closed then."
-  "Mark a no-show only after the appointment has started." There is no
-  reschedule: cancel and book again, and phone the customer
+  "Mark a no-show only after the appointment has started." "<type> can no
+  longer be booked. Choose a type.": an admin switched that type off since
+  the first booking. There is no
+  reschedule: cancel, press **Book a new time**, and phone the customer
   ([R-017](RISKS.md#r-017--appointments-mvp-has-no-reschedule-and-no-customer-messages)).
 
 

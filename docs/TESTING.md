@@ -741,8 +741,14 @@ review, on `feat/staff-roles` in the second worktree, database
   history sentences ("Reinstated as arrived by …", "Cancelled online by
   the customer", "Job J-… opened", "Linked to job J-…"). The page's bar
   (`appointment-actions.test.tsx`, actions mocked): the order of the steps
-  and which one is solid, on the booking's day and before it, and the
-  400 ms rest of every step after a change, the Check in link's too. Zone helpers
+  and which one is solid, on the booking's day and before it, the
+  400 ms rest of every step after a change, the Check in link's too, and
+  "Book a new time" for a cancelled booking and a no-show (none for an
+  archived customer). The booking sheet with `again`
+  (`book-appointment-sheet.test.tsx`, actions mocked): the old booking's
+  day, type, bike and notes are there and one time books it; a type that
+  is gone is named and nothing is booked until another is chosen; a bike
+  that left the customer is sent as none. Zone helpers
   (`appointment-time.test.ts`): Singapore wall times, '24:00' as the next
   midnight, London and New York across daylight saving, `weekStart`
   (Monday), HH:MM parsing including Postgres's seconds.
@@ -2226,7 +2232,10 @@ the API at the start (4 again in `finally`, the spec's `beforeAll` value),
 books Tan and Priya into 11:00 "Service drop-off" from each customer's
 page (the Book sheet with the customer preset and locked) with a tagged
 internal note; a third booking (Daniel) is not offered 11:00 (11:30 is);
-both are cancelled through "Cancel appointment…" with a reason and 11:00
+both are cancelled through "Cancel appointment…" with a reason; "Book a
+new time" on the last one opens on that day with the type and the note
+filled in and books 14:00, where Confirm is the first button (the day is
+weeks ahead); 11:00
 is offered again; `finally` also cancels the test's own tagged bookings.
 `appointment-settings.spec.ts` (each day +7 on the tablet; `afterEach`
 restores, through the replay-safe admin RPCs, Sunday's seeded

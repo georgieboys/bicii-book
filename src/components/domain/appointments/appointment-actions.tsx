@@ -13,6 +13,7 @@ import {
 } from "react";
 
 import { cancelAppointment, markAppointmentStatus } from "@/app/(staff)/appointments/actions";
+import { BookAppointmentButton, type BookAgain } from "@/components/domain/book-appointment-sheet";
 import { ReasonConfirm } from "@/components/domain/reason-confirm";
 import { ActionBar } from "@/components/ui/action-bar";
 import { Button } from "@/components/ui/button";
@@ -30,6 +31,7 @@ import {
   type AppointmentStatus,
 } from "@/lib/appointments/status";
 import { callAction } from "@/lib/call-action";
+import { shopToday } from "@/lib/dates";
 
 /** What marks the appointment: the status it sets, its button and its toasts. */
 const MARKS = {
@@ -111,15 +113,19 @@ export function AppointmentStatusPill() {
  * shop day. Then the other steps, No-show (a confirmation without a reason:
  * focus on Cancel, the confirm button disabled for 400 ms) and Cancel
  * appointment (ReasonConfirm with a required reason). Completed is never
- * offered: it follows the job (D36). Buttons are disabled for 400 ms after
- * every status change, so a double tap cannot reach the button the first
- * tap revealed. On phones the bar sticks above the tab bar.
+ * offered: it follows the job (D36). Cancelled is final and there is no
+ * reschedule (D39): "Book a new time" opens the booking sheet with this
+ * booking filled in, for a no-show too. Buttons are disabled for 400 ms
+ * after every status change, so a double tap cannot reach the button the
+ * first tap revealed. On phones the bar sticks above the tab bar.
  */
 export function AppointmentActionBar({
   appointmentId,
   startsAt,
   source,
   now,
+  customer,
+  again,
 }: {
   appointmentId: string;
   startsAt: string;
@@ -127,6 +133,9 @@ export function AppointmentActionBar({
   source: AppointmentSource;
   /** The server's render time (ISO), so the offered actions match the page. */
   now: string;
+  /** Who a new time is booked for; null for an archived customer, who cannot be. */
+  customer: { id: string; label: string } | null;
+  again: BookAgain;
 }) {
   const { toast } = useToast();
   const { shown, setShown, pending, startTransition } = useScope();
@@ -152,8 +161,9 @@ export function AppointmentActionBar({
     });
 
   const busy = pending || !armed;
+  const rebook = shown === "cancelled" || shown === "no_show" ? customer : null;
 
-  if (steps.length === 0) return null;
+  if (steps.length === 0 && !rebook) return null;
   return (
     <ActionBar
       role="group"
@@ -189,6 +199,18 @@ export function AppointmentActionBar({
             {MARKS.noShow.label}
           </Button>
         ) : null}
+        {rebook ? (
+          <BookAppointmentButton
+            label="Book a new time"
+            size={primary ? "md" : "lg"}
+            buttonVariant={primary ? "outline" : "solid"}
+            disabled={busy}
+            presetCustomer={rebook}
+            lockCustomer
+            presetDate={shopToday(startsAt)}
+            again={again}
+          />
+        ) : null}
       </div>
       {actions.noShow && confirmingNoShow ? (
         <NoShowConfirm
@@ -213,7 +235,8 @@ export function AppointmentActionBar({
           disabled={busy}
           onConfirm={(reason) => cancelAppointment({ appointmentId, reason })}
         >
-          Cancelling frees its place. To move it, cancel and book the new time.
+          Cancelling frees its place.
+          {customer ? " You can then book the new time with everything filled in." : null}
         </ReasonConfirm>
       ) : null}
     </ActionBar>

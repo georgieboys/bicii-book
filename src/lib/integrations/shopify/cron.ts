@@ -16,8 +16,10 @@ import { lastClaimAt } from "./config";
 import { runDueJobs, type DueJobsSummary } from "./queue";
 
 /**
- * GET /api/cron/integrations (D87; RUNBOOK "Shopify"): the Vercel cron
- * (vercel.json, every 5 minutes) runs due integration jobs. Vercel sends
+ * GET /api/cron/integrations (D87; RUNBOOK "Shopify"): runs due integration
+ * jobs. The Vercel cron calls /api/cron/work instead since 2026-12-24
+ * (../background-work.ts, the same jobs and fee sweeps every minute); this
+ * route stays for a run by hand and a deployment in flight. It asks for
  * `Authorization: Bearer <CRON_SECRET>`; anything else is refused.
  *
  *   503  CRON_SECRET unset (the route is off)
@@ -35,6 +37,9 @@ import { runDueJobs, type DueJobsSummary } from "./queue";
  * one 10-second call (plus a token exchange), so both end well inside
  * maxDuration.
  */
+
+/** The most jobs one cron run takes; the time budget (lastClaimAt) usually ends it first. */
+export const JOBS_PER_RUN = 100;
 
 /** D273: the fee sweep reads at most this many payments a run... */
 export const STRIPE_FEES_PER_RUN = 5;
@@ -116,7 +121,7 @@ export async function handleCronRequest(
   }
   // Claim only while a job's worst case still ends inside maxDuration (D87).
   const [summary, stripeFees, shopifyFees] = await Promise.all([
-    deps.runDue({ limit: 25, claimUntil: lastClaimAt(startedAt) }, correlationId),
+    deps.runDue({ limit: JOBS_PER_RUN, claimUntil: lastClaimAt(startedAt) }, correlationId),
     // A step that throws at once (its configuration) still leaves the jobs running.
     Promise.resolve()
       .then(() => deps.sweepFees(startedAt + STRIPE_FEE_BUDGET_MS, correlationId))

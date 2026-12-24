@@ -1,6 +1,10 @@
 import { handleAdventureWork } from "@/lib/integrations/adventures/work-cron";
 
-/** Reads uploaded adventure ride files (D176). Needs CRON_SECRET (fails closed). */
+/**
+ * The adventure steps by hand (emails, feeds, ride files, clean-ups; D176,
+ * D184). The Vercel cron calls /api/cron/work, which runs them when they are
+ * due. Needs CRON_SECRET (fails closed).
+ */
 export const runtime = "nodejs";
 export const maxDuration = 60;
 

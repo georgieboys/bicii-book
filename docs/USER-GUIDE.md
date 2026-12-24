@@ -1532,8 +1532,8 @@ website's account pages go live when the owner switches them on,
   not archived and not customer-owned. When something is missing the reason
   sits beside the switch, for example "Make the product public first."
 - Afterwards every stock, price, name, frame grade or public-photo change
-  is sent once, automatically. **Sync now** sends it again; on a failed
-  sync the card shows the reason in red above it.
+  is sent once, automatically, within about a minute. **Sync now** sends
+  it again; on a failed sync the card shows the reason in red above it.
 - BICII sets the title, description, photos and tags of a product it put
   on Shopify: a tag added or a title changed in Shopify on such a product
   is undone the next time its price, name, description, grade or photos

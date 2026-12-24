@@ -66,8 +66,9 @@ the Next.js 16 differences (`proxy.ts`, async request APIs, Turbopack):
   production, env.ts refuses both); add `SHOPIFY_WEBHOOK_SECRET` and
   `SHOPIFY_SHOP_DOMAIN` (any test values, e.g. the fixtures' in
   `tests/fixtures/shopify.ts`) to post signed webhooks to
-  `/api/shopify/webhooks`, and `CRON_SECRET` to call
-  `/api/cron/integrations` with `Authorization: Bearer <value>`. E2E sets
+  `/api/shopify/webhooks`, and `CRON_SECRET` to call `/api/cron/work` (what
+  the Vercel cron calls: only what is due) or `/api/cron/integrations` (the
+  queue) with `Authorization: Bearer <value>`. E2E sets
   all four itself (`playwright.config.mts`). The live adapter and its
   variables: [RUNBOOK "Shopify"](RUNBOOK.md#shopify).
 - Stripe (Phase 14) needs no account locally. With no `STRIPE_*` variable
@@ -318,7 +319,12 @@ from the code:
   computes money or stock, and every status, retry and backoff is decided
   by the RPCs. Routes are thin: `src/app/api/shopify/webhooks/route.ts`
   and `src/app/api/cron/integrations/route.ts` call `handleShopifyWebhook`
-  and `handleCronRequest`. The pinned Admin API version is
+  and `handleCronRequest`, and `src/app/api/cron/work/route.ts`, the one
+  the Vercel cron calls, `handleBackgroundWork`
+  ([`background-work.ts`](../src/lib/integrations/background-work.ts)). A
+  new background step gets a condition in `background_work_due`, a name in
+  `WORK_STEPS` and a case in `tests/db/background-work-due.test.ts`; it
+  does not get a cron of its own. The pinned Admin API version is
   `SHOPIFY_API_VERSION` in `config.ts` (upgrade:
   [RUNBOOK](RUNBOOK.md#shopify-api-version-upgrade)).
 - **Stripe** (Phase 14, ADR-025). Every Stripe API call lives in
@@ -382,8 +388,8 @@ Supabase, unmerged PR stack): [RISKS.md](RISKS.md).
 | [`src/lib/domain`](../src/lib/domain) | Typed, server-only wrappers over the RPCs |
 | [`src/lib/auth`](../src/lib/auth) | Session, `requireStaff`, permissions, redirects, sign-in code rules (`otp.ts`), messages and limits |
 | [`src/lib`](../src/lib) | Money, IDs, dates, env, logger, actions, DB error messages; `supabase/` (server, browser and restricted service-role clients); `admin/` (Auth admin API, service role); `integrations/shopify/` (the Shopify adapters, webhook and cron handlers, queue and sync runners, service role) |
-| [`src/app/api`](../src/app/api) | Route handlers: the label PDF, `shopify/webhooks` (HMAC) and `cron/integrations` (bearer); the last two are outside the proxy matcher |
-| [`vercel.json`](../vercel.json) | The integration cron (every 5 minutes, D87) |
+| [`src/app/api`](../src/app/api) | Route handlers: the label PDF, `shopify/webhooks` (HMAC) and `cron/` (bearer); the last two are outside the proxy matcher |
+| [`vercel.json`](../vercel.json) | The one cron (`/api/cron/work`, every minute, D87) |
 | [`src/components`](../src/components) | `ui/` design-system primitives ([DESIGN.md](DESIGN.md)); `shell/` tab bar, rail, header with global search; `domain/` record components and sheets |
 | [`supabase/migrations`](../supabase/migrations) | Schema, RLS and RPCs (Supabase CLI timestamp names) |
 | [`supabase/seed.sql`](../supabase/seed.sql) | Demo data and test fixtures (synthetic) |

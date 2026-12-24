@@ -2,9 +2,9 @@
 /**
  * Which paths proxy.ts runs on (ADR-001 A3): every page, but not the
  * routes that authenticate without a session (the Shopify webhooks by
- * HMAC, the Stripe webhooks by signature, the integration cron by bearer)
- * or static assets. A signed-out GET of the cron must reach the route, not
- * be redirected to /login.
+ * HMAC, the Stripe webhooks by signature, the crons by bearer) or static
+ * assets. A signed-out GET of a cron must reach the route, not be
+ * redirected to /login.
  */
 import * as testing from "next/experimental/testing/server";
 import { describe, expect, it } from "vitest";
@@ -24,6 +24,7 @@ const matches = (url: string) => doesProxyMatch({ config, nextConfig, url });
 
 describe("proxy matcher", () => {
   it.each([
+    "/api/cron/work",
     "/api/cron/integrations",
     "/api/shopify/webhooks",
     "/api/stripe/webhooks",

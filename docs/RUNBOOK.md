@@ -521,7 +521,7 @@ One Vercel project for the Admin, connected to this repository.
    | `NEXT_SERVER_ACTIONS_ENCRYPTION_KEY` | own value | own value | Sensitive; `openssl rand -base64 32` |
    | `LOG_LEVEL` | `info` | `debug` | optional |
    | `SHOPIFY_*` | see [Shopify](#shopify-environment-variables-and-fake-mode) | **unset**, or a separate Shopify development store's values with `SHOPIFY_ALLOW_PREVIEW=true`; never the live store's | `SHOPIFY_CLIENT_SECRET`, `SHOPIFY_ADMIN_TOKEN` and `SHOPIFY_WEBHOOK_SECRET` Sensitive; `SHOPIFY_SHOP_DOMAIN` plain, not Sensitive, so its value stays visible (R-097); never `SHOPIFY_ADAPTER=fake` in Production |
-   | `CRON_SECRET` | own value | own value | Sensitive; the cron route's bearer |
+   | `CRON_SECRET` | own value | own value | Sensitive; the cron routes' bearer |
    | `RESEND_API_KEY`, `EMAIL_FROM` | see [Quote emails](#quote-emails) | unset (no quote emails from previews) | the key Sensitive |
    | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` | see [Stripe payments](#stripe-environment-variables-and-fake-mode); live values only | **unset** (D157: no staging project; the code keeps Stripe off in Preview anyway) | Sensitive; never `STRIPE_ADAPTER=fake` in Production |
    | `ADMIN_ORIGIN` | `https://<admin host>` | unset | not secret; where Stripe returns customers, and the host of quote links and the Shopify webhook address |
@@ -766,17 +766,18 @@ usually `EMAIL_FROM` or the customer's address.
 
 Postgres queues booking emails with each online booking and cancellation
 (D163, DATA-MODEL §3 "Booking emails"); the Admin sends them through
-Resend from a Vercel cron every minute (`/api/cron/appointment-notices`).
-Staff bookings send nothing.
+Resend from its Vercel cron every minute (`/api/cron/work`, which starts
+with the emails). Staff bookings send nothing.
 
 1. Email: `RESEND_API_KEY` and `EMAIL_FROM` in the Admin's Vercel
    Production (the same as [Quote emails](#quote-emails)); `ADMIN_ORIGIN`
    puts a link to the appointment in each shop alert. While email is off
    the emails wait in the queue and go out once it is on.
-2. The cron: `vercel.json` deploys it with the Admin. It runs without
-   `CRON_SECRET`; once `CRON_SECRET` is set in Vercel Production, Vercel
-   sends it and the route refuses other callers (the integration cron
-   starts answering too; with Shopify off it finds no jobs).
+2. The cron: `vercel.json` deploys it with the Admin. Without
+   `CRON_SECRET` it sends the booking emails and does nothing else; once
+   `CRON_SECRET` is set in Vercel Production, Vercel sends it, the route
+   refuses other callers, and the other background work runs too
+   ([the cron](#shopify-the-cron-and-the-queue)).
 3. Recipients: Settings → Shop hours and closures → **Booking emails**
    (admin; [USER-GUIDE](USER-GUIDE.md#choose-who-gets-booking-emails-admins)).
    Staff members get alerts at the email they sign in with, active ones
@@ -845,12 +846,12 @@ version is not yet sent (`requeue_adventure_file`, D228).
 
 ### Adventure emails
 
-The adventure-work cron (below, under Stripe payments) also sends the
-adventure emails (D183, D184): to riders, and to the same booking alert
-recipients. It needs `CRON_SECRET`, `RESEND_API_KEY` and `EMAIL_FROM`;
-without email the rows wait and are not claimed. `ADMIN_ORIGIN` puts the
-Admin's links in the shop alerts; the public site's address in shop
-settings puts the ride page's link in the riders' emails.
+The same cron also sends the adventure emails (D183, D184): to riders, and
+to the same booking alert recipients. They need `CRON_SECRET`,
+`RESEND_API_KEY` and `EMAIL_FROM`; without email the rows wait and are not
+claimed. `ADMIN_ORIGIN` puts the Admin's links in the shop alerts; the
+public site's address in shop settings puts the ride page's link in the
+riders' emails.
 
 ```sql
 select n.kind, n.audience, n.status, n.attempts, n.claims, n.last_error,
@@ -1030,7 +1031,7 @@ logged (`shopify_rejected_rate_limited`;
 | `SHOPIFY_WEBHOOK_SECRET` | Vercel Production, Sensitive; Preview only a development store's | the webhook signing secret |
 | `SHOPIFY_ALLOW_PREVIEW` | Vercel Preview only, and only with a development store's values | `true` lets the live adapter run in Preview; unset, Shopify is off there |
 | `SHOPIFY_ADAPTER` | unset in Production and Preview | `fake` only for local development, CI and E2E |
-| `CRON_SECRET` | Vercel (Production, Preview), Sensitive | the cron route's bearer (below) |
+| `CRON_SECRET` | Vercel (Production, Preview), Sensitive | the cron routes' bearer (below) |
 
 With none set, Shopify is off: webhooks answer 503 (kept as rejected
 evidence) and product syncs wait, retried with backoff, with "Shopify is
@@ -1043,36 +1044,64 @@ database that a real store also writes to.
 
 ### Shopify: the cron and the queue
 
-`vercel.json` schedules `GET /api/cron/integrations` every 5 minutes
-(D87). Vercel sends `Authorization: Bearer <CRON_SECRET>`; without
-`CRON_SECRET` the route answers 503, with a wrong bearer 401. Each run
-claims and runs up to 25 due jobs and returns
-`{claimed, done, failed, needsAttention, deferred}`. A claimed job always
-runs to its end, so a runner claims one only while that job's worst case
-(`MAX_JOB_MS`: seven Shopify calls at the 10 s timeout plus 5 s, 75 s)
-still ends 5 s before the routes' `maxDuration` of 90 s, that is during
-its first 10 s (`lastClaimAt` in `config.ts`). Every webhook also
-runs its own event's job and up to 5 due jobs after it has answered (the
-same claim window, counted from the request), and Publish online / Sync
-now / Retry run exactly the job the RPC returned.
+`vercel.json` schedules one cron, `GET /api/cron/work`, every minute (D87).
+It asks Postgres what is due and runs only that: Shopify jobs, booking and
+adventure emails, fee reads, tracker feeds, ride files
+([ARCHITECTURE](ARCHITECTURE.md#background-work)). Vercel sends
+`Authorization: Bearer <CRON_SECRET>`; a missing or wrong bearer gets 401.
+Without `CRON_SECRET` it sends the booking emails only and logs
+"CRON_SECRET is not set: only booking emails run".
+
+The answer is `{due, ran, failed}`: the names Postgres gave (`null` when it
+gave none and every step was tried; the log then says "could not ask what
+is due; running every step"), each step's own summary, and the steps that
+failed (then the status is 500; the others still ran, and each failure is a
+log line `background work step failed` with its step, error class and
+code). A quiet minute answers `{"due":[],"ran":{},"failed":[]}` and logs
+nothing. The queue's summary (`jobs`) is `{claimed, done, failed,
+needsAttention, deferred}`.
+
+A run takes up to 100 due jobs. A claimed job always runs to its end, so a
+runner claims one only while that job's worst case (`MAX_JOB_MS`: seven
+Shopify calls at the 10 s timeout plus 5 s, 75 s) still ends 5 s before the
+routes' `maxDuration` of 300 s, that is during its first 220 s
+(`lastClaimAt` in `config.ts`). While such a run is going, the ones Vercel
+starts each minute leave the queue alone: a job locked in the last 80 s
+means another runner has it. Every webhook also runs its own event's job
+and up to 5 due jobs after it has answered (the same claim window, counted
+from the request), and Publish online / Sync now / Retry run exactly the
+job the RPC returned.
 
 **Choose the Vercel plan before the first deployment.** Vercel's Hobby
 plan allows only cron expressions that run at most once a day and
 **fails the deployment** of any other ("Hobby accounts are limited to
-daily cron jobs"), so with `vercel.json` as committed (`*/5 * * * *`)
+daily cron jobs"), so with `vercel.json` as committed (`* * * * *`)
 the Admin cannot deploy on Hobby at all. On Pro, keep it. On Hobby,
 change the schedule in `vercel.json` to a daily one (for example
 `"0 5 * * *"`, 13:00 Singapore) in the deploying branch, and have an
-external scheduler call the cron route with the bearer every 5 minutes
-(the `curl` below). Without that scheduler, retries and deferred syncs
-wait until the next webhook, a staff Retry or Sync now, or the daily run
+external scheduler call the cron route with the bearer every minute
+(the `curl` below). Without that scheduler, emails, stock changes, retries
+and deferred syncs wait until the next webhook, a staff Retry or Sync now,
+or the daily run
 ([R-049](RISKS.md#r-049--queued-integration-jobs-wait-for-a-trigger)).
-To run the queue by hand: `curl -H "Authorization: Bearer $CRON_SECRET"
-https://<admin host>/api/cron/integrations`.
+To run what is due by hand: `curl -H "Authorization: Bearer $CRON_SECRET"
+https://<admin host>/api/cron/work`. Until a later release removes them,
+the three routes it replaced do their own part whether it is due or not:
+`/api/cron/integrations` (the queue and both fee sweeps),
+`/api/cron/appointment-notices` (booking emails) and
+`/api/cron/adventure-work` (adventure payments, emails, feeds, ride files
+and the clean-ups).
 
-The same run also reads Shopify Payments fees (`shopifyFees` in its JSON
-answer; [Shopify: fees](#shopify-fees-d274)) beside the jobs and the
-Stripe fee sweep.
+Every five minutes the run also reads Shopify Payments fees
+(`shopify_fees` in its JSON answer; [Shopify: fees](#shopify-fees-d274))
+beside the jobs and the Stripe fee sweep.
+
+**Deploy order.** The Admin tolerates the schema before
+`20261224001000_background_work_due.sql` (the default rule above): until
+`migrate.yml` applies it, each run tries every step of its minute, as the
+three crons did, and stops claiming jobs after 40 seconds instead of 220;
+a push of a whole product logs "could not forget the last push" and goes
+on.
 
 Reading the queue: `/shopify/queue` and `/shopify/events` show each job's
 status, attempts, next attempt and the human message, and the event
@@ -1109,11 +1138,10 @@ The fee is Shopify's fact, read with the app's token:
   `20261125000100_shopify_fees.sql` (the default rule above): until
   `migrate.yml` applies it, a sale shows its Cult Commons without the
   Shopify fee lines and a job's totals without the Shopify columns; the
-  integration cron's fee sweep fails its own step only (`shopifyFees:
-  { error }`) and the Shopify jobs still run.
-- The integration cron reads up to 5 online sales with no fee a run,
+  cron's fee sweep fails its own step only and the Shopify jobs still run.
+- Every five minutes the cron reads up to 5 online sales with no fee,
   sales of the last 60 days first, never-tried and newest first, starting
-  none after 20 seconds (`shopifyFees`: `recorded`, `pending`, `failed`,
+  none after 20 seconds (`shopify_fees`: `recorded`, `pending`, `failed`,
   `permission`, `throttled`; null while Shopify is off). The first runs
   after the deploy are the restated history (every earlier online sale).
   When the webhook's own run records a sale it also reads that sale's fee
@@ -1240,9 +1268,9 @@ On a development store with the custom app, `SHOPIFY_ADAPTER` unset and
    a refund → `refunds/create` records one refund. Then turn
    `accept_test_orders` off again.
 9. The Vercel plan: Pro with `vercel.json` unchanged, or Hobby with the
-   daily schedule and an external 5-minute scheduler (the cron section
-   above); the first deployment succeeds and `/api/cron/integrations`
-   answers 200 with the bearer.
+   daily schedule and an external scheduler every minute (the cron section
+   above); the first deployment succeeds and `/api/cron/work` answers 200
+   with the bearer.
 10. Preview deployments have no live-store `SHOPIFY_*` values (unset, or a
     development store's with `SHOPIFY_ALLOW_PREVIEW=true`).
 
@@ -1266,11 +1294,11 @@ job. No API role can run it and there is no cron.
 
 ## Stripe payments
 
-Adventure ride files (D176) are read by the Vercel cron
-`/api/cron/adventure-work` every minute; like the integrations cron it
-needs `CRON_SECRET` (503 without it, 401 with a wrong bearer). A file that
-cannot be read shows the rider a plain reason; one whose run died is
-retried, and fails visibly after three attempts.
+Adventure ride files (D176) are read by the Vercel cron (`/api/cron/work`,
+[above](#shopify-the-cron-and-the-queue)) every minute one waits, at most 3
+a run and after its other work; they wait while `CRON_SECRET` is unset. A
+file that cannot be read shows the rider a plain reason; one whose run died
+is retried, and fails visibly after three attempts.
 
 Tracking feeds (D190): the same cron reads tracker positions. To add the
 shop's SPOT feed once trackers exist:
@@ -1289,9 +1317,12 @@ Positions belong to a ride only between the rider's Start Ride and Finish
 Ride while they hold the tracker; a missed Start is corrected by verifying
 staff with a reason (`correct_adventure_capture`).
 
-The same cron deletes tracker messages that belong to no ride 30 days
-after they arrive (D203). Settings → Adventure sales → Health is the first
-place to look when something seems stuck.
+Once an hour, at 7 minutes past, the same cron deletes what has expired, at
+most one batch of each: tracker messages that belong to no ride, 30 days
+after they arrive (1,000; D203), waiver signatures never used for a
+booking, after 7 days (500; D236), and the stored files of removed or
+abandoned uploads (200; D230). Settings → Adventure sales → Health is the
+first place to look when something seems stuck.
 
 Adventure certifications (Adventures Phase B, D167) use the same Stripe
 account, webhook endpoint (`/api/stripe/webhooks`), signing secret and
@@ -1455,10 +1486,10 @@ job's paid Stripe payments, never below 0 per job; BICII bears the rest
 and every fee on a cancelled job ([DATA-MODEL §19](DATA-MODEL.md#stripe-fees-borne-by-cult-commons-d273)).
 The fee is Stripe's fact, read by BICII with its own key:
 
-- The integration cron (`/api/cron/integrations`, every 5 minutes) reads
-  up to 5 paid payments with no fee a run, oldest first, beside the
-  Shopify jobs, starting none after 20 seconds (`stripeFees` in its JSON
-  answer: `recorded`, `pending`, `failed`, `permission`). The first runs
+- Every five minutes the cron (`/api/cron/work`) reads up to 5 paid
+  payments with no fee, oldest first, beside the Shopify jobs, starting
+  none after 20 seconds (`stripe_fees` in its JSON answer: `recorded`,
+  `pending`, `failed`, `permission`). The first runs
   after the deploy are the backfill of every earlier payment
   (production had 3 on 2026-11-24): past days' Cult Commons restate (D101).
 - **Check with Stripe** on a paid payment reads its fee too, and so does

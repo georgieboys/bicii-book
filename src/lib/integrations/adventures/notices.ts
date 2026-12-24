@@ -11,8 +11,8 @@ import type { ServiceSupabase } from "@/lib/integrations/shopify/deps";
 
 /**
  * The adventure email sender (D184): claims due rows and sends them through
- * Resend, inside the adventure-work cron. Off while RESEND_API_KEY or
- * EMAIL_FROM is unset: the rows wait and no claim is made.
+ * Resend, inside the background cron (/api/cron/work). Off while
+ * RESEND_API_KEY or EMAIL_FROM is unset: the rows wait and no claim is made.
  */
 export async function sendDueAdventureNotices(
   supabase: ServiceSupabase,

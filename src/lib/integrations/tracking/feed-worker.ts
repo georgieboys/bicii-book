@@ -13,8 +13,8 @@ import {
 } from "@/lib/tracking/providers";
 
 /**
- * The tracking feed worker (D190; handoff §12.3), run by the adventure-work
- * cron. For each due feed: claim it under a lease (the database spaces
+ * The tracking feed worker (D190; handoff §12.3), run by the background
+ * cron (/api/cron/work). For each due feed: claim it under a lease (the database spaces
  * requests to the provider's limit), read its access from the server
  * variable it names (TRACKING_FEED_* only, never another secret), fetch one
  * bounded window, store the messages and move the cursor in one call, or

@@ -121,7 +121,7 @@ export const config = {
   matcher: [
     // Everything except static assets, the PWA files, health checks,
     // Shopify webhooks (authenticated by HMAC, not by session), Stripe
-    // webhooks (authenticated by signature) and the integration cron (a
+    // webhooks (authenticated by signature) and the cron routes (a
     // bearer secret; a signed-out GET must reach the route, not be
     // redirected to /login), and the adventure checkout (a customer's
     // bearer token, checked by the route; never a staff session).

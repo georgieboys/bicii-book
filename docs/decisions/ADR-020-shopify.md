@@ -87,7 +87,7 @@ rule that nets no refund (D49). Those are reused unchanged in meaning.
 | D84 SHOP-PUBLISH | Publish online needs public, a selling price, not archived, not customer-owned; only BICII-created Shopify products get the full productSet and are drafted at 0 when unpublished; products linked to Shopify-made products get price and inventory only and no Buy-online link; `products.shopify_product_id` not unique, `shopify_variant_id` unique; `buy_online_url` only when available, published online, synced, with a handle and a storefront URL, and only on the row Shopify sells (the unit an online order takes; a product row whose price is the online price) | Accepted: build default, owner to confirm | Columns, constraints and `link_shopify_variant` (step 1); publishing and `buy_online_url` step 2 |
 | D85 SHOP-REFUND | One `sale_refunds` row = the line-attributable refund, never above the money refunded, capped at the remaining total; shipping and excess in the event result; status as `record_sale_refund`; reports net nothing (D49); stock, units, consignment and lines never change (D7); netting and claw-back stay owner question 12 / R-021 for Phase 9; `orders/cancelled` not subscribed | Accepted: build default, owner to confirm | `process_shopify_refund`, `private.shopify_refund_line_amount` (step 1) |
 | D86 SHOP-ACCESS | Integration administration (inspector, queue, dismiss, links, settings, integration exception rows) admin-only (payloads hold PII); `manage_inventory` publishes, syncs and retries product-sync jobs; all staff see sync status; customers linked only by an admin with a reason, never by email; a link applies to later orders | Accepted: build default, owner to confirm | RLS and RPC guards, `link_shopify_customer`, `private.integration_exceptions` (step 1) |
-| D87 SHOP-RETRY | Transient failures back off 1 minute doubling to 6 hours, at most 8 attempts, then needs attention; business failures need attention at once; a waiting refund re-queues when its order lands and closes when the order is dismissed; recording an order closes its other open deliveries (`duplicate_order`); a dismissal is final for the order or refund (its other deliveries close with it, a later delivery under any webhook id is `earlier_delivery_skipped`); a 5-minute cron behind `CRON_SECRET` plus a few due jobs after each webhook, each runner claiming a job only while its worst case fits `maxDuration` | Accepted: build default, owner to confirm | `private.integration_backoff`, `claim_integration_jobs`, the processors and `dismiss_integration_job` (step 1); cron and route step 3 |
+| D87 SHOP-RETRY | Transient failures back off 1 minute doubling to 6 hours, at most 8 attempts, then needs attention; business failures need attention at once; a waiting refund re-queues when its order lands and closes when the order is dismissed; recording an order closes its other open deliveries (`duplicate_order`); a dismissal is final for the order or refund (its other deliveries close with it, a later delivery under any webhook id is `earlier_delivery_skipped`); a 5-minute cron behind `CRON_SECRET` (every minute since 2026-12-24, amendment below) plus a few due jobs after each webhook, each runner claiming a job only while its worst case fits `maxDuration` | Accepted: build default, owner to confirm | `private.integration_backoff`, `claim_integration_jobs`, the processors and `dismiss_integration_job` (step 1); cron and route step 3 |
 | D88 SHOP-REJECTED | Rejected deliveries kept as evidence (capped headers, size, SHA-256; never the body), never in the dedupe key, one row per bad body with a count; not stored above 30/min/instance; 413 over 1 MiB; purged only by the owner-only `private.purge_integration_events` (≥ 30 days), never failed or pending events, no cron | Accepted: build default, owner to confirm | `record_shopify_webhook`, `integration_events` constraints and immutability trigger, the purge function (step 1); rate limit and 413 in the route (step 3) |
 | D89 SHOP-TAX-TEST | Tax-inclusive prices recorded when `taxes_included`; tax-exclusive orders with tax refused; test deliveries stored but skipped unless `accept_test_orders` (admin + reason + audit; dev/E2E seed only); `source_name` 'pos' orders skipped | OPEN for the owner: tax basis and Shopify POS ([PRODUCT questions 23 and 24](../PRODUCT.md#open-assumptions-and-owner-questions)); the rest accepted | `process_shopify_order_paid`, `record_shopify_webhook` (step 1) |
 
@@ -144,7 +144,8 @@ Rationale:
   so unit tests stub the RPCs and the stack test brings its own fake.
 - The webhook route stores before it answers and processes after it
   answers (`after()`): its own event's job by id, then a few due jobs; the
-  Vercel cron runs the rest every 5 minutes behind `CRON_SECRET` (D87).
+  Vercel cron runs the rest every 5 minutes behind `CRON_SECRET` (D87;
+  every minute since 2026-12-24, amendment below).
   The HMAC is checked on the raw bytes before parsing; rejected deliveries
   are counted by an in-process sliding window (D88,
   [R-048](../RISKS.md#r-048--the-rejected-delivery-limit-is-per-server-instance)).
@@ -215,9 +216,9 @@ Rationale:
   the rejected-delivery limit is per server instance
   ([R-048](../RISKS.md#r-048--the-rejected-delivery-limit-is-per-server-instance));
   queued jobs wait for the cron, a webhook or a staff action, and Vercel's
-  Hobby plan refuses to deploy the 5-minute cron (a daily schedule plus
-  an external scheduler is the Hobby fallback; the plan is chosen before
-  the first deployment)
+  Hobby plan refuses to deploy a cron that runs more than once a day (a
+  daily schedule plus an external scheduler is the Hobby fallback; the
+  plan is chosen before the first deployment)
   ([R-049](../RISKS.md#r-049--queued-integration-jobs-wait-for-a-trigger)).
 - A Preview deployment must never hold the live store's credentials: the
   staging database's handles repeat production's. The live adapter is off
@@ -472,3 +473,59 @@ Not changed: a push of the whole product still sends all its photos again
 Tests: `tests/unit/shopify-sync.test.ts` "when only the stock changed
 (D87)", `tests/unit/shopify-desired-state.test.ts` and
 `tests/db/shopify-sync.test.ts`; not yet against a real store.
+
+## Amendment 2026-12-24: one cron, every minute (D87)
+
+Three crons ran: the Shopify queue with the two fee sweeps every five
+minutes, the booking emails every minute (D163) and the adventure work
+every minute (D176, D184). On a day with nothing to do they made about
+12,400 database calls. Meanwhile stock sold at the counter could stay on
+sale online for five minutes, and longer when several products had
+changed, because a run stopped claiming jobs after its first 10 seconds.
+
+1. **One route, one question.** `GET /api/cron/work` runs every minute and
+   asks Postgres what is due (`background_work_due`,
+   `20261224001000_background_work_due`), then runs only the steps it
+   names. Each condition is its claim function's own, and a database test
+   compares the two in every state. No answer (an error, or the app is
+   live before its migration): every step is tried, as before.
+2. **The queue every minute, for longer.** A run takes up to 100 jobs
+   instead of 25 and may last 300 seconds instead of 90, Vercel's default
+   limit on every plan. A job is still claimed only while its worst case
+   fits, now in the first 220 seconds. A stock change is online within
+   about a minute, and one run clears a long queue.
+3. **One runner at a time.** Vercel starts a cron on time even while its
+   last run is going, and may start one twice or miss one. The queue is
+   not named while a job was locked in the last 80 seconds, longer than a
+   job can take (75), so the runs in between leave it alone. A second
+   runner would do no harm (`SKIP LOCKED`, one running sync per product).
+   A runner that died holds the queue back for 80 seconds; its own job
+   comes back after the ten minutes of the D87 rule.
+4. **Emails first, ride files last.** The steps start together with the
+   emails first, so none waits for Shopify, Stripe or a tracker feed; ride
+   files run after everything else, because reading one keeps the CPU
+   busy. A failing step is logged and never stops another.
+5. **Clean-ups once an hour**, at minute 7, one batch each (D203, D230,
+   D236): what they delete is 30 days, a day and 7 days old, so it goes at
+   most an hour later than before. A batch of removed ride files is 200
+   instead of 50, the database function's own cap.
+6. **Unchanged:** the fee sweeps every five minutes (D273, D274), what each
+   step does, its other limits and its leases, each webhook's own run, and
+   the bearer. Without `CRON_SECRET` only the booking emails are sent
+   (D163d).
+   The three old routes stay for one release, unscheduled: a deployment in
+   flight still calls them, and they can be called by hand.
+
+Counted from the schedules, an idle day falls from about 12,400 database
+calls and 3,168 function runs to about 1,500 and 1,440; not measured in
+production.
+
+Considered: running the old crons every minute (stock would follow as
+fast, at more idle calls than before); a question for each of the three
+crons (three functions started a minute to ask what one can); Postgres
+calling the Admin as soon as something is queued (`pg_net`, already turned
+down for the booking emails: the Admin's address and secret in the
+database, for a minute saved). Tests:
+`tests/db/background-work-due.test.ts`,
+`tests/unit/background-work.test.ts` and
+`tests/unit/shopify-cron-route.test.ts`.

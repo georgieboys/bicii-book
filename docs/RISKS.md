@@ -1625,10 +1625,14 @@ URLs, or customer data in this file.
 
 - Category: operational dependency (D87).
 - Status and owner: open; owner (the Vercel plan), build agent.
-- Trigger: a Vercel Hobby plan; a quiet shop; a failed result write.
+- Trigger: a Vercel Hobby plan; a missed cron run; a failed result write.
 - Impact: nothing runs jobs on its own except the cron
-  (`/api/cron/integrations`, every 5 minutes in `vercel.json`) and the
-  work after each webhook (its own event, then up to 5 due jobs). Vercel's
+  (`/api/cron/work`, every minute in `vercel.json` since 2026-12-24, every
+  5 minutes before) and the work after each webhook (its own event, then up
+  to 5 due jobs). So a sale at the counter leaves the online shop within
+  about a minute, or two when a run is missed (Vercel does not promise
+  every run), and a customer can still buy the last one online in that
+  time (D82 then needs a person). Vercel's
   Hobby plan allows only crons that run at most once a day and **fails
   the deployment** of a more frequent one, so with `vercel.json` as
   committed the Admin cannot deploy on Hobby at all; the Hobby fallback is
@@ -1637,9 +1641,11 @@ URLs, or customer data in this file.
   (D83) or a refund waiting for its order can wait until the next
   webhook, staff action or the daily run. A runner claims a job only
   while that job's worst case (seven Shopify calls at the 10 s timeout plus
-  5 s) still ends 5 s before the function's `maxDuration` (90 s), so a
+  5 s) still ends 5 s before the function's `maxDuration` (300 s), so a
   slow Shopify no longer runs a claimed job past the limit
   (`tests/unit/shopify-cron-route.test.ts` "the runner's time budget").
+  A runner that dies also keeps the cron off the rest of the queue for 80
+  seconds (`background_work_due`).
   If the platform stops the function anyway, or a runner cannot store a
   result (the database unreachable), the job stays `running` and is
   reclaimed only after 10 minutes, and only while it has attempts left:
@@ -1650,16 +1656,20 @@ URLs, or customer data in this file.
 - Evidence and confidence: high for the Hobby limit: Vercel's page
   "Cron jobs: usage and pricing" (last updated 2026-07-15) says
   expressions that run more than once a day fail during deployment on
-  Hobby; not checked against the owner's account (no Vercel project,
-  R-001).
+  Hobby. The Admin's project has been deployed with a 5-minute cron since
+  2026-10-06 ([OPERATIONS](OPERATIONS.md)), so its plan allows more than
+  one run a day.
 - Workaround or containment: a Pro plan, or on Hobby a daily schedule plus
-  an external scheduler calling the cron route with the bearer every 5
-  minutes ([RUNBOOK](RUNBOOK.md#shopify-the-cron-and-the-queue)); staff
+  an external scheduler calling the cron route with the bearer every
+  minute ([RUNBOOK](RUNBOOK.md#shopify-the-cron-and-the-queue)); staff
   Retry and Sync now run their job immediately.
-- Next action: the owner chooses the Vercel plan before the first
-  deployment of this branch (RUNBOOK "Verify before go-live" item 9).
-- Revisit trigger: the Vercel project is created.
-- Last checked: 2026-10-06, Phase 10 review fixes.
+- Next action: after the first deployment with the one cron, see in
+  Vercel's log that `/api/cron/work` runs every minute and answers 200, and
+  that a sale at the counter lowers the online quantity within about two
+  minutes.
+- Revisit trigger: the Vercel plan changes; a run reaches its 300 seconds.
+- Last checked: 2026-12-24 (the one-minute cron and the 300-second runs,
+  with a fake clock and a scratch database; not on Vercel).
 
 ## R-050 — Managers record refunds with no second approval
 

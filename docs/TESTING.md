@@ -958,11 +958,19 @@ no event run; record failure → 500, nothing scheduled; a failing
 follow-up is logged); `shopify-cron-route.test.ts` (503 without
 `CRON_SECRET`, 401 for missing, malformed or wrong bearers, 200 with the
 summary and `no-store`, the route modules' `runtime`, `maxDuration` and
-exports; "the runner's time budget": a job's worst case, four Shopify
-calls at the timeout plus the overhead, fits inside `maxDuration` with
+exports; "the runner's time budget": a job's worst case, every Shopify
+call at the timeout plus the overhead, fits inside `maxDuration` with
 the margin, the routes' `maxDuration` literals equal
-`RUNNER_MAX_DURATION_MS`, and with a fake clock no job is claimed once it
-could not finish before the limit); `shopify-after-commit.test.ts`
+`RUNNER_MAX_DURATION_MS` (300 s), with a fake clock no job is claimed once
+it could not finish before the limit, and one run finishes 30 waiting
+product syncs with the fake Shopify); `background-work.test.ts` (the one
+cron, `/api/cron/work`, D87: a bad bearer is 401 before anything runs;
+without `CRON_SECRET` only the booking emails; only the due steps run, a
+quiet minute asks once and logs nothing; fees every five minutes and
+clean-ups at minute 7, by the minute the run began; no answer → every step
+of that minute, logged once; a failing step stops no other and the answer
+is 500 naming it; emails start first, ride files last; how late each step
+may start something; the real steps' limits); `shopify-after-commit.test.ts`
 (Publish online, Sync now and Retry whose follow-up run throws after the
 committed write: ok with the committed state and "Saved. The sync runs
 from the queue in a moment.", `refresh()` called, the error logged; a
@@ -2359,7 +2367,8 @@ no JSON; on-hand unchanged. Boundaries: mechanic2's More list and iPad
 rail have no Shopify entry (Sales is listed), and mechanic2 gets a real 403 on
 `/shopify` and `/shopify/queue`, sees the product's sync status with the
 switch disabled and "Needs Manage inventory" and no Sync now; an anonymous
-GET of `/api/cron/integrations` is 401, not a redirect. Overview: More →
+GET of `/api/cron/work` and `/api/cron/integrations` is 401, not a
+redirect. Overview: More →
 Shopify (the link in the More list; on the iPad the admin's rail lists
 Shopify too); the test-orders warning, Connection "Test (fake)" and the webhook
 address, the Needs attention tile; switching the test-order setting and

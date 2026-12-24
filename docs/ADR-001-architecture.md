@@ -199,13 +199,15 @@ Webhook and cron routes (revised in Phase 10 step 3): the two Route
 Handlers that act without a session, `api/shopify/webhooks` (POST,
 authenticated by the Shopify HMAC of the raw body) and
 `api/cron/integrations` (GET, `Authorization: Bearer <CRON_SECRET>`), are
-excluded from the `proxy.ts` matcher, run on the Node runtime with
-`maxDuration = 60`, and stay thin: each calls one handler in
+excluded from the `proxy.ts` matcher, run on the Node runtime with a
+literal `maxDuration` (300 seconds), and stay thin: each calls one handler in
 `src/lib/integrations/shopify/`, which is the only code that holds the
 service-role client and the only code that calls Shopify (through the
 `ShopifyAdmin` adapter). Work after the webhook response runs in
 `after()`. See [ARCHITECTURE "Shopify inbound flow"](ARCHITECTURE.md#shopify-inbound-flow)
-and [ADR-020](decisions/ADR-020-shopify.md).
+and [ADR-020](decisions/ADR-020-shopify.md). Since 2026-12-24 the Vercel
+cron calls one route of the same kind, `api/cron/work`
+([ARCHITECTURE "Background work"](ARCHITECTURE.md#background-work)).
 
 ### A6. Caching
 
@@ -271,7 +273,8 @@ bicii-book/
         labels/ , reports/ , settings/ , scan/
       api/
         shopify/webhooks/route.ts
-        cron/integrations/route.ts   (Phase 10 step 3; vercel.json schedules it)
+        cron/work/route.ts           (vercel.json schedules it, every minute)
+        cron/integrations/route.ts   (Phase 10 step 3; by hand since 2026-12-24)
         labels/[jobId]/pdf/route.ts  (Phase 8)
         health/route.ts              (planned; not built)
       manifest.ts

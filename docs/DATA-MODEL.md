@@ -839,8 +839,8 @@ key). The shop's recipients are
 resolved when a row is queued: the active staff in
 `shop_settings.booking_alert_staff_ids` (their login email) and the
 addresses in `booking_alert_emails`, set by `set_booking_alert_recipients`
-(admin; §16). The Admin's sender, a Vercel cron every minute
-(`/api/cron/appointment-notices`), claims due rows with
+(admin; §16). The Admin's sender, run by the Vercel cron every minute one
+is due (`/api/cron/work`), claims due rows with
 `claim_appointment_notices` (at most 5 a run, each for 5 minutes under a
 claim token) and records each result with `finish_appointment_notice`
 under that token (both service_role only; R-100, `20261122000700`): an
@@ -5700,9 +5700,9 @@ fees and adventure payments. History is restated (no effective date).
 - `private.integration_exceptions` (stripe_attention, admins): the
   currency problem's own sentence, and a warning per completed job with a
   Stripe payment paid more than a day ago whose fee is still not read.
-- Reads: the integration cron's step (`sweepStripeFees`, 5 a run, nothing
-  started after 20 seconds, beside the Shopify jobs; each failed read
-  noted), **Check with Stripe** on a paid payment, and once, best effort,
+- Reads: the cron's step every five minutes (`sweepStripeFees`, 5 a run,
+  nothing started after 20 seconds, beside the Shopify jobs; each failed
+  read noted), **Check with Stripe** on a paid payment, and once, best effort,
   when the customer's deposit or balance Checkout return finds the payment
   paid (a failure never changes what the customer is told), all
   `GET /v1/payment_intents/{id}?expand[]=latest_charge.balance_transaction`
@@ -5822,8 +5822,8 @@ before the 30%.
   from Shopify… BICII keeps trying"), or whose read needs attention or stopped after
   20 pending reads (danger). A sale never tried (Shopify off) is pending
   in the reports but not an exception.
-- Reads: the integration cron's step (`sweepShopifyFees`, 5 sales a run,
-  none started after 20 seconds, beside the Shopify jobs and the Stripe
+- Reads: the cron's step every five minutes (`sweepShopifyFees`, 5 sales a
+  run, none started after 20 seconds, beside the Shopify jobs and the Stripe
   sweep; a refusal or a throttle stops the run, and a throttle is not
   counted against the sale's backoff) and once, best effort, after the
   webhook's own run of the job records the sale (not inside the cron's
@@ -6037,7 +6037,7 @@ Migrations `20261114000200_adventure_evidence_enums.sql` (booking history `evide
 
 Access: attempts and submissions for any staff; files, tracks and points for staff with `verify_adventures` or `manage_adventures` (`private.can_read_adventure_evidence`). The bucket `adventure-evidence` (private, 25 MB) lets a rider insert only at a path allocated to their own draft and not yet uploaded (`private.adventure_upload_allowed`), and read their own objects; verifying staff read all (`private.adventure_evidence_readable`). No UPDATE policy: no overwrite.
 
-RPCs (rider): `prepare_my_adventure_upload(booking_id, kind, checkpoint_position, original_name, content_type, declared_bytes)` (a paid booking of theirs; creates the attempt and draft; GPX or FIT, or a photo for a checkpoint of the bought revision; size and count limits); `finalise_my_adventure_upload(file_id)` (the object must exist; its size is Storage's); `remove_my_adventure_file(file_id)` (drafts only); `submit_my_adventure_evidence(booking_id, rider_statement)` (no file still uploading or being read, at least one parsed recording with times; freezes the version); `my_adventure_evidence(booking_id)`. Worker (service role): `claim_adventure_parse_jobs(max_jobs)` (SKIP LOCKED, 5-minute claims, failed after 3), `finish_adventure_parse(file_id, ok, error, sha256, parser_version, track)` (once; a late or duplicate result is ignored). The worker is `GET /api/cron/adventure-work` (every minute, `CRON_SECRET` required).
+RPCs (rider): `prepare_my_adventure_upload(booking_id, kind, checkpoint_position, original_name, content_type, declared_bytes)` (a paid booking of theirs; creates the attempt and draft; GPX or FIT, or a photo for a checkpoint of the bought revision; size and count limits); `finalise_my_adventure_upload(file_id)` (the object must exist; its size is Storage's); `remove_my_adventure_file(file_id)` (drafts only); `submit_my_adventure_evidence(booking_id, rider_statement)` (no file still uploading or being read, at least one parsed recording with times; freezes the version); `my_adventure_evidence(booking_id)`. Worker (service role): `claim_adventure_parse_jobs(max_jobs)` (SKIP LOCKED, 5-minute claims, failed after 3), `finish_adventure_parse(file_id, ok, error, sha256, parser_version, track)` (once; a late or duplicate result is ignored). The worker is a step of the background cron (`GET /api/cron/work`, every minute a file waits, after every other step; `CRON_SECRET` required).
 
 ### Review, certificates and packs (Phase B, D178-D180)
 
@@ -6118,7 +6118,7 @@ Supported departures (Phase E, D196-D199; `20261114001600_supported_departures.s
 
 ### Cancelling, moving and retention (Phase F, D200-D203)
 
-Migrations `20261114001700_hardening_enums.sql` (booking history `cancellation_requested`, `booking_cancelled`, `seat_moved`; emails `cancellation_requested` to the shop, `booking_cancelled` to the rider) and `20261114001800_hardening.sql`. RPCs: `request_my_adventure_cancellation(booking_id, reason)` (the rider's own paid booking; changes nothing); `cancel_adventure_booking(booking_id, reason)` (admin; not certified, no tracker out; releases the date and hire); `move_adventure_seat(booking_id, departure_id, reason)` (manage_adventures; same route and kind, within places; a supported seat's tracker dates move under the pool lock); `purge_unattributed_tracking(max_rows)` (service role, the cron: messages with no attempt, received over 30 days ago); `adventure_health()` (admin: counts as JSON). The adventure email type gains `event_note` (the event's reason).
+Migrations `20261114001700_hardening_enums.sql` (booking history `cancellation_requested`, `booking_cancelled`, `seat_moved`; emails `cancellation_requested` to the shop, `booking_cancelled` to the rider) and `20261114001800_hardening.sql`. RPCs: `request_my_adventure_cancellation(booking_id, reason)` (the rider's own paid booking; changes nothing); `cancel_adventure_booking(booking_id, reason)` (admin; not certified, no tracker out; releases the date and hire); `move_adventure_seat(booking_id, departure_id, reason)` (manage_adventures; same route and kind, within places; a supported seat's tracker dates move under the pool lock); `purge_unattributed_tracking(max_rows)` (service role, the cron once an hour: messages with no attempt, received over 30 days ago); `adventure_health()` (admin: counts as JSON). The adventure email type gains `event_note` (the event's reason).
 
 ### The rider's optional surfaces (Phase F, D204-D206)
 

@@ -16,8 +16,8 @@ its row of PLAN.md pass in CI.
 | Generated DB types | `supabase gen types` from a throwaway database built from the migrations, then `git diff --exit-code -- src/lib/database.types.ts` | Postgres (devstack cache) | `npm run check:types` |
 
 `npm test` = unit + db. CI runs `check` (with `check:types`), `unit`, `db`
-and `build` side by side (`ci.yml`); E2E runs on a nightly schedule and on
-PRs labelled `e2e` (`e2e.yml`).
+and `build` side by side (`ci.yml`); E2E runs in four shards on a nightly
+schedule and on PRs labelled `e2e` (`e2e.yml`).
 
 ## Database test harness
 
@@ -1613,7 +1613,8 @@ seeded admin can sign in through the gateway and call `my_staff_profile`
 (with an email code: the service-role admin API generates it, Auth
 verifies it, no email is sent) and the mail catcher answers `GET /health`
 (skipped for `E2E_EXTERNAL_STACK=1` unless `BICII_MAIL_KIND` is set).
-Tests run serially (one shared database). The browser is
+Tests run serially (one shared database); CI splits the files over four
+machines, each with its own ([CI](#ci)). The browser is
 `PLAYWRIGHT_CHROMIUM_EXECUTABLE` when set, else `/opt/pw-browsers/chromium`
 when it exists (the build agent's container, where browsers are never
 downloaded), else Playwright's own Chromium, installed once with
@@ -2788,6 +2789,16 @@ run with the setting.
   local codes only) are uploaded as an artifact. `devstack:start` brings the
   mail catcher up in both workflows; `ci.yml`'s "Devstack logs" step prints
   `mail.log` with the others.
+
+  Four machines share the suite, each with its own Postgres, devstack, seed
+  and build, and a red one does not stop the others. `--shard=n/4` deals out
+  whole files in Playwright's order: the phone's files from A to Z, then the
+  iPad's. So a spec file must pass alone on a fresh seed: it uses the seed or
+  makes what it needs, and never counts on an earlier file or on the phone's
+  run of itself. Try one with `npm run test:e2e -- tests/e2e/<file>
+  --project=tablet`. By the logs of 30 nightly runs in one piece (about 34
+  minutes each) the four parts hold about 11, 6.5, 8 and 6 minutes of tests,
+  after about 2 minutes of setting up on each machine.
 
 `watch-main.yml` runs after CI or E2E finishes on `main` and opens an issue,
 or comments on the open one, when a push CI run or a nightly E2E run ended

@@ -340,7 +340,9 @@ from the code:
   or a Stripe error message; the logger also redacts those keys.
 - **Tests.** DB tests run on per-file clones; E2E specs run on both the
   phone and iPad projects and give every record a unique tag
-  (`tagFor(testInfo)`), never counting rows in the shared database. A unit
+  (`tagFor(testInfo)`), never counting rows in the shared database. CI deals
+  the spec files out over four machines, each with a database of its own, so
+  a file must pass alone on a fresh seed ([TESTING.md](TESTING.md#ci)). A unit
   test of pure TypeScript starts with `// @vitest-environment node`, so
   Vitest does not build a jsdom for it; leave the line out when the test, or
   anything it imports, renders or uses `window`, `document`, browser storage,

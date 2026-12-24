@@ -465,7 +465,7 @@ orders' jobs; each share is one `shopify_fee` entry in
 | Schema, rules, RLS, RPCs | [supabase/migrations/](../supabase/migrations/) | Postgres | the authority for every invariant ([DATA-MODEL](DATA-MODEL.md#authority-applied-state-and-implementation-status)) |
 | Synthetic demo data | [supabase/seed.sql](../supabase/seed.sql) | migrations | tests and demos lose their fixtures |
 | Docker-free Supabase | [scripts/devstack/](../scripts/devstack/), [supabase/devstack/roles.sql](../supabase/devstack/roles.sql), [supabase/templates/](../supabase/templates/) | pinned Auth, PostgREST, Storage binaries; a generic mail catcher (`mailcatcher.mjs`) | no local or CI backend ([R-003](RISKS.md#r-003--the-devstack-differs-from-hosted-supabase)) |
-| CI | [ci.yml](../.github/workflows/ci.yml) (check, unit, db, build), [e2e.yml](../.github/workflows/e2e.yml) (Playwright, label `e2e`, nightly, manual), [migrate.yml](../.github/workflows/migrate.yml) (`db push` to the hosted project), [watch-main.yml](../.github/workflows/watch-main.yml) (an issue when CI or the nightly E2E run on `main` is not green) | GitHub Actions | regressions merge unseen ([R-010](RISKS.md#r-010--e2e-is-not-a-required-check-and-branch-protection-is-unverified)) |
+| CI | [ci.yml](../.github/workflows/ci.yml) (check, unit, db, build), [e2e.yml](../.github/workflows/e2e.yml) (Playwright in four shards; label `e2e`, nightly, manual), [migrate.yml](../.github/workflows/migrate.yml) (`db push` to the hosted project), [watch-main.yml](../.github/workflows/watch-main.yml) (an issue when CI or the nightly E2E run on `main` is not green) | GitHub Actions | regressions merge unseen ([R-010](RISKS.md#r-010--e2e-is-not-a-required-check-and-branch-protection-is-unverified)) |
 
 ## Why this design
 

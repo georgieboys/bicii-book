@@ -1849,7 +1849,8 @@ reason, never an edit.
 `.github/workflows/ci.yml` runs `check`, `unit`, `db` and `build` side by
 side on every pull request and every push to `main`.
 `.github/workflows/e2e.yml` runs `e2e` on manual dispatch, nightly, and on
-pull requests labelled `e2e`. Neither needs secrets: the jobs that need a
+pull requests labelled `e2e`, in four shards on four machines: the checks
+`e2e (Playwright) (1)` to `(4)`. Neither needs secrets: the jobs that need a
 database (all but `unit` and `build`) have a Postgres 16 service container
 and the devstack with its local demo keys. See TESTING.md "CI" for what
 each job checks.
@@ -1859,16 +1860,16 @@ each job checks.
   green, while Vercel has already deployed the new Admin. Open the newest
   red run (Actions → CI) and press **Re-run failed jobs** (**Re-run all
   jobs** if it was cancelled); once it is green the migrations follow by
-  themselves. If it fails again it is not chance: merge a fix, and the
+  themselves. If it fails again, take it as real: merge a fix, and the
   fix's own run applies everything that waits. A new CI run started by hand
   (**Run workflow**) does not start the migrations. If a later run on
   `main` is already green, nothing is waiting.
 - **The nightly E2E run is red.** It holds nothing back, but something
-  staff or customers do may be broken on the live system. The run's
-  artifact has the Playwright report, screenshots and traces. Compare the
-  screen with what USER-GUIDE.md promises before changing a spec: of the
-  four specs that were red for a month in 2026, three were out of date and
-  one had found a real fault
+  staff or customers do may be broken on the live system. Each failed
+  shard's artifact has the Playwright report, screenshots and traces.
+  Compare the screen with what USER-GUIDE.md promises before changing a
+  spec: of the four specs that were red for a month in 2026, three were out
+  of date and one had found a real fault
   ([R-010](RISKS.md#r-010--e2e-is-not-a-required-check-and-branch-protection-is-unverified)).
   Then prove the fix with a run by hand (Actions → E2E → Run workflow, on
   the branch).
@@ -1895,5 +1896,6 @@ each job checks.
   (`scripts/devstack/cache-key.mjs`) and a hash of `setup.mjs`. Bumping a
   version in `scripts/devstack/config.mjs` rebuilds the cache on the next
   run (a few minutes).
-- A failed `e2e` uploads the Playwright HTML report, traces and devstack
-  logs as an artifact for 14 days.
+- Each failed `e2e` shard uploads the Playwright HTML report, traces and
+  devstack logs as an artifact of its own, for 14 days
+  (`playwright-<run>-<attempt>-shard-<number>`). The other shards run on.

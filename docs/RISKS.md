@@ -369,12 +369,15 @@ URLs, or customer data in this file.
   28 merges. Three specs had not followed screens that changed on 23
   November; the fourth had found a real fault (the Fit sheet's lost warning
   against recording a second purchase, D160). All four are corrected from
-  reading the source: their later steps have not run since 23 November, so
-  one full green run is still to be seen. `watch-main.yml` now opens an
-  issue when a nightly run ends in anything but success. Not corrected:
-  twice (2026-11-22 and 2026-12-14) `roles.spec.ts` found a staff page a
-  few pixels wider than a phone, because the spec's random one-word name
-  was that wide; a real one-word name that long would do the same. Branch
+  reading the source: their later steps have not run since 23 November, and
+  the suite has not yet run in the four shards it is now split into, so one
+  full green run is still to be seen. `watch-main.yml` now opens an issue
+  when a nightly run ends in anything but success. One of the 31
+  (2026-12-21) never reached a test: a package mirror refused while Chromium
+  was being installed, which is tried twice now. Not corrected: twice
+  (2026-11-22 and 2026-12-14) `roles.spec.ts` found a staff page a few
+  pixels wider than a phone, because the spec's random one-word name was
+  that wide; a real one-word name that long would do the same. Branch
   protection is still absent (404 "Branch not protected", no rulesets).
 - Revisit trigger: the first nightly run with these changes.
 - Last checked: 2026-12-24, GitHub REST API and the nightly runs' logs.

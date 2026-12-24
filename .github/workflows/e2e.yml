@@ -32,6 +32,9 @@ on:
         type: choice
         options: [chromium, webkit]
         default: chromium
+      args:
+        description: More for Playwright, e.g. "today payments --repeat-each=5"; empty runs everything
+        type: string
   schedule:
     # 18:23 UTC = 02:23 in Singapore (the shop's timezone).
     - cron: "23 18 * * *"
@@ -110,7 +113,13 @@ jobs:
       - name: Playwright
         env:
           E2E_BROWSER: ${{ matrix.browser }}
-        run: npm run test:e2e -- --shard=${{ matrix.shard }}/4
+          ARGS: ${{ inputs.args }}
+        # Unquoted: each word is an argument.
+        run: npm run test:e2e -- --shard=${{ matrix.shard }}/4 --pass-with-no-tests $ARGS
+      # So that a failure can be judged from the log, without the traces.
+      - name: What was on the page
+        if: failure()
+        run: find test-results -name error-context.md -print -exec head -c 6000 {} \;
       # .devstack/mail/ holds the sign-in emails the mail catcher received:
       # local devstack codes for seeded .test logins, nothing secret.
       - name: Upload Playwright report and traces

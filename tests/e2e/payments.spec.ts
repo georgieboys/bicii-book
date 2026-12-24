@@ -428,7 +428,8 @@ test("a cancelled Checkout can be paid later with the same session", async ({
   const { context, customer } = await answerAll(browser, page, q);
 
   await customer.getByRole("button", { name: "Pay $120.00 deposit" }).click();
-  await expect(customer).toHaveURL(`${q.link}?deposit=returned`);
+  // Loaded, not only on its way: WebKit lets it stop the next page.
+  await customer.waitForURL(`${q.link}?deposit=returned`);
   const [firstAttempt] = await pendingPayment(q.job.jobNumber);
 
   // Back from Stripe without paying.

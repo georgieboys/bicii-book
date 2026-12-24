@@ -226,39 +226,43 @@ test("mechanic2, with no permissions, adds customers and shop bikes; a customer-
   await expect(page.getByText(/^B-\d{6}$/).first()).toBeVisible();
 });
 
-test("search keeps what is typed while a slow search loads, and a pending search never undoes opening a result", async ({
-  page,
-}) => {
-  test.setTimeout(60_000);
-  await signIn(page, "mechanic2");
-  // A slow shop-floor connection: every search result takes 700 ms. On the
-  // context: the service worker asks for a page's data, not the page.
-  await page.context().route(/\/customers\?/, async (route) => {
-    if (route.request().headers()["rsc"]) await new Promise((r) => setTimeout(r, 700));
-    await route.continue();
+test.describe("a slow search", () => {
+  // WebKit shows a test no request that passes the service worker, so none could be held here.
+  test.use({ serviceWorkers: "block" });
+
+  test("search keeps what is typed while a slow search loads, and a pending search never undoes opening a result", async ({
+    page,
+  }) => {
+    test.setTimeout(60_000);
+    await signIn(page, "mechanic2");
+    // A slow shop-floor connection: every search result takes 700 ms.
+    await page.route(/\/customers\?/, async (route) => {
+      if (route.request().headers()["rsc"]) await new Promise((r) => setTimeout(r, 700));
+      await route.continue();
+    });
+    await page.goto("/customers");
+    const field = page.getByRole("searchbox", { name: "Search customers", exact: true });
+
+    // "tan" is sent after the pause; " wei" is typed while it loads, its
+    // answer arriving between two keystrokes.
+    await field.pressSequentially("tan", { delay: 30 });
+    await page.waitForTimeout(350);
+    await field.pressSequentially(" wei", { delay: 250 });
+    await expect(page).toHaveURL(/[?&]q=tan(\+|%20)wei/);
+    await expect(field).toHaveValue("tan wei");
+    await page.waitForTimeout(1_000);
+    await expect(field).toHaveValue("tan wei");
+    const results = page.getByRole("list", { name: "Customers" });
+    await expect(results.getByRole("link", { name: /Tan Wei Ming/ })).toBeVisible();
+
+    // Type more and open the result at once, before that search is sent:
+    // the record stays open.
+    await field.pressSequentially(" m", { delay: 20 });
+    await results.getByRole("link", { name: /Tan Wei Ming/ }).click();
+    await expect(page).toHaveURL(/\/customers\/[0-9a-f-]{36}$/);
+    await page.waitForTimeout(1_000);
+    await expect(page).toHaveURL(/\/customers\/[0-9a-f-]{36}$/);
   });
-  await page.goto("/customers");
-  const field = page.getByRole("searchbox", { name: "Search customers", exact: true });
-
-  // "tan" is sent after the pause; " wei" is typed while it loads, its
-  // answer arriving between two keystrokes.
-  await field.pressSequentially("tan", { delay: 30 });
-  await page.waitForTimeout(350);
-  await field.pressSequentially(" wei", { delay: 250 });
-  await expect(page).toHaveURL(/[?&]q=tan(\+|%20)wei/);
-  await expect(field).toHaveValue("tan wei");
-  await page.waitForTimeout(1_000);
-  await expect(field).toHaveValue("tan wei");
-  const results = page.getByRole("list", { name: "Customers" });
-  await expect(results.getByRole("link", { name: /Tan Wei Ming/ })).toBeVisible();
-
-  // Type more and open the result at once, before that search is sent:
-  // the record stays open.
-  await field.pressSequentially(" m", { delay: 20 });
-  await results.getByRole("link", { name: /Tan Wei Ming/ }).click();
-  await expect(page).toHaveURL(/\/customers\/[0-9a-f-]{36}$/);
-  await page.waitForTimeout(1_000);
-  await expect(page).toHaveURL(/\/customers\/[0-9a-f-]{36}$/);
 });
 
 test("a sheet keeps what was typed: a stray tap, Return, and a booking for somebody new", async ({

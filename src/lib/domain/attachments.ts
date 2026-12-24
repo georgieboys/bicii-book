@@ -532,23 +532,20 @@ export async function setPhotoVisibility(
 }
 
 /**
- * Makes several photos public, one after another (setPhotoVisibility). One
- * that can't be does not hold up the rest: its reason is thrown at the end.
+ * Makes several photos public side by side (setPhotoVisibility): each takes
+ * five requests in turn. One that can't be does not hold up the rest: its
+ * reason is thrown at the end.
  */
 export async function makePhotosPublic(
   supabase: ServerSupabase,
   ids: readonly string[],
   report: CleanupReport,
 ): Promise<void> {
-  let failure: unknown;
-  for (const id of ids) {
-    try {
-      await setPhotoVisibility(supabase, id, "public", report);
-    } catch (error) {
-      failure ??= error;
-    }
-  }
-  if (failure) throw failure;
+  const moves = await Promise.allSettled(
+    ids.map((id) => setPhotoVisibility(supabase, id, "public", report)),
+  );
+  const refused = moves.find((move) => move.status === "rejected");
+  if (refused) throw refused.reason;
 }
 
 /**

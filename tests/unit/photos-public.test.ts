@@ -32,9 +32,11 @@ const { makePhotosPublic } = await import("@/app/(staff)/attachments/actions");
 
 const id = (n: number) => `a1000000-0000-4000-8000-00000000000${n}`;
 const buckets = new Map<string, string>();
+const copy = vi.fn();
 
 beforeEach(() => {
   refresh.mockReset();
+  copy.mockReset().mockResolvedValue({ error: null });
   buckets.clear();
   for (const n of [1, 2]) buckets.set(id(n), "media-internal");
   const { client } = fakeDatabase(({ name, calls }) => {
@@ -57,7 +59,7 @@ beforeEach(() => {
       },
     };
   });
-  const files = { copy: async () => ({ error: null }), remove: async () => ({ error: null }) };
+  const files = { copy, remove: async () => ({ error: null }) };
   supabase.mockReturnValue(Object.assign(client, { storage: { from: () => files } }));
 });
 
@@ -67,6 +69,18 @@ describe("makePhotosPublic", () => {
     expect(result).toEqual({ ok: true, data: null });
     expect([...buckets.values()]).toEqual(["media-public", "media-public"]);
     expect(refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it("moves them side by side, so many photos take no longer than one", async () => {
+    // Neither copy is done before both have begun.
+    let bothBegun!: (answer: { error: null }) => void;
+    const answer = new Promise<{ error: null }>((resolve) => (bothBegun = resolve));
+    copy.mockImplementation(() => {
+      if (copy.mock.calls.length === 2) bothBegun({ error: null });
+      return answer;
+    });
+    const result = await makePhotosPublic({ attachmentIds: [id(1), id(2)] });
+    expect(result).toEqual({ ok: true, data: null });
   });
 
   it("goes on past a photo that is gone, then says so", async () => {

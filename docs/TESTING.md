@@ -1633,10 +1633,11 @@ absent. `photo-grid.test.tsx`: internal photos of a product or a unit say so
 and "Show all 3 to customers" sends those still internal in one request,
 never an original that may say where it was taken; no badge and no button on
 a customer's, bike's, job's or agreement's photos; a refusal says why.
-`photos-public.test.ts`: the request makes each photo public, goes on past
-one that is gone, and draws the page once. `publication-card.test.tsx`: a
-draft has Publish once nothing is missing, armed only after a moment, and a
-refusal still says why when the listing is internal only by then.
+`photos-public.test.ts`: the request makes each photo public, side by side,
+goes on past one that is gone, and draws the page once.
+`publication-card.test.tsx`: a draft has Publish once nothing is missing,
+armed only after a moment, and a refusal still says why when the listing is
+internal only by then.
 `publication-moves.test.ts`: publishing a draft asks the database for
 internal only and then public; a product that is public or archived by now
 is asked for public alone, so a page out of date takes nothing down and

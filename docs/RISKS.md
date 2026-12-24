@@ -4117,20 +4117,22 @@ URLs, or customer data in this file.
 - Trigger: one part of a page's document runs into the database's time limit
   for a request (8 seconds for signed-in staff on the hosted project, read
   2026-12-24).
-- Impact: the whole document fails, not only that part, because Postgres does
-  not let a function catch its own cancelling. On Today every list then says
-  "Couldn't load this. Refresh the page to try again." while the figures
-  above them, a request of their own, still show. A record page (job,
-  product, unit, consigned item, order) shows the error screen with "Try
-  again". Before 2026-12-24 each part had the limit to itself, and took part
-  of the page's 10 to 36 requests to get it.
+- Impact: on Today the list it ran out in and those after it say "Couldn't
+  load this. Refresh the page to try again." (To pay, My pay, the Reorder
+  link and the exceptions count hide); the lists before it and the figures
+  above them, a request of their own, still show. The job page shows without
+  its customer payments, the memo of unfitted parts and the suggested
+  consignor when it happens in one of those, which are read last. Anywhere
+  else in a record page's document (job, product, unit, consigned item,
+  order) the page shows the error screen with "Try again". Before 2026-12-24
+  each part had the limit to itself, and took part of the page's 10 to 36
+  requests to get it.
 - Why accepted: the parts together now take a fraction of what one of them
   took before (hosted: the job page about 95 ms in all; a year's data on an
   overloaded laptop: `today_dashboard` 1.2 to 2.1 s, down from 38 s), and an
   ordinary error in a part that may fail alone is still contained to it.
-- Evidence: `tests/db/today-lists.test.ts` and `job-page.test.ts` (a part
-  whose relation cannot be read comes back as `{"error": …}`); a read-only
-  probe on a scratch database, 2026-12-24: `when others` catches a division
-  by zero and does not catch a statement timeout.
+- Evidence: `tests/db/today-lists.test.ts` and `job-page.test.ts`: a part
+  whose relation cannot be read, and one that runs out of a two-second limit,
+  come back as `{"error": …}` with what was read before them.
 - Next action: if a page's own read is ever seen above two seconds in the
   API's logs, give its slowest part a call of its own.

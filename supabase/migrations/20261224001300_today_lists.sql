@@ -197,7 +197,7 @@ begin
       detail = 'Today shows today or an earlier day.';
   end if;
   if d = today then
-    parts := parts || array['arrivals', 'low_stock', 'counter_review', 'payouts', 'my_pay', 'exceptions'];
+    parts := parts || array['arrivals', 'low_stock', 'counter_review', 'to_pay', 'my_pay', 'owners', 'exceptions'];
   end if;
   lists := jsonb_build_object('day', d);
 
@@ -283,36 +283,30 @@ begin
             from (select x.* from waiting x order by x.created_at limit 50) f;
           end if;
 
-        -- D276: what the owner transfers for the month Payouts opens on, and
-        -- who is owed for consigned items that sold (manage_consignments),
-        -- which that figure includes, so an admin's are read once.
-        when 'payouts' then
+        -- D276: what the owner transfers for the month Payouts opens on.
+        when 'to_pay' then
           if private.is_admin() then
-            with f as materialized (select s.* from public.payout_summary() s)
-            select jsonb_build_object(
-              'to_pay', jsonb_build_object('month', t.period_month, 'total', t.owed, 'currency', t.currency),
-              'owners', (
-                select coalesce(jsonb_agg(jsonb_build_object(
-                         'id', o.consignor_id, 'name', o.display_name,
-                         'outstanding', o.outstanding, 'items', o.item_count)), empty)
-                from f o where o.party = 'consignor')
-            ) into list
-            from f t where t.party = 'total';
-          elsif private.has_permission('manage_consignments') then
-            select jsonb_build_object(
-              'to_pay', null,
-              'owners', coalesce(jsonb_agg(jsonb_build_object(
-                'id', l.consignor_id, 'name', l.display_name,
-                'outstanding', l.outstanding, 'items', l.awaiting_settlement_items)), empty)
-            ) into list
-            from reporting.consignor_ledger l
-            where l.outstanding > 0;
+            select jsonb_build_object('month', t.period_month, 'total', t.owed, 'currency', t.currency)
+              into list
+            from public.payout_summary() t
+            where t.party = 'total';
           end if;
 
         -- D277: the caller's own service pay; no rows without it.
         when 'my_pay' then
           select coalesce(jsonb_agg(to_jsonb(p) - 'ordinality' order by p.ordinality), empty) into list
           from public.my_service_pay() with ordinality p;
+
+        -- Who is owed for consigned items that sold. The total above holds
+        -- the same money, but either is shown without the other.
+        when 'owners' then
+          if private.has_permission('manage_consignments') then
+            select coalesce(jsonb_agg(jsonb_build_object(
+                     'id', l.consignor_id, 'name', l.display_name,
+                     'outstanding', l.outstanding, 'items', l.awaiting_settlement_items)), empty) into list
+            from reporting.consignor_ledger l
+            where l.outstanding > 0;
+          end if;
 
         when 'exceptions' then
           select jsonb_build_object(
@@ -321,10 +315,15 @@ begin
           ) into list
           from public.operational_exceptions(20) with ordinality e;
       end case;
-    exception when others then
+    exception
       -- One list that cannot be read must not take the others with it: the
-      -- page says so in its place.
-      list := jsonb_build_object('error', sqlstate);
+      -- page says so in its place. When the caller's time (statement_timeout)
+      -- ran out in it, what has been read goes to the page and no further
+      -- list is started: the time limit does not come a second time.
+      when query_canceled then
+        return lists || jsonb_build_object(part, jsonb_build_object('error', sqlstate));
+      when others then
+        list := jsonb_build_object('error', sqlstate);
     end;
     lists := lists || jsonb_build_object(part, list);
   end loop;
@@ -334,7 +333,7 @@ end;
 $$;
 
 comment on function public.today_lists(date) is
-  'Active staff: every list on Today for on_day (null = today; a future day raises report_range_invalid) as one document (ADR-031): day, entries (financial_lines; null without view_financial_reports), adjustments (stock_adjustments_on), activity (work_order_activity_on) and week (daily_summary of the seven days to it); for today only also arrivals (the first 5 still expected, and how many), low_stock (the first 5, and whether Reorder has anything to offer, D62), counter_review (admins and managers: the first 50 counter payments to review, and how many, D272), payouts (admins: to_pay, the Payouts total for its default month, D276; manage_consignments: owners, the consignors still owed), my_pay (my_service_pay for its default month) and exceptions (the first 20 of operational_exceptions, and how many). A list that cannot be read is {"error": sqlstate}. The figures themselves come from today_dashboard.';
+  'Active staff: every list on Today for on_day (null = today; a future day raises report_range_invalid) as one document (ADR-031): day, entries (financial_lines; null without view_financial_reports), adjustments (stock_adjustments_on), activity (work_order_activity_on) and week (daily_summary of the seven days to it); for today only also arrivals (the first 5 still expected, and how many), low_stock (the first 5, and whether Reorder has anything to offer, D62), counter_review (admins and managers: the first 50 counter payments to review, and how many, D272), to_pay (admins: the Payouts total for its default month, D276), my_pay (my_service_pay for its default month), owners (manage_consignments: the consignors still owed) and exceptions (the first 20 of operational_exceptions, and how many). A list that cannot be read is {"error": sqlstate}; when the caller''s statement_timeout ran out in it (57014), the lists after it are missing. The figures themselves come from today_dashboard.';
 
 -- ---------------------------------------------------------------------------
 -- Privileges (DATA-MODEL §15)

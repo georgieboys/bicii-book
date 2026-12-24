@@ -50,7 +50,9 @@ comment on function private.payouts_tracked_from() is
 -- The month the pay screens open on as of an instant: last month in shop time
 -- (it is month-end when the owner pays). When tracking starts after that,
 -- last month would only say "settled", so it is the month tracking starts,
--- this month at the latest. The same rule as parseMonth in src/lib/payouts.ts.
+-- this month at the latest. The app worked it out itself until now, from the
+-- pay rules alone: the one difference is a shop with payouts and no pay rule,
+-- which now opens on the month tracking starts there too.
 create function private.payout_default_month(as_of timestamptz)
 returns date
 language plpgsql

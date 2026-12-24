@@ -259,3 +259,44 @@ test("search keeps what is typed while a slow search loads, and a pending search
   await page.waitForTimeout(1_000);
   await expect(page).toHaveURL(/\/customers\/[0-9a-f-]{36}$/);
 });
+
+test("a sheet keeps what was typed: a stray tap, Return, and a booking for somebody new", async ({
+  page,
+}, testInfo) => {
+  test.setTimeout(90_000);
+  const tag = tagFor(testInfo);
+  await signIn(page, "mechanic2");
+
+  // A tap beside it closes it only while nothing was typed; Return goes to
+  // the next field and never saves half a customer.
+  await page.goto("/customers");
+  await page.getByRole("button", { name: "New customer" }).first().click();
+  const sheet = page.getByRole("dialog", { name: "New customer" });
+  await sheet.getByLabel("First name").fill("Stray");
+  await sheet.getByLabel("First name").press("Enter");
+  await expect(sheet.getByLabel("Last name")).toBeFocused();
+  await page.mouse.click(8, 8);
+  await expect(sheet.getByLabel("First name")).toHaveValue("Stray");
+  await sheet.getByRole("button", { name: "Close" }).click();
+  await expect(sheet).toBeHidden();
+  await page.getByRole("button", { name: "New customer" }).first().click();
+  await expect(sheet.getByLabel("First name")).toHaveValue("");
+  await page.mouse.click(8, 8);
+  await expect(sheet).toBeHidden();
+
+  // The name that was searched for starts the new customer, over the booking
+  // (letters only: a search with a digit in it is not taken for a name).
+  const surname = tag.replace(/\d/g, (digit) => "ABCDEFGHIJ"[Number(digit)]);
+  await page.goto("/appointments");
+  await page.getByRole("button", { name: /^Book/ }).filter({ visible: true }).first().click();
+  const booking = page.getByRole("dialog", { name: "Book appointment" });
+  const customer = booking.getByRole("combobox", { name: "Customer" });
+  await customer.fill(`Newcomer ${surname}`);
+  await page.getByRole("option", { name: /^New customer/ }).click();
+  await expect(sheet.getByLabel("First name")).toHaveValue("Newcomer");
+  await expect(sheet.getByLabel("Phone")).toBeFocused();
+  await sheet.getByLabel("Phone").fill("+65 8000 0002");
+  await sheet.getByRole("button", { name: "Create customer" }).click();
+  await expect(sheet).toBeHidden();
+  await expect(customer).toHaveValue(`Newcomer ${surname}`);
+});

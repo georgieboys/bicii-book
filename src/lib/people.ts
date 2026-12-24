@@ -53,3 +53,27 @@ export function mailtoHref(email: string | null | undefined): string | null {
   if (!/^[^@\s]+@[^@\s]+$/.test(raw)) return null;
   return `mailto:${raw}`;
 }
+
+/** "priya nair", typed into a search box on a phone, is Priya Nair. */
+const asName = (text: string) =>
+  text === text.toLowerCase() ? text.replace(/(^|[\s'-])(\p{L})/gu, (m) => m.toUpperCase()) : text;
+
+/**
+ * What staff typed to find a customer, as the start of a new one: an email
+ * address, a phone number or a name. Only two words are split into a first
+ * and a last name: which part of "Tan Wei Ming" is which, staff decide.
+ * Anything else with a digit in it (a serial or a B- number) is nobody's
+ * name, and gives nothing.
+ */
+export function customerFromSearch(
+  typed: string,
+): Pick<CustomerName, "firstName" | "lastName" | "email" | "phone"> {
+  const text = typed.trim().replace(/\s+/g, " ");
+  if (text.includes("@")) return { email: text };
+  if (/^\+?[\d\s().-]+$/.test(text) && text.replace(/\D/g, "").length >= 6) return { phone: text };
+  if (text === "" || /\d/.test(text)) return {};
+  const words = asName(text).split(" ");
+  return words.length === 2
+    ? { firstName: words[0], lastName: words[1] }
+    : { firstName: words.join(" ") };
+}

@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useMemo, useState, useTransition, type ReactNode } from "react";
 
@@ -295,26 +294,17 @@ function BookAppointmentBody({
             <p className="font-medium">{presetCustomer.label}</p>
           </div>
         ) : (
-          <div className="flex flex-col gap-1.5">
-            <Field label="Customer" error={errors?.customerId?.[0]} required>
-              <CustomerPicker
-                value={customer}
-                onSelect={(option) => {
-                  setCustomer(option);
-                  setBikeId("");
-                }}
-                required
-                allowCreate
-              />
-            </Field>
-            <p className="text-sm text-dust-500">
-              Not on the list?{" "}
-              <Link href="/customers" className="font-medium text-ink underline">
-                New customer…
-              </Link>{" "}
-              Add them under Customers, then book from their page.
-            </p>
-          </div>
+          <Field label="Customer" error={errors?.customerId?.[0]} required>
+            <CustomerPicker
+              value={customer}
+              onSelect={(option) => {
+                setCustomer(option);
+                setBikeId("");
+              }}
+              required
+              allowCreate="button"
+            />
+          </Field>
         )}
 
         <RadioFieldset legend="Type" error={errors?.appointmentTypeId?.[0]} required>

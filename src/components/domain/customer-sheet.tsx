@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useActionState, useId, useState } from "react";
+import { useActionState, useId, useRef, useState } from "react";
 
 import { createCustomer, updateCustomer } from "@/app/(staff)/customers/actions";
 import { Button } from "@/components/ui/button";
@@ -13,7 +13,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/components/ui/toast";
 import { useFocusFirstInvalid } from "@/components/ui/use-focus-invalid";
 import type { ActionResult } from "@/lib/actions";
-import { customerLabel } from "@/lib/people";
+import { customerFromSearch, customerLabel } from "@/lib/people";
 import { isStaleRefusal, STALE_TOAST } from "@/lib/stale-edit-toast";
 import { newId } from "@/lib/uuid";
 import { callAction } from "@/lib/call-action";
@@ -40,22 +40,31 @@ type State = ActionResult<unknown> | null;
  * submissions keep what was typed (DESIGN.md "Forms"). Mounted only while
  * open, so every opening starts clean. With `onCreated` (intake), a new
  * customer is handed back and the sheet closes instead of opening their page.
+ * `typed` is what staff had searched for: it starts the form.
  */
 export function CustomerSheet({
   open,
   onOpenChange,
   customer,
+  typed,
   onCreated,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   /** Edit this customer; omit for a new one. */
   customer?: CustomerFields;
+  /** New customer: the search that did not find them (a name, phone or email). */
+  typed?: string;
   /** New customer: receive it here instead of navigating to their page. */
   onCreated?: (created: { id: string; label: string }) => void;
 }) {
   return open ? (
-    <CustomerSheetBody onOpenChange={onOpenChange} customer={customer} onCreated={onCreated} />
+    <CustomerSheetBody
+      onOpenChange={onOpenChange}
+      customer={customer}
+      typed={typed}
+      onCreated={onCreated}
+    />
   ) : null;
 }
 
@@ -77,16 +86,21 @@ function labelFromForm(formData: FormData): string {
 function CustomerSheetBody({
   onOpenChange,
   customer,
+  typed = "",
   onCreated,
 }: {
   onOpenChange: (open: boolean) => void;
   customer?: CustomerFields;
+  typed?: string;
   onCreated?: (created: { id: string; label: string }) => void;
 }) {
   const router = useRouter();
   const { toast } = useToast();
   const formId = useId();
   const [id] = useState(() => customer?.id ?? newId());
+  const [start] = useState<Partial<CustomerFields>>(() => customer ?? customerFromSearch(typed));
+  // With the name there already, the phone number is what comes next.
+  const phoneRef = useRef<HTMLInputElement>(null);
   const [state, formAction, pending] = useActionState<State, FormData>(async (prev, formData) => {
     const result = customer
       ? await callAction(
@@ -120,7 +134,7 @@ function CustomerSheetBody({
   const errors = state && !state.ok ? state.fieldErrors : undefined;
   const values = state && !state.ok ? state.values : undefined;
   const value = (key: keyof Omit<CustomerFields, "id" | "updatedAt">) =>
-    values?.[key] ?? customer?.[key] ?? "";
+    values?.[key] ?? start[key] ?? "";
 
   return (
     <Sheet
@@ -128,6 +142,7 @@ function CustomerSheetBody({
       onOpenChange={onOpenChange}
       dismissible={!pending}
       title={customer ? "Edit customer" : "New customer"}
+      initialFocus={!customer && start.firstName ? phoneRef : undefined}
       footer={
         <>
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={pending}>
@@ -172,6 +187,7 @@ function CustomerSheetBody({
         </Field>
         <Field label="Phone" error={errors?.phone?.[0]}>
           <Input
+            ref={phoneRef}
             type="tel"
             name="phone"
             inputMode="tel"

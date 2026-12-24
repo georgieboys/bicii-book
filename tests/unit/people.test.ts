@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
 
-import { customerLabel, mailtoHref, telHref } from "@/lib/people";
+import { customerFromSearch, customerLabel, mailtoHref, telHref } from "@/lib/people";
 
 describe("customerLabel (mirrors private.customer_label)", () => {
   it("prefers the display name, then first + last", () => {
@@ -42,5 +42,27 @@ describe("mailtoHref", () => {
     expect(mailtoHref(" chloe.lim@example.com ")).toBe("mailto:chloe.lim@example.com");
     expect(mailtoHref("not an email")).toBeNull();
     expect(mailtoHref(undefined)).toBeNull();
+  });
+});
+
+describe("customerFromSearch (the search that found nobody starts the new customer)", () => {
+  it.each([
+    ["Priya Nair", { firstName: "Priya", lastName: "Nair" }],
+    ["  priya   nair ", { firstName: "Priya", lastName: "Nair" }],
+    ["anne-marie o'brien", { firstName: "Anne-Marie", lastName: "O'Brien" }],
+    // Which part is the family name, staff decide.
+    ["Tan Wei Ming", { firstName: "Tan Wei Ming" }],
+    ["Ana", { firstName: "Ana" }],
+    ["陈伟明", { firstName: "陈伟明" }],
+    ["+65 9123 4567", { phone: "+65 9123 4567" }],
+    ["91234567", { phone: "91234567" }],
+    ["ana@example.com", { email: "ana@example.com" }],
+    // A bike's number or serial, or half a phone number, is nobody's name.
+    ["B-000123", {}],
+    ["WSBC0123A", {}],
+    ["9123", {}],
+    ["", {}],
+  ])("%s", (typed, start) => {
+    expect(customerFromSearch(typed)).toEqual(start);
   });
 });

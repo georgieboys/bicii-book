@@ -106,6 +106,17 @@ export function moneySizeClass(chars: number, large = false): string {
 }
 
 /**
+ * The length of the longest amount in a block of tiles, for `chars`: sized
+ * each on its own, the largest sum would be the smallest print.
+ */
+export function longestAmount(
+  currency: string,
+  amounts: readonly (string | null | undefined)[],
+): number {
+  return Math.max(...amounts.map((a) => (a ? formatSignedMoney(a, currency).length : 0)));
+}
+
+/**
  * An amount on Today (server): formatted in its currency, with the
  * currency code beside it so the tile says which money it is. The amount
  * scales to the tile (moneySizeClass) and the code wraps under it when
@@ -118,6 +129,7 @@ export function MoneyTile({
   hint,
   href,
   large = false,
+  chars = 0,
   tone = "neutral",
   className,
 }: {
@@ -129,6 +141,8 @@ export function MoneyTile({
   /** The whole tile links here, named "Label: amount". */
   href?: string | null;
   large?: boolean;
+  /** The length of the longest amount in its block, so that all get one size. */
+  chars?: number;
   tone?: TileTone;
   className?: string;
 }) {
@@ -144,13 +158,25 @@ export function MoneyTile({
       className={className}
       value={
         <span className="flex flex-wrap items-baseline gap-x-1.5 gap-y-1">
-          <span className={cn("whitespace-nowrap", moneySizeClass(text.length, large))}>
+          <span
+            className={cn("whitespace-nowrap", moneySizeClass(Math.max(text.length, chars), large))}
+          >
             {text}
           </span>
           <span className="font-sans text-sm font-semibold text-dust-500">{currency}</span>
         </span>
       }
     />
+  );
+}
+
+/** "CC" over a narrow column, read out in full. */
+export function CultCommonsHeading() {
+  return (
+    <>
+      <span aria-hidden="true">CC</span>
+      <span className="sr-only">Cult Commons</span>
+    </>
   );
 }
 

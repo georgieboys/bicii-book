@@ -1,8 +1,27 @@
 # Current state
 
-Updated: 2026-12-25 SGT (the workshop's screens; branch `ux/workshop` off
-`main` at `c0f181d`, migrations `20261224001700_find_jobs_by_name` and
-`20261224001900_change_line_quantity`, PR open). From the audit of every
+Updated: 2026-12-25 SGT (the office's screens; branch `ux/office` off
+`ux/workshop`, no migrations, PR to follow). From the audit of every screen.
+**Today:** what needs attention comes right after the arrivals, and no first
+screen says what a consignor is owed. **Appointments:** the day's list prints
+what the customer wants done and the staff note; before its day the main
+button is Confirm; a cancelled booking or a no-show books its new time from
+its own page with everything filled in but the time. **Money:** paying a
+consignor opens on what is owed, spread over the items; Payouts names the
+month beside each amount left and has a solid button only where something is
+owed; Reports and Payouts stand higher in the menu. **Reports on an iPad:**
+every money column is in view, and one block of figures has one size of
+print. A message to a customer names no amount while Stripe is still
+confirming a payment. No figure, access or stock rule changes. Verified: unit
+tests for each; the pages and sheets looked at on a local production build,
+phone and iPad; `payouts.spec.ts`, the first browser test of Payouts and My
+pay; CI and E2E on the branch (see the pull request). Not verified: a real
+iPhone or iPad. First next action: merge when green, then the stock batch of
+the same audit.
+Before that,
+Updated: 2026-12-25 SGT (the workshop's screens; PR #150, migrations
+`20261224001700_find_jobs_by_name` and
+`20261224001900_change_line_quantity`). From the audit of every
 screen. **Finding a job:** the search finds it by its customer or its bike, a
 number may be typed short (`J28`), and a bike's and a customer's page begin
 with what is in the shop. **Checking in:** a bike that is found goes straight
@@ -18,8 +37,7 @@ refusal: a list or a tick used to go back to its first value on the screen and
 in the next save, a workshop location becoming "Shop floor". No figure, access
 or stock rule changes. Verified: unit tests for each, database tests for both
 migrations; CI and E2E on the branch (see the pull request). Not verified: a
-real iPhone or iPad. First next action: merge when green, then the office and
-the stock batches of the same audit.
+real iPhone or iPad.
 Before that,
 Updated: 2026-12-24 SGT (a lost connection; PR #149, merged as `c0f181d`, no
 migrations). **The app stays open when the

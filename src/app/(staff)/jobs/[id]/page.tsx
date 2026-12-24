@@ -169,6 +169,7 @@ export default async function JobPage({ params, searchParams }: PageProps<"/jobs
   // D154, D161 at the counter: what was paid online and at the counter,
   // shown by the total and on Collected, with what Stripe is confirming.
   const paid = paidSummary(payments?.totals ?? null);
+  const confirming = Boolean(paid?.processing);
   const canRecordCounter = canRecordCounterPayment(staff);
   const emptyBill = job.totals.lineCount === 0;
   const paymentsJob = {
@@ -329,16 +330,18 @@ export default async function JobPage({ params, searchParams }: PageProps<"/jobs
               firstName: job.customer.firstName,
               jobNumber: job.jobNumber,
               bikeTitle: job.bike.title,
-              balanceDue: payments?.totals.balanceDue ?? null,
+              balanceDue: confirming ? null : (payments?.totals.balanceDue ?? null),
               jobTotal: job.totals.saleTotal,
               currency: payments?.totals.currency ?? job.currency,
             })}
             note={
               emptyBill
                 ? "Nothing on the bill yet."
-                : payments
-                  ? null
-                  : "The amount to pay couldn't be loaded, so it is not in the message."
+                : !payments
+                  ? "The amount to pay couldn't be loaded, so it is not in the message."
+                  : confirming
+                    ? "Stripe is still confirming a payment, so the amount to pay is not in the message."
+                    : null
             }
           />
         </div>

@@ -692,8 +692,10 @@ already booked as it is. After a save the toast says how many upcoming
 appointments no longer fit, with a link to the first such day; each
 closure shows "N appointments affected"; the appointments day view marks
 them "Outside opening hours" or "Shop closed" and its capacity bars turn
-red over capacity. Call those customers and cancel and rebook (there is no
-reschedule and no automatic customer message in the MVP).
+red over capacity. Call those customers, cancel, and press **Book a new
+time** on the cancelled booking, which fills in everything but the time
+(there is no reschedule; a customer who booked online gets an email that
+the shop cancelled, nobody else gets a message by itself, D163).
 
 **Fixed settings.** The shop's time zone is Singapore and its currency SGD
 (D35): no screen or RPC changes them.

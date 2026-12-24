@@ -209,7 +209,7 @@ test("a consigned bike is received, used on a job, sold at completion and settle
   await pay.getByLabel("Amount paid").fill("200");
   await pay.getByLabel(`Amount for ${itemShortId}`).fill("200");
   await pay.getByLabel("Reference").fill(`PayNow ${tag}`);
-  await pay.getByRole("button", { name: "Record payment of $200.00" }).click();
+  await pay.getByRole("button", { name: "Record $200.00" }).click();
   await expect(toast(page, `Payment of $200.00 recorded for ${consignorName}`)).toBeVisible();
   await expect(pay).toBeHidden();
   await expect(balance).toContainText(/Outstanding\s*\$300\.00/);
@@ -223,13 +223,13 @@ test("a consigned bike is received, used on a job, sold at completion and settle
   await pay.getByLabel(`Amount for ${itemShortId}`).fill("350");
   const why = pay.getByLabel("Why pay more than is owed?");
   await expect(why).toBeVisible();
-  await expect(pay.getByRole("button", { name: "Record payment of $350.00" })).toBeDisabled();
+  await expect(pay.getByRole("button", { name: "Record $350.00" })).toBeDisabled();
   await why.fill("Agreed bonus");
-  await expect(pay.getByRole("button", { name: "Record payment of $350.00" })).toBeEnabled();
+  await expect(pay.getByRole("button", { name: "Record $350.00" })).toBeEnabled();
   await pay.getByLabel("Amount paid").fill("300");
   await pay.getByLabel(`Amount for ${itemShortId}`).fill("300");
   await expect(why).toBeHidden();
-  await pay.getByRole("button", { name: "Record payment of $300.00" }).click();
+  await pay.getByRole("button", { name: "Record $300.00" }).click();
   await expect(toast(page, `Payment of $300.00 recorded for ${consignorName}`)).toBeVisible();
   await expect(balance).toContainText(/Outstanding\s*\$0\.00/);
   await expect(balance).toContainText("Settled");

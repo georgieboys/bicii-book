@@ -59,6 +59,13 @@ export function formatDayMonth(value: DateInput, zone?: ZoneOptions): string {
   return fmt({ day: "numeric", month: "short" }, zone).format(toDate(value));
 }
 
+/** "24 Dec 21:37", with the year when it is not this one: a cell of a dense table. */
+export function formatDateTimeShort(value: DateInput, now: DateInput = new Date()): string {
+  const local = toShopLocal(value);
+  const thisYear = local.slice(0, 4) === shopToday(now).slice(0, 4);
+  return `${thisYear ? formatDayMonth(value) : formatDate(value)} ${local.slice(11)}`;
+}
+
 /**
  * The shop-local calendar day as "YYYY-MM-DD". Use it to group by day: the
  * UTC date is wrong for eight hours of every Singapore day.

@@ -1007,11 +1007,13 @@ while an approved or ordered item is neither fitted nor cancelled:
 
 - Before you start: you need **Manage consignments**.
 - Steps: open the consignor (Consignment → Consignors) → **Record
-  payment**. Enter **Amount paid**, **Paid on** (today by default) and the
-  **Reference**. Each item with something owed has a row, oldest sale
-  first: type an amount per item, or press **Auto-fill**. **Add another
-  item** pays an item that is not owed yet. Press **Record payment of
-  $x**.
+  payment**. **Amount paid** is filled in with everything that is owed,
+  and split over the items owed, oldest sale first: for a full payment
+  add the **Reference** and press **Record $x**. For a part
+  payment change the amount, and it is split again. Type an amount in an
+  item's row to split it your own way; **Auto-fill** goes back to oldest
+  first. **Paid on** is today unless you change it. **Add another
+  item** pays an item that is not owed yet.
 - Success looks like: "Payment of $200.00 recorded for <name>"; **Balance**
   shows Owed, Paid and Outstanding, and the payment appears under
   **Payments** with its allocations. "Settled" means everything owed has
@@ -1500,9 +1502,12 @@ while an approved or ordered item is neither fitted nor cancelled:
   of the list, adds them without leaving the booking), the **Type**, a **Date** (or **Or pick a date**), a free
   **Time**, optionally the **Bike** and an **Internal note**, then
   **Book**.
-- Steps (on the day): open the appointment from Appointments or Today.
+- Steps (on the day): the day's list in **Appointments** prints what each
+  customer wants done (their note in quotation marks, yours after "Staff
+  note:"). Open the appointment from there or from Today.
   - **Arrived** when they arrive ("Marked as arrived"); **Confirm** marks
-    a booking confirmed.
+    a booking confirmed. Before the booking's day **Confirm** is the main
+    button, so that nobody is marked as arrived days early by a tap.
   - **Check in**: choose the bike, check **Requested work** (the customer's
     note is filled in), pick the **Lead mechanic**, and under **New or
     existing job** choose **New job** or the bike's open job; press **Check
@@ -1514,13 +1519,20 @@ while an approved or ordered item is neither fitted nor cancelled:
     **Cancel appointment**. A customer who booked online gets an email
     that the shop cancelled it (your reason stays in BICII); a booking you
     made sends nothing, so tell the customer yourself.
+  - To move a booking, cancel it and press **Book a new time** on the same
+    page: the booking sheet opens on the old day (today once that has
+    passed) with the customer, the type, the bike and the notes filled in,
+    so only the day and the time are left to choose. A no-show has the same
+    button. An archived customer does not: restore them first.
 - Success looks like: "Checked in. J-… opened." and the job linked both
   ways; "Appointment cancelled"; the appointment's History records each
   step and who did it.
 - If it fails: "That time has just filled up. Pick another time." (the
   times reload; the rest of the form is kept). "The shop is closed then."
-  "Mark a no-show only after the appointment has started." There is no
-  reschedule: cancel and book again, and phone the customer
+  "Mark a no-show only after the appointment has started." "<type> can no
+  longer be booked. Choose a type.": an admin switched that type off since
+  the first booking. There is no
+  reschedule: cancel, press **Book a new time**, and phone the customer
   ([R-017](RISKS.md#r-017--appointments-mvp-has-no-reschedule-and-no-customer-messages)).
 
 
@@ -1584,10 +1596,10 @@ website's account pages go live when the owner switches them on,
 ### Read Today
 
 - Steps: **Today**. Right now (Received, Waiting, Ready to start, In
-  progress, Awaiting collection, Overdue), the day's flow (Checked in,
-  Started, Completed, Ready for collection, Collected, Cancelled),
-  Appointments (arrivals, still expected, arrived), Stock (parts used, low
-  stock, significant adjustments), Needs attention, Activity and the Last 7
+  progress, Awaiting collection, Overdue), Appointments (arrivals, still
+  expected, arrived), Needs attention, the day's flow (Checked in,
+  Started, Completed, Ready for collection, Collected, Cancelled), Stock
+  (parts used, low stock, significant adjustments), Activity and the Last 7
   days. The arrows and the date field open an earlier day; **Today**,
   between the arrows, comes back.
 - **To pay this month: $…** (admins, today only): the **Total to
@@ -1636,9 +1648,12 @@ website's account pages go live when the owner switches them on,
   another currency (job lines and, since Phase 9, sale lines) and units
   whose status disagrees with the stock ledger; consignor money unpaid more
   than 30 days after the sale (D107) only with Manage consignments or View
-  costs (admins and managers by role); failed integrations only admins.
+  costs (admins and managers by role), the amount only on the full list,
+  because customers can read the top of Today; failed integrations only
+  admins.
   Each row opens its record (a job, product, item, consignment item or
-  sale). **See all** beside the count, or the "Showing the 20 most urgent
+  sale). The five most urgent show; **Show N more** opens the others in
+  place. **See all** beside the count, or the "Showing the 20 most urgent
   of …" line, opens the full list on Reports → Exceptions.
 - Admins also see **Shopify needs attention** rows under Needs attention:
   an online order or product sync BICII could not finish, with the reason;
@@ -2025,7 +2040,7 @@ trackers and handovers needs **Manage adventures**.
   Shopify Payments fees (D274) work the same way: a **Shopify fees** tile,
   a **Shopify fees** group in the Breakdown, "Shopify fees (less GST) $…"
   on the lines list and `shopify_fee` in the lines export.
-  Below: the period day by day (or week by week), the
+  Below: the period so far, day by day (or week by week), the
   **Breakdown** by job or sale, product, category, service, mechanic,
   ownership or channel (tap a row for the job, the sale or its lines),
   **Stock at cost now** (stock at this moment, whatever period you chose)
@@ -2072,7 +2087,7 @@ trackers and handovers needs **Manage adventures**.
 ### Pay out at month end (admins)
 
 - Before you start: you need the admin role. Managers and mechanics don't
-  see **Payouts**; they see their own service pay on **My pay** (below). Set each mechanic's pay once, under **Service pay** at
+  see **Payouts**; they see their own service pay on **My pay** (below). Set each mechanic's pay once, under **Monthly caps** at
   the bottom of the page: the mechanic, the **Monthly cap** (S$3,000 for
   Bobby) and the month it starts. A new cap applies from its month on;
   earlier months keep theirs. Payouts counts what is owed from the first
@@ -2095,7 +2110,7 @@ trackers and handovers needs **Manage adventures**.
     service on jobs led by nobody on service pay: it pays the month's ad
     hoc labour first, and what is left tops Bobby up to his cap. Press **Record payment**: the amount is filled in
     with what is outstanding. Set **Paid on** and the **Reference**, then
-    press **Record payment of $x**.
+    press **Record $x**.
   - **Cult Commons**: the month's Cult Commons, the same figure as on
     Reports, Stripe and Shopify fees already taken off. Record the
     payment in the same way.
@@ -2116,7 +2131,9 @@ trackers and handovers needs **Manage adventures**.
     which), whatever day you paid.
 - Success looks like: "Payment of $3,000.00 recorded for Bobby". The
   payment appears under **Payments recorded**, and Outstanding shows
-  "Paid". A month you didn't finish paying shows on the next month as
+  "Paid" ("Nothing owed" when the month had nothing to pay). **Record
+  payment** is an outline once nothing is left to pay; it still records
+  one. A month you didn't finish paying shows on the next month as
   "Still owed from earlier months", with a **Pay** link to the earliest
   month still owed. **Record payment** fills in only the month on screen,
   so pay an earlier month from its own page; **Total to transfer** counts
@@ -2156,9 +2173,9 @@ trackers and handovers needs **Manage adventures**.
 
 ### Check what needs attention (Exceptions)
 
-- Steps: **Reports** → **Exceptions** (or **See all** under Needs
-  attention on Today). The count on the Exceptions link is how many you
-  can see.
+- Steps: **Reports** → **Exceptions**, right under the period (or **See
+  all** under Needs attention on Today). The count on the Exceptions link
+  is how many you can see.
 - Success looks like: the exceptions grouped by what is wrong, the most
   serious first: Stock below zero, Items in an impossible state, Lines in
   another currency, Unsettled consignments (Manage consignments or View
@@ -2309,7 +2326,8 @@ trackers and handovers needs **Manage adventures**.
   and names no amount to take; the line under the status buttons says the
   same instead of **To pay**. Press **Check with Stripe** on the
   Customer payments card first, and take nothing until the payment shows
-  **Paid**; then **Collected…** says what is left, if anything. BICII
+  **Paid**; then **Collected…** says what is left, if anything. **Tell
+  the customer** leaves the amount out of its message until then. BICII
   does not stop you marking the job collected meanwhile
   ([R-093](RISKS.md#r-093--mark-collected-is-allowed-while-stripe-is-confirming-a-payment)).
   Collected stops any payment link.
@@ -2356,7 +2374,7 @@ trackers and handovers needs **Manage adventures**.
   the counter (Cash)". A recorded deposit reads **Deposit paid** at once,
   whoever recorded it: the part is no longer held back from ordering and
   the customer's page stops asking for it. Recorded by someone who is not
-  an admin, the row also says "An admin will check this payment." until
+  an admin, the row also says "An admin or manager will check this payment." until
   an admin presses **Looks right** (on that row, or on Today).
 - When the customer had a Stripe page open for this job, BICII closes it.
   If a payment on it went through first, the sheet stays open and says
@@ -2415,7 +2433,7 @@ trackers and handovers needs **Manage adventures**.
   One that is wrong: open its job and void it there (see "Void a counter
   payment or record it as given back (admins and managers)").
 - Success looks like: the row leaves the list; on the job the note "An
-  admin will check this payment." goes. A voided payment leaves the list
+  admin or manager will check this payment." goes. A voided payment leaves the list
   too. The list is not shown when nothing waits, or on an earlier day.
 - If it fails: "Not saved" with the database's sentence; press **Looks
   right** again (it is safe to repeat). Covered by
@@ -2582,5 +2600,8 @@ unsettled consignments are listed only with Manage consignments or View
 costs, Shopify failures only for admins (D108),
 and only an admin changes the unsettled-consignment threshold (D107).
 
-There is no reschedule and no customer messaging; the only data exports
+There is no reschedule: cancel, then **Book a new time**. Customers get no
+messages by themselves except about bookings they made online and
+Adventures; a quote or a payment link goes out when you send it. The only
+data exports
 are the report CSVs. Help: ask the owner or an admin.

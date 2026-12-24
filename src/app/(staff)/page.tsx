@@ -14,7 +14,13 @@ import { MyPayCard } from "@/components/domain/today/my-pay";
 import { ToPay } from "@/components/domain/today/to-pay";
 import { RefreshButton } from "@/components/domain/today/refresh-button";
 import { SectionPart, SectionSkeleton } from "@/components/domain/today/section-loader";
-import { MoneyTile, StatTile, TileGrid, TodaySection } from "@/components/domain/today/stat-tile";
+import {
+  MoneyTile,
+  StatTile,
+  TileGrid,
+  TodaySection,
+  longestAmount,
+} from "@/components/domain/today/stat-tile";
 import { WeekStrip } from "@/components/domain/today/week-strip";
 import { EmptyState } from "@/components/ui/empty-state";
 import { TapLink } from "@/components/ui/tap-link";
@@ -241,6 +247,52 @@ async function TodayContent({
         ) : null}
       </AppointmentsSection>
 
+      {/* What someone must do stands before what the day adds up to. */}
+      {dash.now ? (
+        <TodaySection
+          id="today-attention"
+          title="Needs attention"
+          actions={
+            <>
+              <Suspense fallback={null}>
+                <SectionPart part={list("exceptions")} failed={null}>
+                  {({ total }) => (
+                    <span className="text-sm text-dust-500 tabular-nums">
+                      {plural(total, "item", "items")}
+                    </span>
+                  )}
+                </SectionPart>
+              </Suspense>
+              {/* Phase 9: the full list, grouped, on /reports/exceptions. */}
+              <TapLink
+                href="/reports/exceptions"
+                className="inline-flex min-h-tap items-center text-sm font-semibold underline"
+              >
+                See all<span className="sr-only"> exceptions</span>
+              </TapLink>
+            </>
+          }
+        >
+          {/* As high as three rows, a usual day: the page stays put when they arrive. */}
+          <Suspense fallback={<SectionSkeleton rows={11} />}>
+            <SectionPart part={list("exceptions")}>
+              {({ rows, total }) => (
+                <ExceptionList rows={rows} total={total} first={5} moreHref="/reports/exceptions" />
+              )}
+            </SectionPart>
+          </Suspense>
+        </TodaySection>
+      ) : null}
+
+      {/* D270, D272: counter payments a mechanic recorded, for an admin or manager. */}
+      {isToday && canVoidCounterPayment(staff) ? (
+        <Suspense fallback={<SectionSkeleton rows={1} />}>
+          <SectionPart part={list("counterReview")}>
+            {(review) => <CounterReviewList rows={review.rows} total={review.total} />}
+          </SectionPart>
+        </Suspense>
+      ) : null}
+
       <TodaySection
         id="today-flows"
         title={flowsTitle}
@@ -387,15 +439,6 @@ async function TodayContent({
         </div>
       </TodaySection>
 
-      {/* D270, D272: counter payments a mechanic recorded, for an admin or manager. */}
-      {isToday && canVoidCounterPayment(staff) ? (
-        <Suspense fallback={<SectionSkeleton rows={1} />}>
-          <SectionPart part={list("counterReview")}>
-            {(review) => <CounterReviewList rows={review.rows} total={review.total} />}
-          </SectionPart>
-        </Suspense>
-      ) : null}
-
       {/* D276: what the owner transfers at month end (admins only). A failed
           read only hides the card (Payouts shows the error). */}
       {isToday && staff.role === "admin" ? (
@@ -422,41 +465,6 @@ async function TodayContent({
             {(owed) => (owed.consignors.length > 0 ? <PayOwners owed={owed} /> : null)}
           </SectionPart>
         </Suspense>
-      ) : null}
-
-      {dash.now ? (
-        <TodaySection
-          id="today-attention"
-          title="Needs attention"
-          actions={
-            <>
-              <Suspense fallback={null}>
-                <SectionPart part={list("exceptions")} failed={null}>
-                  {({ total }) => (
-                    <span className="text-sm text-dust-500 tabular-nums">
-                      {plural(total, "item", "items")}
-                    </span>
-                  )}
-                </SectionPart>
-              </Suspense>
-              {/* Phase 9: the full list, grouped, on /reports/exceptions. */}
-              <TapLink
-                href="/reports/exceptions"
-                className="inline-flex min-h-tap items-center text-sm font-semibold underline"
-              >
-                See all<span className="sr-only"> exceptions</span>
-              </TapLink>
-            </>
-          }
-        >
-          <Suspense fallback={<SectionSkeleton rows={3} />}>
-            <SectionPart part={list("exceptions")}>
-              {({ rows, total }) => (
-                <ExceptionList rows={rows} total={total} moreHref="/reports/exceptions" />
-              )}
-            </SectionPart>
-          </Suspense>
-        </TodaySection>
       ) : null}
 
       <TodaySection id="today-activity" title="Activity">
@@ -518,6 +526,16 @@ function MoneySection({ dash, children }: { dash: TodayDashboard; children: Reac
   const shopifyPending = costs
     ? shopifyFeePendingNote(costs.shopifyFeePendingSales, costs.shopifyFeePendingJobs)
     : null;
+  const chars = costs
+    ? longestAmount(c, [
+        costs.cogs,
+        costs.yield,
+        costs.cultCommons,
+        fees?.stripeFees,
+        shopify?.shopifyFees,
+        costs.biciiAfterCc,
+      ])
+    : 0;
   return (
     <TodaySection
       id="today-money"
@@ -527,12 +545,13 @@ function MoneySection({ dash, children }: { dash: TodayDashboard; children: Reac
       <MoneyTile label="Gross sales" amount={money.grossSales} currency={c} large />
       {costs ? (
         <TileGrid>
-          <MoneyTile label="Direct costs (COGS)" amount={costs.cogs} currency={c} />
-          <MoneyTile label="Yield" amount={costs.yield} currency={c} />
+          <MoneyTile label="Direct costs (COGS)" amount={costs.cogs} currency={c} chars={chars} />
+          <MoneyTile label="Yield" amount={costs.yield} currency={c} chars={chars} />
           <MoneyTile
             label="Cult Commons"
             amount={costs.cultCommons}
             currency={c}
+            chars={chars}
             hint={
               fees || shopify
                 ? feesLessHint(
@@ -549,6 +568,7 @@ function MoneySection({ dash, children }: { dash: TodayDashboard; children: Reac
               label="Stripe fees"
               amount={fees.stripeFees}
               currency={c}
+              chars={chars}
               hint="Less GST; borne by Cult Commons up to each job's share"
             />
           ) : null}
@@ -557,6 +577,7 @@ function MoneySection({ dash, children }: { dash: TodayDashboard; children: Reac
               label="Shopify fees"
               amount={shopify.shopifyFees}
               currency={c}
+              chars={chars}
               hint="Less GST; borne by Cult Commons up to each sale's or job's share"
             />
           ) : null}
@@ -564,6 +585,7 @@ function MoneySection({ dash, children }: { dash: TodayDashboard; children: Reac
             label={afterFeesLabel(Boolean(fees), Boolean(shopify))}
             amount={costs.biciiAfterCc}
             currency={c}
+            chars={chars}
           />
         </TileGrid>
       ) : (

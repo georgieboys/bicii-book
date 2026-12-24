@@ -6,7 +6,7 @@ import { shopToday } from "../../src/lib/dates";
 import { REPORT_JOB, REPORT_JOB_NUMBER, SERVICE, STAFF_EMAIL } from "../fixtures/ids";
 import { insert, rpc, signInApi } from "./api";
 import { anchorDay, isPhone, readMoney, section, signIn, tagFor, todayTile } from "./helpers";
-import { expectNoSideScroll } from "./purchasing-helpers";
+import { expectNoSideScroll, expectTablesFit, tileOverflow } from "./purchasing-helpers";
 
 /**
  * Period reports (Phase 9 step 2; SPEC §19.2, §21, §22; PLAN D30,
@@ -171,6 +171,39 @@ test("a breakdown row opens its job, and a product opens its lines", async ({ pa
     "href",
     /\/reports\?.*basis=completion/,
   );
+});
+
+test("no figure or label of Reports ends outside its tile", async ({ page }) => {
+  await signIn(page, "admin");
+  await page.goto(`/reports?period=week&date=${anchorDay(3)}`);
+  const main = page.getByRole("main");
+  // The sections arrive one by one.
+  for (const name of ["Period figures", "Customer payment figures", "Jobs"]) {
+    await expect(main.getByRole("group", { name, exact: true })).toBeVisible();
+  }
+  expect(await tileOverflow(main)).toEqual([]);
+});
+
+test("an iPad shows every column of the breakdown and its lines", async ({ page }) => {
+  test.skip(isPhone(page), "A phone shows rows.");
+  test.setTimeout(60_000);
+  await signIn(page, "admin");
+  const week = `period=week&date=${anchorDay(3)}&basis=completion`;
+  // The smallest iPad held upright, and the narrowest one whose lines are a table.
+  for (const width of [768, 1024]) {
+    await page.setViewportSize({ width, height: 1080 });
+    for (const by of ["product", "category", "job"]) {
+      await page.goto(`/reports?${week}&by=${by}`);
+      await expect(breakdown(page).getByRole("table")).toBeVisible();
+      await expectTablesFit(breakdown(page));
+    }
+    await page.goto(`/reports/lines?${week}&by=job&key=${JOB_ID}`);
+    const lines = section(page, "Lines");
+    await expect(
+      width === 768 ? lines.getByRole("list", { name: "Lines" }) : lines.getByRole("table"),
+    ).toContainText("Cost");
+    await expectTablesFit(lines);
+  }
 });
 
 test("the breakdown exports as CSV with its costs and a TOTAL row", async ({ page }) => {
@@ -475,6 +508,16 @@ test("Customer payments: the figures, the money held on jobs now, each payment a
   await expect(openRows.first()).toContainText("Recorded ");
   await expect(page.getByRole("table")).toBeHidden();
   await expectNoSideScroll(page);
-  await page.getByRole("main").getByRole("link", { name: "Reports", exact: true }).click();
+  const main = page.getByRole("main");
+  await main.getByRole("link", { name: "Reports", exact: true }).click();
   await expect(page).toHaveURL(/\/reports\?.*#reports-payments$/);
+
+  // 5. A 13-inch iPad held upright is where the table starts: every column is in view.
+  if (isPhone(page)) return;
+  await page.setViewportSize({ width: 1024, height: 1366 });
+  await page.goto(`/reports/payments?period=day&date=${day}`);
+  await expect(main.getByRole("row").filter({ hasText: awaiting.jobNumber })).toContainText(
+    "Towards the bill · PayNow",
+  );
+  await expectTablesFit(main);
 });

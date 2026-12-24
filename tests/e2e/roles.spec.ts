@@ -136,6 +136,32 @@ test("a mechanic does not see costs or money, record refunds or manage staff", a
   await expect(card).not.toContainText("Record refunds");
 });
 
+// The lists where an admin has the widest row of buttons beside the title:
+// on an upright iPad they once stood on its last letters.
+test("no button stands on a list's title", async ({ page }) => {
+  await signIn(page, "admin");
+  for (const path of ["/inventory", "/consignment", "/appointments"]) {
+    await page.goto(path);
+    const covering = await page.getByRole("heading", { level: 1 }).evaluate((h1) => {
+      const title = h1.getBoundingClientRect();
+      // Squeezed, the words run out of the heading's own box.
+      const right = title.left + h1.scrollWidth;
+      return [...h1.closest("header")!.querySelectorAll("a, button")]
+        .filter((el) => {
+          const box = el.getBoundingClientRect();
+          return (
+            box.left < right &&
+            box.right > title.left &&
+            box.top < title.bottom &&
+            box.bottom > title.top
+          );
+        })
+        .map((el) => el.textContent);
+    });
+    expect(covering, path).toEqual([]);
+  }
+});
+
 test("an admin changes a role and the change shows in history", async ({
   browser,
   page,

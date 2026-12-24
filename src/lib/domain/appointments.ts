@@ -73,8 +73,8 @@ export type AppointmentListItem = {
   customer: { id: string; label: string; phone: string | null };
   bike: { id: string; shortId: string; title: string } | null;
   type: { id: string; name: string };
-  hasCustomerNote: boolean;
-  hasInternalNote: boolean;
+  customerNote: string | null;
+  internalNote: string | null;
   /** The job it was checked in to (D40). */
   job: { id: string; jobNumber: string; status: WorkOrderStatus } | null;
   /** D38: an active booking a settings change left outside the hours or in a closure. */
@@ -149,8 +149,6 @@ export type AppointmentHistoryEntry = AppointmentEventDescription & {
 
 export type AppointmentDetail = AppointmentListItem & {
   customer: AppointmentListItem["customer"] & { email: string | null; archived: boolean };
-  customerNote: string | null;
-  internalNote: string | null;
   cancellationReason: string | null;
   cancelledVia: AppointmentSource | null;
   stamps: {
@@ -348,8 +346,8 @@ function toListItem(r: ListRow, config: ScheduleConfig | null): AppointmentListI
     customer: { id: r.customer.id, label: labelOf(r.customer), phone: r.customer.phone },
     bike: r.bike ? { id: r.bike.id, shortId: r.bike.short_id, title: bikeTitle(r.bike) } : null,
     type: { id: r.type.id, name: r.type.name },
-    hasCustomerNote: Boolean(r.customer_note),
-    hasInternalNote: Boolean(r.internal_note),
+    customerNote: r.customer_note,
+    internalNote: r.internal_note,
     job: job ? { id: job.id, jobNumber: job.job_number, status: job.status } : null,
     scheduleWarning:
       config && isActiveStatus(r.status)
@@ -656,12 +654,10 @@ export async function getAppointment(
     },
     bike: r.bike ? { id: r.bike.id, shortId: r.bike.short_id, title: bikeTitle(r.bike) } : null,
     type: { id: r.type.id, name: r.type.name },
-    hasCustomerNote: Boolean(r.customer_note),
-    hasInternalNote: Boolean(r.internal_note),
-    job: job ? { id: job.id, jobNumber: job.job_number, status: job.status } : null,
-    scheduleWarning: warning,
     customerNote: r.customer_note,
     internalNote: r.internal_note,
+    job: job ? { id: job.id, jobNumber: job.job_number, status: job.status } : null,
+    scheduleWarning: warning,
     cancellationReason: r.cancellation_reason,
     cancelledVia: r.cancelled_via,
     stamps: {

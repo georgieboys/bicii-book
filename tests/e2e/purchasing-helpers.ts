@@ -219,3 +219,48 @@ export async function expectNoSideScroll(page: Page): Promise<void> {
     )
     .toBe("fits");
 }
+
+/**
+ * The tables in `area` show every column. expectNoSideScroll leaves out what
+ * scrolls in a box of its own, and an iPad shows no scroll bar for it.
+ */
+export async function expectTablesFit(area: Locator): Promise<void> {
+  const cut = await area.locator("table:visible").evaluateAll((tables) =>
+    tables.flatMap((table) => {
+      const box = table.parentElement!.clientWidth;
+      return table.scrollWidth > box
+        ? [`${table.querySelector("caption")?.textContent}: ${table.scrollWidth}px in ${box}px`]
+        : [];
+    }),
+  );
+  expect(cut).toEqual([]);
+}
+
+/**
+ * Each text of the figures in `area` that ends outside its tile's padding.
+ * An amount scales, its currency code wraps and a label breaks between
+ * words, so none runs into the next card; the page never scrolls sideways,
+ * so this is the only check that catches it.
+ */
+export async function tileOverflow(area: Locator): Promise<string[]> {
+  return area.evaluate((root) =>
+    [...root.querySelectorAll("dt, dd:not(:has(*)), dd span:not(.sr-only, :has(*))")].flatMap(
+      (el) => {
+        const tile = el.closest(".rounded-2xl");
+        if (!tile) return [];
+        const box = tile.getBoundingClientRect();
+        const style = getComputedStyle(tile);
+        const left = box.left + parseFloat(style.paddingLeft) - 0.5;
+        const right = box.right - parseFloat(style.paddingRight) + 0.5;
+        const text = document.createRange();
+        text.selectNodeContents(el);
+        return [...text.getClientRects()]
+          .filter((r) => r.width > 0 && (r.left < left || r.right > right))
+          .map(
+            (r) =>
+              `${el.textContent}: ${r.left.toFixed(1)}-${r.right.toFixed(1)} outside ${left.toFixed(1)}-${right.toFixed(1)}`,
+          );
+      },
+    ),
+  );
+}

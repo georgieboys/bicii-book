@@ -57,7 +57,10 @@ export const TABS: readonly NavItem[] = [
   { href: "/more", label: "More", icon: MoreIcon },
 ];
 
-/** Everything else, listed on /more and in the iPad rail. */
+/**
+ * Everything else, listed on /more and in the iPad rail: what the counter
+ * opens all day, then reports and pay, then the rest.
+ */
 export const MORE_ITEMS: readonly NavItem[] = [
   {
     href: "/customers",
@@ -73,11 +76,10 @@ export const MORE_ITEMS: readonly NavItem[] = [
     description: "Bookings, shop hours and capacity",
   },
   {
-    href: "/adventures",
-    label: "Adventures",
-    icon: RouteIcon,
-    description: "Routes, bookings, reviews and packs",
-    prefetch: false,
+    href: "/sales",
+    label: "Sales",
+    icon: ReceiptIcon,
+    description: "Sales, refunds and restocks",
   },
   {
     href: "/consignment",
@@ -86,33 +88,10 @@ export const MORE_ITEMS: readonly NavItem[] = [
     description: "Consignors, items and settlements",
   },
   {
-    href: "/sales",
-    label: "Sales",
-    icon: ReceiptIcon,
-    description: "Sales, refunds and restocks",
-  },
-  {
-    href: "/shopify",
-    label: "Shopify",
-    icon: BagIcon,
-    description: "Online sync, orders and errors",
-    adminOnly: true,
-    prefetch: false,
-  },
-  {
     href: "/purchasing",
     label: "Purchasing",
     icon: TruckIcon,
     description: "Suppliers, orders and receiving",
-  },
-  { href: "/labels", label: "Labels", icon: PrinterIcon, description: "QR labels and print jobs" },
-  {
-    // D127: what visitors suggest for the shop directory on bicii.sg/shops.
-    href: "/shop-suggestions",
-    label: "Shop suggestions",
-    icon: BagIcon,
-    description: "Sent in from bicii.sg/shops",
-    roles: ["admin", "manager"],
   },
   {
     href: "/reports",
@@ -136,6 +115,30 @@ export const MORE_ITEMS: readonly NavItem[] = [
     icon: UserIcon,
     description: "Your service pay and payments",
     prefetch: false,
+  },
+  { href: "/labels", label: "Labels", icon: PrinterIcon, description: "QR labels and print jobs" },
+  {
+    href: "/shopify",
+    label: "Shopify",
+    icon: BagIcon,
+    description: "Online sync, orders and errors",
+    adminOnly: true,
+    prefetch: false,
+  },
+  {
+    href: "/adventures",
+    label: "Adventures",
+    icon: RouteIcon,
+    description: "Routes, bookings, reviews and packs",
+    prefetch: false,
+  },
+  {
+    // D127: what visitors suggest for the shop directory on bicii.sg/shops.
+    href: "/shop-suggestions",
+    label: "Shop suggestions",
+    icon: BagIcon,
+    description: "Sent in from bicii.sg/shops",
+    roles: ["admin", "manager"],
   },
   {
     href: "/settings",

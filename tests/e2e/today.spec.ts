@@ -1,23 +1,34 @@
+import { randomUUID } from "node:crypto";
 import path from "node:path";
 
 import { expect, test, type Page } from "@playwright/test";
 
 import { jobEconomics } from "../../src/lib/cult-commons";
-import { EARLIEST_SHOP_DAY, formatShopDay, formatShopDayShort } from "../../src/lib/dates";
+import {
+  EARLIEST_SHOP_DAY,
+  formatShopDay,
+  formatShopDayShort,
+  shopToday,
+} from "../../src/lib/dates";
 import { Decimal, formatMoney } from "../../src/lib/money";
 import { OVERDUE_AFTER_DAYS } from "../../src/lib/workshop";
 import {
+  APPOINTMENT_TYPE,
   PRODUCT,
   PRODUCT_SHORT_ID,
   REPORT_JOB,
   REPORT_JOB_NUMBER,
   REPORT_PRODUCT_SHORT_ID,
+  STAFF_EMAIL,
 } from "../fixtures/ids";
 import { SEED_DAYS, type SeedDay } from "../fixtures/reporting";
+import { insert, rpc, signInApi } from "./api";
 import {
   anchorDay,
   createJobViaIntake,
   createProduct,
+  isPhone,
+  openAttention,
   pickPart,
   readCount,
   readMoney,
@@ -27,6 +38,7 @@ import {
   tagFor,
   toast,
 } from "./helpers";
+import { expectNoSideScroll, expectTablesFit, tileOverflow } from "./purchasing-helpers";
 
 /**
  * M1.5 Today, on a phone and an iPad (PLAN §3 exit criteria; SPEC §27.3
@@ -342,6 +354,9 @@ test("Several days of history reconcile on Today", async ({ page }) => {
       money(s.cult_commons_share),
     ]);
   }
+  // The smallest iPad held upright; a phone stacks the days.
+  if (!isPhone(page)) await page.setViewportSize({ width: 768, height: 1024 });
+  await expectTablesFit(week);
   await expect(
     week
       .locator(`[data-day="${anchorDay(1)}"]`)
@@ -366,37 +381,6 @@ test("Several days of history reconcile on Today", async ({ page }) => {
   );
 });
 
-/**
- * Every visible box inside each Money tile's value ends inside the tile's
- * padding: the amount scales and the currency code wraps, so neither runs
- * into the next card (the page itself never scrolls sideways, so this is
- * the only check that catches it).
- */
-async function moneyOverflow(page: Page): Promise<string[]> {
-  return moneySection(page).evaluate((root) => {
-    const bad: string[] = [];
-    for (const dd of root.querySelectorAll("dd")) {
-      const tile = dd.closest("dl")?.parentElement;
-      if (!tile) continue;
-      const box = tile.getBoundingClientRect();
-      const style = getComputedStyle(tile);
-      const left = box.left + parseFloat(style.paddingLeft) - 0.5;
-      const right = box.right - parseFloat(style.paddingRight) + 0.5;
-      for (const el of dd.querySelectorAll("span")) {
-        if (el.classList.contains("sr-only") || el.childElementCount > 0) continue;
-        const r = el.getBoundingClientRect();
-        if (r.width === 0) continue;
-        if (r.left < left || r.right > right) {
-          bad.push(
-            `${dd.textContent}: ${r.left.toFixed(1)}-${r.right.toFixed(1)} outside ${left.toFixed(1)}-${right.toFixed(1)}`,
-          );
-        }
-      }
-    }
-    return bad;
-  });
-}
-
 test("Money tiles keep their amounts inside the card on a phone and an iPad", async ({ page }) => {
   await signIn(page, "admin");
   const sizes = [page.viewportSize()!, { width: 1024, height: 1366 }, { width: 390, height: 844 }];
@@ -405,8 +389,44 @@ test("Money tiles keep their amounts inside the card on a phone and an iPad", as
     for (const url of [`/?day=${anchorDay(3)}`, "/"]) {
       await page.goto(url);
       await expect(moneySection(page)).toContainText("BICII after Cult Commons");
-      expect(await moneyOverflow(page), `${size.width}px ${url}`).toEqual([]);
+      expect(await tileOverflow(moneySection(page)), `${size.width}px ${url}`).toEqual([]);
     }
+  }
+});
+
+test("a long name among the arrivals does not widen the page", async ({ page }) => {
+  const token = await signInApi(STAFF_EMAIL.admin);
+  const day = shopToday();
+  const [customer, hours, appointment] = [randomUUID(), randomUUID(), randomUUID()];
+  await insert(token, "customers", {
+    id: customer,
+    first_name: "Venkatasubramanian",
+    last_name: "Krishnamurthy",
+  });
+  // Open until midnight, so today's last half hour can be booked whatever the time is.
+  await rpc(token, "save_closure_override", {
+    closure_id: hours,
+    is_new: true,
+    kind: "custom_hours",
+    first_day: day,
+    last_day: day,
+    reason: "E2E open until midnight",
+    from_time: "00:00",
+    to_time: "24:00",
+  });
+  try {
+    await rpc(token, "book_appointment", {
+      appointment_id: appointment,
+      customer_id: customer,
+      appointment_type_id: APPOINTMENT_TYPE.serviceDropOff,
+      starts_at: `${day}T23:30:00+08:00`,
+    });
+    await signIn(page, "admin", "/");
+    await expect(page.locator(`a[href="/appointments/${appointment}"]`)).toBeVisible();
+    await expectNoSideScroll(page);
+    await rpc(token, "cancel_appointment", { appointment_id: appointment, reason: "E2E cleanup" });
+  } finally {
+    await rpc(token, "delete_closure_override", { closure_id: hours, reason: "E2E cleanup" });
   }
 });
 
@@ -450,14 +470,15 @@ test("Today lists what needs attention", async ({ page }) => {
   await signIn(page, "admin");
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Right now", exact: true })).toBeVisible();
+  // What someone must do stands before the day's figures.
+  const titles = await page.getByRole("heading", { level: 2 }).allTextContents();
+  expect(titles.slice(0, 3)).toEqual(["Right now", "Appointments", "Needs attention"]);
   // Exceptions are relative to the live day: exact only when the seed is today's.
   test.skip(
     (await shownDay(page)) !== formatShopDay(seedAnchor()),
     `The seed's anchor (${seedAnchor()}) is not the live day; overdue and uncollected depend on it.`,
   );
-  const attention = section(page, "Needs attention").getByRole("list", {
-    name: "Needs attention",
-  });
+  const attention = await openAttention(page);
   const overdue = attention.getByRole("link", { name: new RegExp(REPORT_JOB_NUMBER.overdue) });
   const uncollected = attention.getByRole("link", {
     name: new RegExp(REPORT_JOB_NUMBER.uncollected),
@@ -468,8 +489,7 @@ test("Today lists what needs attention", async ({ page }) => {
   await uncollected.click();
   await expect(page).toHaveURL(new RegExp(`/jobs/${REPORT_JOB.uncollected}$`));
   await page.goBack();
-  await section(page, "Needs attention")
-    .getByRole("link", { name: new RegExp(REPORT_JOB_NUMBER.overdue) })
-    .click();
+  await openAttention(page);
+  await overdue.click();
   await expect(page).toHaveURL(new RegExp(`/jobs/${REPORT_JOB.overdue}$`));
 });

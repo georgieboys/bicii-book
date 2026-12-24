@@ -147,6 +147,7 @@ test("Journey 2: a customer's booking is arrived, checked in and becomes a linke
   const row = page.locator(`a[href="/appointments/${id}"]`);
   await expect(row).toContainText("Booked online");
   await expect(row).toContainText("Chloe Lim");
+  await expect(row).toContainText(`“${note}”`); // what she wants done, without opening it
   await row.click();
   await expect(page).toHaveURL(new RegExp(`/appointments/${id}$`));
   await expect(statusPill(page, "Booked")).toBeVisible();
@@ -243,6 +244,7 @@ test("No-show and late arrival: a no-show is reinstated as arrived on its own da
 });
 
 test("Staff book for a customer and capacity closes the slot", async ({ page }, testInfo) => {
+  test.setTimeout(60_000);
   const tag = tagFor(testInfo);
   const note = `E2E capacity ${tag}`;
   // A clear future Tuesday (10:00-19:00, no override), 7 days later on the iPad.
@@ -320,6 +322,24 @@ test("Staff book for a customer and capacity closes the slot", async ({ page }, 
       await page.getByRole("button", { name: "Cancel appointment", exact: true }).click();
       await expect(toast(page, "Appointment cancelled")).toBeVisible();
     }
+
+    // Moving the last one: its own page books the new time, everything else
+    // filled in. Weeks ahead the first step is Confirm, not Arrived.
+    await page.getByRole("button", { name: "Book a new time" }).click();
+    sheet = page.getByRole("dialog", { name: "Book appointment" });
+    await expect(sheet.getByRole("combobox")).toHaveCount(0);
+    await expect(sheet.getByRole("radio", { name: /^Service drop-off/ })).toBeChecked();
+    await expect(sheet.getByLabel("Or pick a date")).toHaveValue(day);
+    await expect(sheet.getByLabel("Internal note")).toHaveValue(note);
+    await pickTime(sheet, "14:00");
+    await sheet.getByRole("button", { name: "Book", exact: true }).click();
+    await expect(toast(page, /^Booked .* 14:00 for /)).toBeVisible();
+    await expect(page).not.toHaveURL(new RegExp(booked.at(-1)!));
+    await expect(statusPill(page, "Booked")).toBeVisible();
+    await expect(
+      page.getByRole("group", { name: "Appointment actions" }).getByRole("button").first(),
+    ).toHaveText("Confirm");
+
     await page.goto(`/customers/${CUSTOMER.daniel}`);
     await section(page, "Appointments").getByRole("button", { name: "Book appointment" }).click();
     sheet = page.getByRole("dialog", { name: "Book appointment" });

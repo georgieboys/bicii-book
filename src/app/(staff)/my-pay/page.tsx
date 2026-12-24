@@ -102,8 +102,10 @@ export default async function MyPayPage({ searchParams }: PageProps<"/my-pay">) 
             <dd className="text-right">{formatMoney(f.pay, c)}</dd>
             <dt className="text-dust-700">Paid</dt>
             <dd className="text-right">{formatMoney(f.paid, c)}</dd>
-            <dt className="font-semibold">Still to be paid</dt>
-            <dd className="text-right font-semibold">{outstandingWords(f.outstanding, c)}</dd>
+            <dt className="font-semibold">Still to be paid for {label}</dt>
+            <dd className="text-right font-semibold">
+              {outstandingWords(f.outstanding, c, { owed: f.pay, paid: f.paid })}
+            </dd>
           </dl>
           {carryWords ? (
             <p className="mt-3 text-sm font-medium">
@@ -114,7 +116,7 @@ export default async function MyPayPage({ searchParams }: PageProps<"/my-pay">) 
                   <TapLink
                     href={`/my-pay?month=${carryMonth}`}
                     prefetch={false}
-                    className="underline underline-offset-2"
+                    className="tap-area underline underline-offset-2"
                   >
                     See {formatMonth(carryMonth)}
                   </TapLink>

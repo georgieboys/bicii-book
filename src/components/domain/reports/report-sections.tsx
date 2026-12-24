@@ -1,6 +1,12 @@
 import type { ReactNode } from "react";
 
-import { MoneyTile, moneySizeClass, StatTile } from "@/components/domain/today/stat-tile";
+import {
+  CultCommonsHeading,
+  MoneyTile,
+  longestAmount,
+  moneySizeClass,
+  StatTile,
+} from "@/components/domain/today/stat-tile";
 import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/empty-state";
 import { GroupChips } from "@/components/ui/link-segments";
@@ -109,10 +115,19 @@ export function SummaryTiles({
     ? shopifyFeePendingNote(summary.shopifyFeePendingSales, summary.shopifyFeePendingJobs)
     : null;
   const counts = `${summary.jobCount} · ${summary.saleCount} · ${summary.lineCount}`;
+  const chars = longestAmount(c, [
+    summary.saleTotal,
+    summary.costTotal,
+    summary.yieldTotal,
+    summary.cultCommons,
+    fees,
+    shopify,
+    summary.afterCc,
+  ]);
   return (
     <div className="flex flex-col gap-2">
       <div role="group" aria-label="Period figures" className={tileGrid}>
-        <MoneyTile label="Gross sales" amount={summary.saleTotal} currency={c} />
+        <MoneyTile label="Gross sales" amount={summary.saleTotal} currency={c} chars={chars} />
         <StatTile
           label="Jobs · sales · lines"
           value={
@@ -121,11 +136,17 @@ export function SummaryTiles({
         />
         {costs ? (
           <>
-            <MoneyTile label="Direct costs" amount={summary.costTotal!} currency={c} />
+            <MoneyTile
+              label="Direct costs"
+              amount={summary.costTotal!}
+              currency={c}
+              chars={chars}
+            />
             <MoneyTile
               label="Yield"
               amount={summary.yieldTotal!}
               currency={c}
+              chars={chars}
               tone={isNegative(summary.yieldTotal) ? "danger" : "neutral"}
               hint={
                 isNegative(summary.yieldTotal) ? (
@@ -137,15 +158,16 @@ export function SummaryTiles({
               label="Cult Commons"
               amount={summary.cultCommons!}
               currency={c}
+              chars={chars}
               hint={
                 fees || shopify
                   ? feesLessHint(
-                      "30% of each line's positive yield",
+                      "Each line's share of its positive yield",
                       fees ? (summary.stripeFeesBorne ?? "0") : null,
                       shopify ? (summary.shopifyFeesBorne ?? "0") : null,
                       c,
                     )
-                  : "Sum of 30% of each line's positive yield"
+                  : "Each line's share of its positive yield"
               }
             />
             {fees ? (
@@ -153,6 +175,7 @@ export function SummaryTiles({
                 label="Stripe fees"
                 amount={fees}
                 currency={c}
+                chars={chars}
                 hint="Less GST; borne by Cult Commons up to each job's share"
               />
             ) : null}
@@ -161,6 +184,7 @@ export function SummaryTiles({
                 label="Shopify fees"
                 amount={shopify}
                 currency={c}
+                chars={chars}
                 hint="Less GST; borne by Cult Commons up to each sale's or job's share"
               />
             ) : null}
@@ -168,6 +192,7 @@ export function SummaryTiles({
               label={afterFeesLabel(Boolean(fees), Boolean(shopify))}
               amount={summary.afterCc!}
               currency={c}
+              chars={chars}
             />
           </>
         ) : null}
@@ -272,18 +297,23 @@ export function ForeignCurrencyNote({ count }: { count: number }) {
  * The period in buckets (report_period_series): a date label, gross with
  * a thin bar proportional to the largest bucket's gross (presentation
  * only: the ratio of two database strings), and yield with view_costs.
- * Buckets cut by the range are marked partial.
+ * Buckets cut by the range are marked partial; those still to come are left
+ * out. The days of a month stand in two columns where there is room.
  */
 export function SeriesList({
   buckets,
   grain,
+  today,
   showCosts,
 }: {
   buckets: readonly SeriesBucket[];
   grain: ReportGrain;
+  /** The shop's today ('YYYY-MM-DD'). */
+  today: string;
   showCosts: boolean;
 }) {
-  const max = buckets.reduce(
+  const shown = buckets.filter((b) => b.start <= today);
+  const max = shown.reduce(
     (top, b) => (toDecimal(b.saleTotal).greaterThan(top) ? toDecimal(b.saleTotal) : top),
     toDecimal(0),
   );
@@ -296,10 +326,13 @@ export function SeriesList({
   return (
     <ol
       aria-label="By bucket"
-      className="flex flex-col divide-y divide-hairline rounded-2xl border border-hairline bg-card"
+      className={cn(
+        "flex flex-col divide-y divide-hairline rounded-2xl border border-hairline bg-card",
+        shown.length > 14 && "lg:block lg:columns-2 lg:gap-0",
+      )}
     >
-      {buckets.map((b) => (
-        <li key={b.start} className="flex flex-col gap-1 px-4 py-2">
+      {shown.map((b) => (
+        <li key={b.start} className="flex break-inside-avoid flex-col gap-1 px-4 py-2">
           <div className="flex items-baseline justify-between gap-3">
             <span className="flex items-center gap-2 text-sm font-semibold">
               {formatBucketLabel(grain, b.start, b.end)}
@@ -367,7 +400,8 @@ function YieldLine({
 /**
  * One page of the breakdown: rows on phones, a dense table from md. The
  * job dimension opens the job or sale; every other group opens its lines,
- * a page without a loading.tsx, so those are not fetched ahead.
+ * a page without a loading.tsx, so those are not fetched ahead. Where the
+ * money needs the room (an iPad held upright), the counts and After CC go.
  */
 export function BreakdownView({
   rows,
@@ -382,8 +416,10 @@ export function BreakdownView({
 }) {
   const qty = dimension === "product";
   const prefetch = dimension === "job" ? undefined : false;
+  const right = "px-2 py-2 text-right";
+  const wide = showCosts ? "hidden @2xl:table-cell" : undefined;
   return (
-    <>
+    <div className="@container">
       <RowList label={caption} className="md:hidden">
         {rows.map((r) => (
           <RowLink key={r.key} href={r.href} prefetch={prefetch}>
@@ -401,36 +437,36 @@ export function BreakdownView({
         ))}
       </RowList>
       <div className="hidden max-h-[70dvh] overflow-auto rounded-2xl border border-hairline bg-card md:block">
-        <table className="w-full text-sm tabular-nums [&_td]:whitespace-nowrap [&_thead_th]:whitespace-nowrap">
+        <table className="w-full text-sm tabular-nums [&_thead_th]:font-semibold [&_thead_th]:whitespace-nowrap">
           <caption className="sr-only">{caption}</caption>
           <thead className="sticky top-0 bg-card text-left">
             <tr className="border-b border-hairline">
-              <th scope="col" className="px-3 py-2 font-semibold">
+              <th scope="col" className="px-2 py-2">
                 Name
               </th>
-              <th scope="col" className="px-3 py-2 text-right font-semibold">
+              <th scope="col" className={cn(right, wide)}>
                 Lines
               </th>
               {qty ? (
-                <th scope="col" className="px-3 py-2 text-right font-semibold">
+                <th scope="col" className={cn(right, wide)}>
                   Qty
                 </th>
               ) : null}
-              <th scope="col" className="px-3 py-2 text-right font-semibold">
+              <th scope="col" className={right}>
                 Gross
               </th>
               {showCosts ? (
                 <>
-                  <th scope="col" className="px-3 py-2 text-right font-semibold">
+                  <th scope="col" className={right}>
                     Cost
                   </th>
-                  <th scope="col" className="px-3 py-2 text-right font-semibold">
+                  <th scope="col" className={right}>
                     Yield
                   </th>
-                  <th scope="col" className="px-3 py-2 text-right font-semibold">
-                    Cult Commons
+                  <th scope="col" className={right}>
+                    <CultCommonsHeading />
                   </th>
-                  <th scope="col" className="px-3 py-2 text-right font-semibold">
+                  <th scope="col" className={cn(right, wide)}>
                     After CC
                   </th>
                 </>
@@ -440,7 +476,7 @@ export function BreakdownView({
           <tbody className="divide-y divide-hairline">
             {rows.map((r) => (
               <tr key={r.key}>
-                <th scope="row" className="min-w-56 px-3 py-2 text-left font-normal">
+                <th scope="row" className="min-w-24 px-2 py-2 text-left font-normal wrap-anywhere">
                   <TapLink
                     href={r.href}
                     prefetch={prefetch}
@@ -450,21 +486,19 @@ export function BreakdownView({
                     {r.detail ? <span className="text-dust-500">{r.detail}</span> : null}
                   </TapLink>
                 </th>
-                <td className="px-3 py-2 text-right">{r.lineCount}</td>
+                <td className={cn(right, wide)}>{r.lineCount}</td>
                 {qty ? (
-                  <td className="px-3 py-2 text-right">
+                  <td className={cn(right, wide)}>
                     {r.quantity !== null ? formatQuantity(r.quantity) : "—"}
                   </td>
                 ) : null}
-                <td className="px-3 py-2 text-right">
-                  {formatSignedMoney(r.saleTotal, r.currency)}
-                </td>
+                <MoneyCell value={r.saleTotal} currency={r.currency} />
                 {showCosts ? (
                   <>
                     <MoneyCell value={r.costTotal} currency={r.currency} />
                     <MoneyCell value={r.yieldTotal} currency={r.currency} signed />
                     <MoneyCell value={r.cultCommons} currency={r.currency} />
-                    <MoneyCell value={r.afterCc} currency={r.currency} signed />
+                    <MoneyCell value={r.afterCc} currency={r.currency} signed className={wide} />
                   </>
                 ) : null}
               </tr>
@@ -472,22 +506,31 @@ export function BreakdownView({
           </tbody>
         </table>
       </div>
-    </>
+    </div>
   );
 }
 
-function MoneyCell({
+/** An amount in a dense table, on one line; "—" where there is none. */
+export function MoneyCell({
   value,
   currency,
   signed = false,
+  className,
 }: {
   value: string | null;
   currency: string;
   /** A negative value (a loss) in danger-deep. */
   signed?: boolean;
+  className?: string;
 }) {
   return (
-    <td className={cn("px-3 py-2 text-right", signed && isNegative(value) && "text-danger-deep")}>
+    <td
+      className={cn(
+        "px-2 py-2 text-right whitespace-nowrap",
+        signed && isNegative(value) && "text-danger-deep",
+        className,
+      )}
+    >
       {value === null ? "—" : formatSignedMoney(value, currency)}
     </td>
   );

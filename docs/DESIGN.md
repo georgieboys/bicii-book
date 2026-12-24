@@ -55,7 +55,8 @@ site. Something drawn smaller (a chip, a segment, a link in a line of text)
 carries the `tap-area` utility (`globals.css`): an invisible 44px target
 around it that moves nothing. Two stacked links that both carry it need
 about 32px between their centres, or the lower one takes the upper one's
-taps.
+taps. It positions the link, so a sticky table head above such links takes
+`z-10`, or they slide over it.
 
 All ratios come from `npm run tokens:contrast` (`scripts/contrast.mjs`), which
 fails if a documented text pair drops under 4.5:1 or a UI pair under 3:1.
@@ -130,6 +131,10 @@ came for starts as high on the screen as it can:
   where they are, so stepping five times is one thumb in one place.
 - **A row says a thing once**: name first, then one line of facts; the
   number of lines is the length of the list.
+- **No word widens the page.** A grid that has columns only from an iPad up
+  may not grow with its longest word on a phone: `globals.css` gives every
+  `.grid` `grid-auto-columns: minmax(0, 1fr)`, so a long name inside it ends
+  in dots as its `truncate` says. A code without spaces breaks (`break-all`).
 
 `tests/e2e` runs every flow at 390px (iPhone 13) and on an iPad.
 
@@ -353,7 +358,7 @@ upload itself, below).
 | `LeadPicker` | The lead mechanic as `ChipRadioGroup` chips ("Me" first, Unassigned last), shared by the intake's People step and appointment check-in. |
 | `IntakeWizard` | `/jobs/new` (SPEC §7.1): one step at a time with "Step 2 of 5" and a progress bar, Back/Next as 48px buttons kept above the tab bar (Back is an arrow on a phone), Enter advancing on a keyboard (not in a textarea, a picker or a sheet). It starts in the search, unless a draft is offered or a customer preset. **A step that is answered already is skipped:** a bike that was found with its owner, tapped or just added, and the only active bike a customer has, lead straight to Work, whose first line names the bike and the customer; Back leads to Bike, with that bike chosen. A bike with an open job is taken like any other: Work and Review say "This bike is already in the shop on J-…" with a link to that job. Once the work is typed, Work, People and Services show Create job (solid; disabled for its first 400 ms, because it stands where Next was) with Next (outline) before it, so Review is for who goes through; a refusal is said on the step it came on, or on the step of its field. Customer (one `SearchPicker` over customers and bikes; a bike selects its owner; "New customer" opens `CustomerSheet` with what was typed and `onCreated`), Bike (the customer's active bikes as large cards with an "Open job J-…" chip; "Add bike" opens `BikeSheet` with the owner preset and `onCreated`), Work (requested work, condition on arrival), People (lead as single-select chips, "Me" first, Unassigned allowed; additional staff as toggles; active staff only, D22), Services (chips by category, a filter above 12, −/+ quantity to two decimals, kept as it is typed and put right on leaving the field (`serviceQuantity`: "1." is 1), a preview subtotal and, only with view_costs, a Cult Commons preview), then Review with Edit per section. It owns the job's and each service line's `newId()` key, so a double tap or retry makes one job. Draft: `src/lib/intake-draft.ts`, one per device under `bicii.intake-draft.v2` (the staff id, ids, labels, typed text; guarded like recent searches), offered back as "Continue the intake you started at 10:42?" / Discard only to the staff member who started it and only for 24 hours (otherwise removed, as is any v1 draft), cleared on success, and removed with recent searches by `SignOutButton` and whenever the login page opens (`src/lib/device-data.ts`); Continue drops services no longer offered and staff no longer active (they could not be seen or removed, and the job would be refused every time) and says what it removed. A bike whose owner is archived is "Owned by … (archived)", never a shop bike: choosing it says to unarchive the owner or transfer the bike. If the bikes cannot be loaded, an error with "Try again" replaces the skeleton. The progress bar has one segment per counted step, full at "Step 5 of 5". Rendered only in the browser (the draft is in localStorage). |
 | `JobStatusActions` | The usual next steps (`primaryActions`) as large buttons with a toast, disabled for 400 ms after every status change (the next step's button lands under the finger). "Collected…" is final (D15), so it opens a confirmation naming the job and the customer, focus on Back, "Mark collected" disabled for 400 ms; it first says, in semibold, what is recorded as paid and what to take (`collectedNotes`, D154, D161): "Nothing is recorded as paid. Take $145.00.", "$60.00 was paid online. Take only $85.00." (or "…paid at the counter…", or "$345.00 was paid ($300.00 online, $45.00 at the counter). Take only $35.00.", or "…That is $35.00 more than the job total; take nothing more.", or "$135.00 was paid online. Nothing is left to pay; take nothing." when balance_due is 0, `nothingLeft`); while Stripe confirms a payment (processing_online, never in net_paid or the balance) it names no amount to take: "$50.00 was paid online." then "Stripe is still confirming $Z paid online, so $Y still to pay may already be covered. Press Check with Stripe before taking anything." (also when nothing is paid yet), or, when nothing is left to take anyway, the take-nothing sentence then "$Z paid online is being confirmed by Stripe; don't take it again."; when the payments could not be read, the sentence of `ToPayRow`. It draws the job page's header too (the number and status are its `badges`, the bike, customer and times its children), so that **Change** ("Change status" for a screen reader) sits beside the status it changes and the next steps share one row on a phone. It opens a sheet listing the other allowed moves (`allowedTransitions`) with nothing pre-selected, an optional note and, when Collected is picked, the same sentence and that it is final; plus Reopen (ready reasons Completed by mistake, More work found) and Cancel as `ReasonConfirm` (D15, D16), during which the sheet's own submit is hidden. D149b, D149c: with approved or ordered indent items (`settle`, from the page), a move out of the open statuses, by button or by Change status, opens `SettleItemsSheet` instead and the button reads "Complete…", "Ready for collection…"; Change status's Cancel section says to cancel those items too and its "Cancel job…" opens the checklist, for live lines alone too (D16); a move refused by the database for them (a stale page, `work_order_has_unfitted_requests`, for a cancel also `work_order_has_lines`) toasts, refreshes and opens it. A job without a live line (`emptyBill`) says "Nothing is on its bill yet." in the toast after Complete and first in the Collected confirmation: words only. Nothing for a collected or cancelled job. |
-| `ToPayRow` (`to-pay-row.tsx`, server) | What the counter takes, under the next steps of a completed or ready-for-collection job: "To pay" over the balance (`text-2xl`, bold), what was paid already and how ("$50.00 paid at the counter"), and an outline small **Record payment** (`RecordPaymentButton` in `payments-card.tsx`), which opens `CounterPaymentSheet` with that amount filled in. Never solid, since money taken as the bike leaves need not be recorded (D161e). A bill that is paid reads "Paid in full, $250.00" (done tone) without the button. A job without a live line reads "Nothing on the bill yet" (waiting tone) with the Lines card's **Add service** beside it (D269); a bill of $0.00 with lines is free work and reads "To pay $0.00". While Stripe confirms a payment it shows the Collected confirmation's sentences instead, as a link to the Customer payments card, and nothing to press. When the payments could not be read it says "Couldn't load what is paid. Refresh before you take or give back money." (waiting tone) with an outline small **Refresh** (`RefreshPageButton` in `refresh-page-button.tsx`, `router.refresh()`). **Tell the customer** (`tell-customer.tsx`) shares the row: on an iPad all on one line, on a phone below; its sheet says "Nothing on the bill yet." above the message, which names no money on a bill of 0, or that the amount couldn't be loaded and so is not in it. |
+| `ToPayRow` (`to-pay-row.tsx`, server) | What the counter takes, under the next steps of a completed or ready-for-collection job: "To pay" over the balance (`text-2xl`, bold), what was paid already and how ("$50.00 paid at the counter"), and an outline small **Record payment** (`RecordPaymentButton` in `payments-card.tsx`), which opens `CounterPaymentSheet` with that amount filled in. Never solid, since money taken as the bike leaves need not be recorded (D161e). A bill that is paid reads "Paid in full, $250.00" (done tone) without the button. A job without a live line reads "Nothing on the bill yet" (waiting tone) with the Lines card's **Add service** beside it (D269); a bill of $0.00 with lines is free work and reads "To pay $0.00". While Stripe confirms a payment it shows the Collected confirmation's sentences instead, as a link to the Customer payments card, and nothing to press. When the payments could not be read it says "Couldn't load what is paid. Refresh before you take or give back money." (waiting tone) with an outline small **Refresh** (`RefreshPageButton` in `refresh-page-button.tsx`, `router.refresh()`). **Tell the customer** (`tell-customer.tsx`) shares the row: on an iPad all on one line, on a phone below; its sheet says "Nothing on the bill yet." above the message, which names no money on a bill of 0, or that the amount is not in it, as it couldn't be loaded or Stripe is still confirming a payment. |
 | `SettleItemsSheet` (`settle-items-sheet.tsx`) | The checklist before a job leaves the open statuses (D149b, D149c(1)): title "Before completing J-…", "Before marking J-… ready", "…collected" or "Before cancelling J-…" (`settleTitle`), description "Fit or cancel each approved or ordered item first." or, cancelling, what is left to do: "Cancel each approved or ordered item first. A cancelled job can't keep items waiting.", "Void each line first. A cancelled job can't keep lines on its bill." or both in one sentence (`settleDescription`). One row per approved or ordered item: "{qty} × {description} · {line total}", a done "Approved" or info "Ordered · PO-… · Arrived / Not arrived yet" `Badge`, the deposit badge ("Deposit paid" shown too), an "Open PO-…" link for Manage purchasing; Fit (or Add to job) and "Cancel item…", which open the shared `FitSheet` and `CancelSheet` (`indent-sheets.tsx`) over it; Cancel only when cancelling the job (a line would block it, D16) and, on a job completed before the guard, `notFittedNote` instead of Fit. Cancelling lists the job's live lines too, under "On the bill" ("{qty} × {description} · {line total}", never a cost), each with `VoidLineControl`, so nothing has to be done on the page behind (D16). The lists come from the page, so each Fit, Cancel or Void refreshes them in place; with none left a done panel "All settled." The footer's Back and the move's own button ("Complete job", "Mark ready", "Collected…" → the Collected confirmation), disabled until all is settled; cancelling ends in a `ReasonConfirm` "Cancel job…" in the body, disabled until then; a stale cancel refused for items says above its reason "Cancel the job's approved and ordered items before cancelling it." (`CANCEL_UNSETTLED_REFUSAL`, never the mapped "Fit or cancel…"). A note typed in Change status is kept and sent with the move (Back drops it). An open quote is named: "Completing the job withdraws the quote sent …: the customer's link will say it was withdrawn, and its 2 items go back to Proposed." (`quoteWithdrawNote`, D149c(2)). A sheet opened over it restores the checklist's toast inset when it closes, so the toasts its Fit and Cancel raise stay clear of the footer. |
 | `LineTable` | A job's lines, dense (`text-dense`, `tabular-nums`): description, qty, unit price, total, and with view_costs unit cost, yield and Cult Commons per line. Its layout follows its own width (container queries: 28rem without costs, 42rem with), not the screen's, since the lines card is narrow on an iPad; narrower, each line is a stacked row. Voided lines stay, struck through with who, when and why, behind "Show voided". Each live line of an open job has `ChangeQuantityControl` and `VoidLineControl`. A manual line added without a cost shows a "Cost pending" badge to everyone (D14), and "—" as its unit cost. |
 | `ChangeQuantityControl` | "Quantity…" on a line, a wrong quantity put right in place: the number as it is with steppers (no keyboard until the field is tapped), what the line then comes to, and "Change to 2" beside "Keep 1". Says when a part would take the shelf below zero (D23) or a consignor's stock runs out (D267). It asks for no reason: the voided line says "Quantity 1 to 2". Not on a unique item, a fitted indent item or a build's labour line. |
@@ -398,7 +403,7 @@ upload itself, below).
 | `SplitToUniqueButton` / `SplitToUniqueSheet` | "Split off as unique item" on a counted product's Stock card, only for staff with adjust_stock and manage_inventory (D28): name (the product's), Take from (active locations holding stock, with counts), serial, "Condition (shown publicly when published)", sale price (the product's to start with) and a required reason (480 characters: the ledger adds "Split to U-…: "). The new product id and unit id are `newId()`s made when the sheet opens; success toasts "Split off as U-…" and opens the new unit. |
 | `ChangeOwnerButton` / `ChangeOwnerSheet` | "Change owner" in a product's header, only for the admin role (D162; `staff.role === "admin"`, the action `admin: true`, the RPC `require_admin`), on an active, unarchived shop product counted by quantity. A sunken note says what moves ("Its N at <location> leave the shop's stock and are received as one consignment item", or that only the owner changes with no stock) and that it can't be changed back; stock at more than one location shows only a note asking for a transfer first, with no submit. Fields: Consignor (`ConsignorPicker`, existing consignors only), amount owed per item (the product's cost to start with) and asking price (its sale price), Received (today, sent as NULL), Reason (460 characters: the ledger adds "Reclassified as consigned stock: "). The item id is a `newId()` made when the sheet opens. Success toasts "C-… received from <consignor>" and opens the item; with no stock it toasts "Now consigned stock" and stays. |
 | `PaymentsCard` (`payments-card.tsx`, client) | The job's "Customer payments" card (Phase 14, D151, D154-D156, D159b, D161), eyebrow "Online through Stripe, and at the counter"; not "Payments", which is consignor settlements' word. Rendered after `IndentCard` when `showsPaymentsCard` holds: a deposit, a Stripe payment or a counter payment exists, or Send payment link applies, or the viewer can record a counter payment (any active staff member, D270) and the job is not cancelled (step3-critique C15); the anchor `#customer-payments` is what the Lines card's "Paid …" line links to. When the payments could not be read (R-141) the page puts a card with the same title and anchor in its place, on any job: `SectionError`, and **Refresh** as its action. Header actions (`Card` `actions`, outline, small): **Send payment link** for any staff member while `canSendLink` holds (Stripe on, the job completed or ready for collection, SGD, at least S$0.50 still to pay, nothing being confirmed by Stripe), opening `SendBalanceLinkSheet`; **Record counter payment** for any active staff member (`canRecordCounterPayment`, D270) on a job that is not cancelled, Stripe on or off, opening `CounterPaymentSheet` (`RecordPaymentButton`, as in `ToPayRow`). In order: the `payment_issues` sentences (danger or waiting soft panels, the SQL's own words, as on Exceptions), keyed `${paymentId ?? counterPaymentId}:${issue}`; the live link's line in a sunken panel (`linkLine`: "Payment link sent 17 Oct 2026 by WhatsApp ($180.00 when sent), valid until 24 Oct 2026." or "…, expired …"); one row per deposit ("Deposit on the quote answered …", amount · percent, and a `Badge` from `depositBadge`: due and processing waiting, paid done, refunded info, none neutral, and a due deposit on a job that is no longer open "Part of the balance", neutral, since the balance already asks it), with "Stripe isn't set up, so the customer can't pay online…" on an open job's due deposit while Stripe is off; one row per completed or open Stripe payment ("Deposit", "Balance" or "Payment", `paymentStatusLabel` badge, amount, date, "of which $… refunded", "Refund pending in Stripe") with an outline **Check with Stripe** (when Stripe is on and the payment is pending, has a pending refund or an issue of its own, never for a counter issue; toasts "Stripe confirmed: …" with the card's own label, "Being confirmed" included, or "Nothing new from Stripe.", with a description when Stripe's payment or refunds could not be read) and, for admins and managers, a ghost "Open in Stripe" (new tab, `noreferrer`); failed and expired attempts collapse into "N earlier checkouts not completed"; the "At the counter" list (`CounterRow`, below); then the totals (`dl` "Payment totals", shown once the job has a Stripe payment, a counter payment, Stripe money being confirmed or a live link, `showsPaymentTotals`): "Paid online" (with "($… refunded)"), "Paid at the counter" when above 0, in the waiting tone "$Z paid online is being confirmed by Stripe; don't take it again." while `processing_online` is above 0, "Job total so far" (open) or "Job total", then "Still to pay", or on an open job "Paid ahead …. Indent parts join the job total when they're fitted.", or on a completed or ready job "Paid above the bill"; on a collected or cancelled job holding more than its bill, `heldOverSentence`, which names the source (online: "…Refund it in Stripe if it is due back…"; counter: "…If it is given back, an admin records it as given back…"; both: "Refund the online part in Stripe, or an admin records counter money given back…", R-082); the footer "Money held against this job, not a sale. Online refunds are made in Stripe; an admin corrects a counter payment by voiding it." No arithmetic: every figure is Postgres's. |
-| `CounterRow` (in `payments-card.tsx`) | One counter payment in the card's "At the counter" list (D161, every staff member): "Deposit · Cash" or "Towards the bill · PayNow", the amount, "Paid 3 Oct 2026 · Ref R-12 · recorded by …", the note if any, and "An admin will check this payment." (waiting tone) while it awaits an admin's review (`awaitingReview`, D270); an admin also gets an outline small **Looks right** on it (`reviewCounterPaymentAction`, named "Looks right: <row>", hidden while a void is being confirmed; "Not saved" toast on failure). A voided one is struck through (label and amount, dust) with "Recorded in error: <reason> · <who> · <when>" or "Given back: …". On a live one an admin (`canVoidCounter`, `canVoidCounterPayment`) gets two ghost small `ReasonConfirm`s, each with its own question, confirm and consequence (step3-critique C18): **Void (recorded in error)…** ("Why was it recorded in error?", ready reasons Recorded twice, Wrong amount and Wrong job, **Void payment**: it no longer counts and Reports leave it out of the day it was taken; record it again if it was only wrong) and **Given back…** ("Why was it given back?", **Record as given back**: Reports keep it on its day and show it given back today; BICII moves no money); both dismiss with "Keep payment", the start buttons are named with the row ("Given back… Towards the bill $45.00, Cash"), and while one is open the other is hidden. No request id: void_counter_payment replays on the payment, its kind and its reason. Never expires a Checkout. |
+| `CounterRow` (in `payments-card.tsx`) | One counter payment in the card's "At the counter" list (D161, every staff member): "Deposit · Cash" or "Towards the bill · PayNow", the amount, "Paid 3 Oct 2026 · Ref R-12 · recorded by …", the note if any, and "An admin or manager will check this payment." (waiting tone) while it awaits their review (`awaitingReview`, D270, D272); an admin or a manager also gets an outline small **Looks right** on it (`reviewCounterPaymentAction`, named "Looks right: <row>", hidden while a void is being confirmed; "Not saved" toast on failure). A voided one is struck through (label and amount, dust) with "Recorded in error: <reason> · <who> · <when>" or "Given back: …". On a live one an admin or a manager (`canVoidCounter`, `canVoidCounterPayment`) gets two ghost small `ReasonConfirm`s, each with its own question, confirm and consequence (step3-critique C18): **Void (recorded in error)…** ("Why was it recorded in error?", ready reasons Recorded twice, Wrong amount and Wrong job, **Void payment**: it no longer counts and Reports leave it out of the day it was taken; record it again if it was only wrong) and **Given back…** ("Why was it given back?", **Record as given back**: Reports keep it on its day and show it given back today; BICII moves no money); both dismiss with "Keep payment", the start buttons are named with the row ("Given back… Towards the bill $45.00, Cash"), and while one is open the other is hidden. No request id: void_counter_payment replays on the payment, its kind and its reason. Never expires a Checkout. |
 | `SendBalanceLinkSheet`, `BalanceLinkSentSheet` (`balance-link-sheets.tsx`) | Copies of `SendQuoteSheet` / `QuoteSentSheet` for a payment link (D156; any staff member). Send: "Still to pay $X" (balance_due) and that the page always asks what is left at the time; "This replaces the link sent on 17 Oct 2026. That link stops working." in the waiting tone when a live link exists, or "This replaces the link sent on 1 Oct 2026, which expired on 8 Oct 2026." when that link is past its expiry (`replaces` {sentAt, expiresAt}, the same test as the card's `linkLine`); "Send by" `SegmentedControl` WhatsApp (only with a number `whatsappHref` can use) / Email (only when emails are on and the customer has an address, "The Admin emails the link to …") / Copy link, with a line for each missing channel; "Link works for (days)" `NumberInput` stepper 1–30, default 7, hint that it also stops at collection or a reopen; **Create link**. The link id is `newId()` made on open and sent again on a retry (a used id is refused: the token is shown once). Sent: title "Payment link ready to send", "This link is shown only now. If it is lost, send a new one."; "Emailed to …" (done) or "The email didn't go out. Copy the link and send it another way." (waiting, alert); the replaced link's Checkout note when it could not be expired or was paid meanwhile (waiting, alert); "It asks $X now and works until …"; **Open WhatsApp** (not when emailed) with `balanceMessage`; the link as `CopyText`; the message read-only. |
 | `CounterPaymentSheet` (`counter-payment-sheet.tsx`) | Record counter payment (all staff, D161, D270; modelled on `SettlementSheet` and `RefundSheet`; step3-critique C19). "What it is for" radio cards: one per deposit that is due or refunded on a job that is not cancelled (`counterDepositChoices`: "Record the $300.00 deposit for the quote answered 12 Oct 2026", its amount fixed and shown as "Amount (the deposit)", never typed) and "Towards the bill" (chosen by default; Amount `NumberInput` money prefilled with balance_due when above 0, `counterPrefill`; its own error "Enter an amount above 0, like 12.50." or, above `COUNTER_MAX`, "At most $999,999.99.", and the start button stays "Record payment…" and disabled). "Paid by" `ChipRadioGroup` Cash / Card / PayNow / Bank transfer / Other (Cash first; two rows of chips; "Card is the shop's own terminal and PayNow its own QR…"). "Paid on" date, max today, min the later of the check-in day (a deposit: the quote's answer) and 29 days back (`counterDayRange`); today sends NULL, an earlier day noon Singapore time or just after the check-in on that day (`counterReceivedAt`). Reference (hint "The receipt, terminal or PayNow reference, if any."), Note. Warnings that never refuse (`counterWarnings`, waiting tone): the same amount recorded the same way in the last 15 minutes and not voided, whoever did it ("$10.00 by PayNow was already recorded on this job at 10:08 pm by Marcus Tan."); towards the bill while a deposit is due on an open job ("The customer's quote page still asks the full $300.00 deposit online…"); a deposit due on a completed or ready job ("The deposit stays 'due' on this card…"); an amount above still to pay on a completed or ready job ("This is $X more than still to pay; it will show as paid above the bill."); on an open job an info line instead. Two-step commit: the footer's "Record $3,800.00 cash…" (`counterCommitLabels`; "by card…", "by PayNow…") hides the footer and shows a confirm group at the top of the form ("Record $3,800.00 cash towards the bill on J-…? A wrong entry is corrected by voiding it."), clear of the toasts at the bottom of a phone's screen, the warnings in it meanwhile (else they end the form, below a phone's screen), focus on **Back**, **Record $3,800.00** disabled for 400 ms. The id is `newId()` made on open. A refusal shows above the form with everything kept, and focus moves to the first invalid field when it has field errors (DESIGN Forms; else back to the start button); success toasts "Recorded $X at the counter on J-…" and closes, unless the job's open Checkout could not be expired or was paid meanwhile: then a "Counter payment recorded" panel keeps that sentence (danger, alert) until **Done**. |
 | `DepositPercentControl` (`deposit-percent-control.tsx`) | Settings → Customer payments (admins, D151, D157a), a copy of `AlertDaysControl`: `depositPercentLabel` ("No deposit is asked on indent quotes" or "Customers pay N% of the approved indent parts after answering") with Change; the sheet "Deposit on indent parts" explains it is asked after answering, on approved parts only, and that sent quotes keep theirs; a `NumberInput` 0–100 with the suffix "%" and the hint "0 asks for no deposit. Deposits under S$0.50 aren't asked (Stripe's minimum)." While Stripe is off the sheet says "Stripe is off, so only 0 can be saved." with the reason, the stepper stops at 0 and the Server Action refuses more. |
@@ -605,7 +610,7 @@ absent without it.
 | `EditTermsButton` | Amount owed and asking price; a "Why is the amount owed changing?" field appears (required) once the amount owed differs. |
 | `AddChargeButton` / `ChargeSheet`, `VoidChargeControl` | Description, amount (> 0) and "Who pays?" as a `SegmentedControl` with nothing chosen; "Add charge" is disabled until one is (D4), with one explanation line per bearer; Shop pays disabled with the reason for quantity items (D45) and once the unit is on a job or sold. Void is a `ReasonConfirm`. |
 | `ReturnToConsignorControl` | The `ReasonConfirm` pattern with a `newId()` return id made when it opens; quantity items add where from (the locations holding this item's own stock, D54) and How many (by default all of this item's stock there, "N here, M left with the shop"); the confirm button names the effect ("Return 1 to consignor"). |
-| `RecordPaymentButton` / `SettlementSheet` | Amount paid, paid on (today: NULL; else noon Singapore, `paidAtFromDate`), reference, notes; one row per owed item, oldest sale first, with its `outstandingLabel` and an amount; Auto-fill (`autoAllocate`), "Add another item"; a live "Unallocated $x" / "Over by $x" / "Fully allocated" status (the done tone only once an amount is entered and allocated; before that "Enter the amount paid" in the neutral sunken style); a row above what is owed reveals a required "Why pay more than is owed?" (D47). The commit names the amount ("Record payment of $200.00") and is disabled while `allocationProblems` blocks. |
+| `RecordPaymentButton` / `SettlementSheet` | Amount paid, paid on (today: NULL; else noon Singapore, `paidAtFromDate`), reference, notes; one row per owed item, oldest sale first, with its `outstandingLabel` and an amount. It opens on everything that is owed (the Balance card's Outstanding; blank when that is nothing) already spread over the rows (`autoAllocate`); a changed amount is spread again until a row is changed by hand, and Auto-fill goes back to that; "Add another item"; a live "Unallocated $x" / "Over by $x" / "Fully allocated" status (the done tone only once an amount is entered and allocated; before that "Enter the amount paid" in the neutral sunken style); a row above what is owed reveals a required "Why pay more than is owed?" (D47). The commit names the amount ("Record $200.00") and is disabled while `allocationProblems` blocks. |
 | `ReverseSettlementControl` | `ReasonConfirm` on a payment; the reversal id is made when it opens. A reversed payment stays listed, struck through, with "Reversed: <reason> · <who> · <date>". |
 | `PayoutDetailsReveal` | "Show payout details" (manage_consignments) fetches them on demand and shows them inline with Hide; they are never in the page's data. |
 
@@ -811,6 +816,12 @@ consignor liability" (view_financial_reports and view_costs, D30) to
   `min`; Previous day is disabled on it). `parseShopDay` reads years
   0001-9999 as themselves and `shiftShopDay` only returns days that parse
   back, so no derived day (the week strip's) can throw while rendering.
+- **Order.** Right now, Appointments, Needs attention, Counter payments to
+  review, the day's flows, Money, Stock, To pay, My pay, Pay owners,
+  Activity, Last 7 days. What someone must do stands before what the day
+  adds up to; the arrivals stand before that, since the counter looks at
+  them all day. A past day has only its own: the appointments' counts, the
+  flows, Money, Stock, Activity and Last 7 days.
 - **Flows vs snapshot** (D31). "Today" / "On Sat, 3 Oct": Checked in,
   Started, Completed, Ready for collection, Collected (Cancelled when > 0),
   the jobs whose current stamp falls on the day; each links to its list in
@@ -856,16 +867,16 @@ consignor liability" (view_financial_reports and view_costs, D30) to
   section's count, "See all" (named "See all exceptions" for screen
   readers, the low-stock "See all" pattern) opens `/reports/exceptions`,
   and the capped-list note ("Showing the 20 most urgent of 45") is a link
-  there too. Nothing else on Today changed: the same `ExceptionList`, the
-  same 20 rows, no second tile. The Activity and Stock grids are
-  `grid-cols-1` on phones (with `min-w-0` items), so a long customer or
-  bike name truncates instead of widening the page (found in Phase 9 step
-  4's E2E run).
+  there too. Five of the 20 rows show; the others are in place behind
+  "Show N more". A quiet day is one line, "Nothing needs attention."
+- **Long names.** A customer's or a bike's name ends in dots in every list
+  and never widens the page ([Phones](#phones)).
 - **Streaming.** Two reads, sent together (ADR-031): the dashboard row
   (`today_dashboard`), which shows first, and every list with the day's
   figures (`today_lists`). Each list is a `SectionPart` (async) over its
   part of that second read, in its own `<Suspense>` with a
-  `SectionSkeleton`; a list that could not be read is logged and says
+  `SectionSkeleton` (as high as three rows for Needs attention, which
+  stands near the top); a list that could not be read is logged and says
   "Couldn't load this. Refresh the page to try again." in its place, and
   the others still show. When the read runs out of time, the list it was at
   and the ones after it say so (R-141); when it fails as a whole, all of them
@@ -891,12 +902,12 @@ consignor liability" (view_financial_reports and view_costs, D30) to
 | `DayNavigator` (client) | A `StepNav` "Days" (‹ Previous day, Today, Next day ›; Today is solid and `aria-current` on today, an outline on another day) and a GET form (`<input type="date" name="day">` with `min` and `max`, "Go"); works before hydration; once hydrated the router opens the day, the form dimmed meanwhile ([Loading](#loading)), and a picked date submits after a 600 ms pause (typing a year passes through "0002"), or at once with Enter or Go. |
 | `RefreshButton` (client) | "Updated 10:42 am" with a Refresh icon button, beside the date above the greeting: `router.refresh()` in a transition with a spinner; returning to the tab refreshes once the figures are a minute old, and waits for a connection if there is none. |
 | `ActivityList` | One flow's jobs from `work_order_activity_on`: J- number, status pill, Overdue badge, customer, bike, sale total; the heading's id is the flow tile's anchor. Checked in, Completed and Collected always; Started, Ready for collection and Cancelled when not empty; "Nothing happened on this day" for a quiet day. |
-| `AdjustmentList` | The day's adjustments and damaged stock: signed delta, P- link, reason, type · location · actor · time, a "Significant" badge (D33) and the value at cost when present. Significant ones first, then newest first; the first `ADJUSTMENT_ROWS` (5) listed and the rest behind a `<details>` "Show N more" (no JavaScript), so an opening stock count does not push "Needs attention" screens down. |
+| `AdjustmentList` | The day's adjustments and damaged stock: signed delta, P- link, reason, type · location · actor · time, a "Significant" badge (D33) and the value at cost when present. Significant ones first, then newest first; the first `ADJUSTMENT_ROWS` (5) listed and the rest behind a `<details>` "Show N more" (no JavaScript), so an opening stock count does not push Activity screens down. |
 | `LowStockList` | The first 5 of P4's `reporting.low_stock` (largest shortfall first) with `StockBadge`; "See all" opens `/inventory?filter=low`. |
-| `CounterReviewList` (`today/counter-review-list.tsx`; the server renders it, only `ReviewCounterPaymentButton` in `review-counter-payment-button.tsx` is client) | D270, admins and managers (D272), on Today (today only, above Needs attention): "Counter payments to review (N)" in an info-soft panel, the explanation "Recorded by a mechanic, and already counted on the job. …", then one card row per payment oldest first (the amount, "Deposit" or "Towards the bill", the method; the job number linking to `/jobs/<id>#customer-payments`, "paid <day>", the reference, "recorded by …") with an outline small **Looks right** (`reviewCounterPaymentAction`; "Not saved" toast on failure). At most 50 (`today_lists`), then "N more after these, oldest first." Renders nothing when the list is empty. |
-| `ExceptionList` | D34 exceptions, danger first: pill (tone and words; Overdue is danger, as on the Overdue tile and the board's badge, while Not collected and other warnings are waiting), short ID, subject (one truncated line, except `payment_attention` and `stripe_attention`, Phase 14, whose subject is the actionable sentence and wraps in full, `exceptionSubjectIsSentence`, on Today and `/reports/exceptions`), `exceptionCopy` sentence; rows link through `exceptionHref` (a line opens its job via `/q/J-…`; an `integration_failed` row, admins only (D86), shows "Shopify needs attention", the order or product, the human message as its subject line and "Fix it in the Shopify queue", and opens `/shopify/queue?job=<id>` with that job's sheet open); unknown kinds render a generic sentence; keyed by `exceptionKeys` (a product below zero at two locations is two rows); Today lists the 20 most urgent and, when there are more, says "Showing the 20 most urgent of 45" under them (Phase 9 makes it a link to `/reports/exceptions`); EmptyState "Nothing needs attention".; rows link through `exceptionHref` (a line opens its job via `/q/J-…`); unknown kinds render a generic sentence; keyed by `exceptionKeys` (a product below zero at two locations is two rows); Today lists the 20 most urgent and, when there are more, says "Showing the 20 most urgent of 45" under them (with `moreHref`, a link to `/reports/exceptions`); EmptyState "Nothing needs attention". Phase 9 adds optional props only (`detailed`, `action`, `label`, `empty`, `moreHref`): without them a row renders exactly as before (a unit test compares the markup). |
+| `CounterReviewList` (`today/counter-review-list.tsx`; the server renders it, only `ReviewCounterPaymentButton` in `review-counter-payment-button.tsx` is client) | D270, admins and managers (D272), on Today (today only, under Needs attention): "Counter payments to review (N)" in an info-soft panel, the explanation "Recorded by a mechanic, and already counted on the job. …", then one card row per payment oldest first (the amount, "Deposit" or "Towards the bill", the method; the job number linking to `/jobs/<id>#customer-payments`, "paid <day>", the reference, "recorded by …") with an outline small **Looks right** (`reviewCounterPaymentAction`; "Not saved" toast on failure). At most 50 (`today_lists`), then "N more after these, oldest first." Renders nothing when the list is empty. |
+| `ExceptionList` | D34 exceptions, danger first: pill (tone and words; Overdue is danger, as on the Overdue tile and the board's badge, while Not collected and other warnings are waiting), short ID, subject (one truncated line, except `payment_attention`, `stripe_attention` and `integration_failed`, whose subject is the actionable sentence and wraps in full, `exceptionSubjectIsSentence`, on Today and `/reports/exceptions`), `exceptionCopy` sentence; rows link through `exceptionHref` (a line opens its job via `/q/J-…`; an `integration_failed` row, admins only (D86), shows "Shopify needs attention", the order or product, the human message as its subject line and "Fix it in the Shopify queue", and opens `/shopify/queue?job=<id>` with that job's sheet open); unknown kinds render a generic sentence; keyed by `exceptionKeys` (a product below zero at two locations is two rows); Today lists the 20 most urgent, those after the fifth behind a `<details>` "Show N more" (`first`; no JavaScript), and, when there are more, says "Showing the 20 most urgent of 45" under them (with `moreHref`, a link to `/reports/exceptions`); no rows at all are one line, "Nothing needs attention." Phase 9 adds optional props only (`detailed`, `action`, `label`, `moreHref`): without them a row renders exactly as before (a unit test compares the markup), except that what a consignor is owed shows with `detailed` only, because customers can read the top of Today at the counter. |
 | `FinancialEntries` | `<details id="financial-entries">` "What makes up these figures" (open with `?entries=open`): the day's `financial_lines` grouped by job (J- link), description, quantity, sale, and yield and Cult Commons when visible; "Sold at a loss" and "Cost pending" badges. It adds nothing up. |
-| `WeekStrip` | "Last 7 days" ending at the day shown: completed, collected, and gross sales, yield and Cult Commons when visible; each day links to `/?day=`; the day shown has `aria-current="date"` and a bold row. A table from md, stacked cards on a phone; on an iPad an admin's six columns (~600px) are wider than the column (~520px), so the table scrolls inside its card, never the page. |
+| `WeekStrip` | "Last 7 days" ending at the day shown: completed, collected, and gross sales, yield and Cult Commons when visible; each day links to `/?day=`; the day shown has `aria-current="date"` and a bold row. A table from md, its headings "Gross" and "CC" (read out in full) and its cells close enough together that an admin's six columns fit an iPad held upright, where the day wraps if the amounts need the room; stacked cards on a phone. |
 | `SectionPart`, `SectionLoader`, `SectionSkeleton`, `SectionError` (`section-loader.tsx`) | The streaming pattern above; `SectionLoader` is for a section with a read of its own (Reports); `SectionError` also stands on the job page when its payments could not be read. |
 
 ### Appointments
@@ -920,10 +931,12 @@ slot functions exactly, `status.ts`, `history.ts`, `time.ts`,
 - **The day view** groups rows by start time; each row links to
   `/appointments/<id>` (the href is the E2E locator) and shows the time
   range, `StatusPill`, "Booked online", a solid "Late" (15 minutes past a
-  booked or confirmed start), a "Note" badge, and a solid waiting badge
+  booked or confirmed start), and a solid waiting badge
   "Outside opening hours" / "Shop closed" for an active booking a
   settings change left behind (D38: settings never move bookings, so
-  screens flag them; closure first, the grid is not a reason to warn).
+  screens flag them; closure first, the grid is not a reason to warn),
+  then the customer, the type, the bike and the notes in two lines at
+  most: the customer's in quotation marks, then "Staff note: …".
   Cancelled ones fold under "N cancelled". A closed day is an EmptyState
   "Closed: <reason>" with the next open day, still listing its bookings;
   custom hours are a banner "Short day 12:00–16:00: <reason>" ("Different
@@ -932,11 +945,16 @@ slot functions exactly, `status.ts`, `history.ts`, `time.ts`,
   list from lg. The week view is an agenda whose columns follow its own
   width (a container query, so the side rail counts): stacked on phones,
   two to four columns on tablets, seven only from 72rem; each row has the
-  time, `StatusPill` and the day view's badges, which wrap inside a narrow
+  time, `StatusPill`, the day view's badges and, for the notes it has no
+  room to print, a "Note" badge; they wrap inside a narrow
   column rather than run into the next day.
 - **Booking** (`BookAppointmentSheet`, props `open`, `onOpenChange`,
   `presetCustomer`, `lockCustomer`, `presetDate` (a past date falls back
-  to today); `BookAppointmentButton` with the same presets, `label`,
+  to today), `again` (a booking to make again: its type, bike and notes
+  are the first values; a type that is no longer active leaves none chosen
+  and says "<type> can no longer be booked. Choose a type.", a bike that
+  left the customer becomes "Decide at check-in");
+  `BookAppointmentButton` with the same presets, `label`,
   `buttonVariant`, `size`, `disabled` and `variant` "button" (md+) or "fab", the phones' yellow Book above the tab bar,
   right of Scan): customer (`CustomerPicker`, or a fixed name when locked;
   somebody new is added over the booking), type
@@ -951,16 +969,26 @@ slot functions exactly, `status.ts`, `history.ts`, `time.ts`,
   submits through `onSubmit` with controlled state (nothing typed is ever
   reset); a slot refusal is the Time field's error (focus and scroll go
   there, an error toast says it too), reloads the times and keeps the
-  rest. The free times are computed against the server's clock
+  rest. Times or bikes that could not be loaded say so where they would
+  stand, each with its own "Try again" (the Change bike sheet's too). The
+  free times are computed against the server's clock
   (`ScheduleData.asOf` plus the time since the load), not the device's.
 - **The detail page** wraps its content in `AppointmentStatusScope`
   (`useOptimistic` status shared by `AppointmentStatusPill` in the header
   and `AppointmentActionBar`), so Arrived changes the pill at once. The
   bar sticks above the tab bar on phones and sits under the header from
-  md: the next step first (Arrived, Check in, or Reinstate as arrived on
-  the no-show's own day), then Check in, Confirm, "No-show…" (confirm
+  md: the next step first and solid (`primaryAction`: Arrived from the
+  booking's shop day on, Confirm before it, because nothing takes back an
+  Arrived tapped days early; Check in once they are here; Reinstate as
+  arrived on the no-show's own day), then the other steps as outlines
+  (Check in, Arrived, Confirm), "No-show…" (confirm
   without a reason: focus on Cancel, "Mark no-show" disabled 400 ms) and
-  "Cancel appointment…" (`ReasonConfirm`, "Keep appointment"); every
+  "Cancel appointment…" (`ReasonConfirm`, "Keep appointment"). A booking
+  confirmed for a later day has no solid button until that day. A
+  cancelled booking keeps the bar with one solid "Book a new time", which
+  opens the booking sheet with the customer locked and `again`; a no-show
+  has it too, as an outline beside Reinstate as arrived on its own day and
+  solid after that. An archived customer has none. Every
   button rests 400 ms after a status change (`useArmedAfter`). Cards:
   Job (once checked in), Customer (tap to call), Bike (Change before
   check-in), Notes (Edit sends only changed fields), Details, History
@@ -998,10 +1026,10 @@ slot functions exactly, `status.ts`, `history.ts`, `time.ts`,
   the timeline's `appointment_linked` line reads "Opened from the
   appointment on …" (check-in created the job) or "Linked to the
   appointment on …", and its title is a link (`EventDescription.href`).
-- **Booking emails** (D163): a card on the schedule settings page between
-  Booking capacity and Weekly hours, readable by every staff member:
-  "Shop alerts go to" (the chosen active staff by name, then the other
-  addresses, or "Nobody yet"; "When a customer books or cancels online.")
+- **Booking emails** (D163): the last card on the schedule settings page,
+  readable by every staff member: "Shop alerts go to" (the chosen active
+  staff by name, then the other addresses, or "Nobody yet"; "When a
+  customer books or cancels online.")
   and "Customers get: A confirmation" ("When they book online, and an
   email if the booking is cancelled."), with "Bookings made by staff send
   no emails. Emails go out within a minute." Admins get **Edit**
@@ -1011,11 +1039,13 @@ slot functions exactly, `status.ts`, `history.ts`, `time.ts`,
   Save toasts "Booking emails saved".
 - **Schedule settings** (`schedule-settings.tsx`, client sheets; admin
   only, each submits through `onSubmit` with controlled state and stays
-  open on a refusal): Booking capacity (`NumberInput`s: slot length,
-  bikes per slot, minimum notice, how far ahead, online bookings per
-  customer, online cancellation cutoff; read-only it shows the D2 sentence
-  "Up to 2 bikes can be booked in for each 30-minute slot.", "Customers
-  can cancel online until 2 hours before." and "Singapore time");
+  open on a refusal). The cards stand by how often they change: Closures
+  and short days, Weekly hours, Booking capacity, Booking emails. In them:
+  Booking capacity (`NumberInput`s: slot length, bikes per slot, minimum
+  notice, how far ahead, online bookings per customer, online cancellation
+  cutoff; read-only it shows the D2 sentence "Up to 2 bikes can be booked
+  in for each 30-minute slot.", "Customers can cancel online until 2 hours
+  before." and "Singapore time");
   `WeeklyHoursList` (Monday first, "10:00–19:00" / "09:00–12:30,
   13:30–18:00" / "Closed"; for admins each row is a button opening the
   day's sheet: "Open on <weekday>" `Switch`, up to four interval rows of
@@ -1335,6 +1365,28 @@ view survives reload and sharing, as on `/sales`):
   stored, D88; a purged one says "Payload removed after the retention
   period").
 
+### Payouts
+
+`/payouts` (admins; PLAN D276;
+[ADR-030](decisions/ADR-030-payouts.md)), one month at a time: Total to
+transfer, the mechanics' service pay, Cult Commons, the consignors (rows
+that open the consignor, where the payment is recorded), the services
+reserve, Payments recorded, and Monthly caps (the service pay rules; the
+first card links there while nobody has one). `RecordPayoutButton` and the
+other controls are in `src/components/domain/payouts/`.
+
+- **Record payment and Record transfer are solid while that card has
+  something outstanding for the month, else an outline.** The button never
+  goes away: paying early, or more than is owed, is allowed. Pay ad hoc
+  labour has no amount due, so it is always an outline.
+- **Outstanding for <month>** (`outstandingWords`) says "$x to pay",
+  "Paid", "Nothing owed" when nothing was owed and nothing paid, or "Over by
+  $x". It names its month because "Still owed from earlier months: $x" may
+  stand right under it. My pay uses the same words after "Still to be paid
+  for <month>".
+- A recorded payment names its kind after the payee, unless the two are
+  the same words ("Cult Commons").
+
 ### Reports
 
 Phase 9 (SPEC §19.2, §21, §22; PLAN D30, D100–D105;
@@ -1364,10 +1416,12 @@ table in `src/lib/report-exports.ts`.
   changes only `basis`; changing it keeps the period and `by`.
 - **Tiles and cost gating.** The figures are `dl/dt/dd` tiles (Today's
   `StatTile` and `MoneyTile`), two columns on a phone, three beside an
-  iPad's sidebar and six across at `2xl`: Gross sales and "Jobs · sales · lines" always; Direct costs,
-  Yield (danger and the word "Loss" when negative), Cult Commons ("Sum of
-  30% of each line's positive yield") and BICII after Cult Commons with
-  View costs only. A withheld figure (NULL from the database, D30) is
+  iPad's sidebar and six across at `2xl`, every amount in the size the
+  longest one needs (`chars`), so that the largest sum is not the smallest
+  print: Gross sales and "Jobs · sales · lines" always; Direct costs,
+  Yield (danger and the word "Loss" when negative), Cult Commons ("Each
+  line's share of its positive yield": no rate, since each line keeps the
+  one of its day) and BICII after Cult Commons with View costs only. A withheld figure (NULL from the database, D30) is
   hidden, never shown as 0; without View costs one line says so. On the
   sale basis a second row adds consignment sales and, with View costs,
   new consignor liability, settlements paid and received from suppliers;
@@ -1376,21 +1430,38 @@ table in `src/lib/report-exports.ts`.
   linking to `/reports/exceptions` (D104). Without View financial reports
   the financial part is one sentence and there is no basis control.
 - **Buckets.** Not for a single day: one row per day, ISO week or month
-  (`autoGrain`: days up to 31, weeks up to 184, else months), partial
-  buckets marked, with a thin `aria-hidden` bar whose width is the
+  (`autoGrain`: days up to 31, weeks up to 184, else months) up to the one
+  today is in; those still to come would only say $0.00 (the CSV has
+  them). More than 14 rows stand in two columns from `lg`. Partial
+  buckets are marked, with a thin `aria-hidden` bar whose width is the
   bucket's gross over the largest gross (two database strings divided
   with `toDecimal` for presentation only; the value is in text).
+- **A table shows all its columns.** An iPad shows no scroll bar, so a
+  column that needs a sideways scroll is a column nobody sees. The report
+  tables count the room of their own box (`@container`), not the window's:
+  two facts share a cell (the date under the number, the detail under the
+  name), "CC" stands for Cult Commons (`CultCommonsHeading`, read out in
+  full), and what does not fit goes or becomes rows. The box still scrolls
+  should amounts ever outgrow it. `expectTablesFit` checks it.
 - **Breakdown rows versus the table.** A link strip of the dimensions
   (`aria-current` on the chosen one; it changes only `by`). Phones get
   `RowList` rows (label, detail, gross on the right; with View costs
   "Yield $x · CC $y", a loss in danger-deep); from `md` a dense table
-  (caption, `th scope`, sticky header, tabular numbers; Qty for products;
-  Cost, Yield, Cult Commons and After CC with View costs) scrolling inside
-  its own box. 25 groups a page, "Showing the top 25" and "Show more"
+  (caption, `th scope`, sticky header, tabular numbers): Name, Lines, Qty
+  for products, Gross and, with View costs, Cost, Yield, CC and After CC.
+  With View costs, Lines, Qty and After CC show only in a box of 42rem or
+  more (`@2xl`: an iPad held sideways, or a 13-inch one).
+  25 groups a page, "Showing the top 25" and "Show more"
   with the keyset cursor. A job or sale group opens its page; every other
   group opens `/reports/lines`. An empty period says "Nothing recorded for
   this period on the <basis> basis." and, on Sale date and Completed,
   "Jobs not completed yet only show on the Check-in basis."
+- **`/reports/lines`.** In a box of 42rem or more a table: Sale or job
+  (the date under it, `formatDateTimeShort`: the year only when it is
+  another one), Description ("2 × $95.00" under it), Gross and, with View
+  costs, Cost, Yield and CC. Below that, phones and an iPad held upright,
+  a row per line: description and gross; the document and its date;
+  "2 × $95.00 · Cost $x · Yield $y · CC $z".
 - **Now versus the period.** "Stock at cost now" (D105) is a figure for
   this moment whatever period is chosen, and says so: quantity on hand and
   units per ownership, shop-owned items without a cost ("n items have no
@@ -1420,8 +1491,9 @@ table in `src/lib/report-exports.ts`.
   says "Money taken and given back in <range>, by the day it moved,
   whatever the basis." Export CSV (`payments`, the period's movements,
   file named by the range only). Five `MoneyTile`s
-  (`report_payment_summary`), two columns on a phone, five across at
-  `lg`, Net taken spanning both on a phone: Taken online ("3 payments",
+  (`report_payment_summary`), two columns on a phone, three from `md`,
+  five from `2xl`, Net taken spanning both on a phone, all amounts in one
+  size (`longestAmount`): Taken online ("3 payments",
   then "Deposits $x · balances $y"), Refunded online ("1 refund"),
   Recorded at the counter, Given back at the counter (each "n payments")
   and Net taken ("Taken less refunded and given back"; a real minus when
@@ -1459,18 +1531,19 @@ table in `src/lib/report-exports.ts`.
   the day the money moved", h1 "Customer payments", the five figures and
   the movement count as a compact `dl`, and the two notes. Then "Payments"
   with Export CSV, newest first, 100 a page ("Back to newest", "Next
-  100"): phones and tablets a row per movement (movement and signed
-  amount; job link · customer · date; kind · method; "Recorded <when> by
-  <who>" on counter rows only, so back-dating shows); from `lg` a dense
-  table (Date, Job, Movement, Amount, Customer, Kind, Method, Recorded;
-  "—" for Stripe rows, which are Stripe's word), `lg` rather than `md`
-  because eight columns beside the sidebar would scroll the amount out of
-  sight on an iPad. A refund or a give-back is negative with a
+  100"): phones and an iPad held upright a row per movement (movement and
+  signed amount; job link · customer · date; kind · method; "Recorded
+  <when> by <who>" on counter rows only, so back-dating shows); from `lg`,
+  where they fit, a dense table of six columns: Date
+  (`formatDateTimeShort`), Job, Movement with kind · method under it,
+  Amount, Customer and Recorded by ("—" for Stripe rows, which are
+  Stripe's word) with the recording's own date under the name only when
+  it is another one. A refund or a give-back is negative with a
   real minus, in dust-700; "Other currency" is a waiting Badge. A counter
   balance reads "Towards the bill", a Stripe one "Balance", as on the job
   card. An empty period: EmptyState "No customer money moved in this
   period."
-- **More reports.** The links at the bottom of `/reports` open
+- **More reports.** The links under the period of `/reports` open
   Exceptions (with the caller's count as a Badge, waiting tone when above
   zero, from `report_exception_counts`; nothing while it loads) and Stock
   reconciliation.
@@ -1538,7 +1611,10 @@ URL state in `src/lib/reconciliation.ts`, reads in
   product, status, location versus "ledger says <location>", the
   disposition with its S-/J- reference, ledger on hand versus expected,
   the issue sentence with the database's detail, last movement date).
-  Rows on phones, a dense table from md up (as the breakdown). Clear:
+  Rows on phones, a dense table of four columns from md up: the issue
+  sentence and "Fix with a stock adjustment", or "Reconciles", stand under
+  the name, an item's location under its status, and its last movement
+  under what the ledger says, so nothing is cut off on an iPad. Clear:
   EmptyState (done tone) "Every product reconciles with the ledger" /
   "Every item reconciles with the ledger". At the RPC cap of 1,000 rows a
   line says "Showing the first 1,000. Choose a product to see the rest."

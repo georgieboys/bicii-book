@@ -41,22 +41,29 @@ type Line = { id: string; amount: string; overrideReason: string };
 export function RecordPaymentButton({
   consignorId,
   consignorName,
+  outstanding,
   items,
   currency,
 }: {
   consignorId: string;
   consignorName: string;
+  /** What the consignor is owed in all; null when that is nothing. */
+  outstanding: string | null;
   items: SettlementItem[];
   currency: string;
 }) {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Button onClick={() => setOpen(true)}>Record payment</Button>
+      {/* Solid while something is owed, as on Payouts; paying ahead stays possible. */}
+      <Button variant={outstanding ? "solid" : "outline"} onClick={() => setOpen(true)}>
+        Record payment
+      </Button>
       {open ? (
         <SettlementSheet
           consignorId={consignorId}
           consignorName={consignorName}
+          outstanding={outstanding}
           items={items}
           currency={currency}
           onClose={() => setOpen(false)}
@@ -71,10 +78,12 @@ export function RecordPaymentButton({
  * the amount, the paid date (today by default; sent as NULL then), a
  * reference and notes, and how it is allocated: one row per item with
  * something outstanding, oldest sale first, each with its outstanding and
- * an amount. "Add another item" offers the consignor's other items for a
- * deliberate overpayment; Auto-fill spreads the amount (autoAllocate). The
- * sheet shows "Unallocated $x" / "Over by $x" live; a row above its
- * outstanding asks "Why pay more than is owed?" and needs an answer (D47).
+ * an amount. It opens on everything that is owed, already spread over the
+ * rows (autoAllocate), and a changed amount is spread again until a row is
+ * changed by hand; Auto-fill goes back to that. "Add another item" offers
+ * the consignor's other items for a deliberate overpayment. The sheet shows
+ * "Unallocated $x" / "Over by $x" live; a row above its outstanding asks
+ * "Why pay more than is owed?" and needs an answer (D47).
  * The commit names the amount and stays disabled until allocationProblems
  * is clear. The settlement id is made when the sheet opens and every value
  * is held in state, so a retry records once.
@@ -82,12 +91,14 @@ export function RecordPaymentButton({
 function SettlementSheet({
   consignorId,
   consignorName,
+  outstanding,
   items,
   currency,
   onClose,
 }: {
   consignorId: string;
   consignorName: string;
+  outstanding: string | null;
   items: SettlementItem[];
   currency: string;
   onClose: () => void;
@@ -104,13 +115,25 @@ function SettlementSheet({
       if (b.lastSaleAt === null) return -1;
       return Date.parse(a.lastSaleAt) - Date.parse(b.lastSaleAt);
     });
-  const [amount, setAmount] = useState("");
+  const spread = (paid: string, rows: Line[]) => {
+    const { allocations } = autoAllocate(paid, items);
+    return rows.map((l) => ({
+      ...l,
+      amount: allocations.find((a) => a.id === l.id)?.amount ?? "",
+    }));
+  };
+  const [amount, setAmount] = useState(outstanding ?? "");
   const [paidDay, setPaidDay] = useState(today);
   const [reference, setReference] = useState("");
   const [notes, setNotes] = useState("");
   const [lines, setLines] = useState<Line[]>(() =>
-    owed.map((i) => ({ id: i.id, amount: "", overrideReason: "" })),
+    spread(
+      outstanding ?? "",
+      owed.map((i) => ({ id: i.id, amount: "", overrideReason: "" })),
+    ),
   );
+  // The rows follow Amount paid until one of them is changed by hand.
+  const [byHand, setByHand] = useState(false);
   const [adding, setAdding] = useState(false);
   const [state, setState] = useState<ActionResult<{ replayed: boolean }> | null>(null);
   const [pending, start] = useTransition();
@@ -128,17 +151,14 @@ function SettlementSheet({
   const itemOf = (id: string) => items.find((i) => i.id === id);
   const others = items.filter((i) => !lines.some((l) => l.id === i.id));
 
-  const setLine = (id: string, patch: Partial<Line>) =>
+  const setLine = (id: string, patch: Partial<Line>) => {
+    setByHand(true);
     setLines((all) => all.map((l) => (l.id === id ? { ...l, ...patch } : l)));
+  };
 
   const autoFill = () => {
-    const { allocations } = autoAllocate(amount, items);
-    setLines((all) =>
-      all.map((l) => ({
-        ...l,
-        amount: allocations.find((a) => a.id === l.id)?.amount ?? "",
-      })),
-    );
+    setByHand(false);
+    setLines((all) => spread(amount, all));
   };
 
   const submit = () => {
@@ -170,9 +190,7 @@ function SettlementSheet({
   };
 
   const commitLabel =
-    total && total.greaterThan(0)
-      ? `Record payment of ${formatMoney(total, currency)}`
-      : "Record payment";
+    total && total.greaterThan(0) ? `Record ${formatMoney(total, currency)}` : "Record payment";
 
   return (
     <Sheet
@@ -214,7 +232,14 @@ function SettlementSheet({
           </p>
         ) : null}
         <Field label="Amount paid" required error={errors?.amount?.[0]}>
-          <NumberInput kind="money" value={amount} onValueChange={setAmount} />
+          <NumberInput
+            kind="money"
+            value={amount}
+            onValueChange={(v) => {
+              setAmount(v);
+              if (!byHand) setLines((all) => spread(v, all));
+            }}
+          />
         </Field>
         <Field label="Paid on" error={errors?.paidAt?.[0]}>
           <Input

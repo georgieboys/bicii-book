@@ -40,7 +40,8 @@ export const metadata: Metadata = { title: "Shop hours and closures" };
  * admins see Edit, the hour rows as buttons, Add closure and Delete, and
  * the RPCs check the role again. The time zone is fixed (Singapore, D35).
  * Settings changes never move existing appointments (D38): closures show
- * how many bookings they affect, linked to that day.
+ * how many bookings they affect, linked to that day. The cards stand by how
+ * often they change: closures first, booking emails last.
  */
 export default async function ScheduleSettingsPage() {
   const supabase = await createClient();
@@ -77,6 +78,26 @@ export default async function ScheduleSettingsPage() {
             : "When customers and staff can book. Only an admin can change these."
         }
       />
+
+      <Card title="Closures and short days" actions={admin ? <AddClosureButton /> : null}>
+        {closures.upcoming.length === 0 ? (
+          <p className="text-dust-700">No closures or short days coming up.</p>
+        ) : (
+          <ClosureList closures={closures.upcoming} admin={admin} label="Upcoming closures" />
+        )}
+        {closures.past.length > 0 ? (
+          <details className="mt-4">
+            <summary className="flex min-h-tap cursor-pointer items-center font-semibold">
+              Past ({closures.past.length})
+            </summary>
+            <ClosureList closures={closures.past} admin={false} label="Past closures" />
+          </details>
+        ) : null}
+      </Card>
+
+      <Card title="Weekly hours">
+        <WeeklyHoursList days={week} editable={admin} />
+      </Card>
 
       <Card
         title="Booking capacity"
@@ -156,26 +177,6 @@ export default async function ScheduleSettingsPage() {
         <p className="mt-3 text-sm text-dust-500">
           Bookings made by staff send no emails. Emails go out within a minute.
         </p>
-      </Card>
-
-      <Card title="Weekly hours">
-        <WeeklyHoursList days={week} editable={admin} />
-      </Card>
-
-      <Card title="Closures and short days" actions={admin ? <AddClosureButton /> : null}>
-        {closures.upcoming.length === 0 ? (
-          <p className="text-dust-700">No closures or short days coming up.</p>
-        ) : (
-          <ClosureList closures={closures.upcoming} admin={admin} label="Upcoming closures" />
-        )}
-        {closures.past.length > 0 ? (
-          <details className="mt-4">
-            <summary className="flex min-h-tap cursor-pointer items-center font-semibold">
-              Past ({closures.past.length})
-            </summary>
-            <ClosureList closures={closures.past} admin={false} label="Past closures" />
-          </details>
-        ) : null}
       </Card>
     </>
   );

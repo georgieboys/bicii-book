@@ -64,7 +64,7 @@ function CarryOver({
           <TapLink
             href={`/payouts?month=${from}`}
             prefetch={false}
-            className="underline underline-offset-2"
+            className="tap-area underline underline-offset-2"
           >
             Pay {formatMonth(from)}
           </TapLink>
@@ -84,7 +84,7 @@ function CarryOver({
  *     the consignors (each to its own Record payment) and the services
  *     reserve (Record transfer to its account, D278; Pay ad hoc labour);
  *   - Payments recorded for the month, each with Reverse…;
- *   - Service pay: the caps, and a form for a new one.
+ *   - Monthly caps: the service pay rules, and a form for a new one.
  */
 export default async function PayoutsPage({ searchParams }: PageProps<"/payouts">) {
   const [{ month: asked }, supabase] = await Promise.all([searchParams, createClient()]);
@@ -155,9 +155,17 @@ export default async function PayoutsPage({ searchParams }: PageProps<"/payouts"
       {summary.mechanics.length === 0 ? (
         <Card title="Service pay">
           <p className="text-sm text-dust-700">
-            {settled
-              ? `No service pay for ${label}: it is before Payouts starts counting.`
-              : "No mechanic has service pay yet. Set a monthly cap under Service pay below."}
+            {settled ? (
+              `No service pay for ${label}: it is before Payouts starts counting.`
+            ) : (
+              <>
+                No mechanic has service pay yet. Set a monthly cap under{" "}
+                <a href="#monthly-caps" className="tap-area underline underline-offset-2">
+                  Monthly caps
+                </a>{" "}
+                below.
+              </>
+            )}
           </p>
         </Card>
       ) : (
@@ -193,9 +201,9 @@ export default async function PayoutsPage({ searchParams }: PageProps<"/payouts"
                 <dd className="text-right">{formatMoney(mech.owed, c)}</dd>
                 <dt className="text-dust-700">Paid</dt>
                 <dd className="text-right">{formatMoney(mech.paid, c)}</dd>
-                <dt className="font-semibold">Outstanding</dt>
+                <dt className="font-semibold">Outstanding for {label}</dt>
                 <dd className="text-right font-semibold">
-                  {outstandingWords(mech.outstanding, c)}
+                  {outstandingWords(mech.outstanding, c, mech)}
                 </dd>
               </dl>
               <CarryOver carry={mech.carryOver} carryFrom={mech.carryFrom} currency={c} />
@@ -221,8 +229,8 @@ export default async function PayoutsPage({ searchParams }: PageProps<"/payouts"
           <dd className="text-right">{formatSignedMoney(cc.owed, c)}</dd>
           <dt className="text-dust-700">Paid</dt>
           <dd className="text-right">{formatMoney(cc.paid, c)}</dd>
-          <dt className="font-semibold">Outstanding</dt>
-          <dd className="text-right font-semibold">{outstandingWords(cc.outstanding, c)}</dd>
+          <dt className="font-semibold">Outstanding for {label}</dt>
+          <dd className="text-right font-semibold">{outstandingWords(cc.outstanding, c, cc)}</dd>
         </dl>
         <CarryOver carry={cc.carryOver} carryFrom={cc.carryFrom} currency={c} />
       </Card>
@@ -281,7 +289,6 @@ export default async function PayoutsPage({ searchParams }: PageProps<"/payouts"
               currency={c}
               staff={staff}
               label="Pay ad hoc labour"
-              variant="outline"
             />
           </div>
         }
@@ -298,8 +305,13 @@ export default async function PayoutsPage({ searchParams }: PageProps<"/payouts"
           <dd className="text-right">{formatSignedMoney(reserve.due, c)}</dd>
           <dt className="text-dust-700">Transferred</dt>
           <dd className="text-right">{formatMoney(reserve.transferred, c)}</dd>
-          <dt className="font-semibold">Outstanding</dt>
-          <dd className="text-right font-semibold">{outstandingWords(reserve.outstanding, c)}</dd>
+          <dt className="font-semibold">Outstanding for {label}</dt>
+          <dd className="text-right font-semibold">
+            {outstandingWords(reserve.outstanding, c, {
+              owed: reserve.due,
+              paid: reserve.transferred,
+            })}
+          </dd>
         </dl>
         <CarryOver carry={reserve.carryOver} carryFrom={reserve.carryFrom} currency={c} />
         <dl className="mt-4 grid grid-cols-[1fr_auto] gap-x-4 gap-y-2 border-t border-hairline pt-4 text-sm tabular-nums">
@@ -324,11 +336,13 @@ export default async function PayoutsPage({ searchParams }: PageProps<"/payouts"
             {payouts.map((p) => {
               const reversed = p.reversedAt !== null;
               const what = `the ${formatMoney(p.amount, p.currency)} payment to ${p.payee}`;
+              const kind = PAYOUT_KIND_LABELS[p.kind];
               return (
                 <li key={p.id} className="flex flex-wrap items-start gap-3 px-4 py-3 sm:px-5">
                   <div className="flex min-w-0 flex-1 flex-col gap-1">
                     <p className={cn("font-medium", reversed && "line-through")}>
-                      {p.payee} · {PAYOUT_KIND_LABELS[p.kind]}
+                      {p.payee}
+                      {kind === p.payee ? "" : ` · ${kind}`}
                     </p>
                     <p className="text-sm text-dust-500">
                       Paid {formatDate(p.paidAt)}
@@ -358,7 +372,7 @@ export default async function PayoutsPage({ searchParams }: PageProps<"/payouts"
         )}
       </Card>
 
-      <Card title="Service pay">
+      <Card title="Monthly caps" id="monthly-caps">
         <div className="flex flex-col gap-5">
           <p className="text-sm text-dust-700">
             A mechanic is paid their service revenue after Cult Commons on the jobs they lead, up to

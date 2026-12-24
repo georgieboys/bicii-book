@@ -25,7 +25,7 @@ import { PublicPreviewPanel } from "./public-preview";
 import { QrLabelUrl } from "./qr-label-url";
 
 const STATUS_NOTES: Record<PublicationStatus, string> = {
-  draft: "Not listed anywhere yet. Make it internal to get it ready for publishing.",
+  draft: "Not listed anywhere yet. Publish it once nothing below is missing.",
   internal_only: "Staff see it; the public does not. Publish when it is ready to sell.",
   public: "Listed: anyone scanning its QR label sees the public details below.",
   sold: "Sold items return to public automatically if the sale is reversed.",
@@ -44,11 +44,11 @@ const DONE: Record<PublicationStatus, string> = {
  * The product page's publication card (D26 PUBLICATION-MACHINE): the
  * current status; the moves staff may make by hand (publicationActions:
  * never 'sold', a sold product only archives, no Publish for a unique
- * product without an available unit) as buttons, disabled for 400 ms after
- * each change because the next move lands where the last one was; the
- * requirement checklist with Publish disabled until all are met, naming
- * what is missing; the QR URL with Copy (or "QR address not set", D9); and
- * what the public sees. The
+ * product without an available unit or a draft that lacks something) as
+ * buttons, disabled for 400 ms after each change because the next move
+ * lands where the last one was; the requirement checklist with Publish
+ * disabled until all are met, naming what is missing; the QR URL with Copy
+ * (or "QR address not set", D9); and what the public sees. The
  * database decides every move; its refusals show their mapped message.
  * Only for manage_inventory holders (others see the status and preview).
  */
@@ -78,9 +78,12 @@ export function PublicationControls({
   const missingId = useId();
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
-  const armed = useArmedAfter(status);
-  const actions = canManage ? publicationActions(status, { trackingType, availableUnits }) : [];
   const missing = missingRequirements(requirements);
+  const ready = missing === null;
+  const armed = useArmedAfter(`${status}-${ready}`);
+  const actions = canManage
+    ? publicationActions(status, { trackingType, availableUnits, ready })
+    : [];
   const checklist = publicationChecklist(requirements);
   const showChecklist = status !== "public" && status !== "sold";
 
@@ -93,7 +96,11 @@ export function PublicationControls({
         return;
       }
       setError(result.error);
-      toast({ title: "Listing not changed", description: result.error, tone: "error" });
+      toast({
+        title: to === "public" ? "Not published" : "Listing not changed",
+        description: result.error,
+        tone: "error",
+      });
     });
 
   return (
@@ -131,7 +138,7 @@ export function PublicationControls({
         <div className="flex flex-col gap-2">
           <div className="flex flex-wrap gap-2">
             {actions.map((a) => {
-              const blocked = a.to === "public" && missing !== null;
+              const blocked = a.to === "public" && !ready;
               return (
                 <Button
                   key={`${status}-${a.to}`}

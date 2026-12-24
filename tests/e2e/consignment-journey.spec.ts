@@ -92,7 +92,8 @@ test("journey 4: a consigned bike is listed, sold in store, its yield split and 
   await page.keyboard.press("Escape");
   await expect(who).toBeHidden();
 
-  // 4. Publish the product: the public sees it available at the asking price, no cost.
+  // 4. Publish the product, a draft with all it needs, in one press: the
+  // public sees it available at the asking price, no cost.
   await header.getByRole("link", { name: /^U-\d{6}$/ }).click();
   await expect(page).toHaveURL(/\/units\/[0-9a-f-]{36}$/);
   const unitUrl = page.url();
@@ -100,11 +101,8 @@ test("journey 4: a consigned bike is listed, sold in store, its yield split and 
   await expect(page).toHaveURL(/\/products\/[0-9a-f-]{36}$/);
   const productUrl = page.url();
   const publication = section(page, "Publication");
-  await publication.getByRole("button", { name: "Make internal" }).click();
-  await expect(toast(page, "Listing is internal only")).toBeVisible();
-  const publish = publication.getByRole("button", { name: "Publish", exact: true });
-  await expect(publish).toBeEnabled();
-  await publish.click();
+  await expect(publication).toContainText("Draft");
+  await publication.getByRole("button", { name: "Publish", exact: true }).click();
   await expect(toast(page, "Published")).toBeVisible();
   const preview = publication.getByRole("region", { name: "What the public sees" });
   await expect(preview).toContainText(bikeName);

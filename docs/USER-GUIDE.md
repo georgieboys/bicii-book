@@ -1276,18 +1276,20 @@ while an approved or ordered item is neither fitted nor cancelled:
 - Steps: on the product, under **Photos**, add them with **Take photo** or
   **Choose photos**. Each says **Internal** until you press **Show all 3 to
   customers** ("3 photos are public"); to choose photo by photo, open one and
-  pick **Internal** or **Public**. Then, under **Publication**, **Make
-  internal** (a new product starts as Draft) and **Publish**. **What the
-  public sees** previews the public listing and the QR label URL is shown
-  (the shop's public website address + `/q/` + the short ID; "QR address not
-  set" until an admin sets that address, and then no label can be printed
-  either).
+  pick **Internal** or **Public**. Then, under **Publication**, press
+  **Publish** (a new product starts as Draft; **Make internal** takes it out
+  of Draft without publishing it). **What the public sees** previews the
+  public listing and the QR label URL is shown (the shop's public website
+  address + `/q/` + the short ID; "QR address not set" until an admin sets
+  that address, and then no label can be printed either).
 - Success looks like: toast "Published" and "Public" in the header.
   **Unpublish** makes it internal again ("Listing is internal only").
-- If it fails: Publish stays disabled and the card says what is missing,
-  e.g. "Still needed: A public photo." The database refuses with "Add a
-  public photo before publishing.", "Set a selling price before
-  publishing." or "There is no available unit to publish."
+- If it fails: a draft has no Publish until everything under **Publishing
+  needs** is ticked; on an internal listing it stays disabled and the card
+  says what is missing, e.g. "Still needed: A public photo." The database
+  refuses with "Add a public photo before publishing.", "Set a selling price
+  before publishing." or "There is no available unit to publish.": a draft is
+  then internal only, and **Publish** is there again once that is put right.
 
 ### Scan a label or type a code
 

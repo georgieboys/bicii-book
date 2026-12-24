@@ -94,13 +94,17 @@ export type PublicationAction = { to: PublicationStatus; label: string };
  * "Make internal" takes a draft to internal only, "Restore" brings an
  * archived listing back to internal only and "Archive listing" archives
  * it. Never 'sold' (sales set it); a sold product offers only Archive
- * listing; a unique product with no available unit has no Publish.
+ * listing; a unique product with no available unit has no Publish. A draft
+ * that has all that publishing needs (`ready`) offers Publish too:
+ * setPublicationStatus then makes both moves.
  */
 export function publicationActions(
   from: PublicationStatus,
-  options: { trackingType: TrackingType; availableUnits: number },
+  { ready, ...options }: { trackingType: TrackingType; availableUnits: number; ready: boolean },
 ): PublicationAction[] {
-  return manualPublicationTargets(from, options).map((to) => ({
+  const targets = manualPublicationTargets(from, options);
+  if (from === "draft" && ready) targets.unshift("public");
+  return targets.map((to) => ({
     to,
     label:
       to === "public"

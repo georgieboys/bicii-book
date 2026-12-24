@@ -246,9 +246,12 @@ export const setPublication = staffAction(
   setPublicationSchema,
   { name: "inventory.set_publication", permission: "manage_inventory" },
   async ({ productId, status, reason }, { supabase }) => {
-    const result = await setPublicationStatus(supabase, productId, status, reason);
-    refresh();
-    return result;
+    try {
+      return await setPublicationStatus(supabase, productId, status, reason);
+    } finally {
+      // A draft may have become internal only although publishing it was refused.
+      refresh();
+    }
   },
 );
 

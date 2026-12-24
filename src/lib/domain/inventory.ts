@@ -1326,6 +1326,11 @@ export async function writeOffUnit(
  * entering public needs a price, a public photo and, for a unique product,
  * an available unit (publication_requires_*). Their mapped messages reach
  * the card. The slug is assigned at first publish and never changes.
+ *
+ * Publishing a draft makes both its moves in turn, internal only and then
+ * public; refused the second, it stays internal only. The status is read
+ * here because the page may be out of date: the first move would take down
+ * a listing somebody has published since, or bring back an archived one.
  */
 export async function setPublicationStatus(
   supabase: ServerSupabase,
@@ -1333,13 +1338,25 @@ export async function setPublicationStatus(
   status: PublicationStatus,
   reason?: string | null,
 ): Promise<{ status: PublicationStatus; slug: string | null }> {
-  const result = unwrap(
-    await supabase.rpc("set_publication_status", {
-      product_id: productId,
-      status,
-      reason: reason?.trim() || undefined,
-    }),
-  );
+  const move = async (to: PublicationStatus) =>
+    unwrap(
+      await supabase.rpc("set_publication_status", {
+        product_id: productId,
+        status: to,
+        reason: reason?.trim() || undefined,
+      }),
+    );
+  if (status === "public") {
+    const now = unwrap(
+      await supabase
+        .from("products")
+        .select("publication_status")
+        .eq("id", productId)
+        .maybeSingle(),
+    );
+    if (now?.publication_status === "draft") await move("internal_only");
+  }
+  const result = await move(status);
   return { status: result?.publication_status ?? status, slug: result?.public_slug ?? null };
 }
 

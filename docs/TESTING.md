@@ -1554,7 +1554,13 @@ and "Show all 3 to customers" sends those still internal in one request,
 never an original that may say where it was taken; no badge and no button on
 a customer's, bike's, job's or agreement's photos; a refusal says why.
 `photos-public.test.ts`: the request makes each photo public, goes on past
-one that is gone, and draws the page once.
+one that is gone, and draws the page once. `publication-card.test.tsx`: a
+draft has Publish once nothing is missing, armed only after a moment, and a
+refusal still says why when the listing is internal only by then.
+`publication-moves.test.ts`: publishing a draft asks the database for
+internal only and then public; a product that is public or archived by now
+is asked for public alone, so a page out of date takes nothing down and
+brings nothing back.
 
 What a phone downloads (2026-12-24). `client-imports.test.ts` follows the
 imports of every `"use client"` file, and of what those files load later
@@ -2351,8 +2357,8 @@ asserted relative to a reading taken first):
 by Phase 8 step 4, above): an admin creates "Consignor <tag>", receives
 "Colnago Master <tag>" (owed 500, asking 1000; `C-`, `U-` link, "For
 sale"), uploads a listing photo, which "Show to customers" makes Public (an
-agreement photo offers neither, D52), makes the product internal and publishes
-it, and "What the public sees" shows it Available at $1,000.00 with no
+agreement photo offers neither, D52), publishes the draft product with one
+press, and "What the public sees" shows it Available at $1,000.00 with no
 "$500.00" (D45); Sell on the item page prefills 1000.00 and records
 "S-…"; the sale page shows $1,000.00, Direct cost (incl. consignor payout)
 $500.00, Yield $500.00, Cult Commons (30% of positive yield) $150.00 and

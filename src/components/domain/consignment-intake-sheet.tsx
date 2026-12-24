@@ -30,6 +30,7 @@ import { newId } from "@/lib/uuid";
 import { callAction, searchWith } from "@/lib/call-action";
 
 import { ConsignorPicker } from "./consignor-picker";
+import { CostDetails } from "./cost-details";
 import { CustomerPicker } from "./customer-picker";
 
 /** What the intake needs from the page (loaded on the server). */
@@ -106,7 +107,8 @@ export function ReceiveItemButton({
  *      category, and where it is kept.
  *   3. Money: the amount owed to the consignor per item when it sells (0
  *      is allowed, D24) and the asking price (the public, label and sale
- *      price, D45); a yield preview for view_costs holders.
+ *      price, D45); a yield preview for view_costs holders, folded away
+ *      because the consignor may be reading along.
  *   4. Received date (today unless changed; sent as NULL then) and notes.
  *
  * With `presetProduct` the stock goes on that consignment product: its
@@ -551,14 +553,13 @@ function ConsignmentIntakeSheet({
             <NumberInput kind="money" value={asking} onValueChange={setAsking} />
           </Field>
           {preview ? (
-            <p
-              role="status"
-              className="rounded-xl bg-sunken px-4 py-3 text-sm text-dust-700 tabular-nums"
-            >
-              If it sells at the asking price: yield {formatMoney(preview.yield)} · Cult Commons{" "}
-              {formatMoney(preview.ccShare)} · BICII keeps {formatMoney(preview.yieldAfterCc)}
-              {kind === "quantity" ? " (each)" : ""}
-            </p>
+            <CostDetails>
+              <p role="status" className="text-sm text-dust-700 tabular-nums">
+                If it sells at the asking price: yield {formatMoney(preview.yield)} · Cult Commons{" "}
+                {formatMoney(preview.ccShare)} · BICII keeps {formatMoney(preview.yieldAfterCc)}
+                {kind === "quantity" ? " (each)" : ""}
+              </p>
+            </CostDetails>
           ) : null}
         </fieldset>
 

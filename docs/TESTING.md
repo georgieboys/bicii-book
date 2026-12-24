@@ -832,7 +832,11 @@ review, on `feat/staff-roles` in the second worktree, database
   (R-095) passes Edit terms, a charge and a return, and "C-000002" does
   not. `change-owner.test.ts`: the stock Change owner
   moves is every location whose count is not zero, a location below zero
-  included. `attachments.test.ts`:
+  included. `consignment-item-page.test.tsx`: an item for sale keeps what
+  the consignor gets and what the shop keeps folded away, the amounts in
+  Charges and History too; a sold one says "$455.00 owed" in the open.
+  `consignment-intake-sheet.test.tsx`: what the shop keeps is folded away
+  on Receive item. `attachments.test.ts`:
   `consignment_item` holds photos and offers Internal with Customer and
   Public blocked by D52's sentence. `ids.test.ts` / `search.test.ts`: `C-`
   opens `/consignment/items/{id}`; the `consignor` and `consignment_item`
@@ -2299,17 +2303,19 @@ chip) in `tests/e2e/helpers.ts`.
 
 Phase 6 step 3 (`consignment.spec.ts`, phone and tablet, every record
 tagged): an admin creates "Consignor <tag>" with a phone; receives one item
-"Colnago Master <tag>" (serial, owed 500, asking 1000) → the item page
-shows a `C-` number, a `U-` link and "For sale"; an agreement photo is
-uploaded and its viewer has Internal checked with Customer and Public
-`aria-disabled` and D52's sentence; a 120.00 charge cannot be added until
+"Colnago Master <tag>" (serial, owed 500, asking 1000; what the shop keeps
+folded away) → the item page shows a `C-` number, a `U-` link and "For
+sale", and its Money only once "What we pay and keep" is opened; an
+agreement photo is uploaded and its viewer has Internal checked with
+Customer and Public `aria-disabled` and D52's sentence; a 120.00 charge cannot be added until
 "Shop pays" is chosen (D4), then is voided with a reason, and the
 "Timeline" shows Received, Charge added and Charge voided; a job made
 through `createJobViaIntake` (lead Marcus Tan) takes the consigned bike
 from Add part (the option reads "Consigned · Consignor <tag>" and
 $1,000.00) and is started and completed → the item reads "Sold, awaiting
-payment" with "Job J-…" and "Sold on J-…", and the consignor's Balance
-reads Outstanding $500.00 with the item under Awaiting payment (D44);
+payment", "$500.00 owed" above the closed fold, "Job J-…" and "Sold on
+J-…", and the consignor's Balance reads Outstanding $500.00 with the item
+under Awaiting payment (D44);
 mechanic2, in a second context, sees the consignor's item under Sold but
 no "Outstanding", "Owed", "Paid", "$500.00", Record payment, Show payout
 details or Receive item, and on the item page the asking price but no

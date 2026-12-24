@@ -826,14 +826,21 @@ while an approved or ordered item is neither fitted nor cancelled:
     several, the **Quantity**; **Kept at**.
   - **Amount owed to the consignor when it sells** (per item; 0 is
     allowed) and the **Asking price** (the public, label and sale price).
-    With View costs you see "If it sells at the asking price: yield … ·
-    Cult Commons … · BICII keeps …".
+    With View costs, **Cost and yield** opens "If it sells at the asking
+    price: yield … · Cult Commons … · BICII keeps …"; closed, the
+    consignor beside you does not see it.
   - **Received** (today unless you change it), **Agreement notes**,
     **Internal notes**. Press **Receive item**.
 - Success looks like: "C-000123 received" and the item's page, where you
   add **Listing photos** (on the product; public once published) and
   **Agreement photos** (the signed agreement; always internal: "Agreement
   photos show the consignor's terms, so they stay internal.").
+- The buyer often reads the item's page with you, so under **Money** what
+  the consignor gets and what the shop keeps show only after you open
+  **What we pay and keep**, and with them the amounts under **Charges** and
+  **History**. It stays as you leave it on that device, together with
+  **Cost and yield** elsewhere. Once everything is sold, what is still
+  owed ("$455.00 owed") stands above it.
 - If it fails: "That consignor is archived. Unarchive them first."; "The
   intake date can't be in the future."; "That bike belongs to a customer
   …" (transfer it to the shop first). Change terms later with **Edit

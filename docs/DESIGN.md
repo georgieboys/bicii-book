@@ -580,7 +580,7 @@ absent without it.
 |---|---|
 | `ConsignorSheet`, `NewConsignorButton`, `EditConsignorButton` | Name (required), phone, email, an optional `CustomerPicker` link that prefills empty fields, payout details (never shown back: on edit, empty keeps them), internal notes; `newId()` key; creating opens the consignor. |
 | `ConsignorPicker` | `SearchPicker` over active consignors (`searchConsignorsAction`); its action row "New consignor "<typed>"" hands the text to the intake. |
-| `ReceiveItemButton` / `ConsignmentIntakeSheet` | Four fieldsets, each `min-w-0` so a segmented control scrolls inside its row instead of widening the sheet past a phone screen: consignor (preset, picker, or a new consignor with an optional customer link, created by the intake RPC in the same transaction with its own id, so a refused intake leaves no consignor); what (One item (bike, frame, wheelset) / Several identical; a shop bike `SearchPicker` for one item (no owner, not in stock; prefills name, brand, serial; D51 hint), name, brand, description, category, serial and condition or a quantity stepper, "Kept at" as segments for up to 4 active locations, else a select); money (amount owed per item, 0 allowed, D24; asking price; a "If it sells at the asking price: yield · Cult Commons · BICII keeps" preview for view_costs); paperwork (received date sent as NULL when left at today, notes). Item, product, unit and consignor ids are made when the sheet opens; every value is state, so a retry sends the same request. Toast "C-000123 received", then the item page. |
+| `ReceiveItemButton` / `ConsignmentIntakeSheet` | Four fieldsets, each `min-w-0` so a segmented control scrolls inside its row instead of widening the sheet past a phone screen: consignor (preset, picker, or a new consignor with an optional customer link, created by the intake RPC in the same transaction with its own id, so a refused intake leaves no consignor); what (One item (bike, frame, wheelset) / Several identical; a shop bike `SearchPicker` for one item (no owner, not in stock; prefills name, brand, serial; D51 hint), name, brand, description, category, serial and condition or a quantity stepper, "Kept at" as segments for up to 4 active locations, else a select); money (amount owed per item, 0 allowed, D24; asking price; a "If it sells at the asking price: yield · Cult Commons · BICII keeps" preview for view_costs, inside `CostDetails`, since the consignor may be reading along); paperwork (received date sent as NULL when left at today, notes). Item, product, unit and consignor ids are made when the sheet opens; every value is state, so a retry sends the same request. Toast "C-000123 received", then the item page. |
 | `ConsignmentItemRow` (server) | A RowList row: C- number and status pill on the first line, the name on its own line (never squeezed out on a phone), details, and the amount owed for money users. |
 | `EditTermsButton` | Amount owed and asking price; a "Why is the amount owed changing?" field appears (required) once the amount owed differs. |
 | `AddChargeButton` / `ChargeSheet`, `VoidChargeControl` | Description, amount (> 0) and "Who pays?" as a `SegmentedControl` with nothing chosen; "Add charge" is disabled until one is (D4), with one explanation line per bearer; Shop pays disabled with the reason for quantity items (D45) and once the unit is on a job or sold. Void is a `ReasonConfirm`. |
@@ -600,7 +600,11 @@ Archive) and `/consignment/items/[id]` (C- header with consignor, U-/P-
 and B- links; Details with "Sold through" jobs and sales; Money card with
 the hint "What we pay the consignor when it sells. It is the cost of the
 sale."; Charges; Listing photos on the product; Agreement photos;
-Return; History as a "Timeline" list, newest first). Phase 4 pages: a
+Return; History as a "Timeline" list, newest first). The buyer reads that
+page too: its Money is folded away in `CostDetails` ("What we pay and
+keep"), the amounts in Charges and History show only while that stands
+open (`WhenCostsOpen`), and once nothing is left to sell, what is still
+owed ("$455.00 owed") stands above the fold. Phase 4 pages: a
 consigned product or unit hides Adjust stock, Split, Add unit and Write
 off and says "Consigned stock changes through sale, restock, a job or
 return to the consignor." (D50); a consigned unit's Edit details keeps

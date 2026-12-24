@@ -5,6 +5,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { RowLink, RowList } from "@/components/ui/row-list";
 import { TapLink } from "@/components/ui/tap-link";
 import { cn } from "@/lib/cn";
+import { formatDateTimeShort } from "@/lib/dates";
 import { formatMoney } from "@/lib/money";
 import {
   COUNTER_RECORDED_NOTE,
@@ -207,15 +208,18 @@ export function recordedLine(
 
 function JobLink({ item }: { item: PaymentItem }) {
   return (
-    <TapLink href={item.jobHref} className="font-semibold underline-offset-2 hover:underline">
+    <TapLink
+      href={item.jobHref}
+      className="tap-area font-semibold underline-offset-2 hover:underline"
+    >
       {item.jobNumber}
     </TapLink>
   );
 }
 
-function OtherCurrencyBadge({ item }: { item: PaymentItem }) {
+function OtherCurrencyBadge({ item, className }: { item: PaymentItem; className?: string }) {
   return item.otherCurrency ? (
-    <Badge tone="waiting" className="ml-2">
+    <Badge tone="waiting" className={className}>
       Other currency
     </Badge>
   ) : null;
@@ -231,10 +235,7 @@ export function PaymentsEmpty() {
   );
 }
 
-/**
- * Phones and tablets: one row per movement. Below `lg` the table's eight
- * columns would scroll inside their box and hide the amount on an iPad.
- */
+/** Phones and an iPad held upright: one row per movement. */
 export function PaymentItemList({ items }: { items: readonly PaymentItem[] }) {
   return (
     <ul
@@ -248,7 +249,7 @@ export function PaymentItemList({ items }: { items: readonly PaymentItem[] }) {
             <div className="flex items-baseline justify-between gap-3">
               <span className="min-w-0 truncate font-semibold">
                 {movementLabel(p.movement)}
-                <OtherCurrencyBadge item={p} />
+                <OtherCurrencyBadge item={p} className="ml-2" />
               </span>
               <span
                 className={cn(
@@ -274,7 +275,11 @@ export function PaymentItemList({ items }: { items: readonly PaymentItem[] }) {
   );
 }
 
-/** lg and up: a dense table, the amount beside the movement. */
+/**
+ * lg and up: a dense table, the amount beside the movement. Its six columns
+ * fit the 684px it has at 1024: kind and method stand under the movement, and
+ * when it was recorded shows only if that is not when it moved.
+ */
 export function PaymentItemTable({
   items,
   caption,
@@ -282,10 +287,10 @@ export function PaymentItemTable({
   items: readonly PaymentItem[];
   caption: string;
 }) {
-  const th = "px-3 py-2 font-semibold";
+  const th = "px-2 py-2 font-semibold";
   return (
     <div className="hidden max-h-[75dvh] overflow-auto rounded-2xl border border-hairline bg-card lg:block">
-      <table className="w-full text-sm tabular-nums [&_thead_th]:whitespace-nowrap">
+      <table className="w-full text-sm tabular-nums">
         <caption className="sr-only">{caption}</caption>
         <thead className="sticky top-0 bg-card text-left">
           <tr className="border-b border-hairline">
@@ -305,52 +310,45 @@ export function PaymentItemTable({
               Customer
             </th>
             <th scope="col" className={th}>
-              Kind
-            </th>
-            <th scope="col" className={th}>
-              Method
-            </th>
-            <th scope="col" className={th}>
-              Recorded
+              Recorded by
             </th>
           </tr>
         </thead>
         <tbody className="divide-y divide-hairline">
-          {items.map((p) => (
-            <tr key={`${p.movement}:${p.id}`}>
-              <td className="px-3 py-2 whitespace-nowrap">{paymentDate(p.at)}</td>
-              <td className="px-3 py-2 whitespace-nowrap">
-                <JobLink item={p} />
-              </td>
-              <td className="px-3 py-2 whitespace-nowrap">
-                {movementLabel(p.movement)}
-                <OtherCurrencyBadge item={p} />
-              </td>
-              <td
-                className={cn(
-                  "px-3 py-2 text-right whitespace-nowrap",
-                  isOutgoing(p.movement) && "text-dust-700",
-                )}
-              >
-                {formatSignedMoney(p.signedAmount, p.currency)}
-              </td>
-              <td className="min-w-40 px-3 py-2">{p.customerLabel ?? "—"}</td>
-              <td className="px-3 py-2 whitespace-nowrap">
-                {paymentKindLabel(p.movement, p.kind)}
-              </td>
-              <td className="px-3 py-2 whitespace-nowrap">{paymentMethodLabel(p.method)}</td>
-              <td className="min-w-48 px-3 py-2 text-dust-700">
-                {p.recordedAt ? (
-                  <>
-                    {paymentDate(p.recordedAt)}
-                    {p.recordedByName ? ` · ${p.recordedByName}` : null}
-                  </>
-                ) : (
-                  <span className="text-dust-500">—</span>
-                )}
-              </td>
-            </tr>
-          ))}
+          {items.map((p) => {
+            const moved = formatDateTimeShort(p.at);
+            const recorded = p.recordedAt ? formatDateTimeShort(p.recordedAt) : moved;
+            return (
+              <tr key={`${p.movement}:${p.id}`}>
+                <td className="min-w-28 px-2 py-2">{moved}</td>
+                <td className="px-2 py-2 whitespace-nowrap">
+                  <JobLink item={p} />
+                </td>
+                <td className="px-2 py-2">
+                  <span className="whitespace-nowrap">{movementLabel(p.movement)}</span>
+                  <span className="block text-dust-500">
+                    {paymentKindLabel(p.movement, p.kind)} · {paymentMethodLabel(p.method)}
+                  </span>
+                  <OtherCurrencyBadge item={p} />
+                </td>
+                <td
+                  className={cn(
+                    "px-2 py-2 text-right whitespace-nowrap",
+                    isOutgoing(p.movement) && "text-dust-700",
+                  )}
+                >
+                  {formatSignedMoney(p.signedAmount, p.currency)}
+                </td>
+                <td className="min-w-28 px-2 py-2 wrap-anywhere">{p.customerLabel ?? "—"}</td>
+                <td className="px-2 py-2 wrap-anywhere text-dust-700">
+                  {p.recordedByName ?? "—"}
+                  {recorded === moved ? null : (
+                    <span className="block text-dust-500">{recorded}</span>
+                  )}
+                </td>
+              </tr>
+            );
+          })}
         </tbody>
       </table>
     </div>

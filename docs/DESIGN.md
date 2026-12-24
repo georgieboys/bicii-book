@@ -1433,13 +1433,14 @@ table in `src/lib/report-exports.ts`.
   the day the money moved", h1 "Customer payments", the five figures and
   the movement count as a compact `dl`, and the two notes. Then "Payments"
   with Export CSV, newest first, 100 a page ("Back to newest", "Next
-  100"): phones and tablets a row per movement (movement and signed
-  amount; job link · customer · date; kind · method; "Recorded <when> by
-  <who>" on counter rows only, so back-dating shows); from `lg` a dense
-  table (Date, Job, Movement, Amount, Customer, Kind, Method, Recorded;
-  "—" for Stripe rows, which are Stripe's word), `lg` rather than `md`
-  because eight columns beside the sidebar would scroll the amount out of
-  sight on an iPad. A refund or a give-back is negative with a
+  100"): phones and an iPad held upright a row per movement (movement and
+  signed amount; job link · customer · date; kind · method; "Recorded
+  <when> by <who>" on counter rows only, so back-dating shows); from `lg`,
+  where they fit, a dense table of six columns: Date
+  (`formatDateTimeShort`), Job, Movement with kind · method under it,
+  Amount, Customer and Recorded by ("—" for Stripe rows, which are
+  Stripe's word) with the recording's own date under the name only when
+  it is another one. A refund or a give-back is negative with a
   real minus, in dust-700; "Other currency" is a waiting Badge. A counter
   balance reads "Towards the bill", a Stripe one "Balance", as on the job
   card. An empty period: EmptyState "No customer money moved in this
@@ -1512,7 +1513,10 @@ URL state in `src/lib/reconciliation.ts`, reads in
   product, status, location versus "ledger says <location>", the
   disposition with its S-/J- reference, ledger on hand versus expected,
   the issue sentence with the database's detail, last movement date).
-  Rows on phones, a dense table from md up (as the breakdown). Clear:
+  Rows on phones, a dense table of four columns from md up: the issue
+  sentence and "Fix with a stock adjustment", or "Reconciles", stand under
+  the name, an item's location under its status, and its last movement
+  under what the ledger says, so nothing is cut off on an iPad. Clear:
   EmptyState (done tone) "Every product reconciles with the ledger" /
   "Every item reconciles with the ledger". At the RPC cap of 1,000 rows a
   line says "Showing the first 1,000. Choose a product to see the rest."

@@ -496,6 +496,16 @@ test("Customer payments: the figures, the money held on jobs now, each payment a
   await expect(openRows.first()).toContainText("Recorded ");
   await expect(page.getByRole("table")).toBeHidden();
   await expectNoSideScroll(page);
-  await page.getByRole("main").getByRole("link", { name: "Reports", exact: true }).click();
+  const main = page.getByRole("main");
+  await main.getByRole("link", { name: "Reports", exact: true }).click();
   await expect(page).toHaveURL(/\/reports\?.*#reports-payments$/);
+
+  // 5. A 13-inch iPad held upright is where the table starts: every column is in view.
+  if (isPhone(page)) return;
+  await page.setViewportSize({ width: 1024, height: 1366 });
+  await page.goto(`/reports/payments?period=day&date=${day}`);
+  await expect(main.getByRole("row").filter({ hasText: awaiting.jobNumber })).toContainText(
+    "Towards the bill · PayNow",
+  );
+  await expectTablesFit(main);
 });

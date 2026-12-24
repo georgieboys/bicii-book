@@ -6,7 +6,7 @@ import { shiftShopDay, shopToday } from "../../src/lib/dates";
 import { LOCATION, STAFF_EMAIL, UNIT_SHORT_ID } from "../fixtures/ids";
 import { rpc, signInApi } from "./api";
 import { isPhone, section, signIn, tagFor, toast } from "./helpers";
-import { expectNoSideScroll } from "./purchasing-helpers";
+import { expectNoSideScroll, expectTablesFit } from "./purchasing-helpers";
 
 /**
  * Exceptions and stock reconciliation (Phase 9 step 4; SPEC §12, §19.1,
@@ -200,6 +200,7 @@ test("an admin reconciles stock from Reports and Inventory, sees every item and 
     await expect(row).toContainText(shown);
   }
   await expectNoSideScroll(page);
+  await expectTablesFit(page.getByRole("main"));
 
   const link = page.getByRole("link", { name: "Export CSV: products by location" });
   await expect(link).toHaveAttribute("target", "_blank");

@@ -18,7 +18,8 @@ import { plural } from "@/lib/plural";
 /**
  * The server-rendered parts of /reports/reconciliation (Phase 9 step 4;
  * SPEC §12, §26; PLAN D106; DESIGN "Reconciliation"): rows on phones and a
- * dense table from md up, each row opening its product or unit. Read only:
+ * dense table from md up, each row opening its product or unit. What is
+ * wrong stands under the name, so an iPad never cuts it off. Read only:
  * for adjust_stock holders an issue row links to the product page, where
  * Adjust stock (a reason, a movement) is the guarded fix; nothing here
  * changes anything.
@@ -104,27 +105,24 @@ export function StockReconciliationList({
           <caption className="sr-only">{caption}</caption>
           <thead className="sticky top-0 bg-card text-left">
             <tr className="border-b border-hairline">
-              <th scope="col" className="px-3 py-2 font-semibold">
+              <th scope="col" className="px-2 py-2 font-semibold">
                 Product
               </th>
-              <th scope="col" className="px-3 py-2 font-semibold">
+              <th scope="col" className="px-2 py-2 font-semibold">
                 Location
               </th>
-              <th scope="col" className="px-3 py-2 text-right font-semibold">
+              <th scope="col" className="px-2 py-2 text-right font-semibold">
                 Ledger on hand
               </th>
-              <th scope="col" className="px-3 py-2 text-right font-semibold">
+              <th scope="col" className="px-2 py-2 text-right font-semibold">
                 Items in stock
-              </th>
-              <th scope="col" className="px-3 py-2 font-semibold">
-                Issue
               </th>
             </tr>
           </thead>
           <tbody className="divide-y divide-hairline">
             {rows.map((r) => (
               <tr key={key(r)}>
-                <th scope="row" className="min-w-56 px-3 py-2 text-left font-normal">
+                <th scope="row" className="min-w-36 px-2 py-2 text-left font-normal wrap-anywhere">
                   <Link
                     href={r.href}
                     className="inline-flex min-h-tap flex-wrap items-center gap-2 underline-offset-2 hover:underline"
@@ -132,28 +130,26 @@ export function StockReconciliationList({
                     <ShortId value={r.productShortId} />
                     <span className="font-semibold">{r.productName}</span>
                   </Link>
-                </th>
-                <td className="px-3 py-2 whitespace-nowrap">{r.locationName}</td>
-                <td
-                  className={
-                    r.ledgerOnHand < 0
-                      ? "px-3 py-2 text-right font-semibold text-danger-deep"
-                      : "px-3 py-2 text-right"
-                  }
-                >
-                  {onHand(r.ledgerOnHand)}
-                </td>
-                <td className="px-3 py-2 text-right">{onHand(r.unitsInStock)}</td>
-                <td className="min-w-64 px-3 py-2">
                   {r.issue ? (
                     <span className="flex flex-col gap-1">
                       <span>{sentence(r.issue)}</span>
                       {canAdjust ? <FixLink href={r.href} name={r.productName} /> : null}
                     </span>
                   ) : (
-                    <span className="text-dust-500">Reconciles</span>
+                    <span className="block text-dust-500">Reconciles</span>
                   )}
+                </th>
+                <td className="px-2 py-2">{r.locationName}</td>
+                <td
+                  className={
+                    r.ledgerOnHand < 0
+                      ? "px-2 py-2 text-right font-semibold text-danger-deep"
+                      : "px-2 py-2 text-right"
+                  }
+                >
+                  {onHand(r.ledgerOnHand)}
                 </td>
+                <td className="px-2 py-2 text-right">{onHand(r.unitsInStock)}</td>
               </tr>
             ))}
           </tbody>
@@ -233,33 +229,24 @@ export function UnitReconciliationList({
           <caption className="sr-only">{caption}</caption>
           <thead className="sticky top-0 bg-card text-left">
             <tr className="border-b border-hairline">
-              <th scope="col" className="px-3 py-2 font-semibold">
+              <th scope="col" className="px-2 py-2 font-semibold">
                 Item
               </th>
-              <th scope="col" className="px-3 py-2 font-semibold">
+              <th scope="col" className="px-2 py-2 font-semibold">
                 Status
               </th>
-              <th scope="col" className="px-3 py-2 font-semibold">
-                Location
-              </th>
-              <th scope="col" className="px-3 py-2 font-semibold">
+              <th scope="col" className="px-2 py-2 font-semibold">
                 Ledger says
               </th>
-              <th scope="col" className="px-3 py-2 text-right font-semibold">
+              <th scope="col" className="px-2 py-2 text-right font-semibold">
                 On hand
-              </th>
-              <th scope="col" className="px-3 py-2 font-semibold">
-                Issue
-              </th>
-              <th scope="col" className="px-3 py-2 font-semibold">
-                Last moved
               </th>
             </tr>
           </thead>
           <tbody className="divide-y divide-hairline">
             {rows.map((r) => (
               <tr key={r.unitId}>
-                <th scope="row" className="min-w-48 px-3 py-2 text-left font-normal">
+                <th scope="row" className="min-w-36 px-2 py-2 text-left font-normal wrap-anywhere">
                   <Link
                     href={r.href}
                     className="inline-flex min-h-tap flex-col justify-center gap-1 underline-offset-2 hover:underline"
@@ -267,20 +254,6 @@ export function UnitReconciliationList({
                     <ShortId value={r.unitShortId} />
                     <span className="font-semibold">{r.productName}</span>
                   </Link>
-                </th>
-                <td className="px-3 py-2 whitespace-nowrap">{unitStatusLabel(r.status)}</td>
-                <td className="px-3 py-2 whitespace-nowrap">{r.locationName}</td>
-                <td className="px-3 py-2">
-                  <span className="flex flex-col">
-                    <span>{dispositionLabel(r.disposition, r.dispositionRef)}</span>
-                    <span className="text-dust-500">{r.ledgerLocationName ?? "Nowhere"}</span>
-                  </span>
-                </td>
-                <td className="px-3 py-2 text-right whitespace-nowrap">
-                  {onHand(r.ledgerOnHand)}
-                  <span className="text-dust-500"> / expected {onHand(r.expectedOnHand)}</span>
-                </td>
-                <td className="min-w-64 px-3 py-2">
                   {r.issue ? (
                     <span className="flex flex-col gap-1">
                       <span>{sentence(r.issue, r.issueDetail)}</span>
@@ -290,11 +263,25 @@ export function UnitReconciliationList({
                       {canAdjust ? <FixLink href={r.productHref} name={r.unitShortId} /> : null}
                     </span>
                   ) : (
-                    <span className="text-dust-500">Reconciles</span>
+                    <span className="block text-dust-500">Reconciles</span>
                   )}
+                </th>
+                <td className="px-2 py-2">
+                  {unitStatusLabel(r.status)}
+                  <span className="block text-dust-500">{r.locationName}</span>
                 </td>
-                <td className="px-3 py-2 whitespace-nowrap">
-                  <LastMoved at={r.lastMovementAt} />
+                <td className="px-2 py-2">
+                  {dispositionLabel(r.disposition, r.dispositionRef)}
+                  <span className="block text-dust-500">{r.ledgerLocationName ?? "Nowhere"}</span>
+                  {r.lastMovementAt ? (
+                    <span className="block text-dust-500">
+                      Last moved <LastMoved at={r.lastMovementAt} />
+                    </span>
+                  ) : null}
+                </td>
+                <td className="px-2 py-2 text-right whitespace-nowrap">
+                  {onHand(r.ledgerOnHand)}
+                  <span className="text-dust-500"> / expected {onHand(r.expectedOnHand)}</span>
                 </td>
               </tr>
             ))}

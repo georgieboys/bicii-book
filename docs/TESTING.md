@@ -850,7 +850,9 @@ review, on `feat/staff-roles` in the second worktree, database
   the view derives has a label, and covers the reconciliation URL
   (`all=1`, a valid `product` only), the exception sections' order and
   grouping (unknown kinds under "Other"), the counts' total, the capped
-  note and the threshold sentence. `exception-kinds.test.ts`: a pill
+  note and the threshold sentence. `reconciliation-sections.test.tsx`: in
+  the tables the problem, its detail and the fix stand under the name, the
+  fix only for staff who may adjust stock. `exception-kinds.test.ts`: a pill
   label for every kind the view emits (Phase 5's five and Phase 9's
   three; integration_failed "Shopify needs attention", Phase 10's
   wording), an unknown kind still renders, the impossible-state and
@@ -1917,8 +1919,9 @@ jobs' groups and statuses); **See each payment** opens
 `/reports/payments` with h1 "Customer payments", the open job's three
 rows in the list (the table is hidden below 1024 px; both projects are
 below it), the give-back as −$10.00 and "Recorded …", no horizontal
-scroll, and the back link returns to `#reports-payments`. Passes with
-`E2E_RESET=0` too.
+scroll, and the back link returns to `#reports-payments`; the iPad then
+turns 1024 px wide, where the table starts, and shows all its columns.
+Passes with `E2E_RESET=0` too.
 
 Exceptions and reconciliation spec (`exceptions.spec.ts`, Phase 9 step 4,
 D106–D108; phone and iPad). Setup in `beforeAll`, as the admin through
@@ -1946,7 +1949,8 @@ stock"; under Problems only Unique items says "Every item reconciles
 with the ledger" (after every earlier spec's RPCs in the serial run, so
 a drift is a bug to fix); Everything (`all=1`) lists U-000001 with the
 ledger on hand and expected values `report_unit_reconciliation` returns
-(phone rows, iPad table); the products-by-location Export CSV has
+(phone rows, iPad table, every column of both tables in view); the
+products-by-location Export CSV has
 `target=_blank`, `rel=noopener` and the header line. **Signed out**, a
 fresh request context's `GET /reports/export?kind=exceptions` is
 redirected to `/login?next=…` by the proxy; **mechanic2**'s is a 200 CSV

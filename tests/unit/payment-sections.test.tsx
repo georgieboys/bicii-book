@@ -8,7 +8,7 @@
  * and the recorder on counter rows only.
  */
 import { render, screen, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
   HeldOnJobs,
@@ -216,6 +216,8 @@ describe("HeldOnJobs (D154c)", () => {
 });
 
 describe("the movement list and table", () => {
+  afterEach(() => void vi.useRealTimers());
+
   it("phones and tablets: a row per movement, the give-back negative, the recorder on the counter row only", () => {
     render(<PaymentItemList items={[ITEM, GIVEN_BACK]} />);
     const items = within(screen.getByRole("list", { name: "Payments" })).getAllByRole("listitem");
@@ -234,10 +236,15 @@ describe("the movement list and table", () => {
     );
   });
 
-  it("lg and up: the columns, signed amounts and a dash where Stripe has no recorder", () => {
+  it("lg and up: six columns, signed amounts and a dash where Stripe has no recorder", () => {
+    vi.useFakeTimers({ now: new Date("2026-10-18T03:00:00Z") });
     render(
       <PaymentItemTable
-        items={[ITEM, GIVEN_BACK, { ...ITEM, id: JOB_B, otherCurrency: true }]}
+        items={[
+          ITEM,
+          GIVEN_BACK,
+          { ...GIVEN_BACK, id: JOB_B, recordedAt: GIVEN_BACK.at, otherCurrency: true },
+        ]}
         caption="Customer payments"
       />,
     );
@@ -245,29 +252,18 @@ describe("the movement list and table", () => {
     const head = within(table)
       .getAllByRole("columnheader")
       .map((h) => h.textContent);
-    expect(head).toEqual([
-      "Date",
-      "Job",
-      "Movement",
-      "Amount",
-      "Customer",
-      "Kind",
-      "Method",
-      "Recorded",
-    ]);
+    expect(head).toEqual(["Date", "Job", "Movement", "Amount", "Customer", "Recorded by"]);
     const rows = within(table).getAllByRole("row").slice(1);
     expect(
       within(rows[0])
         .getAllByRole("cell")
         .map((c) => c.textContent),
     ).toEqual([
-      "Fri, 16 Oct 2026 10:00",
+      "16 Oct 10:00",
       "J-000007",
-      "Taken online",
+      "Taken onlineDeposit · Stripe",
       "$300.00",
       "Ana Lim",
-      "Deposit",
-      "Stripe",
       "—",
     ]);
     expect(
@@ -275,16 +271,16 @@ describe("the movement list and table", () => {
         .getAllByRole("cell")
         .map((c) => c.textContent),
     ).toEqual([
-      "Fri, 16 Oct 2026 10:00",
+      "16 Oct 10:00",
       "J-000007",
-      "Given back at the counter",
+      "Given back at the counterTowards the bill · Cash",
       "−$45.00",
       "Ana Lim",
-      "Towards the bill",
-      "Cash",
-      "Fri, 16 Oct 2026 17:30 · Sam Tan",
+      "Sam Tan16 Oct 17:30",
     ]);
     expect(rows[2]).toHaveTextContent("Other currency");
+    // Recorded as it moved: one date is enough.
+    expect(within(rows[2]).getAllByRole("cell").at(-1)).toHaveTextContent(/^Sam Tan$/);
   });
 
   it("words the recorder line, without a name when the directory has none", () => {

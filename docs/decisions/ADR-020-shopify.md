@@ -443,8 +443,7 @@ sale or a part used on a job nothing but the quantity has changed.
    same code: `desiredHash`, and `memberHash` for a grouped product). When
    that is the stored one, only the stock has changed since the last
    complete push, and `inventorySetQuantities` is the only call: no
-   `productSet`, no price, no publish. The hashes keep their values, so no
-   product is pushed again because of this change.
+   `productSet`, no price, no publish.
 2. **D83 and D262 are untouched.** An online order in flight still defers
    the push, paid orders not recorded yet still hold their units back, the
    last pushed quantity is still the compare quantity, and a count that
@@ -457,17 +456,22 @@ sale or a part used on a job nothing but the quantity has changed.
    `20261224001000_background_work_due`) before it writes a product or its
    price, so a push that then fails, waits or stops half way is sent again
    whole; and after a quantity-only push that failed, or that a newer
-   change or Sync now overtook.
+   change or Sync now overtook. A hash from before this change may have
+   outlived a push already (the old sync left it in place, and so does the
+   new one until its migration is applied), so the migration clears them
+   all once. It queues nothing: each product's next sync sends it whole, as
+   every stock change did before.
 4. **What a person can notice.** An edit made by hand in Shopify to a
    product BICII put there (a tag, a title, the Online Store switched off)
    used to be undone by the next sale. It now stays until the product
    itself changes in BICII, or someone presses Sync now.
 
 Considered: storing the quantity outside the hash (a new column and a
-changed result function for the same answer, and every product pushed
-again once); comparing hashes without ever clearing the stored one (a push
-that wrote a new price and then failed, while the price was changed back,
-would be taken for a stock change and leave the wrong price in Shopify).
+changed result function for the same answer); comparing hashes without ever
+clearing the stored one, or trusting those from before this change (a push
+that wrote a new price and then failed or waited, while the price was
+changed back, would be taken for a stock change and leave the wrong price
+in Shopify).
 Not changed: a push of the whole product still sends all its photos again
 ([R-140](../RISKS.md#r-140--every-push-of-a-whole-product-sends-its-photos-to-shopify-again)).
 Tests: `tests/unit/shopify-sync.test.ts` "when only the stock changed

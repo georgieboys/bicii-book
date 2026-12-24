@@ -1101,7 +1101,9 @@ beside the jobs and the Stripe fee sweep.
 `migrate.yml` applies it, each run tries every step of its minute, as the
 three crons did, and stops claiming jobs after 40 seconds instead of 220;
 a push of a whole product logs "could not forget the last push" and goes
-on.
+on. The migration then clears every product's stored hash once, so a push
+that stopped half way before it is not taken for a finished one: each
+product's next sync sends the whole product, and nothing is queued for it.
 
 Reading the queue: `/shopify/queue` and `/shopify/events` show each job's
 status, attempts, next attempt and the human message, and the event

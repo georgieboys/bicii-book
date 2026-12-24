@@ -149,7 +149,8 @@ export async function runProductSync(job: SyncJob, deps: IntegrationDeps): Promi
 
   /**
    * The next sync of this product sends all of it. Best effort: without it
-   * (the app is live a few minutes before its migration) the push goes on.
+   * (the app is live a few minutes before its migration) the push goes on,
+   * and the migration clears every hash once.
    */
   async function forgetLastPush(): Promise<void> {
     const { error } = await supabase.rpc("forget_product_push", { p_product_id: productId! });

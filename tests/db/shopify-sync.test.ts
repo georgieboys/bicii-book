@@ -14,6 +14,8 @@
  * call them.
  */
 import { createHash, randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
+import path from "node:path";
 
 import type pg from "pg";
 import pino from "pino";
@@ -1570,6 +1572,43 @@ describe.skipIf(!isolatedDatabase())("A sync that only the stock changed for (D8
       });
       expect(await run()).toMatchObject({ outcome: "pushed", calls: FULL });
       expect((await syncRow(tx, productId))?.sync_status).toBe("synced");
+    });
+  });
+
+  it("20261224001000 clears every hash once, so a wrong price that an old one hides goes out with the next stock change", async () => {
+    await inTx(async (tx) => {
+      const productId = await publicQuantityProduct(tx, { price: "20.00", stock: 5 });
+      await setPublish(tx, productId, true);
+      const { fake, run } = worker(tx, productId);
+      const variant = () => [...fake.variants.values()][0];
+      expect(await run()).toMatchObject({ outcome: "pushed", calls: FULL });
+      // What a push from before the migration could leave: 25.00 reached
+      // Shopify and it stopped, then the price went back to 20.00, the one
+      // the stored hash still speaks of.
+      variant().price = "25.00";
+
+      // The migration's own last statement, run again as the owner.
+      const sql = readFileSync(
+        path.join(process.cwd(), "supabase/migrations/20261224001000_background_work_due.sql"),
+        "utf8",
+      );
+      await ownerMode(tx);
+      await tx.query(sql.slice(sql.lastIndexOf("update public.shopify_product_sync")));
+      expect(
+        await scalar(
+          tx,
+          "select count(*)::int from public.shopify_product_sync where desired_hash is not null",
+        ),
+      ).toBe(0);
+      await actAs(tx, ADMIN);
+      await flush(tx);
+      expect(await queuedJobs(tx, productId)).toEqual([]);
+
+      await addStock(tx, productId, -1);
+      expect(await run()).toMatchObject({ outcome: "pushed", calls: FULL });
+      expect(variant().price).toBe("20.00");
+      await addStock(tx, productId, -1);
+      expect(await run()).toMatchObject({ outcome: "pushed", calls: STOCK });
     });
   });
 

@@ -16,6 +16,9 @@ set local statement_timeout = '120s';
 --                         the quantity; this keeps that safe when an earlier
 --                         push stopped half way (see its comment).
 --
+-- It also clears every stored hash once (at the end), so that no hash from
+-- before it is trusted.
+--
 -- Both are for the Admin's service-role client only. The app runs without
 -- them until this migration is applied: with no answer to the question it
 -- runs every step, as the three crons did.
@@ -101,10 +104,12 @@ as $$
     -- claim_integration_jobs: a job that is due, or one whose runner stopped
     -- over ten minutes ago. Not while another runner is working: the longest
     -- a job can run is 75 seconds (MAX_JOB_MS in the Admin), so a job locked
-    -- in the last 80 seconds means a runner is on it and will take the rest.
-    -- That keeps one cron runner at a time when a run lasts longer than the
-    -- minute to the next one. After 80 seconds a runner that died no longer
-    -- holds the queue back; its own job is handed out again after ten minutes.
+    -- in the last 80 seconds means a runner is on it. That keeps one cron
+    -- runner at a time when a run lasts longer than the minute to the next
+    -- one: the first takes the rest too. A webhook or a staff action runs
+    -- only a few jobs or its own; what it leaves is due the minute after.
+    -- After 80 seconds a runner that died no longer holds the queue back; its
+    -- own job is handed out again after ten minutes.
     case when exists (
       select 1 from public.integration_retry_queue r
       where (r.status = 'queued' and r.next_attempt_at <= pg_catalog.now())
@@ -160,3 +165,12 @@ comment on function public.forget_product_push(uuid) is
 revoke all on function public.forget_product_push(uuid)
   from public, anon, authenticated, service_role;
 grant execute on function public.forget_product_push(uuid) to service_role;
+
+-- Once, for every product: a hash stored before this may be out of date
+-- already. The sync before this one left it in place when a push stopped or
+-- waited after writing a price, and so does this one in the minutes it runs
+-- without the function above. With the price then changed back, only the
+-- quantity would seem to differ, and Shopify would keep the wrong price.
+-- Nothing is queued: each product's next sync sends all of it, as every
+-- stock change did until now.
+update public.shopify_product_sync set desired_hash = null where desired_hash is not null;

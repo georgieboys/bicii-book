@@ -43,6 +43,12 @@ env:
   PGPORT: "5432"
   PGUSER: postgres
   PGPASSWORD: postgres
+  # No JIT: Postgres compiles every plan it prices high, on each call, and on
+  # a database this small that costs far more than it saves. One test file,
+  # tests/db/payouts.test.ts, took 90-125 s here; the next slowest takes 4 s.
+  # (If it is still slow with this set, the cause is another one.) libpq and
+  # node-postgres, so the tests' own connections too, read this variable.
+  PGOPTIONS: "-c jit=off"
   NEXT_TELEMETRY_DISABLED: "1"
 
 jobs:

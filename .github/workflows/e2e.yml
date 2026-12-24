@@ -37,6 +37,8 @@ env:
   PGPORT: "5432"
   PGUSER: postgres
   PGPASSWORD: postgres
+  # No JIT, as in ci.yml, where the reason is.
+  PGOPTIONS: "-c jit=off"
   NEXT_TELEMETRY_DISABLED: "1"
 
 jobs:

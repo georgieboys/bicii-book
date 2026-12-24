@@ -2760,7 +2760,13 @@ pinned versions, or built by `npm run devstack:setup`). Every job that needs
 a database gets a `postgres:16` service container and reaches it through
 `PGHOST`/`PGPORT`/`PGUSER`/`PGPASSWORD`; the scripts need only a superuser
 login (no sudo, no `pg_ctlcluster`, no particular superuser name, SSL off is
-fine).
+fine). `ci.yml` and `e2e.yml` also set `PGOPTIONS="-c jit=off"`: Postgres
+otherwise compiles every plan it prices high, on each call, which costs far
+more than it saves on a database this small. `payouts.test.ts` took 90 to
+125 s in CI and the next slowest file 4 s; that JIT is the cause is inferred
+(its plans are priced far above the threshold, and on a Postgres built
+without JIT it is an ordinary file), so check that file's time in the first
+run with the setting.
 
 - `check` (every PR and push to `main`): `npm run check` (typegen + `tsc`,
   `eslint`, `prettier --check`), `npm run tokens:contrast`, then

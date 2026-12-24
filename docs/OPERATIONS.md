@@ -335,14 +335,14 @@ reopened or it is collected; it is shown once (only its hash is stored),
 so a lost link is replaced by sending a new one. **Record counter
 payment** is for any active staff member, a deposit included (D270,
 amending D161a: `private.require_staff()` in the RPC,
-`canRecordCounterPayment` in the app); one recorded by someone who is
-not an admin is listed on Today under **Counter payments to review** for
-an admin's **Looks right** (`review_counter_payment`). Its two voids,
-**Void (recorded in error)…** and **Given back…**, stay for active admins
-only (`private.require_admin()`, `canVoidCounterPayment`, "Record counter
-payments" on Settings → Your profile names it). They work with Stripe off
-and move no money: a give-back happens at the counter first. Managers
-see counter problems on the card and in Exceptions but cannot void
+`canRecordCounterPayment` in the app); one recorded by a mechanic is
+listed on Today under **Counter payments to review** for an admin's or
+manager's **Looks right** (`review_counter_payment`). Its two voids,
+**Void (recorded in error)…** and **Given back…**, are for active admins
+and managers too (D272: `private.require_admin_or_manager()`,
+`canVoidCounterPayment`; "Record counter payments" on Settings → Your
+profile names it). They work with Stripe off and move no money: a
+give-back happens at the counter first
 ([R-090](RISKS.md#r-090--a-counter-payment-rests-on-an-admins-word)).
 The steps: [USER-GUIDE](USER-GUIDE.md#send-a-payment-link),
 [Record a counter payment](USER-GUIDE.md#record-a-counter-payment),

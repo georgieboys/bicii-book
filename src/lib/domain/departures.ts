@@ -2,6 +2,7 @@ import "server-only";
 
 import type { OBSERVATION_LABELS } from "@/lib/adventures";
 import { unwrap } from "@/lib/db-errors";
+import { staffDirectory, staffNames } from "@/lib/domain/staff-directory";
 import { customerLabel } from "@/lib/people";
 import type { ServerSupabase } from "@/lib/supabase/server";
 
@@ -141,10 +142,9 @@ export async function getDeparture(
   const seats = supabase
     .from("adventure_departure_participants")
     .select(
-      "booking_id, show_name, joined_at, checked_in_at, booking:booking_id (reference, customer:customer_id (display_name, first_name, last_name, email, phone))",
+      "booking_id, show_name, joined_at, checked_in_at, hold_until, booking:booking_id (reference, status, customer:customer_id (display_name, first_name, last_name, email, phone))",
     )
     .eq("departure_id", id)
-    .is("hold_until", null)
     .order("joined_at");
   const riders = rows(
     // Cancelling a date ends every place on it; its riders are the ones to call.
@@ -155,8 +155,13 @@ export async function getDeparture(
       show_name: boolean;
       joined_at: string;
       checked_in_at: string | null;
+      hold_until: string | null;
       booking: unknown;
     }>,
+    // A place held for somebody at the checkout is nobody's yet. Paid after the
+    // date was cancelled, it still says until when it was held.
+  ).filter(
+    (r) => r.hold_until === null || one<{ status: string }>(r.booking)?.status === "confirmed",
   );
   return {
     departure: fromRow(d),
@@ -286,16 +291,16 @@ type ObservationRow = {
   body: string;
   booking_id: string | null;
   created_at: string;
-  staff: unknown;
+  staff_id: string;
 };
 
-const observationFrom = (o: ObservationRow): DepartureObservation => ({
+const observationFrom = (o: ObservationRow, names: Map<string, string>): DepartureObservation => ({
   id: o.id,
   kind: o.kind,
   body: o.body,
   bookingId: o.booking_id,
   createdAt: o.created_at,
-  staffName: one<{ display_name: string }>(o.staff)?.display_name ?? null,
+  staffName: names.get(o.staff_id) ?? null,
 });
 
 /**
@@ -308,17 +313,19 @@ export async function getRideObservations(
   supabase: ServerSupabase,
   bookingId: string,
 ): Promise<DepartureObservation[]> {
-  return rows(
-    (await supabase
+  const [observations, names] = await Promise.all([
+    supabase
       .from("adventure_departure_observations")
       .select(
-        "id, kind, body, booking_id, created_at, staff:staff_id (display_name), departure:departure_id!inner (riders:adventure_departure_participants!inner (booking_id))",
+        "id, kind, body, booking_id, created_at, staff_id, departure:departure_id!inner (riders:adventure_departure_participants!inner (booking_id))",
       )
       .eq("departure.riders.booking_id", bookingId)
       .is("departure.riders.left_at", null)
       .or(`booking_id.is.null,booking_id.eq.${bookingId}`)
-      .order("created_at")) as unknown as Rows<ObservationRow>,
-  ).map(observationFrom);
+      .order("created_at"),
+    staffNames(supabase),
+  ]);
+  return rows(observations).map((o) => observationFrom(o, names));
 }
 
 export type DepartureObservation = {
@@ -338,30 +345,31 @@ export async function getDepartureWork(
   observations: DepartureObservation[];
   activeStaff: Array<{ id: string; name: string }>;
 }> {
-  const [staff, observations, active] = await Promise.all([
+  const [staff, observations, directory] = await Promise.all([
     supabase
       .from("adventure_departure_staff")
-      .select("staff_id, role, staff:staff_id (display_name)")
+      .select("staff_id, role")
       .eq("departure_id", departureId)
-      .order("assigned_at") as unknown as Promise<
-      Rows<{ staff_id: string; role: "lead" | "facilitator"; staff: unknown }>
-    >,
+      .order("assigned_at"),
     supabase
       .from("adventure_departure_observations")
-      .select("id, kind, body, booking_id, created_at, staff:staff_id (display_name)")
+      .select("id, kind, body, booking_id, created_at, staff_id")
       .eq("departure_id", departureId)
       .order("created_at", { ascending: false })
-      .limit(200) as unknown as Promise<Rows<ObservationRow>>,
-    supabase.from("staff").select("id, display_name").eq("active", true).order("display_name"),
+      .limit(200),
+    // Not the staff table: a manager reads only their own row of it.
+    staffDirectory(supabase),
   ]);
+  const everyone = unwrap(directory) ?? [];
+  const names = new Map(everyone.map((s) => [s.id, s.display_name]));
   return {
     staff: rows(staff).map((x) => ({
       staffId: x.staff_id,
       role: x.role,
-      name: one<{ display_name: string }>(x.staff)?.display_name ?? "Staff",
+      name: names.get(x.staff_id) ?? "Staff",
     })),
-    observations: rows(observations).map(observationFrom),
-    activeStaff: rows(active).map((a) => ({ id: a.id, name: a.display_name })),
+    observations: rows(observations).map((o) => observationFrom(o, names)),
+    activeStaff: everyone.filter((s) => s.active).map((s) => ({ id: s.id, name: s.display_name })),
   };
 }
 

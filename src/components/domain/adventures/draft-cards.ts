@@ -10,9 +10,17 @@ import { useEffect, useRef } from "react";
 export type DraftCard = {
   /** Something typed or chosen that is not saved. */
   unsaved: () => boolean;
-  /** Saves it onto the draft as of `version`: the draft's new version, or why not. */
-  save: (version: number) => Promise<{ version: number } | { refusal: string }>;
+  /** A save is under way, or answered while the page is still being read again. */
+  saving: boolean;
+  /**
+   * Saves it onto the draft as of `version`. While it is `saving`, that save
+   * is the answer: a second one would be refused, as somebody else's change.
+   */
+  save: (version: number) => Promise<DraftSave>;
 };
+
+/** The draft's new version, or why it was not saved. */
+export type DraftSave = { version: number } | { refusal: string };
 
 const cards = new Set<{ current: DraftCard }>();
 
@@ -30,19 +38,26 @@ export function useDraftCard(card: DraftCard) {
   }, []);
 }
 
-export const draftIsSaved = () => [...cards].every((card) => !card.current.unsaved());
+const toSave = (card: { current: DraftCard }) => card.current.saving || card.current.unsaved();
 
-/** Saves every card with something unsaved; null, or the words of the first refusal. */
-export async function saveDraftCards(version: number): Promise<string | null> {
+export const draftIsSaved = () => ![...cards].some(toSave);
+
+/** Saves every card with something unsaved: the version the draft then has, or the first refusal. */
+export async function saveDraftCards(version: number): Promise<DraftSave> {
   let at = version;
-  for (const card of [...cards]) {
-    if (!card.current.unsaved()) continue;
+  // The one being saved first: the others go onto the version it makes.
+  const order = [...cards].sort((a, b) => Number(b.current.saving) - Number(a.current.saving));
+  for (const card of order) {
+    if (!toSave(card)) continue;
     const result = await card.current.save(at);
-    if ("refusal" in result) return result.refusal;
+    if ("refusal" in result) return result;
     at = result.version;
   }
-  return null;
+  return { version: at };
 }
+
+/** A form sends a line break as CR LF; a textarea that is given one gives back LF. */
+const sameBreaks = (text: string) => text.replaceAll("\r\n", "\n");
 
 /** Whether a field of the form differs from what it was given. */
 export function isChanged(form: HTMLFormElement): boolean {
@@ -56,7 +71,7 @@ export function isChanged(form: HTMLFormElement): boolean {
     return (
       (field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement) &&
       field.type !== "hidden" &&
-      field.value !== field.defaultValue
+      sameBreaks(field.value) !== sameBreaks(field.defaultValue)
     );
   });
 }

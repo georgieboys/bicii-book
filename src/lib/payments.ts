@@ -325,7 +325,7 @@ export function heldOverSentence(totals: {
     return `${money(held)} was paid ${above}. Refund the online part in Stripe, or an admin or manager records counter money given back; or agree with the customer how it counts.`;
   }
   if (counter) {
-    return `${money(held)} was paid at the counter ${above}. If it is given back, an admin or manager records it as given back; or agree with the customer how it counts.`;
+    return `${money(held)} was paid at the counter ${above}. If it is given back, an admin or manager records the whole payment as given back, then any part kept as a new counter payment; or agree with the customer how it counts.`;
   }
   return `${money(held)} was paid online ${above}. Refund it in Stripe if it is due back, or agree with the customer how it counts.`;
 }

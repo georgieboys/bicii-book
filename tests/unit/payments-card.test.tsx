@@ -294,7 +294,7 @@ describe("PaymentsCard totals", () => {
       { job: { ...OPEN_JOB, status: "collected", open: false } },
     );
     expect(totalsBlock(container)).toHaveTextContent(
-      "$45.00 was paid at the counter above this job's bill of $0.00. If it is given back, an admin or manager records it as given back; or agree with the customer how it counts.",
+      "$45.00 was paid at the counter above this job's bill of $0.00. If it is given back, an admin or manager records the whole payment as given back, then any part kept as a new counter payment; or agree with the customer how it counts.",
     );
   });
 
@@ -473,6 +473,10 @@ describe("PaymentsCard counter rows (D161, C18)", () => {
     expect(within(row).queryByRole("button", { name: /^Void \(recorded in error\)/ })).toBeNull();
     expect(within(row).getByRole("button", { name: "Keep payment" })).toBeInTheDocument();
     expect(within(row).queryByRole("group", { name: "Quick reasons" })).toBeNull();
+    // Only a whole payment is given back (D161d): how a part is, is said here.
+    expect(row).toHaveTextContent(
+      "If the shop keeps part of it, then record that part as a new counter payment dated today.",
+    );
     const reason = within(row).getByLabelText(/Why was it given back\?/);
     fireEvent.change(reason, { target: { value: "Customer overpaid" } });
     const confirm = within(row).getByRole("button", { name: "Record as given back" });

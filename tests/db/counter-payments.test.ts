@@ -1718,7 +1718,7 @@ describe("payment_issues: counter money that needs attention (D161j)", () => {
         counter_payment_id: id,
         issue: "paid_above_bill",
         severity: "danger",
-        message: `${over} more than this job's bill of ${bill} has been paid. Give the extra back and have an admin or manager record it as given back, or agree with the customer how it counts.`,
+        message: `${over} more than this job's bill of ${bill} has been paid. Give the extra back and have an admin or manager record the whole payment as given back, then record any part kept as a new counter payment; or agree with the customer how it counts.`,
       });
       expect(await issuesOfJob(tx, job.id)).toEqual([above(second, "$20.00", "$80.00")]);
       const since = await readAsOwner(tx, () =>
@@ -1973,7 +1973,7 @@ describe("payment_issues: counter money that needs attention (D161j)", () => {
           issue: "paid_above_bill",
           severity: "danger",
           message:
-            "$10.00 more than this job's bill of $25.00 has been paid. Give the extra back and have an admin or manager record it as given back, or agree with the customer how it counts.",
+            "$10.00 more than this job's bill of $25.00 has been paid. Give the extra back and have an admin or manager record the whole payment as given back, then record any part kept as a new counter payment; or agree with the customer how it counts.",
         },
       ]);
     });

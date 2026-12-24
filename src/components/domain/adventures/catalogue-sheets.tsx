@@ -398,29 +398,40 @@ export function PublishButton({
 }) {
   const { toast } = useToast();
   const [open, setOpen] = useState(false);
-  const [saving, start] = useTransition();
+  // Not a transition: the cards' saves are, and one that waited for another
+  // would hold back every link in the app if that one never answered.
+  const [saving, setSaving] = useState(false);
+  // The draft's version after that save: the page shows it only a moment later.
+  const [savedVersion, setSavedVersion] = useState(version);
   // What is typed on the draft's cards goes with it (draft-cards.ts).
-  const publish = () => {
+  const publish = async () => {
     if (saving) return;
-    if (draftIsSaved()) {
-      setOpen(true);
-      return;
+    if (!draftIsSaved()) {
+      setSaving(true);
+      const saved = await saveDraftCards(version);
+      setSaving(false);
+      if ("refusal" in saved) {
+        toast({ title: "Not published yet", description: saved.refusal, tone: "error" });
+        return;
+      }
+      setSavedVersion(saved.version);
     }
-    start(async () => {
-      const refusal = await saveDraftCards(version);
-      if (refusal === null) setOpen(true);
-      else toast({ title: "Not published yet", description: refusal, tone: "error" });
-    });
+    setOpen(true);
   };
   return (
     <>
-      <Button size="header" variant="accent" aria-busy={saving || undefined} onClick={publish}>
+      <Button
+        size="header"
+        variant="accent"
+        aria-busy={saving || undefined}
+        onClick={() => void publish()}
+      >
         {saving ? "Saving…" : "Publish"}
       </Button>
       {open ? (
         <PublishSheet
           revisionId={revisionId}
-          version={version}
+          version={Math.max(version, savedVersion)}
           firstPublish={firstPublish}
           onOpenChange={setOpen}
         />

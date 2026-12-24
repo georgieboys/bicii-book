@@ -1669,8 +1669,8 @@ The fee is Stripe's fact, read by BICII with its own key:
 - **Refunds** are made in the Stripe Dashboard and appear on the job on
   their own from `refund.*` events (D155). **Counter money is given back
   outside BICII** (cash from the till, the shop's terminal or its own
-  PayNow): BICII moves no money; an admin then records it with **Given
-  back…** on the counter row, on the day the money went back (D161d).
+  PayNow): BICII moves no money; an admin or manager then records it with
+  **Given back…** on the counter row, on the day the money went back (D161d).
 - **Disputes** are handled in the Dashboard; BICII does not record them
   ([R-089](RISKS.md#r-089--what-bicii-does-not-record-or-cannot-apply-from-stripe)).
   Note the outcome on the job.

@@ -167,6 +167,7 @@ export default async function AdventurePage({ params }: PageProps<"/adventures/[
             ) : null}
             {manage && adventure.draft && !archived ? (
               <PublishButton
+                key={adventure.draft.id}
                 revisionId={adventure.draft.id}
                 version={adventure.draft.version}
                 firstPublish={adventure.current === null}

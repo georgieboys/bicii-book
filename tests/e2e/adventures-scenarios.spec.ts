@@ -155,22 +155,40 @@ test("a supported date with its included tracker, cancelled, moved and ridden", 
   await expect(toast(page, "Checked in")).toBeVisible();
   await expect(page.getByRole("list", { name: "Riders" }).getByText(/Checked in/)).toBeVisible();
 
+  // The manager puts a colleague on the date, and reads who it is.
+  await page.getByRole("button", { name: "Add staff" }).click();
+  const add = page.getByRole("dialog", { name: "Add staff to this date" });
+  await add.getByLabel("Staff member").selectOption({ label: "Asha Admin" });
+  await add.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(add).toBeHidden();
+  await expect(page.getByRole("list", { name: "Staff on this date" })).toContainText("Asha Admin");
+
   // The included tracker is collected like any hire, on the date's day.
   await page.goto(`/adventures/bookings/${prepared.bookingId}`);
   await expect(page.getByRole("heading", { name: "Tracker hire" })).toBeVisible();
 
   // D223: BICII cancels the date. The rider is still on its page, and the
-  // booking still names it, so that they can be moved to another one.
+  // booking still names it, so that they can be moved to another one. So is
+  // somebody who was at the checkout then, once they have paid.
+  let late = { bookingId: "", paymentId: "", amountCents: 0 };
+  await sqlTransaction(async (q) => {
+    await trackerInService(q, `L-${t}`);
+    const rider = await newRider(q, `Lou ${t}`);
+    late = await prepareCheckout(q, rider.authUserId, "supported", date.id);
+  });
   await page.goto(`/adventures/departures/${date.id}`);
   await page.getByRole("button", { name: "Cancel date" }).click();
   const cancel = page.getByRole("dialog", { name: "Cancel this date?" });
   await cancel.getByLabel("Reason").fill("The van broke down");
   await cancel.getByRole("button", { name: "Cancel date" }).click();
   await expect(toast(page, "Date cancelled")).toBeVisible();
-  await page
-    .getByRole("list", { name: "Riders" })
-    .getByRole("link", { name: `Sol ${t}` })
-    .click();
+  const riders = page.getByRole("list", { name: "Riders" });
+  await expect(riders.getByRole("link")).toHaveCount(1);
+  await stripeSays(request, late, "paid");
+  expect(await bookingStatus(late.bookingId)).toBe("confirmed");
+  await page.reload();
+  await expect(riders.getByRole("link", { name: `Lou ${t}` })).toBeVisible();
+  await riders.getByRole("link", { name: `Sol ${t}` }).click();
   const rides = section(page, "Supported date");
   await expect(rides).toContainText(meeting);
   await expect(rides).toContainText("Cancelled");

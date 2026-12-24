@@ -29,6 +29,8 @@ test("the manager writes a route and publishes it", async ({ page }, testInfo) =
   await checkpoint.fill("Seletar");
   await page.getByRole("button", { name: "Save checkpoints" }).click();
   await expect(toast(page, "Checkpoints saved")).toBeVisible();
+  // Its card can be typed on again once the button no longer says "Saving…".
+  await expect(page.getByRole("button", { name: "Save checkpoints" })).toBeEnabled();
   await expect(rules).toHaveValue("Helmets on.");
 
   // Both cards hold something unsaved when it is published.

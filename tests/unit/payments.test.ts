@@ -308,7 +308,7 @@ describe("held above the bill on a closed job names the source (R-082, D161d)", 
   it("counter money given back is recorded by an admin or manager (D272), never 'refund it in Stripe'", () => {
     const sentence = heldOverSentence({ ...closed, netPaidOnline: "0.00", paidAtCounter: "2.00" });
     expect(sentence).toBe(
-      "$2.00 was paid at the counter above this job's bill of $0.00. If it is given back, an admin or manager records it as given back; or agree with the customer how it counts.",
+      "$2.00 was paid at the counter above this job's bill of $0.00. If it is given back, an admin or manager records the whole payment as given back, then any part kept as a new counter payment; or agree with the customer how it counts.",
     );
     expect(sentence).not.toContain("Stripe");
   });

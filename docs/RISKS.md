@@ -4250,7 +4250,9 @@ URLs, or customer data in this file.
 
 ## R-144 — Small faults left by the audit of December 2026
 
-- Category: usability; none of them changes a figure, an access rule or stock.
+- Category: usability; none of them changes a figure, an access rule or stock,
+  but for the late fee on a lost tracker (under Adventures), which is waived by
+  hand.
 - Status and owner: open, none urgent; the build agent takes one when it works
   on that screen anyway.
 - Trigger and impact, by place:
@@ -4267,13 +4269,15 @@ URLs, or customer data in this file.
     counted stock that was put back; the sale's own page shows it.
   - **Consignment.** A returned item's page still offers the camera.
   - **Money.** On Today, **Pay owners** stands under a total that already
-    includes it.
+    includes it. Giving back part of a counter payment takes two steps: the
+    whole payment as given back, then the part kept as a new one (D161d).
   - **Adventures.** The eight sections fill two to three rows on a phone, and
     each is titled "Adventures". The figures under Health in its settings are
     links of 17px, 24px apart. A tracker taken back as **Lost** after its grace
     day is also charged the daily late fee, and its rider is thanked for
     bringing it back; D213 settles a lost one by hand, so waive the fee on the
-    booking.
+    booking. **Add staff** on a date also lists who may not be put on it; the
+    refusal says which permission they need.
   - **Keyboard.** When saving removes the button that opened a sheet, the focus
     goes to the top of the page.
 - Evidence: the audit's walks of 2026-12-24 and 2026-12-25, each point read in

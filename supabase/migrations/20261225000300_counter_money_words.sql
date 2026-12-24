@@ -2,7 +2,8 @@
 -- and on the job's card, still sent managers to an admin to record counter
 -- money as given back, which they do themselves since 20261123000600. And a
 -- job paid only at the counter was told to refund the extra in Stripe, where
--- it has no payment.
+-- it has no payment: it says now how part of a counter payment is given back
+-- (D161d: a payment is recorded as given back whole, and the part kept again).
 --
 -- Words only. The view is 20261014001300's (:610-911) with five messages
 -- changed: the same columns, conditions and rights.
@@ -299,7 +300,7 @@ cross join lateral (values
   -- paid_above_bill on the job's newest live counter payment, only when no
   -- Stripe payment of the job is in the paid group (else it sits there).
   ('paid_above_bill', 'danger', greatest(w.completed_at, c.received_at),
-   pg_catalog.format('%s more than this job''s bill of %s has been paid. Give the extra back and have an admin or manager record it as given back, or agree with the customer how it counts.',
+   pg_catalog.format('%s more than this job''s bill of %s has been paid. Give the extra back and have an admin or manager record the whole payment as given back, then record any part kept as a new counter payment; or agree with the customer how it counts.',
                      b.over, b.bill),
    coalesce(b.above_bill, false)
      and not exists (select 1 from public.payments o

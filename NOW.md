@@ -8,12 +8,14 @@ Adventures, and what was wrong is put right. **Adventures:** a rider whose
 supported date was cancelled can be moved to another from their booking, and
 the cancelled date still lists them; what is typed on one card of a route's
 draft stays when the other is saved, and **Publish** saves it first; what a
-ride's staff wrote stands on the rider's review; a tracker keeps its note.
+ride's staff wrote stands on the rider's review; a manager reads which
+colleague it was, there and on a date; a tracker keeps its note.
 **Customers' pages:** an answer sent to a quote that already has one says so,
 and the words that take a button's place are read out. **Counter money:** the
 messages name managers beside admins (D272), and a job paid only at the counter
 is no longer told to refund in Stripe (words only, in the view
-`payment_issues`). **Forms:** a refusal out of sight is brought into view. No
+`payment_issues`). **Forms:** a refusal out of sight is brought into view.
+**Buttons** spring when they are pressed, as DESIGN says; they used to jump. No
 figure, access or stock rule changes. Verified: unit tests for each, the
 counter payments' database tests, the browser tests in Chromium and in
 Safari's engine (see the pull request). Not verified: a real iPhone or iPad

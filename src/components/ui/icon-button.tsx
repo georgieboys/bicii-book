@@ -34,7 +34,7 @@ export function IconButton({
       type={type}
       className={cn(
         "inline-flex shrink-0 cursor-pointer items-center justify-center rounded-full",
-        "transition-[transform,background-color,color] duration-200 ease-[var(--ease-spring)] active:scale-90 motion-reduce:active:scale-100",
+        "transition-[scale,background-color,color] duration-200 ease-[var(--ease-spring)] active:scale-90 motion-reduce:active:scale-100",
         "disabled:cursor-not-allowed disabled:opacity-50",
         size === "md" ? "size-tap" : "size-14",
         variants[variant],

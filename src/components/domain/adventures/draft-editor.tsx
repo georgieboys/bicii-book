@@ -21,7 +21,7 @@ import type { ActionResult } from "@/lib/actions";
 import { callAction } from "@/lib/call-action";
 import type { AdventureCheckpoint, AdventureRevision } from "@/lib/domain/adventures";
 
-import { isChanged, useDraftCard, type DraftCard } from "./draft-cards";
+import { isChanged, useDraftCard, type DraftSave } from "./draft-cards";
 
 type State = ActionResult<unknown> | null;
 
@@ -39,25 +39,38 @@ const hours = (minutes: number | null) => (minutes === null ? "" : String(minute
 export function DraftForm({ draft }: { draft: AdventureRevision }) {
   const { toast } = useToast();
   const formId = useId();
-  // Publish waits here for the save it asked for.
-  const saved = useRef<(result: Awaited<ReturnType<DraftCard["save"]>>) => void>(null);
+  // Publish waits here for a save, or finds what it answered: the page shows
+  // that only a moment later, and `pending` lasts until then.
+  const publish = useRef<(answer: DraftSave) => void>(null);
+  const answer = useRef<DraftSave>(null);
   const [state, formAction, pending] = useActionState<State, FormData>(async (prev, formData) => {
+    answer.current = null;
     const result = await callAction(
       () => saveAdventureDraftAction(prev as ActionResult<{ version: number }> | null, formData),
       formData,
     );
     if (result.ok) toast({ title: "Draft saved", tone: "success" });
-    saved.current?.(result.ok ? { version: result.data.version } : { refusal: refusal(result) });
-    saved.current = null;
+    answer.current = result.ok ? { version: result.data.version } : { refusal: refusal(result) };
+    publish.current?.(answer.current);
+    publish.current = null;
     return result;
   }, null);
   const formRef = useFocusFirstInvalid(state);
   useDraftCard({
     unsaved: () => formRef.current !== null && (state?.ok === false || isChanged(formRef.current)),
-    save: () =>
+    saving: pending,
+    save: (version) =>
       new Promise((resolve) => {
-        saved.current = resolve;
-        if (!pending) formRef.current?.requestSubmit();
+        if (pending && answer.current) {
+          resolve(answer.current);
+          return;
+        }
+        publish.current = resolve;
+        const form = formRef.current;
+        if (pending || !form) return;
+        // Another card's save just made this version; the page may not know it yet.
+        (form.elements.namedItem("expectedVersion") as HTMLInputElement).value = String(version);
+        form.requestSubmit();
       }),
   });
   const errors = state && !state.ok ? state.fieldErrors : undefined;
@@ -79,6 +92,8 @@ export function DraftForm({ draft }: { draft: AdventureRevision }) {
         action={formAction}
         className="flex flex-col gap-5"
         noValidate
+        // What is typed while it is saved would go with the fields replaced below.
+        inert={pending}
         // Saving refreshes the page: mounted again, the fields show what was
         // saved. Another card's save raises the version too, and must not
         // take what is typed here with it.
@@ -337,8 +352,10 @@ export function CheckpointsEditor({
       return next;
     });
 
-  const save: DraftCard["save"] = (expectedVersion) =>
-    new Promise((resolve) =>
+  const lastSave = useRef<Promise<DraftSave>>(null);
+  const save = (expectedVersion: number) => {
+    if (pending && lastSave.current) return lastSave.current;
+    lastSave.current = new Promise((resolve) =>
       start(async () => {
         setError(null);
         const result = await callAction(() =>
@@ -357,8 +374,11 @@ export function CheckpointsEditor({
         }
       }),
     );
+    return lastSave.current;
+  };
   useDraftCard({
     unsaved: () => payload(items) !== payload(checkpoints.map(toEditable)),
+    saving: pending,
     save,
   });
 
@@ -371,7 +391,7 @@ export function CheckpointsEditor({
         </Button>
       }
     >
-      <div className="flex flex-col gap-4">
+      <div className="flex flex-col gap-4" inert={pending}>
         {error ? (
           <p role="alert" className="text-sm font-medium text-danger-deep">
             {error}

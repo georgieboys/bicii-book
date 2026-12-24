@@ -4,6 +4,7 @@
  * first, since the published version is locked.
  */
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { startTransition } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const saveDraft = vi.fn();
@@ -93,6 +94,16 @@ const checkpoint = (n: number) =>
   ).getByLabelText(/^Name/);
 const publishing = () => screen.queryByRole("dialog", { name: "Publish this draft?" });
 
+const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
+/** An answer that takes a moment, and the page that Next reads again after it. */
+const slowly = (data: unknown) => async () => {
+  await wait(40);
+  startTransition(async () => {
+    await wait(120);
+  });
+  return { ok: true, data };
+};
+
 beforeEach(() => {
   saveDraft.mockReset().mockResolvedValue({ ok: true, data: { version: 5 } });
   saveCheckpoints.mockReset().mockResolvedValue({ ok: true, data: null });
@@ -116,6 +127,22 @@ describe("a draft's cards", () => {
     expect(saveDraft).toHaveBeenCalledWith(
       expect.objectContaining({ rules: "Helmets on.", expectedVersion: "5" }),
     );
+  });
+
+  it("cannot be typed on while they are saved, since the page is then read again", async () => {
+    saveDraft.mockImplementation(slowly({ version: 5 }));
+    saveCheckpoints.mockImplementation(slowly(null));
+    render(page(DRAFT));
+    await press("Save checkpoints");
+    expect(checkpoint(1).closest("[inert]")).not.toBeNull();
+    expect(rules().closest("[inert]")).toBeNull();
+    await act(() => wait(300));
+    expect(checkpoint(1).closest("[inert]")).toBeNull();
+    await press("Save draft");
+    await act(() => wait(60)); // answered, the page not read again yet
+    expect(rules().closest("[inert]")).not.toBeNull();
+    await act(() => wait(300));
+    expect(rules().closest("[inert]")).toBeNull();
   });
 
   it("show what was saved on their own save", () => {
@@ -151,6 +178,54 @@ describe("Publish", () => {
       "Seletar",
       "Changi Village",
     ]);
+    expect(publishing()).toBeInTheDocument();
+  });
+
+  it("what a form sent with line breaks counts as saved", async () => {
+    render(page({ ...DRAFT, rules: "Helmets on.\r\nLights after 7 pm." }));
+    await press("Publish");
+    expect(publishing()).toBeInTheDocument();
+    expect(saveDraft).not.toHaveBeenCalled();
+  });
+
+  it("just after Save draft has answered, before the page shows it, asks and sends nothing again", async () => {
+    saveDraft.mockImplementation(slowly({ version: 5 }));
+    render(page(DRAFT));
+    type(rules(), "Helmets on.");
+    await press("Save draft");
+    await act(() => wait(60));
+    expect(screen.getByRole("button", { name: "Saving…" })).toBeDisabled();
+    await press("Publish");
+    expect(publishing()).toBeInTheDocument();
+    expect(saveDraft).toHaveBeenCalledOnce();
+  });
+
+  it("its sheet carries the version that its save made, before the page shows it", async () => {
+    saveDraft.mockImplementation(slowly({ version: 5 }));
+    render(page(DRAFT));
+    type(rules(), "Helmets on.");
+    await press("Publish");
+    await act(() => wait(60));
+    expect(screen.getByRole("button", { name: "Saving…" })).toBeDisabled();
+    expect(publishing()!.querySelector('[name="expectedVersion"]')).toHaveValue("5");
+  });
+
+  it("while one card is being saved, waits for it and saves the other onto its version", async () => {
+    saveCheckpoints.mockImplementation(slowly(null));
+    saveDraft.mockResolvedValue({ ok: true, data: { version: 6 } });
+    render(page(DRAFT));
+    type(rules(), "Helmets on.");
+    type(checkpoint(1), "Changi");
+    await press("Save checkpoints");
+    await press("Publish");
+    expect(publishing()).toBeNull();
+    await act(() => wait(300));
+    expect(saveCheckpoints).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ expectedVersion: 4 }),
+    );
+    expect(saveDraft).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ expectedVersion: "5" }),
+    );
     expect(publishing()).toBeInTheDocument();
   });
 

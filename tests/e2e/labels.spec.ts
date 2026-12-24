@@ -224,6 +224,7 @@ test("a failed print keeps its reason and is printed again as a new job", async 
   // The deep link is spent: Back skips it (no sheet, no second job).
   await page.goBack();
   await expect(page).toHaveURL(new RegExp(`/print/labels/${failedId}$`));
+  await expect(page.getByRole("link", { name: "Print again" })).toBeVisible();
   await expect(page.getByRole("dialog")).toHaveCount(0);
 
   await page.goto(`/labels/${againId}`);

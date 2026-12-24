@@ -1311,7 +1311,8 @@ job." before it, "back to ordered" for an ordered item, the toast
 "<item> is back to ordered", a ready reason in one tap (the focus on the
 first, never in the field) or a typed one, and a refusal above the reason,
 which stays, until the next try; `sheet.test.tsx` that a sheet over another puts the outer sheet's
-toast inset back when it closes.
+toast inset back when it closes, and that one open from the start (a link to
+an entry of Shopify's queue) comes up without an error from React.
 
 The customer's quote page and quote emails (Phase 13 step 3, D142–D144):
 `tests/unit/quote-page.test.ts` checks `isQuoteToken` (43 base64url
@@ -1989,6 +1990,12 @@ What a spec must know about WebKit, found in its first run (2026-12-25):
   that request off, and Next.js then opens the old page again. Safari does
   the same. Wait for what the last press brings (its URL, a heading), or
   open the next page in a tab of its own.
+- A press could miss a button that was disabled a moment before: Playwright
+  tries again and scrolls the button itself each time, our pages glide
+  (`scroll-behavior`), and WebKit presses while the page still moves (1 press in
+  131 on a page with nothing but a button). The run in WebKit therefore asks for
+  reduced motion (`playwright.config.mts`), where nothing glides; the run in
+  Chromium keeps the motion staff see.
 
 ```sh
 npm run test:e2e                       # build + start on E2E_PORT (3100), reset PGDATABASE (bicii_dev), run
@@ -3124,16 +3131,19 @@ service, gives it out to a paid hire built by `adventure-helpers.ts`
 
 Writing a route and running a date (December 2026):
 `adventure-draft-cards.test.tsx` (the actions mocked: saving one card of a
-draft keeps what is typed on the other; **Publish** saves what is typed first,
-each card on the version before it, and a refused save stays on its card and
-opens nothing) and `adventures-catalogue.spec.ts` (the same on the screens, and
-the published version holds it). `departures.test.ts`: the date a booking moves
+draft keeps what is typed on the other, and the card being saved cannot be
+typed on; **Publish** saves what is typed first, each card on the version
+before it, waits for a save under way instead of sending another, goes on when
+one has just answered, and a refused save stays on its card and opens nothing)
+and `adventures-catalogue.spec.ts` (the same on the screens, and the published
+version holds it). `departures.test.ts`: the date a booking moves
 from, a cancelled one too (D223). `adventure-sheets.test.tsx`: what cancelling a
 supported date says, and a tracker's note in the sheet that changes its state.
 `adventure-notices.test.ts`: the reason a group date was cancelled is in its
-email. `adventures-scenarios.spec.ts` cancels a supported date, moves its rider
-from the booking to another one, and finds what the ride's staff wrote on the
-rider's review.
+email. `adventures-scenarios.spec.ts`: the manager puts a colleague on a supported date
+and reads the name, cancels the date, finds a rider on it who paid only then,
+moves the other one to a new date from the booking, and finds what the ride's
+staff wrote on that rider's review.
 
 ## Seed data
 

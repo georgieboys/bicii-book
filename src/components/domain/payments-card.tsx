@@ -451,7 +451,7 @@ function CounterRow({ payment: c, canVoid }: { payment: CounterPayment; canVoid:
     >
       {kind === "recorded_in_error"
         ? `${amount} no longer counts on this job, and Reports leave it out of the day it was taken, as if it never came in. Record it again if it was only wrong.`
-        : `${amount} no longer counts on this job. Reports keep it on the day it was taken and show it given back today. BICII moves no money: give it back first.`}
+        : `${amount} no longer counts on this job. Reports keep it on the day it was taken and show it given back today. BICII moves no money: give it back first. If the shop keeps part of it, then record that part as a new counter payment dated today.`}
     </ReasonConfirm>
   );
 

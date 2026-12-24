@@ -4151,6 +4151,21 @@ old figures are three to four times those above, so compare the columns):
 `20261224001300_today_lists`, so Today and the Exceptions screen do not work
 the exceptions out a second time to count them.
 
+Day figures since `20261224000100_day_figures`
+([ADR-031](decisions/ADR-031-one-read-per-screen.md)): the same volume on a
+heavily loaded laptop, 2026-12-24, old and new side by side, elapsed ms (the
+old figures are three to four times those above, so compare the columns):
+
+| Call | Before | After |
+|---|---|---|
+| `daily_summary(d, d)` | 28,881 | 79 |
+| `daily_summary` of seven days | 80,343 | 191 |
+| `today_dashboard(null)` | 38,248 | 1,182 to 2,070, most of it the exceptions count |
+
+`operational_exceptions` carries its own total (`total_count`) since
+`20261224001300_today_lists`, so Today and the Exceptions screen do not work
+the exceptions out a second time to count them.
+
 **Phase 14 step 3 payment-report rules (PLAN D154a–e,
 [ADR-025](decisions/ADR-025-stripe-payments.md#status-update-2026-10-17-step-3s-database)).**
 

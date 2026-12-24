@@ -43,7 +43,8 @@ import {
  * outlive what it describes: it is forgotten before a product is written
  * (a push that then fails, waits or stops half way is sent again in full),
  * and after a quantity-only push that failed or that a newer change or Sync
- * now overtook.
+ * now overtook. Not before a group's product (D243): that has a hash of its
+ * own, stored once Shopify has taken it (docs/RISKS.md R-046).
  */
 
 export const SYNC_MESSAGES = {

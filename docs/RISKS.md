@@ -1497,7 +1497,19 @@ URLs, or customer data in this file.
   tests/unit/shopify-desired-state.test.ts). Residual: a unit sold by hand
   while its order still needs attention is held back twice until the
   order is dismissed (the RUNBOOK says to dismiss it right after).
-- Next action: kept as built in step 3 (no database change); revisit the
+  Two gaps in what counts as unchanged, found on 2026-12-24 by running the
+  sync from before and after the quantity-only push (D87) over the same
+  random events; both versions have them. (1) An online sale and an equal
+  arrival before the product's next sync, or during its 2-minute wait,
+  bring the quantity back to the one pushed last: the sync ends
+  `unchanged` and Shopify shows too few until the next stock change or
+  Sync now. (2) A product group's push that Shopify took but BICII could
+  not record, undone in BICII before the retry, is not sent again: Shopify
+  keeps the undone price or text until the group changes again (Sync now
+  sends a member's quantity, not its group).
+- Next action: compare Shopify's own count before ending `unchanged` after
+  an online sale, and forget a group's hash before its push; otherwise
+  kept as built in step 3 (no database change); revisit the
   in-flight scope (only orders naming the product's variant) and the
   per-order deferral (compare with Shopify's count less the order just
   recorded) after measuring on a development store.
@@ -1645,7 +1657,8 @@ URLs, or customer data in this file.
   slow Shopify no longer runs a claimed job past the limit
   (`tests/unit/shopify-cron-route.test.ts` "the runner's time budget").
   A runner that dies also keeps the cron off the rest of the queue for 80
-  seconds (`background_work_due`).
+  seconds (`background_work_due`), and a webhook's or a staff action's job
+  that is running when the cron asks makes the queue wait one minute more.
   If the platform stops the function anyway, or a runner cannot store a
   result (the database unreachable), the job stays `running` and is
   reclaimed only after 10 minutes, and only while it has attempts left:

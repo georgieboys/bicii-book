@@ -460,7 +460,9 @@ sale or a part used on a job nothing but the quantity has changed.
    outlived a push already (the old sync left it in place, and so does the
    new one until its migration is applied), so the migration clears them
    all once. It queues nothing: each product's next sync sends it whole, as
-   every stock change did before.
+   every stock change did before. A product group's own hash is stored and
+   compared as it was
+   ([R-046](../RISKS.md#r-046--the-product-sync-queue-is-coarse)).
 4. **What a person can notice.** An edit made by hand in Shopify to a
    product BICII put there (its price, its title, a tag, its status, the
    Online Store switched off), or to the price of a variant BICII is linked

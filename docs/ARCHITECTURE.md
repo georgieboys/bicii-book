@@ -291,7 +291,8 @@ Publish online toggle and sync status on the product page in step 4
    Online Store publish, so a failed publish keeps them; the publication
    id is looked up again after a failed publish. The stored hash is cleared
    (`forget_product_push`) before a product or its price is written in
-   Shopify, so a push that fails or stops half way is sent again whole. The
+   Shopify, so a push that fails or stops half way is sent again whole (a
+   product group's own hash is not, R-046). The
    status staff see (`reporting.shopify_sync_status`) and the public
    Buy-online link (`reporting.public_items.buy_online_url`, D84) follow it.
 

@@ -115,8 +115,11 @@ describe("AdjustStockSheet", () => {
     expect(second.requestId).not.toBe(first.requestId);
   });
 
-  it("counts against what it opened with when the page refreshes under it", async () => {
-    const { rerender } = open();
+  it("compares a typed count with what it said then, whatever the page says since", async () => {
+    // Opened again before the page had the count saved a moment ago: it follows.
+    const { rerender } = open(20);
+    rerender(page(26));
+    expect(field()).toHaveValue("26");
     type("24");
     // One was sold, then a photo that was still uploading refreshed the page.
     // Whether the 24 were counted before or after that, only staff can say.

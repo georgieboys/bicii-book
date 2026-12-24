@@ -248,6 +248,8 @@ test("a count that something overtook is kept, and saved against the new number"
   await shelf(sheet).fill("26");
   await save(sheet);
   await expect(toast(page, "Stock saved. Shop floor: 26")).toBeVisible();
+  // The page follows its toast: a count is compared with what the page said.
+  await expect(section(page, "Stock").getByText("26 in stock")).toBeVisible();
 
   // One person counts 24 while a colleague takes one out.
   sheet = await open(page);

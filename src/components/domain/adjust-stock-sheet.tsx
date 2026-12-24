@@ -89,10 +89,10 @@ function AdjustStockSheet({
   const { toast } = useToast();
   const formId = useId();
   const [requestId, setRequestId] = useState(newId);
-  // A count is compared with what the sheet showed, so that stays as it opened
-  // even if the page refreshes under it (a photo has finished uploading).
-  // Null, after a refusal: as the page says now.
-  const [shown, setShown] = useState<SheetLocation[] | null>(stock);
+  // A typed count is compared with what the sheet said then, so that stays even
+  // if the page refreshes under it (a photo has finished uploading). Null, before
+  // that and after a refusal: the sheet says what the page says.
+  const [shown, setShown] = useState<SheetLocation[] | null>(null);
   const active = (shown ?? stock).filter((l) => l.active);
   const [locationId, setLocationId] = useState(
     active.some((l) => l.locationId === defaultLocationId)
@@ -105,6 +105,10 @@ function AdjustStockSheet({
   const [quantity, setQuantity] = useState("1");
   const [reason, setReason] = useState<string | null>(null);
   const [cost, setCost] = useState("");
+  const typeCount = (value: string) => {
+    setCount(value);
+    setShown((before) => before ?? stock);
+  };
   const location = active.find((l) => l.locationId === locationId) ?? null;
   const counted = direction === "counted";
   const entered = counted ? (count ?? String(Math.max(0, location?.onHand ?? 0))) : quantity;
@@ -237,7 +241,7 @@ function AdjustStockSheet({
                 minValue={counted ? 0 : 1}
                 maxValue={100000}
                 value={entered}
-                onValueChange={counted ? setCount : setQuantity}
+                onValueChange={counted ? typeCount : setQuantity}
                 aria-invalid={preview?.wouldGoNegative === true || undefined}
                 aria-describedby={preview?.wouldGoNegative ? belowZeroId : undefined}
               />

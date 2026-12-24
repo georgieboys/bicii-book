@@ -574,8 +574,10 @@ review, on `feat/staff-roles` in the second worktree, database
   a second step (job and customer named, focus on Back, confirm armed after
   400 ms), the Change status sheet with nothing pre-selected and its submit
   hidden while a cancel reason is open, "Keep job" beside "Cancel job"
-  (`job-status-actions.test.tsx`, action mocked); the timeline saying when
-  earlier events were left out (`job-timeline.test.tsx`); decimal
+  (`job-status-actions.test.tsx`, action mocked); the job's lead under the
+  customer, **Take this job** assigning only when pressed, and "Me" first
+  in Assign (`assignments-card.test.tsx`, action mocked); the timeline
+  saying when earlier events were left out (`job-timeline.test.tsx`); decimal
   quantities and fraction-keeping steppers (`number-input.test.tsx`);
   `ChipRadioGroup`'s single Tab stop and Arrow / Home / End
   (`chip.test.tsx`).

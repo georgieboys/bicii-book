@@ -129,6 +129,24 @@ managers.
   else. Transfer it to this customer first." "That customer is archived.
   Unarchive them before checking in a bike."
 
+### Put people on a job
+
+- Before you start: open the job. Any staff member can do this until the
+  job is collected or cancelled.
+- Steps:
+  1. The lead is under the customer at the top of the job: "Lead: Marcus
+     Tan". Where it says **No lead**, press **Take this job** to lead it
+     yourself. Starting work assigns nobody, and service pay follows the
+     lead, so take the job first.
+  2. For someone else, press **Assign** on the **People** card, choose who
+     (you are first, as **Me**), then **Lead** or **Additional**, and
+     press **Assign**. A new lead replaces the old one, who leaves the job.
+  3. **Remove** beside a name takes that person off the job.
+- Success looks like: a toast ("You lead J-…", "… is now the lead", "… added
+  to the job" or "… removed from the job"), and the change in the
+  timeline.
+- If it fails: "Only active staff can be assigned to a job."
+
 ### Move a job through its statuses
 
 - Before you start: open the job (Jobs, search, or scan its label).

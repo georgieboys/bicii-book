@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 
 import { AddPartButton } from "@/components/domain/add-part-sheet";
 import { AddServiceButton } from "@/components/domain/add-service-sheet";
-import { AssignmentsCard } from "@/components/domain/assignments-card";
+import { AssignmentsCard, JobLead } from "@/components/domain/assignments-card";
 import { DiscountButton } from "@/components/domain/discount-sheet";
 import { JobBuildPanel } from "@/components/domain/build-package-controls";
 import { IndentCard } from "@/components/domain/indent-card";
@@ -252,6 +252,13 @@ export default async function JobPage({ params, searchParams }: PageProps<"/jobs
             </>
           ) : null}
         </p>
+        <JobLead
+          workOrderId={job.id}
+          jobNumber={job.jobNumber}
+          assignments={job.assignments}
+          me={staff.staffId}
+          editable={!closed}
+        />
         <p className="text-sm text-dust-500">
           Checked in {formatDateTime(job.stamps.checkedInAt)} · {age(job.stamps.checkedInAt, now)}
           {overdue ? ` · open more than ${OVERDUE_AFTER_DAYS} days` : ""}
@@ -542,6 +549,7 @@ export default async function JobPage({ params, searchParams }: PageProps<"/jobs
             workOrderId={job.id}
             assignments={job.assignments}
             staff={activeStaff}
+            me={staff.staffId}
             editable={!closed}
           />
 

@@ -70,15 +70,26 @@ test("a product is published once it has a public photo, shows what the public s
     new RegExp(`^${SHOP.publicSiteUrl.replace(/[.]/g, "\\.")}/q/P-\\d{6}$`),
   );
 
-  // A photo through the camera control, made public in the viewer.
-  await page.getByLabel("Choose photos").setInputFiles(PHOTO);
-  const grid = page.getByRole("list", { name: "Photos", exact: true });
-  await expect(grid.getByRole("listitem")).toHaveCount(1);
+  // Two photos through the camera control stay internal until one button
+  // shows them all to customers.
+  const photos = section(page, "Photos");
+  const grid = photos.getByRole("list", { name: "Photos", exact: true });
+  for (const count of [1, 2]) {
+    await photos.getByLabel("Choose photos").setInputFiles(PHOTO);
+    await expect(grid.getByRole("listitem")).toHaveCount(count);
+  }
+  await expect(grid.getByText("Internal", { exact: true })).toHaveCount(2);
+  await photos.getByRole("button", { name: "Show all 2 to customers" }).click();
+  await expect(toast(page, "2 photos are public")).toBeVisible();
+  await expect(grid.getByText("Public", { exact: true })).toHaveCount(2);
+  await expect(photos.getByRole("button", { name: /to customers$/ })).toHaveCount(0);
   await grid.getByRole("button", { name: "Open photo 1" }).click();
   const viewer = page.getByRole("dialog", { name: "Photo 1" });
+  await expect(viewer.getByRole("radio", { name: "Public" })).toHaveAttribute(
+    "aria-checked",
+    "true",
+  );
   await expect(viewer.getByRole("radio", { name: "Customer" })).toHaveCount(0);
-  await viewer.getByRole("radio", { name: "Public" }).click();
-  await expect(toast(page, "Photo is now public")).toBeVisible();
   await viewer.getByRole("button", { name: "Close" }).click();
 
   // Now it publishes, and the preview is the public row.
@@ -89,7 +100,7 @@ test("a product is published once it has a public photo, shows what the public s
   await expect(preview).toContainText(name);
   await expect(preview).toContainText("$25.00");
   await expect(preview).toContainText("Available");
-  await expect(preview).toContainText("1 public photo");
+  await expect(preview).toContainText("2 public photos");
 
   // Unpublish: internal again, and anonymous scans show nothing.
   await card.getByRole("button", { name: "Unpublish" }).click();

@@ -1547,8 +1547,14 @@ any. `money.test.ts`: `priceRange`, one price once and different ones from
 the lowest to the highest. `product-page.test.tsx` renders both pages from
 made-up data: the header's price and place in every state (a unique
 product's from the units that can be sold, none for a unit that has left the
-shop), what Sell starts with and when it is absent, a unique product's
-units first, and costs closed or, without view_costs, absent.
+shop), what Sell starts with and when it is absent, the order of the cards
+(a unique product's units first), and costs closed or, without view_costs,
+absent. `photo-grid.test.tsx`: internal photos of a product or a unit say so
+and "Show all 3 to customers" sends those still internal in one request,
+never an original that may say where it was taken; no badge and no button on
+a customer's, bike's, job's or agreement's photos; a refusal says why.
+`photos-public.test.ts`: the request makes each photo public, goes on past
+one that is gone, and draws the page once.
 
 What a phone downloads (2026-12-24). `client-imports.test.ts` follows the
 imports of every `"use client"` file, and of what those files load later
@@ -2114,10 +2120,11 @@ iPad). Publication: the admin creates a tagged counted product with stock
 and a price and makes it internal; Publish is disabled with "Still needed:
 A public photo." and the checklist marks the photo missing and the price
 done, the preview reads "Not public. Anonymous scans show nothing." and
-the QR URL ends in `/q/P-…`; a photo through "Choose photos" made Public in
-the viewer (which offers no Customer level on stock) enables Publish; once
-published the pill reads Public and the preview shows the name, $25.00,
-Available and "1 public photo"; Unpublish brings "Not public" back.
+the QR URL ends in `/q/P-…`; two photos through "Choose photos" say Internal
+until "Show all 2 to customers" makes both Public (the viewer offers no
+Customer level on stock) and so enables Publish; once published the pill
+reads Public and the preview shows the name, $25.00, Available and "2 public
+photos"; Unpublish brings "Not public" back.
 Locations: a tagged location with sort order 900 is added from
 /settings/locations (Shop floor keeps the "Default" pill), is offered in
 the Adjust stock sheet, and once its switch is off it reads Inactive and is
@@ -2343,8 +2350,8 @@ asserted relative to a reading taken first):
 `consignment-journey.spec.ts` is journey 4 below (its label step was added
 by Phase 8 step 4, above): an admin creates "Consignor <tag>", receives
 "Colnago Master <tag>" (owed 500, asking 1000; `C-`, `U-` link, "For
-sale"), uploads a listing photo and makes it Public while the agreement
-photo offers no Public (D52), makes the product internal and publishes
+sale"), uploads a listing photo, which "Show to customers" makes Public (an
+agreement photo offers neither, D52), makes the product internal and publishes
 it, and "What the public sees" shows it Available at $1,000.00 with no
 "$500.00" (D45); Sell on the item page prefills 1000.00 and records
 "S-…"; the sale page shows $1,000.00, Direct cost (incl. consignor payout)

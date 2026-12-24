@@ -491,6 +491,63 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
         </Card>
       </div>
 
+      <Card title="Photos">
+        <PhotoGrid
+          target={{ entityType: "product", entityId: product.id }}
+          photos={product.photos}
+          canAdd={!archived}
+        />
+      </Card>
+
+      <Card title="Publication">
+        <PublicationControls
+          productId={product.id}
+          status={product.publicationStatus}
+          trackingType={product.trackingType}
+          availableUnits={product.availableUnits}
+          requirements={product.requirements}
+          qrUrl={qr}
+          isAdmin={staff.role === "admin"}
+          preview={product.publicPreview}
+          canManage={manage}
+        />
+      </Card>
+
+      <OnlineCard
+        productId={product.id}
+        online={online}
+        syncedAgo={online.lastPushedAt ? relativeAgo(online.lastPushedAt) : null}
+        blockedReason={publishBlockedReason({
+          canManage: manage,
+          publishOnline: online.publishOnline,
+          publicationStatus: product.publicationStatus,
+          ownershipType: product.ownershipType,
+          archived,
+          // A unique product's online price is its oldest unit's (D81): the
+          // database decides; a counted one needs its selling price.
+          hasPrice: !counted || product.salePrice !== null,
+        })}
+        offlineReason={offlineReason({
+          active: product.active,
+          archived,
+          ownershipType: product.ownershipType,
+          publicationStatus: product.publicationStatus,
+          trackingType: product.trackingType,
+        })}
+        canManage={manage}
+        fakeMode={shopifyConnection().mode === "fake"}
+      />
+
+      <LabelsCard
+        kind="product"
+        entityId={product.id}
+        shortId={product.shortId}
+        ctx={labels}
+        isAdmin={staff.role === "admin"}
+        publicPreviewId={PUBLIC_PREVIEW_ID}
+        units={product.units.map((u) => ({ id: u.id, shortId: u.shortId }))}
+      />
+
       {consigned ? (
         <Card
           title="Consignments"
@@ -532,15 +589,6 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
         </Card>
       ) : null}
 
-      <LabelsCard
-        kind="product"
-        entityId={product.id}
-        shortId={product.shortId}
-        ctx={labels}
-        isAdmin={staff.role === "admin"}
-        publicPreviewId={PUBLIC_PREVIEW_ID}
-        units={product.units.map((u) => ({ id: u.id, shortId: u.shortId }))}
-      />
       {/* Purchasing (Phase 7): shop-owned counted products are bought on purchase orders (D62). */}
       {purchasing ? (
         <ProductPurchasingCard
@@ -549,45 +597,6 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
           canManage={hasPermission(staff, "manage_purchasing") && !archived}
         />
       ) : null}
-
-      <Card title="Publication">
-        <PublicationControls
-          productId={product.id}
-          status={product.publicationStatus}
-          trackingType={product.trackingType}
-          availableUnits={product.availableUnits}
-          requirements={product.requirements}
-          qrUrl={qr}
-          isAdmin={staff.role === "admin"}
-          preview={product.publicPreview}
-          canManage={manage}
-        />
-      </Card>
-
-      <OnlineCard
-        productId={product.id}
-        online={online}
-        syncedAgo={online.lastPushedAt ? relativeAgo(online.lastPushedAt) : null}
-        blockedReason={publishBlockedReason({
-          canManage: manage,
-          publishOnline: online.publishOnline,
-          publicationStatus: product.publicationStatus,
-          ownershipType: product.ownershipType,
-          archived,
-          // A unique product's online price is its oldest unit's (D81): the
-          // database decides; a counted one needs its selling price.
-          hasPrice: !counted || product.salePrice !== null,
-        })}
-        offlineReason={offlineReason({
-          active: product.active,
-          archived,
-          ownershipType: product.ownershipType,
-          publicationStatus: product.publicationStatus,
-          trackingType: product.trackingType,
-        })}
-        canManage={manage}
-        fakeMode={shopifyConnection().mode === "fake"}
-      />
 
       <Card
         title="Group"
@@ -632,14 +641,6 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
               : "Not in a group. Put colours or sizes of one style in a group to sell them online as one item."}
           </p>
         )}
-      </Card>
-
-      <Card title="Photos">
-        <PhotoGrid
-          target={{ entityType: "product", entityId: product.id }}
-          photos={product.photos}
-          canAdd={!archived}
-        />
       </Card>
 
       <div className="grid gap-6 lg:grid-cols-2">

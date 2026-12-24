@@ -203,10 +203,18 @@ describe("the page of a product", () => {
     expect(sellPreset()).toBeNull();
   });
 
-  it("puts a unique product's units first, and first those that can be sold", async () => {
+  it("draws its cards in their order, a unique product's units first and those to sell on top", async () => {
     await productPage(unique(unit(1, "sold", "700.00"), unit(2, "available", "900.00")));
     const cards = screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
-    expect(cards.slice(0, 3)).toEqual(["Units", "Stock", "Prices"]);
+    expect(cards.slice(0, 7)).toEqual([
+      "Units",
+      "Stock",
+      "Prices",
+      "Photos",
+      "Publication",
+      "Online (Shopify)",
+      "Labels",
+    ]);
     const rows = within(screen.getByRole("list", { name: "Units" })).getAllByRole("listitem");
     expect(rows.map((row) => row.textContent)).toEqual([
       "U-000002AvailableShop floor$900.00",

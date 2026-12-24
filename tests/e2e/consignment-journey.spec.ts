@@ -73,21 +73,19 @@ test("journey 4: a consigned bike is listed, sold in store, its yield split and 
   const unitShortId = (await unitLink.textContent())!.trim();
   await expect(header.getByText("For sale", { exact: true })).toBeVisible();
 
-  // 3. A listing photo, made public; the agreement photos offer no Public (D52).
+  // 3. A listing photo, shown to customers; the agreement photos never are (D52).
   const listing = section(page, "Listing photos");
   await listing.getByLabel("Choose photos").setInputFiles(PHOTO);
   const listingGrid = listing.getByRole("list", { name: "Photos", exact: true });
   await expect(listingGrid.getByRole("listitem")).toHaveCount(1);
-  await listingGrid.getByRole("button", { name: /^Open photo 1/ }).click();
-  const viewer = page.getByRole("dialog", { name: "Photo 1" });
-  await viewer.getByRole("radio", { name: "Public" }).click();
+  await listing.getByRole("button", { name: "Show to customers" }).click();
   await expect(toast(page, "Photo is now public")).toBeVisible();
-  await viewer.getByRole("button", { name: "Close" }).click();
 
   const agreement = section(page, "Agreement photos");
   await agreement.getByLabel("Choose photos").setInputFiles(PHOTO);
   const agreementGrid = agreement.getByRole("list", { name: "Photos", exact: true });
   await expect(agreementGrid.getByRole("listitem")).toHaveCount(1);
+  await expect(agreement.getByRole("button", { name: /to customers$/ })).toHaveCount(0);
   await agreementGrid.getByRole("button", { name: /^Open photo 1/ }).click();
   const who = page.getByRole("radiogroup", { name: "Who can see this photo" });
   await expect(who.getByRole("radio", { name: "Public" })).toHaveAttribute("aria-disabled", "true");

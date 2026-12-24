@@ -831,7 +831,8 @@ while an approved or ordered item is neither fitted nor cancelled:
   - **Received** (today unless you change it), **Agreement notes**,
     **Internal notes**. Press **Receive item**.
 - Success looks like: "C-000123 received" and the item's page, where you
-  add **Listing photos** (on the product; public once published) and
+  add **Listing photos** (on the product; press **Show all … to
+  customers** under them, and they are public once it is published) and
   **Agreement photos** (the signed agreement; always internal: "Agreement
   photos show the consignor's terms, so they stay internal.").
 - If it fails: "That consignor is archived. Unarchive them first."; "The
@@ -1272,13 +1273,15 @@ while an approved or ordered item is neither fitted nor cancelled:
 - Before you start: Manage inventory. Publishing needs **A name**, **A sale
   price**, **A public photo** and, for a unique item, **An available
   unit**.
-- Steps: on the product, **Publication** → **Make internal** (a new
-  product starts as Draft). Add a photo with **Choose photos**, open it and
-  choose **Public** in the viewer ("Photo is now public"). Then
-  **Publish**. **What the public sees** previews the public listing and the
-  QR label URL is shown (the shop's public website address + `/q/` + the
-  short ID; "QR address not set" until an admin sets that address, and
-  then no label can be printed either).
+- Steps: on the product, under **Photos**, add them with **Take photo** or
+  **Choose photos**. Each says **Internal** until you press **Show all 3 to
+  customers** ("3 photos are public"); to choose photo by photo, open one and
+  pick **Internal** or **Public**. Then, under **Publication**, **Make
+  internal** (a new product starts as Draft) and **Publish**. **What the
+  public sees** previews the public listing and the QR label URL is shown
+  (the shop's public website address + `/q/` + the short ID; "QR address not
+  set" until an admin sets that address, and then no label can be printed
+  either).
 - Success looks like: toast "Published" and "Public" in the header.
   **Unpublish** makes it internal again ("Listing is internal only").
 - If it fails: Publish stays disabled and the card says what is missing,

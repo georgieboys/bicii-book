@@ -40,9 +40,9 @@ export type PrintLabelPreset = {
 const noSubscribe = () => () => {};
 
 /**
- * The sheet and what it draws the label with (the QR encoder and the PDF
- * fonts' metrics, about 120 KB gzip that hardly compresses) load when it
- * first opens, not with every product, unit and bike page.
+ * The sheet and what it draws the label with (the QR encoder and the
+ * layout, about 20 KB compressed) load when it first opens, not with every
+ * product, unit and bike page.
  */
 const PrintLabelSheet = dynamic(
   () => import("./print-label-sheet").then((m) => m.PrintLabelSheet),

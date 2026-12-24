@@ -1,4 +1,4 @@
-import { Encodings, Font, FontNames } from "@pdf-lib/standard-fonts";
+import { GLYPH_WIDTHS, type LabelFont } from "./font-widths";
 
 /**
  * Text measurement for labels from the PDF standard fonts' own metrics
@@ -7,26 +7,7 @@ import { Encodings, Font, FontNames } from "@pdf-lib/standard-fonts";
  * Kerning is not applied: neither renderer kerns.
  */
 
-export type LabelFont = "regular" | "bold" | "mono";
-
-const FONT_NAMES: Record<LabelFont, FontNames> = {
-  regular: FontNames.Helvetica,
-  bold: FontNames.HelveticaBold,
-  mono: FontNames.CourierBold,
-};
-
-/** The PDF base font each label font maps to (pdf-lib StandardFonts names). */
-export const PDF_FONT_NAMES = FONT_NAMES;
-
-const loaded = new Map<LabelFont, Font>();
-function fontFor(font: LabelFont): Font {
-  let f = loaded.get(font);
-  if (!f) {
-    f = Font.load(FONT_NAMES[font]);
-    loaded.set(font, f);
-  }
-  return f;
-}
+export type { LabelFont };
 
 /**
  * Text the standard fonts can draw: whitespace runs become one space and
@@ -35,24 +16,15 @@ function fontFor(font: LabelFont): Font {
  */
 export function toWinAnsi(text: string): string {
   let out = "";
-  for (const ch of text.replace(/\s+/g, " ")) {
-    const cp = ch.codePointAt(0) ?? 0x3f;
-    out += Encodings.WinAnsi.canEncodeUnicodeCodePoint(cp) ? ch : "?";
-  }
+  for (const ch of text.replace(/\s+/g, " ")) out += GLYPH_WIDTHS.regular.has(ch) ? ch : "?";
   return out;
 }
 
 /** Width of already-WinAnsi text at `sizeMm`, in millimetres. */
 export function textWidthMm(text: string, font: LabelFont, sizeMm: number): number {
-  const f = fontFor(font);
+  const widths = GLYPH_WIDTHS[font];
   let units = 0;
-  for (const ch of text) {
-    const cp = ch.codePointAt(0) ?? 0x3f;
-    const glyph = Encodings.WinAnsi.canEncodeUnicodeCodePoint(cp)
-      ? Encodings.WinAnsi.encodeUnicodeCodePoint(cp).name
-      : "question";
-    units += f.getWidthOfGlyph(glyph) ?? 0;
-  }
+  for (const ch of text) units += widths.get(ch) ?? widths.get("?")!;
   return (units / 1000) * sizeMm;
 }
 

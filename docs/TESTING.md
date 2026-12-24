@@ -853,7 +853,10 @@ creator "BICII Admin", no producer; "Café 自転車 🚲" does not throw;
 status machine for all 16 pairs of `tests/fixtures/print-transitions.ts`,
 labels and tones, D56's caps, `labelUnavailable`'s four codes, the links.
 `metrics.test.ts`: WinAnsi replacement, Courier widths, word wrap,
-ellipsis and cutting an over-long word. `qr-base.test.ts`: `isValidQrBase`
+ellipsis and cutting an over-long word. `font-widths.test.ts`: the label
+fonts' own width table draws and measures every Unicode character as
+`@pdf-lib/standard-fonts` does, in all three fonts, so a label breaks its
+lines at the same place on screen and in the PDF. `qr-base.test.ts`: `isValidQrBase`
 agrees with every case of `tests/fixtures/qr-bases.ts` (and the payload
 base), counts characters like Postgres; `mergeScanBases` order and
 de-duplication, and the retired bases (R-013) scan.

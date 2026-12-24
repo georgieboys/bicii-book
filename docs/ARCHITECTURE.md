@@ -64,10 +64,12 @@ Installed versions (from `package.json` and `node_modules`, 2026-10-05;
 `@supabase/supabase-js` 2.117.2, `zod` 4.6.7, `decimal.js` 10.6.0, `pino`
 10.4.0, `@zxing/browser` 0.2.1 (the Scan screen imports it dynamically, only
 when the browser has no `BarcodeDetector` for QR codes), and for labels
-(Phase 8 step 2) `qrcode` 1.5.4 (the QR matrix), `pdf-lib` 1.17.1 (the
-PDF adapter, server only) and `@pdf-lib/standard-fonts` 1.0.0 (text
-metrics shared by the SVG and the PDF), all MIT, bundled by Turbopack with
-no webpack configuration; no printer SDK
+(Phase 8 step 2) `qrcode` 1.5.4 (the QR matrix) and `pdf-lib` 1.17.1 (the
+PDF adapter, server only), both MIT, bundled by Turbopack with no webpack
+configuration. The label fonts' character widths, shared by the SVG and the
+PDF, are a table in `src/lib/printing/font-widths.ts`; the package it was
+copied from, `@pdf-lib/standard-fonts` 1.0.0 (MIT), is a dev dependency
+that a unit test compares it with. No printer SDK
 ([R-019](RISKS.md#r-019--adr-001-names-versions-the-code-does-not-use)).
 
 ## Main workflow: add a part to a job

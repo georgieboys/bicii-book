@@ -63,7 +63,7 @@ Server components unless they need state or browser APIs.
 
 | Component | Notes |
 |---|---|
-| `Button`, `ButtonLink`, `SubmitButton` | solid / outline / accent / ghost / danger; sm / md / lg; `pending` sets aria-busy, disables, shows a spinner; press-compress. Labels never wrap unless `wrap` is set (a long label in a phone-width footer or card, e.g. with `w-full sm:w-auto`), so a long label never widens the page. `SubmitButton` (client) reads `useFormStatus`. |
+| `Button`, `ButtonLink`, `SubmitButton` | solid / outline / accent / ghost / danger; sm / md / lg; `pending` sets aria-busy, disables, shows a spinner; press-compress. Labels never wrap unless `wrap` is set (a long label in a phone-width footer or card, e.g. with `w-full sm:w-auto`), so a long label never widens the page. `SubmitButton` (client) reads `useFormStatus`. `ButtonLink` has its own file (`button-link.tsx`), and `button.tsx` never imports `next/link`: the status screens, `SignOutButton` and the customers' pages load it. |
 | `IconButton` | `aria-label` is required by type. |
 | `Field` (client) | Label, hint, error, required marker. Provides context so the control inside gets `id`, `aria-describedby` (error, hint), `aria-invalid`, `required`. |
 | `Input`, `Textarea`, `NumberInput` (client) | `NumberInput` is `type="text"` + `inputMode` (decimal for money, numeric for a whole-number quantity); values stay strings — parse with `lib/money`. Optional −/+ steppers. A quantity with `decimals` (job lines and intake services take 2, for 1.5 hours of labour) gets the decimal keypad, and its steppers add or take 1 in decimal arithmetic, keeping the fraction. Kind `decimal` with `stepper` moves by `step` (default 1; printer offsets use 0.5 mm), rounded to the step's decimals, clamped to `minValue`/`maxValue`, never "-0": the steppers are how an iPhone enters a negative value (its decimal keypad has no minus key). |
@@ -232,7 +232,8 @@ The pattern every Server Action form follows (`staffAction` +
 | `HeaderSearch` (client) | The global search field ("Search customers, bikes, jobs and stock"): a `next/form` GET form to `/search?q=` (works before hydration), remembered in recent searches on submit; a query that is exactly a short ID in any case ("p-000123") opens the record straight away through `/q/{id}` instead (`shortIdJump`, `src/lib/search.ts`; still remembered); `/` focuses it from anywhere on a keyboard. On `/search` it steps aside for the page's own field. |
 | `nav.ts` | Single source for tabs, More items and active-state matching. |
 | `ComingSoon` | `PageHeader` + `EmptyState` naming the phase that builds a section. |
-| `StatusScreen` | 401/403/404/500 pages. |
+| `StatusScreen` | 401/403/404/500 pages. Every page of the app loads their scripts, shown or not, so they use a plain `<img>` and plain `<a>` links styled with `buttonClasses`, never `next/image` or `next/link` (`tests/unit/status-screens.test.tsx` follows their imports). |
+| `StatusLink` (client) | **Go to Today** on the 403 and 404 screens, which also show inside the staff shell: a plain `<a>` whose tap the router takes, because a full page load would drop photos still uploading. The 401 and the error screen of the root load the page afresh. |
 | `ServiceWorkerRegistration` | Registers `public/sw.js` in production builds only. |
 
 ## Domain components (`src/components/domain/`)

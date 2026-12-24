@@ -1417,7 +1417,11 @@ never an icon), and extend `deposit-components.test.tsx` and
 status element, and a page already settled asks Stripe nothing). The
 e2e `indent.spec.ts` checks the quote refusal names both items, marks
 both groups invalid and focuses the first, and that the thank-you takes
-focus.
+focus. The shell's own screens add `status-screens.test.tsx` (Go to Today
+on the 403 and 404 screens goes through the router, a tap with a modifier
+key stays the browser's, the root's error screen and the 401 load afresh,
+and no script of these screens imports `next/link` or `next/image`, which
+every page would then load twice).
 
 ### Database (SPEC §27.2 and §23)
 

@@ -1,7 +1,7 @@
 "use client";
 
 import { StatusScreen } from "@/components/shell/status-screen";
-import { Button, ButtonLink } from "@/components/ui/button";
+import { Button, buttonClasses } from "@/components/ui/button";
 
 /**
  * Unexpected errors below the root layout. Server errors arrive with only a
@@ -28,9 +28,10 @@ export default function ErrorPage({
       actions={
         <>
           <Button onClick={() => retry()}>Reload this page</Button>
-          <ButtonLink href="/" variant="outline">
+          {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- see StatusScreen */}
+          <a href="/" className={buttonClasses({ variant: "outline" })}>
             Go to Today
-          </ButtonLink>
+          </a>
         </>
       }
     >

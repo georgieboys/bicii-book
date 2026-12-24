@@ -1,6 +1,7 @@
 import Link from "next/link";
 
-import { Button, ButtonLink } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
+import { ButtonLink } from "@/components/ui/button-link";
 import { formatDateTime } from "@/lib/dates";
 import { labelUnavailable } from "@/lib/printing/availability";
 import { printHistoryPath, reprintPath } from "@/lib/printing/links";

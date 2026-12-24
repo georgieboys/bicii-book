@@ -7,8 +7,19 @@ import { IconButton } from "./icon-button";
 import { CloseIcon } from "./icons";
 import { InSheetBodyContext } from "./sheet-context";
 
-/** CSS variable the toast viewport uses as its bottom inset while a sheet is open. */
+/** CSS variable the toast viewport (toast.tsx) uses as its bottom inset while a sheet is open. */
 export const TOAST_INSET_VAR = "--toast-inset-bottom";
+
+/** The open sheets' toast insets, by sheet id; the last opened one counts. */
+const toastInsets = new Map<string, string>();
+
+function setToastInset(id: string, inset: string | null) {
+  if (inset === null) toastInsets.delete(id);
+  else toastInsets.set(id, inset);
+  const top = [...toastInsets.values()].at(-1);
+  if (top) document.documentElement.style.setProperty(TOAST_INSET_VAR, top);
+  else document.documentElement.style.removeProperty(TOAST_INSET_VAR);
+}
 
 const FOCUSABLE = [
   "a[href]",
@@ -51,8 +62,9 @@ export type SheetProps = {
  *
  * Accessibility, following the public site's nav sheet: everything outside
  * the sheet is made `inert` (not focusable, not read), Tab cycles within the
- * sheet, Escape closes, page scroll is locked, and focus returns to whatever
- * opened it when it closes.
+ * sheet, Escape closes (the topmost sheet, unless a control inside it used
+ * the key), page scroll is locked, and focus returns to whatever opened it
+ * when it closes.
  */
 export function Sheet({
   open,
@@ -104,7 +116,11 @@ export function Sheet({
     target.focus({ preventScroll: true });
 
     const onKeyDown = (e: KeyboardEvent) => {
+      // A sheet over this one, or a control inside it (a picker closing its
+      // list), has taken the key.
+      if (e.defaultPrevented || portal.hasAttribute("inert")) return;
       if (e.key === "Escape") {
+        e.preventDefault();
         e.stopPropagation();
         if (dismissibleRef.current) onOpenChangeRef.current(false);
         return;
@@ -138,34 +154,27 @@ export function Sheet({
   }, [open, initialFocus]);
 
   // Toasts confirm what a sheet just did; keep them above its action row
-  // instead of on top of Save/Cancel. The toast viewport reads this
-  // variable (src/components/ui/toast.tsx). A sheet opened over another
-  // (Fit from the settle checklist) puts the outer sheet's inset back when
-  // it closes, so the toast it raises stays clear of the outer footer.
+  // instead of on top of Save/Cancel. When a sheet opened over another (Fit
+  // from the settle checklist) closes, the outer one's inset is back, so the
+  // toast it raises stays clear of the outer footer.
   const hasFooter = Boolean(footer);
   useEffect(() => {
     if (!open) return;
-    const root = document.documentElement;
-    const previous = root.style.getPropertyValue(TOAST_INSET_VAR);
-    const restore = () => {
-      if (previous) root.style.setProperty(TOAST_INSET_VAR, previous);
-      else root.style.removeProperty(TOAST_INSET_VAR);
-    };
-    const footerEl = footerRef.current;
-    if (!hasFooter || !footerEl) {
-      root.style.setProperty(TOAST_INSET_VAR, "env(safe-area-inset-bottom)");
-      return restore;
-    }
+    const footerEl = hasFooter ? footerRef.current : null;
     const update = () =>
-      root.style.setProperty(TOAST_INSET_VAR, `${footerEl.getBoundingClientRect().height}px`);
+      setToastInset(
+        id,
+        footerEl ? `${footerEl.getBoundingClientRect().height}px` : "env(safe-area-inset-bottom)",
+      );
     update();
-    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(update);
-    observer?.observe(footerEl);
+    const observer =
+      footerEl && typeof ResizeObserver !== "undefined" ? new ResizeObserver(update) : null;
+    if (footerEl) observer?.observe(footerEl);
     return () => {
       observer?.disconnect();
-      restore();
+      setToastInset(id, null);
     };
-  }, [open, hasFooter]);
+  }, [open, hasFooter, id]);
 
   // U1-5: an on-screen keyboard (iOS) covers the bottom of the layout
   // viewport, where a bottom sheet's footer (Save, Record) sits. Lift the

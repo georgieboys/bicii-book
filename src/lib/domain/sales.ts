@@ -457,8 +457,11 @@ export async function searchSaleable(
   q: string,
   { viewCosts }: { viewCosts: boolean },
 ): Promise<{ rows: SaleableRow[]; rate: string | null }> {
-  const found = unwrap(await supabase.rpc("saleable_stock", { q, max_results: 20 })) ?? [];
-  const rows: SaleableRow[] = found.map((r) => ({
+  const [found, rate] = await Promise.all([
+    supabase.rpc("saleable_stock", { q, max_results: 20 }),
+    viewCosts ? currentCultCommonsRate(supabase) : null,
+  ]);
+  const rows = (unwrap(found) ?? []).map((r): SaleableRow => ({
     key:
       r.kind === "unit"
         ? `unit:${r.inventory_unit_id}`
@@ -482,65 +485,8 @@ export async function searchSaleable(
           consignorName: r.consignor_name ?? "",
         }
       : null,
+    ...(viewCosts ? { cost: money(r.unit_cost) } : {}),
   }));
-  if (!viewCosts || rows.length === 0) return { rows, rate: null };
-
-  const shopUnits = rows.filter((r) => r.kind === "unit" && !r.consignment).map((r) => r.unitId!);
-  const shopProducts = rows
-    .filter((r) => r.kind === "product" && !r.consignment)
-    .map((r) => r.productId);
-  const itemIds = [...new Set(rows.flatMap((r) => (r.consignment ? [r.consignment.itemId] : [])))];
-  const [unitCosts, productCosts, statements, rate] = await Promise.all([
-    shopUnits.length > 0
-      ? supabase
-          .from("inventory_unit_costs")
-          .select("unit_id, effective_cost")
-          .in("unit_id", shopUnits)
-      : Promise.resolve({ data: [], error: null }),
-    shopProducts.length > 0
-      ? supabase
-          .from("product_costs")
-          .select("product_id, default_direct_cost")
-          .in("product_id", shopProducts)
-      : Promise.resolve({ data: [], error: null }),
-    Promise.all(
-      itemIds.map(
-        async (id) =>
-          unwrap(await supabase.rpc("consignor_statement", { target_item_id: id })) ?? [],
-      ),
-    ),
-    currentCultCommonsRate(supabase),
-  ]);
-  const unitCost = new Map(
-    ((unwrap(unitCosts) ?? []) as { unit_id: string | null; effective_cost: number | null }[]).map(
-      (c) => [c.unit_id, c.effective_cost],
-    ),
-  );
-  const productCost = new Map(
-    (
-      (unwrap(productCosts) ?? []) as {
-        product_id: string | null;
-        default_direct_cost: number | null;
-      }[]
-    ).map((c) => [c.product_id, c.default_direct_cost]),
-  );
-  const ledger = new Map(statements.flat().map((s) => [s.item_id, s]));
-  for (const row of rows) {
-    if (row.consignment) {
-      const s = ledger.get(row.consignment.itemId);
-      const agreed = s?.agreed_amount_owed;
-      row.cost =
-        agreed === null || agreed === undefined
-          ? null
-          : row.kind === "unit"
-            ? toMoneyString(sumMoney([agreed, s?.shop_charges ?? 0]))
-            : toMoneyString(agreed);
-    } else if (row.kind === "unit") {
-      row.cost = money(unitCost.get(row.unitId));
-    } else {
-      row.cost = money(productCost.get(row.productId));
-    }
-  }
   return { rows, rate };
 }
 

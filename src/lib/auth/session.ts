@@ -74,6 +74,24 @@ export async function readStaffProfile(supabase: ServerSupabase): Promise<StaffD
 }
 
 /**
+ * The staff record a Server Action was authorised with, for the page the
+ * same request renders after it (refresh()): React cache() does not reach
+ * from an action into that render, so every tap would read it twice. Keyed
+ * by the request's headers object, of which Next keeps one per request, so
+ * a record never outlives its request or reaches another. The render still
+ * verifies the session itself.
+ */
+const authorised = new WeakMap<object, StaffDTO>();
+
+/**
+ * After an action changed a staff record that may be the caller's own: the
+ * page rendered next reads it again.
+ */
+export async function forgetStaff(): Promise<void> {
+  authorised.delete(await headers());
+}
+
+/**
  * The verified signed-in user, or null.
  *
  * Memoised with React cache(), which deduplicates only while a Server
@@ -90,8 +108,10 @@ export const getSession = cache(async (): Promise<Session | null> => {
  * Memoised per render like getSession().
  */
 export const getStaff = cache(async (): Promise<StaffDTO | null> => {
-  if (!(await getSession())) return null;
-  return readStaff(await createClient());
+  const session = await getSession();
+  if (!session) return null;
+  const known = authorised.get(await headers());
+  return known?.userId === session.userId ? known : readStaff(await createClient());
 });
 
 export type StaffRequirement = {
@@ -148,15 +168,16 @@ export async function requireRole(roles: readonly StaffRole[]): Promise<StaffDTO
  * The same guard for Server Actions, on the client the action will use:
  * one session check (getClaims) and one my_staff_profile call per action,
  * where requireStaff() would repeat both because cache() does not memoise
- * outside a render.
+ * outside a render. The page rendered after the action reuses the record.
  */
 export async function authorizeStaff(
   supabase: ServerSupabase,
   requirement: StaffRequirement = {},
 ): Promise<{ session: Session; staff: StaffDTO }> {
   const session = await readSession(supabase);
-  const staff = session ? await readStaff(supabase) : null;
-  return { session: session as Session, staff: guard(session, staff, requirement) };
+  const staff = guard(session, session ? await readStaff(supabase) : null, requirement);
+  authorised.set(await headers(), staff);
+  return { session: session as Session, staff };
 }
 
 /**

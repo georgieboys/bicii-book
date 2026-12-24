@@ -24,7 +24,7 @@ vi.mock("@/app/(staff)/customers/actions", () => ({
   updateCustomer: vi.fn(),
 }));
 vi.mock("@/app/(staff)/consignment/actions", () => ({ searchConsignorsAction: vi.fn() }));
-vi.mock("@/app/(staff)/jobs/actions", () => ({ searchServiceOptions: vi.fn() }));
+vi.mock("@/app/(staff)/jobs/actions", () => ({ listServiceOptions: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }) }));
 
 import { IndentCard } from "@/components/domain/indent-card";

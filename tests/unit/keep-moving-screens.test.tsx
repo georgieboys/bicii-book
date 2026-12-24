@@ -9,11 +9,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }) }));
 
-const searchServiceOptions = vi.fn();
+const listServiceOptions = vi.fn();
 const addManualLine = vi.fn();
 const addWorkOrderNote = vi.fn();
 vi.mock("@/app/(staff)/jobs/actions", () => ({
-  searchServiceOptions: (...args: unknown[]) => searchServiceOptions(...args),
+  listServiceOptions: (...args: unknown[]) => listServiceOptions(...args),
   addServiceLine: vi.fn(),
   addManualLine: (...args: unknown[]) => addManualLine(...args),
   addWorkOrderNote: (...args: unknown[]) => addWorkOrderNote(...args),
@@ -90,7 +90,7 @@ describe("Add service: Add as labour line", () => {
   });
 
   it("opens the manual line sheet with the search as its description", async () => {
-    searchServiceOptions.mockResolvedValue({ ok: true, data: [] });
+    listServiceOptions.mockResolvedValue({ ok: true, data: [] });
     render(
       <ToastProvider>
         <AddServiceButton workOrderId={JOB} viewCosts={false} currency="SGD" />

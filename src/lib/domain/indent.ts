@@ -7,7 +7,6 @@ import { toMoneyString } from "@/lib/money";
 import type { ServerSupabase } from "@/lib/supabase/server";
 
 import { DomainError } from "./errors";
-import { staffSearch } from "./search";
 
 /**
  * Indent parts and quotes on a job (Phase 13; PLAN D140-D147, ADR-024;
@@ -296,57 +295,23 @@ export async function searchIndentProducts(
   supabase: ServerSupabase,
   q: string,
 ): Promise<IndentProductOption[]> {
-  const hits = await staffSearch(supabase, q, { kinds: ["product"], limit: 20 });
-  const ids = hits.items.map((h) => h.id);
-  if (ids.length === 0) return [];
-  const rows =
-    unwrap(
-      await supabase
-        .from("products")
-        .select(
-          "id, name, short_id, sku, default_sale_price, currency, tracking_type, ownership_type, active, archived_at",
-        )
-        .in("id", ids),
-    ) ?? [];
-  const levels =
-    unwrap(
-      await supabase
-        .schema("reporting")
-        .from("stock_levels")
-        .select("product_id, on_hand")
-        .in("product_id", ids),
-    ) ?? [];
-  const onHand = new Map<string, number>();
-  for (const l of levels) {
-    if (l.product_id) onHand.set(l.product_id, (onHand.get(l.product_id) ?? 0) + (l.on_hand ?? 0));
-  }
-  const order = new Map(ids.map((id, i) => [id, i]));
+  const rows = unwrap(await supabase.rpc("product_options", { q })) ?? [];
   return rows
-    .filter((p) => p.active && p.archived_at === null && p.ownership_type !== "customer_owned")
     .map((p) => ({
-      p,
-      // D265: consigned stock counted by quantity is proposed too (quoted,
-      // then fitted from stock; never ordered).
-      // D265/D267: consigned stock is proposed whatever BICII holds; Fit
-      // receives what is missing from the consignor.
-      orderable:
-        p.tracking_type === "quantity" &&
-        (p.ownership_type === "shop_owned" || p.ownership_type === "consignment"),
-      stock: onHand.get(p.id) ?? 0,
-    }))
-    .filter(({ orderable, stock }) => orderable || stock > 0)
-    .sort((a, b) => (order.get(a.p.id) ?? 0) - (order.get(b.p.id) ?? 0))
-    .map(({ p, orderable, stock }) => ({
       id: p.id,
       name: p.name,
       shortId: p.short_id,
       sku: p.sku,
       salePrice: money(p.default_sale_price),
       currency: p.currency,
-      orderable,
-      onHand: stock,
+      // D265/D267: consigned stock counted by quantity is proposed too,
+      // whatever BICII holds (quoted, then fitted from stock; never
+      // ordered): Fit receives what is missing from the consignor.
+      orderable: p.tracking_type === "quantity",
+      onHand: p.on_hand,
       consigned: p.ownership_type === "consignment",
-    }));
+    }))
+    .filter((p) => p.orderable || p.onHand > 0);
 }
 
 /** propose_part (D140): returns the request id (replay-safe on it). */

@@ -13,7 +13,7 @@ import {
 } from "@/lib/domain/lines";
 import { setBuildLineExtra } from "@/lib/domain/build-packages";
 import { addOneOffPart, addPartToJob as addPart } from "@/lib/domain/inventory";
-import { searchServices } from "@/lib/domain/services";
+import { listActiveServices } from "@/lib/domain/services";
 import {
   addWorkOrderNote as addNote,
   assignStaff as assign,
@@ -276,12 +276,12 @@ export const listIntakeBikes = staffAction(
   async ({ customerId }, { supabase }) => customerBikesForIntake(supabase, customerId),
 );
 
-/** Active services matching a query, for Add service (costs only for view_costs). */
-export const searchServiceOptions = staffAction(
-  z.object({ q: z.string().trim().max(200) }),
-  { name: "jobs.search_services" },
-  async ({ q }, { supabase, staff }) =>
-    searchServices(supabase, q, { viewCosts: hasPermission(staff, "view_costs") }),
+/** The active services, for Add service and Propose service (costs only for view_costs). */
+export const listServiceOptions = staffAction(
+  z.object({}),
+  { name: "jobs.service_options" },
+  async (_, { supabase, staff }) =>
+    listActiveServices(supabase, { viewCosts: hasPermission(staff, "view_costs") }),
 );
 
 /**

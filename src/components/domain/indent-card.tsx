@@ -11,7 +11,6 @@ import {
   supplierOptions,
   withdrawQuoteAction,
 } from "@/app/(staff)/jobs/indent-actions";
-import { searchServiceOptions } from "@/app/(staff)/jobs/actions";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -53,6 +52,7 @@ import { callAction, UNREACHABLE } from "@/lib/call-action";
 import { CopyText } from "./copy-text";
 import { OneOffPartSheet, type OneOffOptions } from "./one-off-part-sheet";
 import { CancelSheet, DepositBadge, FitSheet } from "./indent-sheets";
+import { ServicePicker, type ServicePick } from "./service-picker";
 
 type Errors = Record<string, string[]> | undefined;
 const errorsOf = (r: ActionResult<unknown> | null): Errors =>
@@ -642,8 +642,6 @@ function ProposePartSheet({
   );
 }
 
-type ServicePick = PickerOption & { serviceId: string };
-
 /** Propose a catalogue service, such as fitting the part. */
 function ProposeServiceSheet({
   workOrderId,
@@ -661,25 +659,13 @@ function ProposeServiceSheet({
   const [pending, start] = useTransition();
   const errors = errorsOf(result);
 
-  const search = async (q: string): Promise<ServicePick[]> => {
-    const r = await callAction(() => searchServiceOptions({ q }));
-    if (!r.ok) throw new Error(r.error);
-    return r.data.map((s) => ({
-      id: s.id,
-      label: s.name,
-      description: s.categoryName,
-      meta: formatMoney(s.salePrice, s.currency),
-      serviceId: s.id,
-    }));
-  };
-
   const submit = () =>
     start(async () => {
       const r = await callAction(() =>
         proposeServiceAction({
           requestId,
           workOrderId,
-          serviceId: picked?.serviceId ?? "",
+          serviceId: picked?.id ?? "",
           quantity,
           unitSalePrice: price,
         }),
@@ -716,11 +702,9 @@ function ProposeServiceSheet({
           </p>
         ) : null}
         <Field label="Service" error={errors?.serviceId?.[0]} required>
-          <SearchPicker<ServicePick>
-            search={search}
+          <ServicePicker
             value={picked}
             onSelect={setPicked}
-            placeholder="Service name"
             emptyMessage="No active service matches."
           />
         </Field>

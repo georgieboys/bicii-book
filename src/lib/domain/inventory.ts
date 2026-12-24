@@ -12,7 +12,7 @@ import {
   type TrackingType,
   type UnitStatus,
 } from "@/lib/inventory";
-import { sumMoney, toMoneyString } from "@/lib/money";
+import { toMoneyString } from "@/lib/money";
 import type { Database } from "@/lib/database.types";
 import type { ServerSupabase } from "@/lib/supabase/server";
 import type { WorkOrderStatus } from "@/lib/workshop";
@@ -1530,14 +1530,18 @@ export type PartOption = {
   /** public.selling_prices; null: none set (part_price_missing unless overridden). */
   salePrice: Money | null;
   currency: string;
-  /** On-hand at `locationId` if given, else at the default location. */
+  /** On-hand at the default location. */
   onHandAtDefault: number;
   onHandTotal: number;
   /** Counted products: every active location; a unit: its own location (1). */
   byLocation: PartLocation[];
   /** Where the part would be taken from by default (a unit: its own location). */
   defaultLocationId: string | null;
-  /** Direct cost for the preview; view_costs only (absent otherwise; null: none set). */
+  /**
+   * What the line would snapshot as its cost, for the preview; view_costs
+   * only (absent otherwise; null: none set). Consigned (D44): the agreed
+   * amount, plus the charges the shop bears on a unit.
+   */
   cost?: Money | null;
   /**
    * Consigned stock (D44): whose it is and which consignment it comes
@@ -1548,293 +1552,57 @@ export type PartOption = {
   consigned?: { consignorName: string; itemId: string; itemShortId: string };
   /**
    * A consigned quantity product with no active consignment that has stock
-   * left: listed so staff see why it can't be added, never choosable.
-   * More is taken in with Receive consigned stock on its page.
+   * left: adding it receives it from the consignor (D267).
    */
   consignedEmpty?: true;
 };
 
 /**
- * Parts for the job's Add part picker: products and units matching `q`
- * (staff_search), with their stock and selling price. Consigned stock is
- * offered too (D27 as changed by the owner, D44), marked with its
- * consignor and C- number; customer-owned stock never is. Left out:
+ * Parts for the job's Add part picker (part_options, ADR-031): products and
+ * units matching `q` with their stock and selling price, in one read.
+ * Consigned stock is offered too (D27 as changed by the owner, D44), marked
+ * with its consignor and C- number; customer-owned stock never is. Left out:
  * archived or inactive products, units that are not available (on another
  * job, sold, written off) and consigned units whose item is no longer
- * active. A consigned quantity product with nothing left is listed but not
- * choosable (`consignedEmpty`). A unique product found by name is offered
- * as its available units.
- *
- * For a view_costs holder, a consigned part's cost preview is what
- * add_inventory_line snapshots (D44): a unit's agreed amount plus its
- * shop-paid charges, a quantity product's FIFO-head agreed amount.
+ * active. A unique product found by name is offered as its available units.
  */
 export async function searchParts(
   supabase: ServerSupabase,
   q: string,
-  { locationId, viewCosts }: { locationId?: string; viewCosts: boolean },
-): Promise<PartOption[]> {
-  const hits = await staffSearch(supabase, q, { kinds: ["product", "inventory_unit"], limit: 20 });
-  if (hits.items.length === 0) return [];
-  const hitProductIds = hits.items.filter((h) => h.kind === "product").map((h) => h.id);
-  const hitUnitIds = hits.items.filter((h) => h.kind === "inventory_unit").map((h) => h.id);
-
-  const unitColumns =
-    "id, short_id, product_id, location_id, status, ownership_type, consignment_item_id, serial_number, archived_at";
-  const [hitUnitsResult, productUnitsResult] = await Promise.all([
-    hitUnitIds.length > 0
-      ? supabase.from("inventory_units").select(unitColumns).in("id", hitUnitIds)
-      : Promise.resolve({ data: [], error: null }),
-    hitProductIds.length > 0
-      ? supabase
-          .from("inventory_units")
-          .select(unitColumns)
-          .in("product_id", hitProductIds)
-          .eq("status", "available")
-          .is("archived_at", null)
-          .order("created_at", { ascending: true })
-      : Promise.resolve({ data: [], error: null }),
-  ]);
-  type UnitRow = {
-    id: string;
-    short_id: string;
-    product_id: string;
-    location_id: string;
-    status: UnitStatus;
-    ownership_type: string;
-    consignment_item_id: string | null;
-    serial_number: string | null;
-    archived_at: string | null;
-  };
-  const hitUnits = (unwrap(hitUnitsResult) ?? []) as UnitRow[];
-  const productUnits = (unwrap(productUnitsResult) ?? []) as UnitRow[];
-  const productIds = [...new Set([...hitProductIds, ...hitUnits.map((u) => u.product_id)])];
-  const unitIds = [...new Set([...hitUnits, ...productUnits].map((u) => u.id))];
-
-  const [productsResult, levelsResult, pricesResult, locations, productCosts, unitCosts] =
-    await Promise.all([
-      supabase
-        .from("products")
-        .select(
-          "id, short_id, name, sku, tracking_type, ownership_type, active, archived_at, currency",
-        )
-        .in("id", productIds),
-      supabase
-        .schema("reporting")
-        .from("stock_levels")
-        .select("product_id, location_id, on_hand")
-        .in("product_id", productIds),
-      supabase
-        .from("selling_prices")
-        .select("product_id, inventory_unit_id, selling_price")
-        .in("product_id", productIds),
-      listLocations(supabase),
-      viewCosts
-        ? supabase
-            .from("product_costs")
-            .select("product_id, default_direct_cost")
-            .in("product_id", productIds)
-        : Promise.resolve({ data: [], error: null }),
-      viewCosts && unitIds.length > 0
-        ? supabase
-            .from("inventory_unit_costs")
-            .select("unit_id, effective_cost")
-            .in("unit_id", unitIds)
-        : Promise.resolve({ data: [], error: null }),
-    ]);
-  const products = new Map((unwrap(productsResult) ?? []).map((p) => [p.id, p]));
-  const levels = unwrap(levelsResult) ?? [];
-  const prices = unwrap(pricesResult) ?? [];
-  const productPrice = new Map(
-    prices.filter((p) => p.inventory_unit_id === null).map((p) => [p.product_id, p.selling_price]),
-  );
-  const unitPrice = new Map(
-    prices
-      .filter((p) => p.inventory_unit_id !== null)
-      .map((p) => [p.inventory_unit_id, p.selling_price]),
-  );
-  const productCost = new Map(
-    (
-      (unwrap(productCosts) ?? []) as {
-        product_id: string | null;
-        default_direct_cost: number | null;
-      }[]
-    ).map((c) => [c.product_id, c.default_direct_cost]),
-  );
-  const unitCost = new Map(
-    ((unwrap(unitCosts) ?? []) as { unit_id: string | null; effective_cost: number | null }[]).map(
-      (c) => [c.unit_id, c.effective_cost],
-    ),
-  );
-  const active = locations.locations.filter((l) => l.active);
-  const locationName = new Map(locations.locations.map((l) => [l.id, l.name]));
-  const preferred =
-    locationId && active.some((l) => l.id === locationId)
-      ? locationId
-      : locations.defaultLocationId;
-  // D27 (changed) / D44: shop-owned and consigned stock; never customer-owned.
-  const saleableOwnership = (o: string) => o === "shop_owned" || o === "consignment";
-  const saleable = (
-    p: { active: boolean; archived_at: string | null; ownership_type: string } | undefined,
-  ) => !!p && p.active && p.archived_at === null && saleableOwnership(p.ownership_type);
-
-  const options: PartOption[] = [];
-  const seenUnits = new Set<string>();
-  const unitOption = (u: UnitRow) => {
-    const p = products.get(u.product_id);
-    if (!saleable(p) || !p || seenUnits.has(u.id)) return;
-    if (u.status !== "available" || u.archived_at !== null || !saleableOwnership(u.ownership_type))
-      return;
-    seenUnits.add(u.id);
-    const option: PartOption = {
-      kind: "unit",
-      productId: p.id,
-      unitId: u.id,
-      shortId: u.short_id,
-      title: p.name,
-      sku: p.sku,
-      serialNumber: u.serial_number,
-      salePrice: money(unitPrice.get(u.id)),
-      currency: p.currency,
-      onHandAtDefault: 1,
-      onHandTotal: 1,
-      byLocation: [
-        { locationId: u.location_id, name: locationName.get(u.location_id) ?? "", onHand: 1 },
-      ],
-      defaultLocationId: u.location_id,
-    };
-    if (viewCosts) option.cost = money(unitCost.get(u.id));
-    if (u.consignment_item_id) option.consigned = consignedRef(u.consignment_item_id);
-    options.push(option);
-  };
-
-  for (const hit of hits.items) {
-    if (hit.kind === "inventory_unit") {
-      const u = hitUnits.find((x) => x.id === hit.id);
-      if (u) unitOption(u);
-      continue;
-    }
-    const p = products.get(hit.id);
-    if (!saleable(p) || !p) continue;
-    if (p.tracking_type === "unique") {
-      for (const u of productUnits.filter((x) => x.product_id === p.id)) unitOption(u);
-      continue;
-    }
-    const at = new Map(
-      levels.filter((l) => l.product_id === p.id).map((l) => [l.location_id, l.on_hand ?? 0]),
-    );
-    const option: PartOption = {
-      kind: "product",
-      productId: p.id,
-      shortId: p.short_id,
-      title: p.name,
-      sku: p.sku,
-      salePrice: money(productPrice.get(p.id)),
-      currency: p.currency,
-      onHandAtDefault: preferred ? (at.get(preferred) ?? 0) : 0,
-      onHandTotal: [...at.values()].reduce((a, b) => a + b, 0),
-      byLocation: active.map((l) => ({
-        locationId: l.id,
-        name: l.name,
-        onHand: at.get(l.id) ?? 0,
-      })),
-      defaultLocationId: preferred,
-    };
-    if (viewCosts) option.cost = money(productCost.get(p.id));
-    options.push(option);
-  }
-  return withConsignments(supabase, options, products, { viewCosts });
-}
-
-/** A consigned option's consignment, filled in by withConsignments. */
-const consignedRef = (itemId: string) => ({ consignorName: "", itemId, itemShortId: "" });
-
-/**
- * Fills in the consignor and C- number of consigned options, picks a
- * consigned quantity product's FIFO-head item (D45: the oldest active item
- * by received_at, then short_id, with stock left; none -> the product is
- * listed as `consignedEmpty`, not choosable) and, for view_costs, the cost add_inventory_line snapshots
- * (D44). Reads consignor_statement, so money stays gated by the database.
- */
-async function withConsignments(
-  supabase: ServerSupabase,
-  options: PartOption[],
-  products: ReadonlyMap<string, { ownership_type: string; tracking_type: string }>,
   { viewCosts }: { viewCosts: boolean },
 ): Promise<PartOption[]> {
-  const quantityIds = options
-    .filter(
-      (o) => o.kind === "product" && products.get(o.productId)?.ownership_type === "consignment",
-    )
-    .map((o) => o.productId);
-  const unitItemIds = options.flatMap((o) => (o.consigned ? [o.consigned.itemId] : []));
-  if (quantityIds.length === 0 && unitItemIds.length === 0) return options;
-
-  const filters = [
-    quantityIds.length > 0 ? `product_id.in.(${quantityIds.join(",")})` : null,
-    unitItemIds.length > 0 ? `id.in.(${unitItemIds.join(",")})` : null,
-  ].filter(Boolean);
-  const items =
-    unwrap(
-      await supabase
-        .from("consignment_items")
-        .select("id, short_id, product_id, consignor_id, status, received_at")
-        .or(filters.join(","))
-        .eq("status", "active")
-        .order("received_at", { ascending: true })
-        .order("short_id", { ascending: true }),
-    ) ?? [];
-  const consignorIds = [...new Set(items.map((i) => i.consignor_id))];
-  const statements = await Promise.all(
-    consignorIds.map(
-      async (id) =>
-        unwrap(await supabase.rpc("consignor_statement", { target_consignor_id: id })) ?? [],
-    ),
-  );
-  const ledger = new Map(statements.flat().map((r) => [r.item_id, r]));
-
-  const out: PartOption[] = [];
-  for (const option of options) {
-    const consignedProduct =
-      option.kind === "product" && products.get(option.productId)?.ownership_type === "consignment";
-    if (!consignedProduct && !option.consigned) {
-      out.push(option);
-      continue;
-    }
-    const item = consignedProduct
-      ? items.find(
-          (i) => i.product_id === option.productId && (ledger.get(i.id)?.remaining_qty ?? 0) > 0,
-        )
-      : items.find((i) => i.id === option.consigned?.itemId);
-    // No active item with stock left: listed, not choosable. A unit whose
-    // item left the shop is not offered.
-    if (!item) {
-      if (consignedProduct) out.push({ ...option, consignedEmpty: true });
-      continue;
-    }
-    const row = ledger.get(item.id);
-    const next: PartOption = {
-      ...option,
-      consigned: {
-        consignorName: row?.consignor_name ?? "",
-        itemId: item.id,
-        itemShortId: item.short_id,
-      },
+  const rows = unwrap(await supabase.rpc("part_options", { q })) ?? [];
+  return rows.map((r) => {
+    const unit = r.kind === "unit";
+    const byLocation = (r.locations as { id: string; name: string; on_hand: number }[]).map(
+      (l) => ({ locationId: l.id, name: l.name, onHand: l.on_hand }),
+    );
+    const option: PartOption = {
+      kind: unit ? "unit" : "product",
+      productId: r.product_id,
+      ...(unit ? { unitId: r.inventory_unit_id, serialNumber: r.serial_number } : {}),
+      shortId: r.short_id,
+      title: r.title,
+      sku: r.sku,
+      salePrice: money(r.unit_price),
+      currency: r.currency,
+      onHandAtDefault: byLocation.find((l) => l.locationId === r.default_location_id)?.onHand ?? 0,
+      onHandTotal: r.on_hand,
+      byLocation,
+      defaultLocationId: r.default_location_id,
     };
-    if (viewCosts) {
-      const agreed = row?.agreed_amount_owed;
-      // D44: a unit's line cost is its agreed amount plus its shop-paid
-      // charges; a quantity line's is the item's agreed amount.
-      next.cost =
-        agreed === null || agreed === undefined
-          ? null
-          : option.kind === "unit"
-            ? toMoneyString(sumMoney([agreed, row?.shop_charges ?? 0]))
-            : toMoneyString(agreed);
+    if (viewCosts) option.cost = money(r.unit_cost);
+    if (r.consignment_item_id) {
+      option.consigned = {
+        consignorName: r.consignor_name ?? "",
+        itemId: r.consignment_item_id,
+        itemShortId: r.consignment_short_id,
+      };
+    } else if (!unit && r.ownership_type === "consignment") {
+      option.consignedEmpty = true;
     }
-    out.push(next);
-  }
-  return out;
+    return option;
+  });
 }
 
 export type ShopBikeOption = {

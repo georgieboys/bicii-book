@@ -761,63 +761,25 @@ export type PurchasableProduct = {
 };
 
 /**
- * Products a PO may order (D62): quantity-tracked, shop-owned, active and
- * not archived, matching `q` (staff_search), with on hand
- * (reporting.product_stock) and on order (reporting.product_on_order).
+ * Products a PO may order (D62) matching `q` (product_options: active and
+ * not archived): quantity-tracked and shop-owned, with on hand and on order.
  */
 export async function searchPurchasableProducts(
   supabase: ServerSupabase,
   q: string,
 ): Promise<PurchasableProduct[]> {
-  const hits = await staffSearch(supabase, q, { kinds: ["product"], limit: 20 });
-  const ids = hits.items.map((h) => h.id);
-  if (ids.length === 0) return [];
-  const [productsResult, stockResult, onOrderResult] = await Promise.all([
-    supabase
-      .from("products")
-      .select(
-        "id, short_id, name, sku, currency, tracking_type, ownership_type, active, archived_at",
-      )
-      .in("id", ids),
-    supabase
-      .schema("reporting")
-      .from("product_stock")
-      .select("product_id, on_hand")
-      .in("product_id", ids),
-    supabase
-      .schema("reporting")
-      .from("product_on_order")
-      .select("product_id, quantity_on_order")
-      .in("product_id", ids),
-  ]);
-  const products = new Map((unwrap(productsResult) ?? []).map((p) => [p.id, p]));
-  const stock = new Map((unwrap(stockResult) ?? []).map((s) => [s.product_id, s.on_hand ?? 0]));
-  const onOrder = new Map(
-    (unwrap(onOrderResult) ?? []).map((s) => [s.product_id, s.quantity_on_order ?? 0]),
-  );
-  return ids.flatMap((id) => {
-    const p = products.get(id);
-    if (
-      !p ||
-      p.tracking_type !== "quantity" ||
-      p.ownership_type !== "shop_owned" ||
-      !p.active ||
-      p.archived_at !== null
-    ) {
-      return [];
-    }
-    return [
-      {
-        id: p.id,
-        shortId: p.short_id,
-        name: p.name,
-        sku: p.sku,
-        currency: p.currency,
-        onHand: stock.get(id) ?? 0,
-        onOrder: onOrder.get(id) ?? 0,
-      },
-    ];
-  });
+  const rows = unwrap(await supabase.rpc("product_options", { q })) ?? [];
+  return rows
+    .filter((p) => p.tracking_type === "quantity" && p.ownership_type === "shop_owned")
+    .map((p) => ({
+      id: p.id,
+      shortId: p.short_id,
+      name: p.name,
+      sku: p.sku,
+      currency: p.currency,
+      onHand: p.on_hand,
+      onOrder: p.on_order,
+    }));
 }
 
 // ---------------------------------------------------------------------------

@@ -4,6 +4,7 @@ import { refresh } from "next/cache";
 import { z } from "zod";
 
 import { staffAction } from "@/lib/actions";
+import { forgetStaff } from "@/lib/auth/session";
 import { Constants } from "@/lib/database.types";
 import {
   inviteStaff as invite,
@@ -50,6 +51,7 @@ export const setStaffPermission = staffAction(
   { name: "staff.set_permission", permission: "manage_staff" },
   async (input, { staff, supabase }) => {
     await setPermission(supabase, staff, input);
+    await forgetStaff(); // it may be their own record
     refresh();
     return null;
   },

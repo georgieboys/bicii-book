@@ -10523,6 +10523,28 @@ export type Database = {
         };
         Returns: string;
       };
+      part_options: {
+        Args: { q: string };
+        Returns: {
+          consignment_item_id: string;
+          consignment_short_id: string;
+          consignor_name: string;
+          currency: string;
+          default_location_id: string;
+          inventory_unit_id: string;
+          kind: string;
+          locations: Json;
+          on_hand: number;
+          ownership_type: Database["public"]["Enums"]["ownership_type"];
+          product_id: string;
+          serial_number: string;
+          short_id: string;
+          sku: string;
+          title: string;
+          unit_cost: number;
+          unit_price: number;
+        }[];
+      };
       part_request_arrivals: {
         Args: { work_order_id: string };
         Returns: {
@@ -10659,6 +10681,21 @@ export type Database = {
         }[];
       };
       product_group_sync_state: { Args: { product_id: string }; Returns: Json };
+      product_options: {
+        Args: { q: string };
+        Returns: {
+          currency: string;
+          default_sale_price: number;
+          id: string;
+          name: string;
+          on_hand: number;
+          on_order: number;
+          ownership_type: Database["public"]["Enums"]["ownership_type"];
+          short_id: string;
+          sku: string;
+          tracking_type: Database["public"]["Enums"]["tracking_type"];
+        }[];
+      };
       product_sync_state: {
         Args: { product_id: string };
         Returns: Database["public"]["CompositeTypes"]["shopify_product_sync_state"];
@@ -11983,6 +12020,7 @@ export type Database = {
           rank: number;
           subtitle: string;
           title: string;
+          unit_cost: number;
           unit_price: number;
           unit_short_id: string;
         }[];

@@ -152,27 +152,182 @@ describe("SearchPicker", () => {
     expect(screen.getByText("No parts match")).toBeInTheDocument();
   });
 
-  it("ignores a slow response for an older query", async () => {
-    const resolvers: Record<string, (v: PickerOption[]) => void> = {};
+  /** A search answered by hand, per query. */
+  function byHand() {
+    const answer: Record<string, (v: PickerOption[]) => Promise<void>> = {};
     const search = vi.fn(
-      (q: string) => new Promise<PickerOption[]>((resolve) => (resolvers[q] = resolve)),
+      (q: string) =>
+        new Promise<PickerOption[]>((resolve) => {
+          answer[q] = (v) => act(async () => resolve(v));
+        }),
     );
+    return { search, answer };
+  }
+
+  it("runs one search at a time: the older answer is dropped, then the latest text is searched", async () => {
+    const { search, answer } = byHand();
     const { input } = setup({ search });
-    fireEvent.change(input, { target: { value: "chain" } });
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(250);
-    });
-    fireEvent.change(input, { target: { value: "lube" } });
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(250);
-    });
-    await act(async () => {
-      resolvers.lube([parts[3]]);
-      resolvers.chain(parts);
-    });
+    await type(input, "cha");
+    await type(input, "chain");
+    await type(input, "lube");
+    // Server Actions queue in the browser: only the first is on its way.
+    expect(search.mock.calls).toEqual([["cha"]]);
+    await answer.cha(parts);
+    expect(screen.queryAllByRole("option")).toHaveLength(0);
+    // "chain" was typed over meanwhile and is never searched.
+    expect(search.mock.calls).toEqual([["cha"], ["lube"]]);
+    await answer.lube([parts[3]]);
     const options = screen.getAllByRole("option");
     expect(options).toHaveLength(1);
     expect(options[0]).toHaveTextContent("Chain lube");
+  });
+
+  it("does not search text that was typed over before the running search returned", async () => {
+    const { search, answer } = byHand();
+    const { input } = setup({ search });
+    await type(input, "cha");
+    await type(input, "chain");
+    fireEvent.change(input, { target: { value: "lube" } }); // still inside the debounce
+    await answer.cha(parts);
+    expect(search.mock.calls).toEqual([["cha"]]);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(250);
+    });
+    expect(search.mock.calls).toEqual([["cha"], ["lube"]]);
+  });
+
+  it("keeps the last results in place while the next search runs, not choosable", async () => {
+    const { search, answer } = byHand();
+    const { input, onSelect } = setup({ search });
+    await type(input, "chain");
+    expect(screen.getByText("Searching…")).toBeInTheDocument();
+    await answer.chain(parts);
+    await type(input, "chain l");
+    expect(input).toHaveAttribute("aria-busy", "true");
+    expect(screen.queryByText("Searching…")).toBeNull();
+    const [first] = screen.getAllByRole("option");
+    expect(first).toHaveTextContent("Chain 12-speed");
+    expect(first).toHaveAttribute("aria-disabled", "true");
+    expect(input).not.toHaveAttribute("aria-activedescendant");
+    fireEvent.click(first);
+    expect(onSelect).not.toHaveBeenCalled();
+    await answer["chain l"]([parts[3]]);
+    expect(screen.getAllByRole("option")).toHaveLength(1);
+    fireEvent.click(screen.getByRole("option", { name: /Chain lube/ }));
+    expect(onSelect).toHaveBeenCalledWith(parts[3]);
+  });
+
+  it("Enter before the answer selects the match when it is the only one", async () => {
+    const { search, answer } = byHand();
+    const { input, onSelect } = setup({ search });
+    // Typed or scanned, with Enter inside the debounce: it never submits the form.
+    fireEvent.change(input, { target: { value: "lube" } });
+    expect(key(input, "Enter")).toBe(false);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(250);
+    });
+    await answer.lube([parts[2], parts[3]]); // the first cannot be chosen
+    expect(onSelect).toHaveBeenCalledExactlyOnceWith(parts[3]);
+    expect(input).toHaveValue("Chain lube");
+    expect(input).toHaveAttribute("aria-expanded", "false");
+  });
+
+  it("Enter before the answer only shows the list when several match, or the text changed", async () => {
+    const { search, answer } = byHand();
+    const { input, onSelect } = setup({ search });
+    await type(input, "chain");
+    key(input, "Enter");
+    await answer.chain(parts);
+    expect(onSelect).not.toHaveBeenCalled();
+    expect(screen.getAllByRole("option")[0]).toHaveAttribute("aria-selected", "true");
+
+    await type(input, "lub");
+    key(input, "Enter");
+    await type(input, "lube");
+    await answer.lub([parts[3]]);
+    await answer.lube([parts[3]]);
+    expect(onSelect).not.toHaveBeenCalled();
+  });
+
+  it("Enter never submits typed text, and submits the form again once a choice is made", async () => {
+    const { input } = setup();
+    await type(input, "zzz");
+    expect(key(input, "Enter")).toBe(false); // nothing matches
+    await type(input, "lube");
+    expect(key(input, "Enter")).toBe(false); // chooses
+    expect(input).toHaveValue("Chain lube");
+    expect(key(input, "Enter")).toBe(true); // the browser submits the form
+  });
+
+  it("keeps the action row in place while searching, but not runnable", async () => {
+    const { search, answer } = byHand();
+    const create = vi.fn();
+    const { input } = setup({ search, action: { label: () => "Create new", onSelect: create } });
+    await type(input, "chain");
+    expect(screen.queryByText("Create new")).toBeNull();
+    await answer.chain(parts);
+    await type(input, "chainx");
+    fireEvent.click(screen.getByText("Create new"));
+    expect(create).not.toHaveBeenCalled();
+    await answer.chainx([]);
+    fireEvent.click(screen.getByText("Create new"));
+    expect(create).toHaveBeenCalledWith("chainx");
+  });
+
+  describe("a short list, offered whole (minChars 0)", () => {
+    const local = vi.fn((q: string) =>
+      parts.filter((p) => p.label.toLowerCase().includes(q.toLowerCase())),
+    );
+    const short = { search: local, minChars: 0, debounceMs: 0 };
+
+    it("opens with everything on focus, nothing highlighted, and narrows with every key", () => {
+      const { input } = setup(short);
+      act(() => input.focus());
+      expect(screen.getAllByRole("option")).toHaveLength(4);
+      expect(input).not.toHaveAttribute("aria-activedescendant");
+      expect(key(input, "Enter")).toBe(true); // a stray Enter chooses nothing
+      fireEvent.change(input, { target: { value: "lu" } });
+      expect(screen.getAllByRole("option")).toHaveLength(1); // no wait
+      key(input, "Enter");
+      expect(input).toHaveValue("Chain lube");
+      expect(input).toHaveAttribute("aria-expanded", "false");
+    });
+
+    it("tapping a chosen field offers the whole list; leaving it keeps the choice", () => {
+      const { input, onSelect } = setup(short);
+      act(() => input.focus());
+      fireEvent.click(screen.getByRole("option", { name: /Chain lube/ }));
+      onSelect.mockClear();
+      fireEvent.click(input);
+      expect(input).toHaveValue("Chain lube");
+      expect(screen.getAllByRole("option")).toHaveLength(4);
+      fireEvent.blur(input);
+      expect(input).toHaveValue("Chain lube");
+      expect(onSelect).not.toHaveBeenCalled();
+    });
+
+    it("does not open on focus alone once a choice is made", () => {
+      const { input } = setup({ ...short, value: parts[3] });
+      act(() => input.focus());
+      expect(input).toHaveAttribute("aria-expanded", "false");
+    });
+
+    it("offers the list again after the clear button", () => {
+      const { input } = setup(short);
+      act(() => input.focus());
+      fireEvent.click(screen.getByRole("option", { name: /Chain lube/ }));
+      fireEvent.click(screen.getByRole("button", { name: "Clear Chain lube" }));
+      expect(input).toHaveValue("");
+      expect(screen.getAllByRole("option")).toHaveLength(4);
+    });
+  });
+
+  it("tapping the field reopens a list closed with Escape", async () => {
+    const { input } = setup();
+    await type(input, "chain");
+    key(input, "Escape");
+    fireEvent.click(input);
+    expect(input).toHaveAttribute("aria-expanded", "true");
   });
 
   it("shows a search error inline", async () => {

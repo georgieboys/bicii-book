@@ -486,6 +486,10 @@ upload itself, below).
   $1,200.00"). A unit says "$6,800.00 At Shop floor" until it is sold,
   written off or returned: its status pill says that, and its asking price
   beside it would read as what it was sold for.
+- **Sell** (any staff, D48) is the header's first button on a counted product
+  with stock, and on a unique product with exactly one unit to sell. Several
+  are sold from their own pages: a unique product's Units card stands first,
+  above Stock and Prices, those that can be sold on top.
 - **Permissions shown as absence.** Adjust stock and Write off need
   adjust_stock; Transfer, Edit details, Add unit, New product and Archive
   need manage_inventory; anyone may add a part to a job. Buttons a staff

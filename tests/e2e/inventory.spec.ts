@@ -232,6 +232,13 @@ test("a unique item goes on one job only, and is held for it", async ({ page }, 
   const header = page.locator("header").filter({ has: page.getByRole("heading", { level: 1 }) });
   await expect(header).toContainText("$900.00 1 available at Shop floor");
 
+  // The one unit there is can be sold from here: the sale starts with it.
+  await header.getByRole("button", { name: "Sell", exact: true }).click();
+  const sale = page.getByRole("dialog", { name: "New sale" });
+  await expect(sale.getByRole("listitem", { name })).toContainText(unitShortId);
+  await sale.getByRole("button", { name: "Cancel" }).click();
+  await expect(sale).toBeHidden();
+
   // Job A takes it.
   const jobA = await createJobViaIntake(page, { tag });
   const { sheet: add, choice } = await pickPart(page, name, new RegExp(unitShortId));

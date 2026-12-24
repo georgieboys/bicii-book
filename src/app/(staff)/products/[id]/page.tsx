@@ -71,8 +71,8 @@ const plain = (n: number) => signedQuantity(n).replace(/^\+/, "");
  * One product (SPEC §11, §12, §21): its P- number large, name, price and
  * where it is, SKU, brand, category and publication; stock by location with
  * the total (a low-stock note at or below the reorder point, "recount
- * needed" for a location below zero, D23); for a unique product its units;
- * the selling price (public.selling_prices) and, only for view_costs
+ * needed" for a location below zero, D23); for a unique product its units
+ * first; the selling price (public.selling_prices) and, only for view_costs
  * holders, cost (a consigned product: the amount owed on its next
  * consignment, D44), expected yield and Cult Commons (the DTO has none
  * otherwise); photos (internal or public, never customer); recent
@@ -83,7 +83,8 @@ const plain = (n: number) => signedQuantity(n).replace(/^\+/, "");
  * sees; "Split off as unique item" (D28) needs both adjust_stock and
  * manage_inventory and is offered on counted products.
  * Phase 6: Sell (any staff, D48) on an active counted product with stock,
- * shop-owned or consigned (its oldest consignment with stock first, D45).
+ * shop-owned or consigned (its oldest consignment with stock first, D45),
+ * and on a unique product with exactly one unit to sell.
  * Phase 8: Print label (any staff) in the header of a counted product and
  * the Labels card (D56–D59); a unique product's labels are its units'
  * (D57). `?print=1&qty=N&reprint={job}` opens the print sheet preset.
@@ -143,6 +144,12 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
     product.active &&
     product.ownershipType !== "customer_owned" &&
     product.stock.some((s) => s.onHand > 0);
+  const available = product.units.filter((u) => u.status === "available" && !u.archived);
+  // The one unit there is to sell. Of several, each is sold from its own page.
+  const only =
+    available.length === 1 && product.ownershipType !== "customer_owned" ? available[0] : null;
+  // Those that can be sold first.
+  const units = [...available, ...product.units.filter((u) => !available.includes(u))];
   const sheetStock = product.stock.map((s) => ({
     locationId: s.locationId,
     name: s.name,
@@ -163,7 +170,6 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
     v === null || v === undefined ? "Not set" : formatMoney(v, product.currency);
   // What a customer asks first: what it costs and where it is. A unique
   // product's units may each have a price of their own.
-  const available = product.units.filter((u) => u.status === "available" && !u.archived);
   const priced = available.length > 0 ? available : product.units;
   const price = priceRange(
     priced.length > 0 ? priced.map((u) => u.salePrice) : [product.salePrice],
@@ -196,13 +202,17 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
         }
         title={product.name}
         actions={
-          manage || sellable || counted ? (
+          manage || only || counted ? (
             <>
-              {sellable ? (
+              {sellable || only ? (
                 <RecordSaleButton
                   label="Sell"
                   viewCosts={viewCosts}
-                  preset={{ q: product.shortId, productId: product.id }}
+                  preset={
+                    only
+                      ? { q: only.shortId, unitId: only.id }
+                      : { q: product.shortId, productId: product.id }
+                  }
                 />
               ) : null}
               {counted ? (
@@ -270,6 +280,61 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
           {consigned ? " · Consigned stock" : ""}
         </p>
       </RecordHeader>
+
+      {!counted ? (
+        <Card
+          title="Units"
+          actions={
+            manage && !archived && !consigned ? (
+              <AddUnitButton
+                productId={product.id}
+                locations={locations.locations}
+                defaultLocationId={locations.defaultLocationId}
+                viewCosts={viewCosts}
+              />
+            ) : null
+          }
+        >
+          {units.length === 0 ? (
+            <p className="text-dust-700">
+              No units yet.{manage && !consigned ? " Add the item itself with Add unit." : ""}
+            </p>
+          ) : (
+            <ul aria-label="Units" className="-mx-2 flex flex-col">
+              {units.map((u) => (
+                <li key={u.id}>
+                  <TapLink
+                    href={`/units/${u.id}`}
+                    className="flex min-h-tap items-center gap-3 rounded-xl px-2 py-2 hover:bg-dust-100"
+                  >
+                    <span className="flex min-w-0 flex-1 flex-col gap-1">
+                      <span className="flex flex-wrap items-center gap-2">
+                        <ShortId value={u.shortId} />
+                        <StatusPill status={unitStatusTone(u.status)}>
+                          {unitStatusLabel(u.status)}
+                        </StatusPill>
+                      </span>
+                      <span className="truncate text-sm text-dust-700">
+                        {u.location.name}
+                        {u.serialNumber ? (
+                          <>
+                            {" · S/N "}
+                            <span className="font-mono">{u.serialNumber}</span>
+                          </>
+                        ) : null}
+                      </span>
+                    </span>
+                    <span className="shrink-0 text-sm font-semibold tabular-nums">
+                      {money(u.salePrice)}
+                    </span>
+                    <ChevronRightIcon className="size-5 shrink-0 text-dust-500" />
+                  </TapLink>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+      ) : null}
 
       <div className="grid gap-6 lg:grid-cols-2">
         <Card
@@ -425,61 +490,6 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
           ) : null}
         </Card>
       </div>
-
-      {!counted ? (
-        <Card
-          title="Units"
-          actions={
-            manage && !archived && !consigned ? (
-              <AddUnitButton
-                productId={product.id}
-                locations={locations.locations}
-                defaultLocationId={locations.defaultLocationId}
-                viewCosts={viewCosts}
-              />
-            ) : null
-          }
-        >
-          {product.units.length === 0 ? (
-            <p className="text-dust-700">
-              No units yet.{manage && !consigned ? " Add the item itself with Add unit." : ""}
-            </p>
-          ) : (
-            <ul aria-label="Units" className="-mx-2 flex flex-col">
-              {product.units.map((u) => (
-                <li key={u.id}>
-                  <TapLink
-                    href={`/units/${u.id}`}
-                    className="flex min-h-tap items-center gap-3 rounded-xl px-2 py-2 hover:bg-dust-100"
-                  >
-                    <span className="flex min-w-0 flex-1 flex-col gap-1">
-                      <span className="flex flex-wrap items-center gap-2">
-                        <ShortId value={u.shortId} />
-                        <StatusPill status={unitStatusTone(u.status)}>
-                          {unitStatusLabel(u.status)}
-                        </StatusPill>
-                      </span>
-                      <span className="truncate text-sm text-dust-700">
-                        {u.location.name}
-                        {u.serialNumber ? (
-                          <>
-                            {" · S/N "}
-                            <span className="font-mono">{u.serialNumber}</span>
-                          </>
-                        ) : null}
-                      </span>
-                    </span>
-                    <span className="shrink-0 text-sm font-semibold tabular-nums">
-                      {money(u.salePrice)}
-                    </span>
-                    <ChevronRightIcon className="size-5 shrink-0 text-dust-500" />
-                  </TapLink>
-                </li>
-              ))}
-            </ul>
-          )}
-        </Card>
-      ) : null}
 
       {consigned ? (
         <Card

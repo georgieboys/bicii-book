@@ -1544,7 +1544,11 @@ a message shows is E2E's: New job's Next in `consignment.spec.ts`,
 The pages of a product and a unit (2026-12-24). `inventory.test.ts`:
 `stockPlaces`, where a product is and how many, only for places that have
 any. `money.test.ts`: `priceRange`, one price once and different ones from
-the lowest to the highest.
+the lowest to the highest. `product-page.test.tsx` renders both pages from
+made-up data: the header's price and place in every state (a unique
+product's from the units that can be sold, none for a unit that has left the
+shop), what Sell starts with and when it is absent, a unique product's
+units first, and costs closed or, without view_costs, absent.
 
 What a phone downloads (2026-12-24). `client-imports.test.ts` follows the
 imports of every `"use client"` file, and of what those files load later
@@ -2101,8 +2105,9 @@ tests above and below). `inventory.spec.ts`: the counted product's header
 reads "$12.00 Out of stock", then "$12.00 10 at Shop floor", in view
 without scrolling; its $7.00 yield shows only once "Cost and yield" is
 opened (`change-owner.spec.ts` opens it for the amount owed); the unique
-item's header reads "$900.00 1 available at Shop floor", and on its unit's
-page, once it is on a job, "$900.00 At Shop floor".
+item's header reads "$900.00 1 available at Shop floor" and its Sell opens
+the sale with the unit in it; on its unit's page, once it is on a job, the
+header reads "$900.00 At Shop floor".
 
 Phase 4 Step 4 (`inventory-publish.spec.ts` and `scan.spec.ts`, phone and
 iPad). Publication: the admin creates a tagged counted product with stock

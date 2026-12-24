@@ -1035,6 +1035,10 @@ while an approved or ordered item is neither fitted nor cancelled:
   red). For a unique product it counts the units you can sell ("1 available
   at Shop floor") and shows the lowest and the highest price where they
   differ. A unit's page says its price and "At Shop floor".
+- **Sell** starts a sale with the item in it, on a product counted by
+  quantity and on a unique product with one unit to sell. With several units,
+  open the one the customer wants under **Units** (those you can sell come
+  first) and press **Sell** there.
 - With View costs, **Cost and yield** on the Prices card opens what the shop
   paid, the yield and the Cult Commons share. It starts closed, because the
   customer may see the screen; this device remembers how you left it. On a

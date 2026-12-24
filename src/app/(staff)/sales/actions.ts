@@ -6,12 +6,14 @@ import { z } from "zod";
 import { staffAction } from "@/lib/actions";
 import { canViewSaleCosts } from "@/lib/auth/permissions";
 import {
+  putBackLine,
   recordRetailSale,
   recordSaleRefund,
   restockUnit,
   searchSaleable,
 } from "@/lib/domain/sales";
-import { refundSchema, restockSchema, saleSchema } from "@/lib/sales-forms";
+import { putBackSchema, refundSchema, restockSchema, saleSchema } from "@/lib/sales-forms";
+import { refreshWhenStale } from "@/lib/stale-edit";
 
 /**
  * Sales actions (SPEC §13, §22; src/lib/domain/sales.ts). Each goes through
@@ -22,6 +24,7 @@ import { refundSchema, restockSchema, saleSchema } from "@/lib/sales-forms";
  *   restockUnitAction     adjust_stock; a consigned unit also needs
  *                         manage_consignments, which the database checks
  *                         (D46)
+ *   putBackAction         adjust_stock; the shop's own counted stock
  *   recordRefundAction    admins and managers (D94)
  *
  * Ids are made when a sheet or confirmation opens, so a retry has one effect.
@@ -52,6 +55,16 @@ export const restockUnitAction = staffAction(
   { name: "sales.restock_unit", permission: "adjust_stock" },
   async (input, { supabase }) => {
     await restockUnit(supabase, input);
+    refresh();
+    return null;
+  },
+);
+
+export const putBackAction = staffAction(
+  putBackSchema,
+  { name: "sales.put_back", permission: "adjust_stock" },
+  async (input, { supabase }) => {
+    await refreshWhenStale(() => putBackLine(supabase, input));
     refresh();
     return null;
   },

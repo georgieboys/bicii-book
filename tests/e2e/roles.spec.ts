@@ -121,10 +121,11 @@ test("a mechanic does not see costs or money, record refunds or manage staff", a
   await expect(totals).not.toContainText("Cost");
   await expect(page.getByText(/Cult Commons|Yield|Unit cost/)).toHaveCount(0);
 
-  // A seeded sale opens, without Record refund.
+  // A seeded sale opens, without Record refund; it says who has it.
   await page.goto(`/sales/${SALE.jerseyToday}`);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(SALE_NUMBER.jerseyToday);
   await expect(page.getByRole("button", { name: "Record refund" })).toHaveCount(0);
+  await expect(section(page, "Refunds")).toContainText("An admin or manager records them.");
 
   const response = await page.goto("/settings/staff");
   expect(response?.status()).toBe(403);

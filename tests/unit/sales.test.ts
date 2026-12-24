@@ -17,7 +17,13 @@ import {
   saleStatusLabel,
   saleStatusTone,
 } from "@/lib/sales";
-import { priceInput, refundSchema, restockSchema, saleSchema } from "@/lib/sales-forms";
+import {
+  priceInput,
+  putBackSchema,
+  refundSchema,
+  restockSchema,
+  saleSchema,
+} from "@/lib/sales-forms";
 
 import { LINE_FIXTURES } from "../fixtures/cult-commons";
 
@@ -272,6 +278,14 @@ describe("sales form schemas", () => {
     expect(
       refundSchema.parse({ refundId: SALE, saleId: SALE, amount: "14", reason: "Wrong size" }),
     ).toMatchObject({ amount: "14.00" });
+  });
+
+  it("puts back a whole number of 1 or more, with a reason", () => {
+    const back = { saleLineId: SALE, quantity: 2, reason: "Faulty" };
+    expect(putBackSchema.parse(back)).toEqual({ ...back, locationId: null });
+    for (const wrong of [{ quantity: 0 }, { quantity: 1.5 }, { reason: " " }]) {
+      expect(putBackSchema.safeParse({ ...back, ...wrong }).success).toBe(false);
+    }
   });
 
   it("priceInput keeps exact cents", () => {

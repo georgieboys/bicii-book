@@ -230,9 +230,10 @@ either permission a member sees counts only, never who is owed money.
 the Amount starts at what is left to refund; press "Record refund of
 $x…", give the reason, confirm "Refund $x". Expected: "Refund of $x
 recorded" and the sale reads Partly refunded or Refunded. A refund is money
-only: nothing goes back into stock; if the item came back, restock it from
-its unit page (Restock, with a reason). Refused with "That's more than is
-left to refund on this sale." above the remaining amount.
+only: nothing goes back into stock but what is ticked under "What came
+back?", which is recorded as its own stock change with the same reason;
+later, use Restock… or Put back in stock… on the sale. Refused with "That's
+more than is left to refund on this sale." above the remaining amount.
 (`tests/e2e/sales.spec.ts`.)
 
 **Reverse a consignor payment** (`manage_consignments`; D47). Consignment

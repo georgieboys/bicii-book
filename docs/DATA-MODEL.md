@@ -2797,7 +2797,13 @@ A refund is a financial fact (D7, D49). It does not touch stock or units;
 reports do not net it (Phase 6, and Phase 10 for online refunds, D85). Putting a unique item back on the floor
 is a separate staff action (`restock_unit`) that writes a `return` movement
 linked to the sale line, marks the line restocked and flips the unit back to
-`available`, with a reason.
+`available`, with a reason. The shop's own counted stock goes back through
+`adjust_stock` (`putBackLine`, `src/lib/domain/sales.ts`) with the sale
+line's id as the `request_id`: the RPC takes one adjustment for a request,
+so a line goes back once, whoever asks and to whichever place, and the sale
+page finds who put it back, and when, by that id. The sale line itself does
+not change, and `sale_line_id` stays NULL on the movement. Consigned counted
+stock cannot go back (D50).
 
 ## 9. Consignment
 

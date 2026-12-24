@@ -35,6 +35,7 @@ import { parseBoardFilters } from "@/lib/workshop";
 
 import {
   CONSIGNOR,
+  LOCATION,
   REPORT_JOB,
   REPORT_JOB_NUMBER,
   SALE,
@@ -71,7 +72,13 @@ describe.skipIf(!reachable)("what the staff pages read, for whom", () => {
       shopifyFees: null,
     });
     expect(sale?.refunds).toHaveLength(1);
-    expect(sale?.lines[0]).toMatchObject({ quantity: 2, unitCost: "6.00", costTotal: "12.00" });
+    expect(sale?.lines[0]).toMatchObject({
+      quantity: 2,
+      unitCost: "6.00",
+      costTotal: "12.00",
+      soldFrom: LOCATION.shopFloor,
+      putBack: null,
+    });
 
     const seen = await getSale(mechanic, SALE.tubes);
     expect(seen).toEqual({

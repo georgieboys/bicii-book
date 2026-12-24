@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
 
 import { Button, type ButtonSize, type ButtonVariant } from "@/components/ui/button";
+import { Chip } from "@/components/ui/chip";
 import { Field } from "@/components/ui/field";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/components/ui/toast";
@@ -28,6 +29,7 @@ export function ReasonConfirm({
   startSize = "md",
   question,
   hint,
+  quickReasons = [],
   confirmLabel,
   pendingLabel,
   failureTitle,
@@ -52,6 +54,8 @@ export function ReasonConfirm({
   /** The reason field's label, e.g. "Why are you voiding this line?" */
   question: string;
   hint?: string;
+  /** The usual answers, one tap each; anything else is typed. */
+  quickReasons?: readonly string[];
   confirmLabel: string;
   pendingLabel: string;
   failureTitle: string;
@@ -72,6 +76,7 @@ export function ReasonConfirm({
   const [reason, setReason] = useState("");
   const [error, setError] = useState<string | undefined>();
   const openedAt = useRef(0);
+  const quickRef = useRef<HTMLButtonElement>(null);
   const reasonRef = useRef<HTMLTextAreaElement>(null);
   const startRef = useRef<HTMLButtonElement>(null);
   const wasConfirming = useRef(false);
@@ -83,7 +88,7 @@ export function ReasonConfirm({
   useEffect(() => {
     const cancelled = wasConfirming.current && !confirming;
     wasConfirming.current = confirming;
-    if (confirming) reasonRef.current?.focus();
+    if (confirming) (quickRef.current ?? reasonRef.current)?.focus();
     else if (cancelled) startRef.current?.focus();
   }, [confirming]);
 
@@ -92,6 +97,11 @@ export function ReasonConfirm({
     setReason("");
     setError(undefined);
     setConfirming(true);
+  };
+
+  const answer = (value: string) => {
+    setReason(value);
+    setError(undefined);
   };
 
   const confirm = () => {
@@ -143,16 +153,27 @@ export function ReasonConfirm({
     <div key="confirm" className="flex flex-col gap-3 rounded-xl bg-danger-soft p-4">
       {children ? <p className="text-sm text-danger-deep">{children}</p> : null}
       <Field label={question} hint={hint} error={error} required>
+        {quickReasons.length > 0 ? (
+          <div role="group" aria-label="Quick reasons" className="flex flex-wrap gap-2 py-1">
+            {quickReasons.map((r, i) => (
+              <Chip
+                key={r}
+                ref={i === 0 ? quickRef : undefined}
+                pressed={reason === r}
+                onClick={() => answer(r)}
+              >
+                {r}
+              </Chip>
+            ))}
+          </div>
+        ) : null}
         <Textarea
           ref={reasonRef}
           name="reason"
           rows={2}
           maxLength={REASON_MAX_LENGTH}
           value={reason}
-          onChange={(e) => {
-            setReason(e.target.value);
-            if (error) setError(undefined);
-          }}
+          onChange={(e) => answer(e.target.value)}
         />
       </Field>
       <div className="flex flex-wrap gap-2">

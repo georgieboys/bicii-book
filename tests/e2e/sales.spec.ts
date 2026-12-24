@@ -6,8 +6,9 @@ import { section, signIn, tagFor, toast } from "./helpers";
 /**
  * Phase 6 in-store sales (SPEC §13, §22; D7, D46, D48, D49, D53), on a
  * phone and an iPad: a quantity sale through New sale and the picker, a
- * partial refund that leaves the stock alone (D7), a unique unit sold from
- * its page and restocked with a reason, and what a member without cost
+ * partial refund that leaves the stock alone (D7) and the item put back
+ * from its line, a wrong sale undone in the refund sheet, a unique unit sold
+ * from its page and restocked with a reason, and what a member without cost
  * access sees (D48: no cost, yield or Cult Commons; no Record refund,
  * D49). Stock is read before and asserted relative to it; the unique item
  * carries tagFor(testInfo); nothing depends on another spec.
@@ -33,7 +34,20 @@ async function startSale(page: Page, query: string, option: RegExp) {
   return sheet;
 }
 
-test("a quantity sale lowers the stock by one; a partial refund leaves the stock alone", async ({
+/** Puts a counted line of the sale on screen back in stock, for a reason of one tap; once. */
+async function putBack(page: Page, item: string, reason: string) {
+  const line = page.getByRole("listitem", { name: item });
+  await line.getByRole("button", { name: `Put back in stock… ${item}` }).click();
+  await line.getByRole("button", { name: reason }).click();
+  await expect(line.getByLabel("Why is it going back into stock?")).toHaveValue(reason);
+  await page.waitForTimeout(500);
+  await line.getByRole("button", { name: "Put back", exact: true }).click();
+  await expect(toast(page, `${item} is back in stock`)).toBeVisible();
+  await expect(line.getByText(/^Put back \d.* by \S/)).toBeVisible();
+  await expect(line.getByRole("button")).toHaveCount(0);
+}
+
+test("a quantity sale lowers the stock by one; a partial refund leaves the stock alone; putting it back raises it", async ({
   page,
 }) => {
   test.setTimeout(120_000);
@@ -69,9 +83,8 @@ test("a quantity sale lowers the stock by one; a partial refund leaves the stock
   await page.getByRole("button", { name: "Record refund" }).click();
   const refund = page.getByRole("dialog", { name: "Record refund" });
   await expect(refund.getByLabel("Amount")).toHaveValue("16.00");
-  await expect(refund).toContainText(
-    "A refund does not put anything back in stock. If the item came back, restock it separately.",
-  );
+  await expect(refund).toContainText("A refund does not put anything back in stock.");
+  await expect(refund.getByRole("checkbox", { name: /^Dry chain lube 120ml/ })).not.toBeChecked();
   await refund.getByLabel("Amount").fill("5");
   await refund.getByRole("button", { name: "Record refund of $5.00…" }).click();
   await refund.getByLabel("Why is it being refunded?").fill("Opened bottle, partial credit");
@@ -86,12 +99,66 @@ test("a quantity sale lowers the stock by one; a partial refund leaves the stock
 
   expect(await stockOf(page, PRODUCT.chainLube)).toBe(before - 1);
 
+  // The bottle came back after all: from its line, once, by whom and when.
+  await page.goto(saleUrl);
+  await putBack(page, "Dry chain lube 120ml", "Changed their mind");
+  expect(await stockOf(page, PRODUCT.chainLube)).toBe(before);
+
   // The Sales list shows it, partly refunded.
   await page.goto("/sales?range=today");
   const row = page.getByRole("link", { name: new RegExp(saleNumber) });
   await expect(row).toContainText("Partly refunded");
   await expect(row).toContainText("$16.00");
   await expect(row).toContainText("Walk-in · Yield $9.00 · Cult Commons $2.70");
+});
+
+test("a wrong sale is undone in the refund sheet: the money, and what is ticked", async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  await signIn(page, "admin");
+  const before = await stockOf(page, PRODUCT.chainLube);
+
+  const sheet = await startSale(page, "FL-DRY-120", /Dry chain lube/);
+  await sheet
+    .getByRole("listitem", { name: "Dry chain lube 120ml" })
+    .getByLabel("Quantity")
+    .fill("2");
+  await sheet.getByRole("combobox").first().fill("LS-DSP32");
+  await sheet
+    .getByRole("option", { name: /DSP 3\.2mm bar tape/ })
+    .first()
+    .click();
+  await sheet.getByRole("button", { name: "Record sale · $81.00" }).click();
+  await expect(toast(page, /^S-\d{6} recorded$/)).toBeVisible();
+  await expect(page).toHaveURL(/\/sales\/[0-9a-f-]{36}$/);
+
+  await page.getByRole("button", { name: "Record refund" }).click();
+  const refund = page.getByRole("dialog", { name: "Record refund" });
+  // The row is the label (the box itself is visually hidden).
+  await refund.getByText("Dry chain lube 120ml", { exact: true }).click();
+  await expect(refund.getByRole("checkbox", { name: /^Dry chain lube 120ml/ })).toBeChecked();
+  await expect(refund.getByRole("checkbox", { name: /^DSP 3\.2mm bar tape/ })).not.toBeChecked();
+  await refund.getByRole("button", { name: "Decrease" }).click();
+  await expect(refund.getByLabel(/^How many/)).toHaveValue("1");
+  await refund.getByRole("button", { name: "Record refund of $81.00…" }).click();
+  await refund.getByRole("button", { name: "Wrong item" }).click();
+  await page.waitForTimeout(500);
+  await refund.getByRole("button", { name: "Refund $81.00" }).click();
+  await expect(toast(page, "Refund of $81.00 recorded")).toBeVisible();
+  await expect(refund).toBeHidden();
+
+  await expect(page.locator("header").getByText("Refunded", { exact: true })).toBeVisible();
+  await expect(page.getByRole("list", { name: "Refunds" })).toContainText("Wrong item");
+  await expect(page.getByRole("button", { name: "Record refund" })).toHaveCount(0);
+  await expect(
+    page
+      .getByRole("listitem", { name: "Dry chain lube 120ml" })
+      .getByText(/^1 of 2 put back \d.* by \S/),
+  ).toBeVisible();
+  // What was not ticked is still sold, and goes back from its own line.
+  await putBack(page, "DSP 3.2mm bar tape", "Wrong item");
+  expect(await stockOf(page, PRODUCT.chainLube)).toBe(before - 1);
 });
 
 test("a unique item is sold from its page and restocked from the sale", async ({

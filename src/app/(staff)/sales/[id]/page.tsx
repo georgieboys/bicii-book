@@ -4,7 +4,12 @@ import { notFound } from "next/navigation";
 
 import { CostDetails } from "@/components/domain/cost-details";
 import { RecordSaleButton } from "@/components/domain/record-sale-sheet";
-import { RecordRefundButton, RestockControl } from "@/components/domain/sale-controls";
+import {
+  RecordRefundButton,
+  RestockControl,
+  ReturnLineControl,
+  type ReturnLine,
+} from "@/components/domain/sale-controls";
 import { SaleShopifyFeeRows, saleShopifyFeeNotes } from "@/components/domain/sale-shopify-fees";
 import { ShortId } from "@/components/domain/short-id";
 import { TabTitle } from "@/components/shell/tab-title";
@@ -61,9 +66,12 @@ function lineHref(line: SaleLine): string {
  * Commons (View costs) and what a consignor is owed (consignment money
  * users) stand in one fold under the total, closed (CostDetails), and New
  * sale starts the next customer's (any staff, D48). Refunds are listed for
- * everyone; Record refund is for admins and managers (D94). Restock is per
- * unit line still sold on this sale, for adjust_stock holders (a consigned
- * unit also needs manage_consignments, D46).
+ * everyone; Record refund is for admins and managers (D94) and asks what
+ * came back too. Each line that can go back into stock has its own button
+ * for adjust_stock holders: Restock for a unit still sold on this sale (a
+ * consigned one also needs manage_consignments, D46), Put back in stock for
+ * the shop's own counted stock, once. Who put what back stands on the line,
+ * for everyone.
  */
 export default async function SalePage({ params }: PageProps<"/sales/[id]">) {
   const [{ id }, supabase] = await Promise.all([params, createClient()]);
@@ -85,6 +93,27 @@ export default async function SalePage({ params }: PageProps<"/sales/[id]">) {
     .filter((l) => l.active)
     .map((l) => ({ id: l.id, name: l.name }));
   const refundable = refundableAmount(sale.total, sale.refunds, c);
+  const mayRefund = canRecordRefund(staff);
+  // What this person can still put back into stock. Consigned counted stock
+  // cannot go back (D50).
+  const returns = sale.lines.flatMap((line): ReturnLine[] => {
+    const { unit } = line;
+    const consigned = unit?.ownership === "consignment";
+    const out = unit
+      ? !line.restocked && unit.soldOnLineId === line.id && (!consigned || manageConsignments)
+      : !line.putBack && !line.consignment;
+    return canAdjust && out
+      ? [
+          {
+            saleLineId: line.id,
+            description: line.description,
+            quantity: line.quantity,
+            unit: unit && { id: unit.id, shortId: unit.shortId, consigned },
+            soldFrom: unit ? unit.locationId : line.soldFrom,
+          },
+        ]
+      : [];
+  });
   const showCosts = costs && sale.lines.every((l) => l.costTotal !== null);
   const sumOf = (pick: (l: SaleLine) => string | null) =>
     fmt(sumMoney(sale.lines.map((l) => pick(l) ?? "0")).toFixed(2));
@@ -138,13 +167,15 @@ export default async function SalePage({ params }: PageProps<"/sales/[id]">) {
         actions={
           <>
             <RecordSaleButton viewCosts={costs} />
-            {canRecordRefund(staff) && toDecimal(refundable).greaterThan(0) ? (
+            {mayRefund ? (
               <RecordRefundButton
                 saleId={sale.id}
                 saleNumber={sale.saleNumber}
                 refundable={refundable}
                 currency={c}
                 stockNote={refundStockNote(sale.lines)}
+                returns={returns}
+                locations={activeLocations}
               />
             ) : null}
           </>
@@ -188,13 +219,7 @@ export default async function SalePage({ params }: PageProps<"/sales/[id]">) {
           className="-mx-4 flex flex-col divide-y divide-hairline sm:-mx-5"
         >
           {sale.lines.map((line) => {
-            const consignedUnit = line.unit?.ownership === "consignment";
-            const restockable =
-              line.unit !== null &&
-              line.restocked === null &&
-              line.unit.soldOnLineId === line.id &&
-              canAdjust &&
-              (!consignedUnit || manageConsignments);
+            const out = returns.find((r) => r.saleLineId === line.id);
             return (
               <li
                 key={line.id}
@@ -250,15 +275,26 @@ export default async function SalePage({ params }: PageProps<"/sales/[id]">) {
                     {line.restocked.byName ? ` by ${line.restocked.byName}` : ""}
                   </p>
                 ) : null}
-                {restockable && line.unit ? (
+                {line.putBack ? (
+                  <p className="text-sm text-dust-500">
+                    {line.putBack.quantity < line.quantity
+                      ? `${line.putBack.quantity} of ${line.quantity} put back`
+                      : "Put back"}{" "}
+                    {formatDateTime(line.putBack.at)}
+                    {line.putBack.byName ? ` by ${line.putBack.byName}` : ""}
+                  </p>
+                ) : null}
+                {out?.unit ? (
                   <RestockControl
-                    unitId={line.unit.id}
-                    unitShortId={line.unit.shortId}
+                    unitId={out.unit.id}
+                    unitShortId={out.unit.shortId}
                     saleLineId={line.id}
-                    consigned={consignedUnit}
-                    defaultLocationId={line.unit.locationId}
+                    consigned={out.unit.consigned}
+                    defaultLocationId={out.soldFrom}
                     locations={activeLocations}
                   />
+                ) : out ? (
+                  <ReturnLineControl line={out} locations={activeLocations} />
                 ) : null}
               </li>
             );
@@ -324,7 +360,9 @@ export default async function SalePage({ params }: PageProps<"/sales/[id]">) {
 
       <Card title="Refunds">
         {sale.refunds.length === 0 ? (
-          <p className="text-dust-700">No refunds.</p>
+          <p className="text-dust-700">
+            No refunds.{mayRefund ? null : " An admin or manager records them."}
+          </p>
         ) : (
           <>
             <ul aria-label="Refunds" className="flex flex-col gap-3">

@@ -1,7 +1,7 @@
 /**
  * Input schemas of the sales Server Actions (src/app/(staff)/sales/actions.ts).
- * Pure, so they are unit-tested directly; record_retail_sale, restock_unit
- * and record_sale_refund check everything again.
+ * Pure, so they are unit-tested directly; record_retail_sale, restock_unit,
+ * adjust_stock and record_sale_refund check everything again.
  *
  *   - ids (sale, refund, lines' units, products, locations, consignment
  *     items, customer): uuids; the sale and refund ids are made when the
@@ -76,6 +76,14 @@ export const restockSchema = z.object({
     .nullish()
     .transform((v) => v ?? null),
   reason: reason("Say why the item is going back into stock."),
+});
+
+/** Counted stock of a sale line: how many of it came back. */
+export const putBackSchema = restockSchema.omit({ unitId: true }).extend({
+  quantity: z
+    .number({ error: "Enter a whole number, like 1." })
+    .int({ error: "Enter a whole number, like 1." })
+    .min(1, { error: "Put back at least 1." }),
 });
 
 export const refundSchema = z.object({

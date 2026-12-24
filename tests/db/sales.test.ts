@@ -45,6 +45,7 @@ import {
   addPublicPhoto,
   addStock,
   assertLedgerConsistent,
+  committed,
   completeJob,
   makeLocation,
   makeProduct,
@@ -57,6 +58,7 @@ import {
   readAsOwner,
   unit,
 } from "./inventory-fixtures";
+import { race } from "./lock-race";
 import { failsWith, makeBike, makeCustomer, ownerMode } from "./workshop-fixtures";
 
 let conn: pg.Client;
@@ -1191,6 +1193,123 @@ describe.skipIf(!isolatedDatabase())("restock_unit (D46, D29, D44)", () => {
     });
   });
 });
+
+describe.skipIf(!isolatedDatabase())(
+  "Counted stock back from its sale line: adjust_stock with the line's id (D7, D50)",
+  () => {
+    /** The movements that carry a line's id, as whoever `tx` is. */
+    const putBack = async (tx: pg.Client, lineId: string) => {
+      const { rows } = await tx.query<{
+        movement_type: string;
+        quantity_delta: number;
+        location_id: string;
+        reason: string;
+        created_by: string;
+        sale_line_id: string | null;
+      }>(
+        `select movement_type::text, quantity_delta, location_id, reason, created_by, sale_line_id
+           from public.inventory_movements where request_id = $1`,
+        [lineId],
+      );
+      return rows;
+    };
+
+    it("the same line goes back once: sent again it writes nothing and keeps the first reason and name, any other quantity or place is refused, and the sale stays as it is", async () => {
+      await inTx(async (tx) => {
+        const productId = await quantityProduct(tx);
+        const sale = await recordSale(tx, { lines: [{ product_id: productId, quantity: 2 }] });
+        const [line] = await saleLines(tx, sale.sale_id);
+        const back = (
+          quantity: number,
+          { reason = "Wrong item", locationId }: { reason?: string; locationId?: string } = {},
+        ) =>
+          addStock(tx, productId, quantity, {
+            requestId: line.id,
+            reason: `Back from ${sale.sale_number}: ${reason}`,
+            locationId,
+          });
+        expect(await onHand(tx, productId)).toBe(8);
+
+        const first = await back(2);
+        expect(first.on_hand).toBe(10);
+        // The answer was lost, or a colleague had the same page open.
+        await actAs(tx, MANAGER);
+        expect(await back(2, { reason: "Faulty" })).toEqual(first);
+        const store = await makeLocation(tx);
+        for (const other of [() => back(1), () => back(2, { locationId: store })]) {
+          await failsWith(tx, other, { code: "P0001", message: "request_conflict" });
+        }
+        // Every staff member may read who put it back.
+        await actAs(tx, MECHANIC2);
+        expect(await putBack(tx, line.id)).toEqual([
+          {
+            movement_type: "stock_adjustment",
+            quantity_delta: 2,
+            location_id: LOCATION.shopFloor,
+            reason: `Back from ${sale.sale_number}: Wrong item`,
+            created_by: STAFF.admin,
+            sale_line_id: null,
+          },
+        ]);
+        await actAs(tx, ADMIN);
+        expect(await onHand(tx, productId)).toBe(10);
+        // A fact of its own (D7): neither the sale nor its line changed.
+        expect(await saleStatus(tx, sale.sale_id)).toBe("recorded");
+        expect(await saleLines(tx, sale.sale_id)).toEqual([line]);
+        await assertLedgerConsistent(tx);
+      });
+    });
+
+    it("needs adjust_stock, and never moves consigned stock", async () => {
+      await inTx(async (tx) => {
+        const productId = await quantityProduct(tx);
+        const consignorId = await createConsignor(tx);
+        const item = await intakeQuantity(tx, { consignorId, agreed: "10.00", quantity: 3 });
+        const sale = await recordSale(tx, {
+          lines: [
+            { product_id: productId, quantity: 1 },
+            { product_id: item.product_id, quantity: 1 },
+          ],
+        });
+        const [own, consigned] = await saleLines(tx, sale.sale_id);
+        await failsWith(
+          tx,
+          () => addStock(tx, item.product_id, 1, { requestId: consigned.id, reason: "Back" }),
+          { code: "P0001", message: "consignment_stock_adjust_blocked" },
+        );
+        await actAs(tx, MECHANIC2);
+        await failsWith(tx, () => addStock(tx, productId, 1, { requestId: own.id }), {
+          code: "42501",
+        });
+        expect(await putBack(tx, own.id)).toEqual([]);
+        await actAs(tx, ADMIN);
+        await assertLedgerConsistent(tx);
+      });
+    });
+
+    it("two people at once, to two places: the second waits, then learns that the line went back", async () => {
+      const store = await makeLocation(conn);
+      const sold = await committed(conn, async (tx) => {
+        const productId = await quantityProduct(tx);
+        const sale = await recordSale(tx, { lines: [{ product_id: productId, quantity: 2 }] });
+        return { productId, lineId: (await saleLines(tx, sale.sale_id))[0].id };
+      });
+      if (!sold.ok) throw sold.error;
+      const { productId, lineId } = sold.value;
+      const to = (locationId: string) => (tx: pg.Client) =>
+        addStock(tx, productId, 2, { requestId: lineId, locationId, reason: "Back" });
+      const [first, second] = await race(
+        conn,
+        { as: ADMIN, run: to(LOCATION.shopFloor) },
+        { as: MANAGER, run: to(store) },
+      );
+      expect(first.ok).toBe(true);
+      expect(second).toMatchObject({ ok: false, error: { message: "request_conflict" } });
+      expect(await putBack(conn, lineId)).toHaveLength(1);
+      expect(await onHand(conn, productId, store)).toBe(0);
+    });
+  },
+);
 
 describe.skipIf(!isolatedDatabase())("Refunds are financial only (D7, D49, D94)", () => {
   it("partially refunded, then refunded; stock and units untouched; capped at the sale total (refund_exceeds_sale); a reason is required", async () => {

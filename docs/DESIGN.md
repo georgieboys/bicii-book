@@ -490,16 +490,30 @@ upload itself, below).
   `SortSelect`; rows with `StockBadge` and a publication pill when public
   or sold; New product for manage_inventory; Groups, Movements and
   Reconcile stock as links under the title), `/products/[id]` (large P- number,
-  publication pill, stock by location with the total, low-stock and
-  "recount needed" notes, units for unique products, prices, photos,
-  recent movements, history, archive), `/units/[id]` (large U- number,
-  status, location, condition, serial, ownership, the bike and "On job
+  publication pill, price and place; then units for unique products, stock by
+  location with the total, low-stock and "recount needed" notes, prices,
+  photos, publication, online, labels; after those consignments, purchasing,
+  group, recent movements, history, archive), `/units/[id]` (large U- number,
+  status, price and place, condition, serial, ownership, the bike and "On job
   J-…" / "Sold on job J-…", prices, photos, movements, history, write
   off) and `/inventory/movements` (product chip, location segments, kind
   chips All / Jobs / Adjustments / Transfers, "Load more" by `?before=`).
   Each has a `loading.tsx`; an unknown id is not-found. The Inventory tab
   and rail item stay active on `/products` and `/units` (`also` in
   `nav.ts`).
+- **Price and place** is the first line under the name in both pages'
+  headers (`priceRange`, `stockPlaces`): "$12.00 26 at Shop floor, 4 at
+  Workshop store"; "Out of stock" or "−2 (recount needed)" in
+  `text-danger-deep` when no location has any; "No price yet". A unique
+  product counts its available units ("1 available at Shop floor", "None
+  available") and gives a range where their prices differ ("$900.00 to
+  $1,200.00"). A unit says "$6,800.00 At Shop floor" until it is sold,
+  written off or returned: its status pill says that, and its asking price
+  beside it would read as what it was sold for.
+- **Sell** (any staff, D48) is the header's first button on a counted product
+  with stock, and on a unique product with exactly one unit to sell. Several
+  are sold from their own pages: a unique product's Units card stands first,
+  above Stock and Prices, those that can be sold on top.
 - **Permissions shown as absence.** Adjust stock and Write off need
   adjust_stock; Transfer, Edit details, Add unit, New product and Archive
   need manage_inventory; anyone may add a part to a job. Buttons a staff
@@ -507,20 +521,30 @@ upload itself, below).
 - **Cost and yield gating.** Products, units and movements have no column
   grant on their costs. `product_page`, `unit_page` and `stock_movements`
   (ADR-031) add cost, expected yield and Cult Commons for view_costs holders
-  only; the document, and so the DTO, otherwise has no such key. Product and unit pages show
-  them under "Cost and yield (staff with cost access only)". A consigned
-  product's row reads "Amount owed per item" (`effective_cost`: the amount
-  owed on the consignment that sells next, D44) with "The cost of each
-  sale: what the consignor is owed on the consignment that sells next.
-  Change it with Edit terms on the item.", and its Edit details has no
-  Cost field.
+  only; the document, and so the DTO, otherwise has no such key. Product and
+  unit pages keep them in `CostDetails` on the Prices card, closed, because
+  a customer reads these pages too; "No cost yet: this product can't go on a
+  job until it has one." stays in sight, since it is work to do and no
+  figure. A consigned product's row reads "Amount owed per item"
+  (`effective_cost`: the amount owed on the consignment that sells next,
+  D44) with "The cost of each sale: what the consignor is owed on the
+  consignment that sells next. Change it with Edit terms on the item.", and
+  its Edit details has no Cost field.
 - **Selling prices** shown anywhere come from `public.selling_prices`
   (`private.selling_price`), never recomputed in TS, so Phase 6's
   consignment price flows through; edit forms edit the product default and
   the unit's own price.
 - **Stock photos** are Internal or Public only (stock has no customer;
   `attachment_stock_never_customer`): "Public photos appear on the QR page
-  once the item is published."
+  once the item is published." They are taken for customers but start
+  internal (D13), so on a product, a unit and a consigned item's listing
+  photos `PhotoGrid` gives the internal ones a badge too, and while there is
+  one it offers **Show all 3 to customers** under the grid ("Show to
+  customers" for a single photo): one request makes every photo public, "3
+  photos are public". An original that can't be public is left out and not
+  counted; a photo that could not be moved keeps its badge and does not hold
+  up the rest. Never on a customer's, a bike's, a job's or an agreement's
+  photos.
 - **Parts on jobs.** A part line shows its P-/U- number (linked) and what
   is left where it came from; voiding says "Voiding returns 2 to Shop floor
   (a reversal is recorded; nothing is deleted)." and toasts "Returned to
@@ -528,12 +552,16 @@ upload itself, below).
   hold for this job. To return it to stock, void its line after
   reopening." (D25); the timeline reads "Used 2 × … (P-…) from Shop floor"
   and "Returned 2 × … to Shop floor".
-- **Publication card** (`PublicationControls`, after Prices and Units on
-  the product page): status, the manual moves, the requirement checklist
-  with Publish disabled until all are met, the QR label URL with Copy and
-  "What the public sees". The unit page has a read-only "Public listing"
-  card: "Listing follows P-… (its product's publication status)", a link
-  to change it there, its QR URL and its own `public_items` row.
+- **Publication card** (`PublicationControls`, after Photos on the product
+  page, since publishing needs one): status, the manual moves, the
+  requirement checklist, the QR label URL with Copy and "What the public
+  sees". Until every requirement is met an internal listing's Publish is
+  disabled and a draft has none; then a draft has it first and solid, beside
+  Make internal: one press makes both moves of D26 (`setPublicationStatus`:
+  internal only, then public), and refused the second it stays internal only
+  and says why. The unit page has a read-only "Public listing" card:
+  "Listing follows P-… (its product's publication status)", a link to change
+  it there, its QR URL and its own `public_items` row.
 - **Split off as unique item** comes after Adjust stock and Transfer on a
   counted product's Stock card (both permissions); the new item is a draft
   at the same location and keeps the source's cost (D28).
@@ -630,8 +658,10 @@ consigned product or unit hides Adjust stock, Split, Add unit and Write
 off and says "Consigned stock changes through sale, restock, a job or
 return to the consignor." (D50); a consigned unit's Edit details keeps
 its price and cost (they are the consignment's terms) and the unit page
-gains a Consignment card; a consigned product lists its consignments; a
-job's consigned part links "Consigned · <consignor>" to its item.
+gains a Consignment card, with the agreed amount owed in a closed
+`CostDetails` ("What we pay the consignor"); a consigned product lists its
+consignments; a job's consigned part links "Consigned · <consignor>" to
+its item.
 
 #### Sales (Phase 6)
 

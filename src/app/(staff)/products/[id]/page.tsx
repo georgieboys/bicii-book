@@ -10,6 +10,7 @@ import { PhotoGrid } from "@/components/domain/photo-grid";
 import { ChangeOwnerButton } from "@/components/domain/change-owner-sheet";
 import { ReceiveItemButton } from "@/components/domain/consignment-intake-sheet";
 import { ConsignmentItemRow } from "@/components/domain/consignment-item-row";
+import { CostDetails } from "@/components/domain/cost-details";
 import { HeaderPrintLabel, LabelsCard } from "@/components/domain/labels-card";
 import { ProductGroupButton } from "@/components/domain/product-group-controls";
 import { EditProductButton } from "@/components/domain/product-sheet";
@@ -48,11 +49,13 @@ import {
   publicationLabel,
   publicationTone,
   signedQuantity,
+  stockLabel,
+  stockPlaces,
   unitStatusLabel,
   unitStatusTone,
 } from "@/lib/inventory";
 import { describeProductEvent } from "@/lib/inventory-history";
-import { formatMoney } from "@/lib/money";
+import { formatMoney, priceRange } from "@/lib/money";
 import { parsePrintParams } from "@/lib/printing/print-sheet";
 import { offlineReason, publishBlockedReason, relativeAgo } from "@/lib/shopify";
 import { createClient } from "@/lib/supabase/server";
@@ -65,21 +68,23 @@ export const metadata: Metadata = { title: "Product" };
 const plain = (n: number) => signedQuantity(n).replace(/^\+/, "");
 
 /**
- * One product (SPEC §11, §12, §21): its P- number large, name, SKU, brand,
- * category and publication; stock by location with the total (a low-stock
- * note at or below the reorder point, "recount needed" for a location
- * below zero, D23); for a unique product its units; the selling price
- * (public.selling_prices) and, only for view_costs holders, cost (a
- * consigned product: the amount owed on its next consignment, D44), expected
- * yield and Cult Commons (the DTO has none otherwise); photos (internal or
- * public, never customer); recent movements; history; archive. Adjust
- * stock needs adjust_stock, Transfer, Edit details, Add unit and Archive
- * need manage_inventory. The publication card (D26) shows the status, the
- * manual moves (manage_inventory), what publishing needs, the QR URL and
- * what the public sees; "Split off as unique item" (D28) needs both
- * adjust_stock and manage_inventory and is offered on counted products.
+ * One product (SPEC §11, §12, §21): its P- number large, name, price and
+ * where it is, SKU, brand, category and publication; stock by location with
+ * the total (a low-stock note at or below the reorder point, "recount
+ * needed" for a location below zero, D23); for a unique product its units
+ * first; the selling price (public.selling_prices) and, only for view_costs
+ * holders, cost (a consigned product: the amount owed on its next
+ * consignment, D44), expected yield and Cult Commons (the DTO has none
+ * otherwise); photos (internal or public, never customer); recent
+ * movements; history; archive. Adjust stock needs adjust_stock, Transfer,
+ * Edit details, Add unit and Archive need manage_inventory. The
+ * publication card (D26) shows the status, the manual moves
+ * (manage_inventory), what publishing needs, the QR URL and what the public
+ * sees; "Split off as unique item" (D28) needs both adjust_stock and
+ * manage_inventory and is offered on counted products.
  * Phase 6: Sell (any staff, D48) on an active counted product with stock,
- * shop-owned or consigned (its oldest consignment with stock first, D45).
+ * shop-owned or consigned (its oldest consignment with stock first, D45),
+ * and on a unique product with exactly one unit to sell.
  * Phase 8: Print label (any staff) in the header of a counted product and
  * the Labels card (D56–D59); a unique product's labels are its units'
  * (D57). `?print=1&qty=N&reprint={job}` opens the print sheet preset.
@@ -139,6 +144,12 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
     product.active &&
     product.ownershipType !== "customer_owned" &&
     product.stock.some((s) => s.onHand > 0);
+  const available = product.units.filter((u) => u.status === "available" && !u.archived);
+  // The one unit there is to sell. Of several, each is sold from its own page.
+  const only =
+    available.length === 1 && product.ownershipType !== "customer_owned" ? available[0] : null;
+  // Those that can be sold first.
+  const units = [...available, ...product.units.filter((u) => !available.includes(u))];
   const sheetStock = product.stock.map((s) => ({
     locationId: s.locationId,
     name: s.name,
@@ -157,6 +168,22 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
   const meta = product.sku ? [product.sku, ...others] : others;
   const money = (v: string | null | undefined) =>
     v === null || v === undefined ? "Not set" : formatMoney(v, product.currency);
+  // What a customer asks first: what it costs and where it is. A unique
+  // product's units may each have a price of their own.
+  const priced = available.length > 0 ? available : product.units;
+  const price = priceRange(
+    priced.length > 0 ? priced.map((u) => u.salePrice) : [product.salePrice],
+    product.currency,
+  );
+  const places = counted
+    ? stockPlaces(product.stock)
+    : stockPlaces(
+        product.stock.map((s) => ({
+          name: s.name,
+          onHand: available.filter((u) => u.location.id === s.locationId).length,
+        })),
+        { unique: true },
+      );
 
   return (
     <>
@@ -175,13 +202,17 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
         }
         title={product.name}
         actions={
-          manage || sellable || counted ? (
+          manage || only || counted ? (
             <>
-              {sellable ? (
+              {sellable || only ? (
                 <RecordSaleButton
                   label="Sell"
                   viewCosts={viewCosts}
-                  preset={{ q: product.shortId, productId: product.id }}
+                  preset={
+                    only
+                      ? { q: only.shortId, unitId: only.id }
+                      : { q: product.shortId, productId: product.id }
+                  }
                 />
               ) : null}
               {counted ? (
@@ -231,6 +262,12 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
           ) : null
         }
       >
+        <p className="flex flex-wrap items-baseline gap-x-2.5">
+          <span className="text-xl font-bold tabular-nums">{price ?? "No price yet"}</span>{" "}
+          <span className={places ? "font-medium" : "font-medium text-danger-deep"}>
+            {places ?? (counted ? stockLabel(product.onHand) : "None available")}
+          </span>
+        </p>
         {meta.length > 0 ? (
           <p className="text-dust-700">
             {product.sku ? <span className="font-mono">{product.sku}</span> : null}
@@ -243,6 +280,61 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
           {consigned ? " · Consigned stock" : ""}
         </p>
       </RecordHeader>
+
+      {!counted ? (
+        <Card
+          title="Units"
+          actions={
+            manage && !archived && !consigned ? (
+              <AddUnitButton
+                productId={product.id}
+                locations={locations.locations}
+                defaultLocationId={locations.defaultLocationId}
+                viewCosts={viewCosts}
+              />
+            ) : null
+          }
+        >
+          {units.length === 0 ? (
+            <p className="text-dust-700">
+              No units yet.{manage && !consigned ? " Add the item itself with Add unit." : ""}
+            </p>
+          ) : (
+            <ul aria-label="Units" className="-mx-2 flex flex-col">
+              {units.map((u) => (
+                <li key={u.id}>
+                  <TapLink
+                    href={`/units/${u.id}`}
+                    className="flex min-h-tap items-center gap-3 rounded-xl px-2 py-2 hover:bg-dust-100"
+                  >
+                    <span className="flex min-w-0 flex-1 flex-col gap-1">
+                      <span className="flex flex-wrap items-center gap-2">
+                        <ShortId value={u.shortId} />
+                        <StatusPill status={unitStatusTone(u.status)}>
+                          {unitStatusLabel(u.status)}
+                        </StatusPill>
+                      </span>
+                      <span className="truncate text-sm text-dust-700">
+                        {u.location.name}
+                        {u.serialNumber ? (
+                          <>
+                            {" · S/N "}
+                            <span className="font-mono">{u.serialNumber}</span>
+                          </>
+                        ) : null}
+                      </span>
+                    </span>
+                    <span className="shrink-0 text-sm font-semibold tabular-nums">
+                      {money(u.salePrice)}
+                    </span>
+                    <ChevronRightIcon className="size-5 shrink-0 text-dust-500" />
+                  </TapLink>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+      ) : null}
 
       <div className="grid gap-6 lg:grid-cols-2">
         <Card
@@ -371,91 +463,90 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
           </dl>
           {consigned ? <p className="mt-2 text-sm text-dust-700">{CONSIGNED_PRICE_NOTE}</p> : null}
           {viewCosts ? (
-            <section aria-labelledby="cost-and-yield" className="mt-4 flex flex-col gap-2">
-              <h3
-                id="cost-and-yield"
-                className="font-display text-xs font-bold tracking-wide uppercase"
-              >
-                Cost and yield (staff with cost access only)
-              </h3>
-              <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 text-sm tabular-nums">
-                <dt>{consigned ? "Amount owed per item" : "Cost"}</dt>
-                <dd className="text-right">{money(product.effectiveCost)}</dd>
-                <dt>Expected yield</dt>
-                <dd className="text-right">{money(product.expectedYield)}</dd>
-                <dt>Cult Commons share</dt>
-                <dd className="text-right">{money(product.expectedCultCommons)}</dd>
-              </dl>
-              {consigned ? (
-                <p className="text-sm text-dust-700">
-                  The cost of each sale: what the consignor is owed on the consignment that sells
-                  next. Change it with Edit terms on the item.
-                </p>
-              ) : null}
+            <>
+              <CostDetails className="mt-4">
+                <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 text-sm tabular-nums">
+                  <dt>{consigned ? "Amount owed per item" : "Cost"}</dt>
+                  <dd className="text-right">{money(product.effectiveCost)}</dd>
+                  <dt>Expected yield</dt>
+                  <dd className="text-right">{money(product.expectedYield)}</dd>
+                  <dt>Cult Commons share</dt>
+                  <dd className="text-right">{money(product.expectedCultCommons)}</dd>
+                </dl>
+                {consigned ? (
+                  <p className="mt-2 text-sm text-dust-700">
+                    The cost of each sale: what the consignor is owed on the consignment that sells
+                    next. Change it with Edit terms on the item.
+                  </p>
+                ) : null}
+              </CostDetails>
+              {/* Work to do, and no figure: it stays in sight. */}
               {product.cost === null && !consigned ? (
-                <p className="text-sm text-waiting-deep">
+                <p className="mt-3 text-sm text-waiting-deep">
                   No cost yet: this product can&apos;t go on a job until it has one.
                 </p>
               ) : null}
-            </section>
+            </>
           ) : null}
         </Card>
       </div>
 
-      {!counted ? (
-        <Card
-          title="Units"
-          actions={
-            manage && !archived && !consigned ? (
-              <AddUnitButton
-                productId={product.id}
-                locations={locations.locations}
-                defaultLocationId={locations.defaultLocationId}
-                viewCosts={viewCosts}
-              />
-            ) : null
-          }
-        >
-          {product.units.length === 0 ? (
-            <p className="text-dust-700">
-              No units yet.{manage && !consigned ? " Add the item itself with Add unit." : ""}
-            </p>
-          ) : (
-            <ul aria-label="Units" className="-mx-2 flex flex-col">
-              {product.units.map((u) => (
-                <li key={u.id}>
-                  <TapLink
-                    href={`/units/${u.id}`}
-                    className="flex min-h-tap items-center gap-3 rounded-xl px-2 py-2 hover:bg-dust-100"
-                  >
-                    <span className="flex min-w-0 flex-1 flex-col gap-1">
-                      <span className="flex flex-wrap items-center gap-2">
-                        <ShortId value={u.shortId} />
-                        <StatusPill status={unitStatusTone(u.status)}>
-                          {unitStatusLabel(u.status)}
-                        </StatusPill>
-                      </span>
-                      <span className="truncate text-sm text-dust-700">
-                        {u.location.name}
-                        {u.serialNumber ? (
-                          <>
-                            {" · S/N "}
-                            <span className="font-mono">{u.serialNumber}</span>
-                          </>
-                        ) : null}
-                      </span>
-                    </span>
-                    <span className="shrink-0 text-sm font-semibold tabular-nums">
-                      {money(u.salePrice)}
-                    </span>
-                    <ChevronRightIcon className="size-5 shrink-0 text-dust-500" />
-                  </TapLink>
-                </li>
-              ))}
-            </ul>
-          )}
-        </Card>
-      ) : null}
+      <Card title="Photos">
+        <PhotoGrid
+          target={{ entityType: "product", entityId: product.id }}
+          photos={product.photos}
+          canAdd={!archived}
+        />
+      </Card>
+
+      <Card title="Publication">
+        <PublicationControls
+          productId={product.id}
+          status={product.publicationStatus}
+          trackingType={product.trackingType}
+          availableUnits={product.availableUnits}
+          requirements={product.requirements}
+          qrUrl={qr}
+          isAdmin={staff.role === "admin"}
+          preview={product.publicPreview}
+          canManage={manage}
+        />
+      </Card>
+
+      <OnlineCard
+        productId={product.id}
+        online={online}
+        syncedAgo={online.lastPushedAt ? relativeAgo(online.lastPushedAt) : null}
+        blockedReason={publishBlockedReason({
+          canManage: manage,
+          publishOnline: online.publishOnline,
+          publicationStatus: product.publicationStatus,
+          ownershipType: product.ownershipType,
+          archived,
+          // A unique product's online price is its oldest unit's (D81): the
+          // database decides; a counted one needs its selling price.
+          hasPrice: !counted || product.salePrice !== null,
+        })}
+        offlineReason={offlineReason({
+          active: product.active,
+          archived,
+          ownershipType: product.ownershipType,
+          publicationStatus: product.publicationStatus,
+          trackingType: product.trackingType,
+        })}
+        canManage={manage}
+        fakeMode={shopifyConnection().mode === "fake"}
+      />
+
+      <LabelsCard
+        kind="product"
+        entityId={product.id}
+        shortId={product.shortId}
+        ctx={labels}
+        isAdmin={staff.role === "admin"}
+        publicPreviewId={PUBLIC_PREVIEW_ID}
+        units={product.units.map((u) => ({ id: u.id, shortId: u.shortId }))}
+      />
 
       {consigned ? (
         <Card
@@ -498,15 +589,6 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
         </Card>
       ) : null}
 
-      <LabelsCard
-        kind="product"
-        entityId={product.id}
-        shortId={product.shortId}
-        ctx={labels}
-        isAdmin={staff.role === "admin"}
-        publicPreviewId={PUBLIC_PREVIEW_ID}
-        units={product.units.map((u) => ({ id: u.id, shortId: u.shortId }))}
-      />
       {/* Purchasing (Phase 7): shop-owned counted products are bought on purchase orders (D62). */}
       {purchasing ? (
         <ProductPurchasingCard
@@ -515,45 +597,6 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
           canManage={hasPermission(staff, "manage_purchasing") && !archived}
         />
       ) : null}
-
-      <Card title="Publication">
-        <PublicationControls
-          productId={product.id}
-          status={product.publicationStatus}
-          trackingType={product.trackingType}
-          availableUnits={product.availableUnits}
-          requirements={product.requirements}
-          qrUrl={qr}
-          isAdmin={staff.role === "admin"}
-          preview={product.publicPreview}
-          canManage={manage}
-        />
-      </Card>
-
-      <OnlineCard
-        productId={product.id}
-        online={online}
-        syncedAgo={online.lastPushedAt ? relativeAgo(online.lastPushedAt) : null}
-        blockedReason={publishBlockedReason({
-          canManage: manage,
-          publishOnline: online.publishOnline,
-          publicationStatus: product.publicationStatus,
-          ownershipType: product.ownershipType,
-          archived,
-          // A unique product's online price is its oldest unit's (D81): the
-          // database decides; a counted one needs its selling price.
-          hasPrice: !counted || product.salePrice !== null,
-        })}
-        offlineReason={offlineReason({
-          active: product.active,
-          archived,
-          ownershipType: product.ownershipType,
-          publicationStatus: product.publicationStatus,
-          trackingType: product.trackingType,
-        })}
-        canManage={manage}
-        fakeMode={shopifyConnection().mode === "fake"}
-      />
 
       <Card
         title="Group"
@@ -598,14 +641,6 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
               : "Not in a group. Put colours or sizes of one style in a group to sell them online as one item."}
           </p>
         )}
-      </Card>
-
-      <Card title="Photos">
-        <PhotoGrid
-          target={{ entityType: "product", entityId: product.id }}
-          photos={product.photos}
-          canAdd={!archived}
-        />
       </Card>
 
       <div className="grid gap-6 lg:grid-cols-2">

@@ -945,7 +945,8 @@ while an approved or ordered item is neither fitted nor cancelled:
   - **Received** (today unless you change it), **Agreement notes**,
     **Internal notes**. Press **Receive item**.
 - Success looks like: "C-000123 received" and the item's page, where you
-  add **Listing photos** (on the product; public once published) and
+  add **Listing photos** (on the product; press **Show all … to
+  customers** under them, and they are public once it is published) and
   **Agreement photos** (the signed agreement; always internal: "Agreement
   photos show the consignor's terms, so they stay internal.").
 - If it fails: "That consignor is archived. Unarchive them first."; "The
@@ -1146,6 +1147,19 @@ while an approved or ordered item is neither fitted nor cancelled:
 - To find one, type its P- number, SKU, or a word of its name or brand. A
   search shows the best matches on one page; add more of the name to
   narrow it.
+- The product's page starts with what a customer asks first: the price, and
+  where it is ("26 at Shop floor, 4 at Workshop store", or "Out of stock" in
+  red). For a unique product it counts the units you can sell ("1 available
+  at Shop floor") and shows the lowest and the highest price where they
+  differ. A unit's page says its price and "At Shop floor".
+- **Sell** starts a sale with the item in it, on a product counted by
+  quantity and on a unique product with one unit to sell. With several units,
+  open the one the customer wants under **Units** (those you can sell come
+  first) and press **Sell** there.
+- With View costs, **Cost and yield** on the Prices card opens what the shop
+  paid, the yield and the Cult Commons share. It starts closed, because the
+  customer may see the screen; this device remembers how you left it. On a
+  consigned unit, **What we pay the consignor** opens with it.
 
 ### Add a product you already stock
 
@@ -1213,11 +1227,11 @@ while an approved or ordered item is neither fitted nor cancelled:
 - Success looks like: toast "C-000123 received from …" and the new
   consignment item's page. The product keeps its P- number, labels,
   photos and count; its page says "Consigned stock", shows the **Amount
-  owed per item** where the cost was (change it with **Edit terms** on
-  the item; the product's old cost is no longer used), and its stock now
-  moves only the consignment way (sell, use on a job, return to the
-  consignor, transfer). With no stock, only the owner changes ("Now
-  consigned stock").
+  owed per item** under **Cost and yield**, where the cost was (change it
+  with **Edit terms** on the item; the product's old cost is no longer
+  used), and its stock now moves only the consignment way (sell, use on a
+  job, return to the consignor, transfer). With no stock, only the owner
+  changes ("Now consigned stock").
 - If it fails: "This product has been sold, used on a job, ordered or
   linked, so it can't change owner." (count its stock out, archive it and
   [receive the items](#receive-a-consigned-item) as a consignment
@@ -1375,19 +1389,23 @@ while an approved or ordered item is neither fitted nor cancelled:
 - Before you start: Manage inventory. Publishing needs **A name**, **A sale
   price**, **A public photo** and, for a unique item, **An available
   unit**.
-- Steps: on the product, **Publication** → **Make internal** (a new
-  product starts as Draft). Add a photo with **Choose photos**, open it and
-  choose **Public** in the viewer ("Photo is now public"). Then
-  **Publish**. **What the public sees** previews the public listing and the
-  QR label URL is shown (the shop's public website address + `/q/` + the
-  short ID; "QR address not set" until an admin sets that address, and
-  then no label can be printed either).
+- Steps: on the product, under **Photos**, add them with **Take photo** or
+  **Choose photos**. Each says **Internal** until you press **Show all 3 to
+  customers** ("3 photos are public"); to choose photo by photo, open one and
+  pick **Internal** or **Public**. Then, under **Publication**, press
+  **Publish** (a new product starts as Draft; **Make internal** takes it out
+  of Draft without publishing it). **What the public sees** previews the
+  public listing and the QR label URL is shown (the shop's public website
+  address + `/q/` + the short ID; "QR address not set" until an admin sets
+  that address, and then no label can be printed either).
 - Success looks like: toast "Published" and "Public" in the header.
   **Unpublish** makes it internal again ("Listing is internal only").
-- If it fails: Publish stays disabled and the card says what is missing,
-  e.g. "Still needed: A public photo." The database refuses with "Add a
-  public photo before publishing.", "Set a selling price before
-  publishing." or "There is no available unit to publish."
+- If it fails: a draft has no Publish until everything under **Publishing
+  needs** is ticked; on an internal listing it stays disabled and the card
+  says what is missing, e.g. "Still needed: A public photo." The database
+  refuses with "Add a public photo before publishing.", "Set a selling price
+  before publishing." or "There is no available unit to publish.": a draft is
+  then internal only, and **Publish** is there again once that is put right.
 
 ### Scan a label or type a code
 

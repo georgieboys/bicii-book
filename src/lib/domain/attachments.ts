@@ -532,6 +532,26 @@ export async function setPhotoVisibility(
 }
 
 /**
+ * Makes several photos public, one after another (setPhotoVisibility). One
+ * that can't be does not hold up the rest: its reason is thrown at the end.
+ */
+export async function makePhotosPublic(
+  supabase: ServerSupabase,
+  ids: readonly string[],
+  report: CleanupReport,
+): Promise<void> {
+  let failure: unknown;
+  for (const id of ids) {
+    try {
+      await setPhotoVisibility(supabase, id, "public", report);
+    } catch (error) {
+      failure ??= error;
+    }
+  }
+  if (failure) throw failure;
+}
+
+/**
  * Deletes a photo with a reason (RPC delete_attachment keeps who, when, why
  * and the row in attachment_events), then removes its object. Safe to
  * repeat: a replay reads the path from the `deleted` event. The photo is

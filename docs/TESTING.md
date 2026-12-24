@@ -1621,6 +1621,27 @@ not fail one that is only slow. That a page's buttons can be pressed while
 a message shows is E2E's: New job's Next in `consignment.spec.ts`,
 `indent.spec.ts` and `payments.spec.ts` follows a "saved" message.
 
+The pages of a product and a unit (2026-12-24). `inventory.test.ts`:
+`stockPlaces`, where a product is and how many, only for places that have
+any. `money.test.ts`: `priceRange`, one price once and different ones from
+the lowest to the highest. `product-page.test.tsx` renders both pages from
+made-up data: the header's price and place in every state (a unique
+product's from the units that can be sold, none for a unit that has left the
+shop), what Sell starts with and when it is absent, the order of the cards
+(a unique product's units first), and costs closed or, without view_costs,
+absent. `photo-grid.test.tsx`: internal photos of a product or a unit say so
+and "Show all 3 to customers" sends those still internal in one request,
+never an original that may say where it was taken; no badge and no button on
+a customer's, bike's, job's or agreement's photos; a refusal says why.
+`photos-public.test.ts`: the request makes each photo public, goes on past
+one that is gone, and draws the page once. `publication-card.test.tsx`: a
+draft has Publish once nothing is missing, armed only after a moment, and a
+refusal still says why when the listing is internal only by then.
+`publication-moves.test.ts`: publishing a draft asks the database for
+internal only and then public; a product that is public or archived by now
+is asked for public alone, so a page out of date takes nothing down and
+brings nothing back.
+
 What a phone downloads (2026-12-24). `client-imports.test.ts` follows the
 imports of every `"use client"` file, and of what those files load later
 with `import()`, and fails, printing the chain, when a heavy module (zod,
@@ -2211,15 +2232,25 @@ product no longer offers it. No database test is new: the categories
 table, its per-kind unique name and its RLS are Phase 3's and Phase 4's
 (`workshop-catalog.test.ts`, `inventory-catalog.test.ts`).
 
+The pages of a product and a unit (2026-12-24, phone and iPad; in the
+tests above and below). `inventory.spec.ts`: the counted product's header
+reads "$12.00 Out of stock", then "$12.00 10 at Shop floor", in view
+without scrolling; its $7.00 yield shows only once "Cost and yield" is
+opened (`change-owner.spec.ts` opens it for the amount owed); the unique
+item's header reads "$900.00 1 available at Shop floor" and its Sell opens
+the sale with the unit in it; on its unit's page, once it is on a job, the
+header reads "$900.00 At Shop floor".
+
 Phase 4 Step 4 (`inventory-publish.spec.ts` and `scan.spec.ts`, phone and
 iPad). Publication: the admin creates a tagged counted product with stock
 and a price and makes it internal; Publish is disabled with "Still needed:
 A public photo." and the checklist marks the photo missing and the price
 done, the preview reads "Not public. Anonymous scans show nothing." and
-the QR URL ends in `/q/P-…`; a photo through "Choose photos" made Public in
-the viewer (which offers no Customer level on stock) enables Publish; once
-published the pill reads Public and the preview shows the name, $25.00,
-Available and "1 public photo"; Unpublish brings "Not public" back.
+the QR URL ends in `/q/P-…`; two photos through "Choose photos" say Internal
+until "Show all 2 to customers" makes both Public (the viewer offers no
+Customer level on stock) and so enables Publish; once published the pill
+reads Public and the preview shows the name, $25.00, Available and "2 public
+photos"; Unpublish brings "Not public" back.
 Locations: a tagged location with sort order 900 is added from
 /settings/locations (Shop floor keeps the "Default" pill), is offered in
 the Adjust stock sheet, and once its switch is off it reads Inactive and is
@@ -2456,9 +2487,9 @@ asserted relative to a reading taken first):
 `consignment-journey.spec.ts` is journey 4 below (its label step was added
 by Phase 8 step 4, above): an admin creates "Consignor <tag>", receives
 "Colnago Master <tag>" (owed 500, asking 1000; `C-`, `U-` link, "For
-sale"), uploads a listing photo and makes it Public while the agreement
-photo offers no Public (D52), makes the product internal and publishes
-it, and "What the public sees" shows it Available at $1,000.00 with no
+sale"), uploads a listing photo, which "Show to customers" makes Public (an
+agreement photo offers neither, D52), publishes the draft product with one
+press, and "What the public sees" shows it Available at $1,000.00 with no
 "$500.00" (D45); Sell on the item page prefills 1000.00 and records
 "S-…"; the sale page shows $1,000.00, Direct cost (incl. consignor payout)
 $500.00, Yield $500.00, Cult Commons (30% of positive yield) $150.00 and

@@ -94,13 +94,17 @@ export type PublicationAction = { to: PublicationStatus; label: string };
  * "Make internal" takes a draft to internal only, "Restore" brings an
  * archived listing back to internal only and "Archive listing" archives
  * it. Never 'sold' (sales set it); a sold product offers only Archive
- * listing; a unique product with no available unit has no Publish.
+ * listing; a unique product with no available unit has no Publish. A draft
+ * that has all that publishing needs (`ready`) offers Publish too:
+ * setPublicationStatus then makes both moves.
  */
 export function publicationActions(
   from: PublicationStatus,
-  options: { trackingType: TrackingType; availableUnits: number },
+  { ready, ...options }: { trackingType: TrackingType; availableUnits: number; ready: boolean },
 ): PublicationAction[] {
-  return manualPublicationTargets(from, options).map((to) => ({
+  const targets = manualPublicationTargets(from, options);
+  if (from === "draft" && ready) targets.unshift("public");
+  return targets.map((to) => ({
     to,
     label:
       to === "public"
@@ -206,6 +210,22 @@ export function stockLabel(onHand: number): string {
   if (onHand < 0) return `${count(onHand)} (recount needed)`;
   if (onHand === 0) return "Out of stock";
   return `${count(onHand)} in stock`;
+}
+
+/**
+ * Where a product is and how many, for the first lines of its page: "26 at
+ * Shop floor, 4 at Workshop store", or for a unique product "1 available at
+ * Shop floor". Null when no place has any.
+ */
+export function stockPlaces(
+  places: readonly { name: string; onHand: number }[],
+  { unique = false }: { unique?: boolean } = {},
+): string | null {
+  const held = places.filter((p) => p.onHand > 0);
+  if (held.length === 0) return null;
+  return held
+    .map((p, i) => `${count(p.onHand)}${unique && i === 0 ? " available" : ""} at ${p.name}`)
+    .join(", ");
 }
 
 /** "+3", "−2" or "0": a ledger delta with a real minus sign. */

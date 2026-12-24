@@ -23,6 +23,7 @@ import {
   publicationTone,
   signedQuantity,
   stockLabel,
+  stockPlaces,
   stockTone,
   unitStatusLabel,
   unitStatusTone,
@@ -119,6 +120,19 @@ describe("stock display (Phase 4 screens)", () => {
     expect(signedQuantity(0)).toBe("0");
   });
 
+  it("says where a product is and how many, only for places that have any", () => {
+    const floor = { name: "Shop floor", onHand: 1200 };
+    const store = { name: "Workshop store", onHand: 4 };
+    expect(stockPlaces([floor, { name: "Off-site", onHand: 0 }])).toBe("1,200 at Shop floor");
+    expect(stockPlaces([floor, store])).toBe("1,200 at Shop floor, 4 at Workshop store");
+    expect(stockPlaces([{ ...floor, onHand: -2 }, store])).toBe("4 at Workshop store");
+    expect(stockPlaces([{ ...floor, onHand: 1 }, store], { unique: true })).toBe(
+      "1 available at Shop floor, 4 at Workshop store",
+    );
+    expect(stockPlaces([{ ...floor, onHand: -2 }])).toBeNull();
+    expect(stockPlaces([])).toBeNull();
+  });
+
   it("names and colours unit statuses like staff_search does", () => {
     expect(unitStatusLabel("available")).toBe("Available");
     expect(unitStatusTone("available")).toBe("done");
@@ -193,7 +207,7 @@ describe("stock display (Phase 4 screens)", () => {
 
 describe("publicationActions (the publication card's buttons, D26)", () => {
   type Options = Parameters<typeof publicationActions>[1];
-  const counted: Options = { trackingType: "quantity", availableUnits: 0 };
+  const counted: Options = { trackingType: "quantity", availableUnits: 0, ready: false };
   const labels = (from: Parameters<typeof publicationActions>[0], o: Options = counted) =>
     publicationActions(from, o).map((a) => `${a.label}:${a.to}`);
 
@@ -204,6 +218,17 @@ describe("publicationActions (the publication card's buttons, D26)", () => {
     expect(labels("archived")).toEqual(["Restore:internal_only"]);
   });
 
+  it("offers a draft Publish once it has all that publishing needs, and changes no other state", () => {
+    expect(labels("draft", { ...counted, ready: true })).toEqual([
+      "Publish:public",
+      "Make internal:internal_only",
+      "Archive listing:archived",
+    ]);
+    for (const from of PUBLICATION_STATUSES.filter((s) => s !== "draft")) {
+      expect(labels(from, { ...counted, ready: true })).toEqual(labels(from));
+    }
+  });
+
   it("offers a sold product only Archive listing, and never Sold", () => {
     expect(labels("sold")).toEqual(["Archive listing:archived"]);
     for (const from of PUBLICATION_STATUSES) {
@@ -212,12 +237,12 @@ describe("publicationActions (the publication card's buttons, D26)", () => {
   });
 
   it("has no Publish for a unique product without an available unit", () => {
-    expect(labels("internal_only", { trackingType: "unique", availableUnits: 0 })).toEqual([
+    expect(labels("internal_only", { ...counted, trackingType: "unique" })).toEqual([
       "Archive listing:archived",
     ]);
-    expect(labels("internal_only", { trackingType: "unique", availableUnits: 1 })).toContain(
-      "Publish:public",
-    );
+    expect(
+      labels("internal_only", { ...counted, trackingType: "unique", availableUnits: 1 }),
+    ).toContain("Publish:public");
   });
 });
 

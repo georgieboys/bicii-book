@@ -9,6 +9,7 @@ import { PHOTO_ENTITIES } from "@/lib/attachments";
 import { Constants } from "@/lib/database.types";
 import {
   deletePhoto as remove,
+  makePhotosPublic as makePublic,
   prepareUploads as prepare,
   recordPhoto as record,
   setPhotoCaption as caption,
@@ -96,6 +97,21 @@ export const setPhotoVisibility = staffAction(
       return await visibility(supabase, input.attachmentId, input.visibility, reporter(log));
     } finally {
       // Even a move that failed part-way may have changed the row.
+      refresh();
+    }
+  },
+);
+
+/** One request for all of a record's photos, like prepareUploads: the page is drawn again once. */
+export const makePhotosPublic = staffAction(
+  z.object({ attachmentIds: z.array(attachmentId).min(1) }),
+  { name: "attachments.make_public" },
+  async (input, { supabase, log }) => {
+    try {
+      await makePublic(supabase, input.attachmentIds, reporter(log));
+      return null;
+    } finally {
+      // Those that could be are public, whatever happened to the others.
       refresh();
     }
   },

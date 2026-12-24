@@ -57,7 +57,9 @@ import { StatusLink } from "@/components/shell/status-link";
 import { TabBar } from "@/components/shell/tab-bar";
 import { ButtonLink } from "@/components/ui/button-link";
 import { GroupChips, LinkSegments, type LinkOption } from "@/components/ui/link-segments";
+import { PageHeader } from "@/components/ui/page-header";
 import { RowLink } from "@/components/ui/row-list";
+import { StepLabel, StepNav } from "@/components/ui/step-nav";
 import { TapLink } from "@/components/ui/tap-link";
 import type { WeekDay } from "@/lib/domain/appointments";
 import type { BreakdownRow } from "@/lib/period-reports";
@@ -161,6 +163,22 @@ const CONTROLS: Record<string, ReactNode> = {
   "the appointments' week": (
     <AppointmentWeekStrip days={WEEK} selected="2026-12-22" view="day" today="2026-12-22" />
   ),
+  "the arrows through the months": (
+    <StepNav
+      label="Months"
+      previous={{ href: "/payouts?month=2026-10", label: "Previous month" }}
+      next={{ href: "/payouts?month=2026-12", label: "Next month" }}
+    >
+      <StepLabel>November 2026</StepLabel>
+    </StepNav>
+  ),
+  "a page's way back and related pages": (
+    <PageHeader
+      title="Stock movements"
+      back={{ href: "/inventory", text: "Inventory" }}
+      links={[{ href: "/products/groups", text: "Groups" }]}
+    />
+  ),
   "a report's dimensions": <DimensionStrip params={{}} by="category" />,
   "a report's rows": (
     <BreakdownView rows={[ROW]} dimension="category" showCosts={false} caption="By category" />
@@ -191,6 +209,7 @@ describe("the controls made of links", () => {
     "Today's day links",
     "Today's last seven days",
     "the appointments' week",
+    "the arrows through the months",
     "a report's dimensions",
     "a report's rows",
   ])("%s: nothing is fetched ahead", (name) => {

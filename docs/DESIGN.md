@@ -51,7 +51,11 @@ iOS does not zoom on focus.
 
 **Tap targets**: `--spacing-tap` is 44px (`min-h-tap`, `size-tap`). Every
 interactive primitive meets it; buttons are 48px by default as on the public
-site.
+site. Something drawn smaller (a chip, a segment, a link in a line of text)
+carries the `tap-area` utility (`globals.css`): an invisible 44px target
+around it that moves nothing. Two stacked links that both carry it need
+about 32px between their centres, or the lower one takes the upper one's
+taps.
 
 All ratios come from `npm run tokens:contrast` (`scripts/contrast.mjs`), which
 fails if a documented text pair drops under 4.5:1 or a UI pair under 3:1.
@@ -63,7 +67,7 @@ Server components unless they need state or browser APIs.
 
 | Component | Notes |
 |---|---|
-| `Button`, `ButtonLink`, `SubmitButton` | solid / outline / accent / ghost / danger; sm / md / lg; `pending` sets aria-busy, disables, shows a spinner; press-compress. Labels never wrap unless `wrap` is set (a long label in a phone-width footer or card, e.g. with `w-full sm:w-auto`), so a long label never widens the page. `SubmitButton` (client) reads `useFormStatus`. `ButtonLink` has its own file (`button-link.tsx`), and `button.tsx` never imports `next/link`: the status screens, `SignOutButton` and the customers' pages load it. |
+| `Button`, `ButtonLink`, `SubmitButton` | solid / outline / accent / ghost / danger; sm / md / lg, and `header` for the buttons beside a title ([Phones](#phones)); `pending` sets aria-busy, disables, shows a spinner; press-compress. Labels never wrap unless `wrap` is set (a long label in a phone-width footer or card, e.g. with `w-full sm:w-auto`), so a long label never widens the page. `SubmitButton` (client) reads `useFormStatus`. `ButtonLink` has its own file (`button-link.tsx`), and `button.tsx` never imports `next/link`: the status screens, `SignOutButton` and the customers' pages load it. |
 | `IconButton` | `aria-label` is required by type. |
 | `Field` (client) | Label, hint, error, required marker. Provides context so the control inside gets `id`, `aria-describedby` (error, hint), `aria-invalid`, `required`. |
 | `Input`, `Textarea`, `NumberInput` (client) | `NumberInput` is `type="text"` + `inputMode` (decimal for money, numeric for a whole-number quantity); values stay strings — parse with `lib/money`. Optional −/+ steppers. A quantity with `decimals` (job lines and intake services take 2, for 1.5 hours of labour) gets the decimal keypad, and its steppers add or take 1 in decimal arithmetic, keeping the fraction. Kind `decimal` with `stepper` moves by `step` (default 1; printer offsets use 0.5 mm), rounded to the step's decimals, clamped to `minValue`/`maxValue`, never "-0": the steppers are how an iPhone enters a negative value (its decimal keypad has no minus key). |
@@ -71,18 +75,54 @@ Server components unless they need state or browser APIs.
 | `Sheet` (client) | Modal dialog: bottom sheet on phones, right panel at `md`+. Inerts the rest of the page, traps Tab, Escape closes, focus returns to the opener. `dismissible={false}` while a commit is pending. Without a footer the body pads for the iPhone home indicator. Escape closes only what is on top: an open list inside it first, then the sheet; of two sheets, the upper one. While open it moves toasts above its footer (`--toast-inset-bottom`). On a phone it sits above an on-screen keyboard: `visualViewport` sets `--keyboard-inset` and `--visual-height`, which lift the panel and cap its height (audit U1-5; not yet checked on an iPhone). |
 | `ToastProvider`, `useToast` (client) | Polite live region for confirmations, `role="alert"` for errors (errors persist until dismissed). Mounted in the root layout. On phones it sits above the tab bar (never over Scan); an open Sheet lifts it above its Save/Cancel row. Optional `action` (`{ label, onAction }`, e.g. "Retry" on a failed upload) adds one button that runs it and dismisses the toast; toasts with an action stay until dismissed and are never pushed out (at most four show; a new toast pushes out the oldest plain one). Optional `key`: a toast with the same key replaces the one on screen in place (one "3 photos not saved" per record, not one per photo); `dismiss` takes the id or the key. The provider outlives navigation, so a Retry still works after the screen that failed was left. |
 | `Badge`, `StatusPill` | Tone = the status tokens; pills always carry text. |
-| `Card`, `EmptyState`, `Skeleton`, `Spinner`, `PageHeader` | Layout and feedback. `Card` never clips (no `overflow-hidden`), so pickers, menus and focus rings inside it can extend past its edge; flush content rounds its own corners. Its header wraps: an action too wide to sit beside the title (a half-width card on iPad) moves under it rather than squeezing it, and several actions wrap among themselves (a job's Add service, Add part, Add manual line on a phone). |
-| `RowList`, `RowLink` | Edge-to-edge list of tappable rows (More, Settings, Staff; later jobs, products, customers). Rows use the inset focus ring and round their own first/last corners; the list does not clip. |
+| `PageHeader`, `RecordHeader` | The first lines of a page and of one record's page ([Phones](#phones)). |
+| `Card`, `EmptyState`, `Skeleton`, `Spinner` | Layout and feedback. `Card` never clips (no `overflow-hidden`), so pickers, menus and focus rings inside it can extend past its edge; flush content rounds its own corners. Its header wraps: an action too wide to sit beside the title (a half-width card on iPad) moves under it rather than squeezing it, and several actions wrap among themselves (a job's Add service, Add part, Add manual line on a phone). |
+| `RowList`, `RowLink`, `MenuRow` | Edge-to-edge list of tappable rows; `MenuRow` is a menu's (More, Settings: icon, name, what is there). Rows use the inset focus ring and round their own first/last corners; the list does not clip. |
 | `TapLink` (client) | A `next/link` that dims from the tap until the page it opens is there ([Loading](#loading)). `RowLink`, `ButtonLink` and every segment, chip, tile, arrow, strip and section link are one; a link inside a record's text may stay a plain `Link`. |
 | `Picture` (client) | Photos and the mark: a plain `<img>` with its size, lazy unless `loading="eager"` (the mark). Not `next/image` (ESLint refuses it): it would resize nothing here and add its script to every page. The alt text shows only once the picture failed, and `onError` also hears a failure from before the page became interactive ([Photos and images](#photos-and-images)). |
 | `SearchPicker` (client) | ARIA 1.2 combobox + listbox; `search(query)` returns a promise (may be a Server Action) or, for a list already in the browser, the matches themselves, which show at once. Debounce; one search at a time (Next.js queues a tab's Server Actions, so a second search would only wait behind the first, and so would the save after it): what was typed meanwhile is searched when the answer is back, and the older answer is dropped. The last matches stay in place, dimmed and not choosable, until the new ones are there, so the list does not jump. ↑/↓/Enter/Escape; Enter on a highlighted row takes that row and never submits the form with it; Enter before the answer is there chooses the match when it arrives and is the only one (a scanner's Enter), and pressing it again meanwhile does not submit the form with that choice (`LATE_CHOICE_GUARD_MS`); a double press or a held key never does. An input method's own Enter (Chinese, Japanese) is left to it. "Searching…" shows in words and is read out, as are the number of results, an error and the choice made. A tap within `CONFIRM_GUARD_MS` of an answer replacing the rows chooses nothing: it was aimed at the row that stood there. Hidden input for forms; `onQueryChange` gives the text as typed (what a new one-off item starts with). `action` adds a last option ("Create new customer") reached with the arrows and Enter like any result. Optional pickers (`clearable`, default `!required`) can go back to nothing: a 44px clear button, emptying the field and leaving it, or Escape on an empty field; `onSelect(null)` reports it. Inside a `Sheet` (`SheetBodyContext`, `src/components/ui/sheet-context.ts`) the results take space in the flow, because the sheet body clips an absolute popup behind its footer when the sheet is short (Add part on a phone): the body scrolls them, with the field pinned at its top, and closing the list puts the body back where it was. Leaving the field with a tap closes that list only once the tap has gone through, so nothing moves under the finger; a refused field gets the focus back without its list, which would hide the message. Elsewhere the results float under the input. SPEC §22: use it instead of any large `<select>`. |
 | `Chip`, `ChipRadioGroup` (client) | A 48px choice chip: a toggle button (`aria-pressed`) for several choices. `ChipRadioGroup` for one choice (the intake's lead, Assign's who, the board's mechanic filter): a radio group with one Tab stop (the chosen chip, or the first) and Arrow / Home / End moving and choosing, like `SegmentedControl`. |
 | `Select` (client) | A native select styled like `Input`, wired by `Field`. Only for short fixed lists (fewer than 15 options: a service's category); anything that grows uses `SearchPicker`. |
 | `SegmentedControl`, `Tabs` (client) | Radiogroup and tablist with roving tabindex and arrow keys. A segment can be `disabled` (`aria-disabled`, skipped by the arrow keys, ignores clicks, muted text and a not-allowed cursor); say why next to the control (photo visibility: never public on a customer record, or for an undecoded original). Each state has its own class branch: `cn()` does not resolve conflicting utilities. `value={null}` is a choice with no default (the charge bearer, D4): nothing is checked, the hidden input is empty and the first enabled segment takes the Tab stop. |
+| `LinkSegments`, `GroupChips` (`link-segments.tsx`; server) | The same looks as links, so a view is an address and works before hydration (`segment-classes.ts` draws both kinds of pill). `LinkSegments` switches a list's view or filter: it replaces the address, stays where the page is scrolled and is not fetched ahead; `pages` for a section's own pages (Purchasing's), which are ordinary links. `aria-current` on the current one. `GroupChips`: one of several groups with its count, wrapping. |
+| `StepNav`, `StepLabel` (`step-nav.tsx`) | An arrow back, what is shown (a month, or a link to today) and an arrow on: Today's days, Appointments' dates, Payouts' and My pay's months. An arrow that leads nowhere keeps its place, dimmed (`role="link"`, `aria-disabled`). |
+| `SortSelect` (client) | A list's order as a native select; each option is an address. The choice shows at once and dims until the list has arrived. |
 
 Class strings are joined with `cn()` (`src/lib/cn.ts`), which does not merge
 conflicting utilities; prefer a variant prop over overriding colours with
 `className`.
+
+## Phones
+
+The shop floor runs on a phone in one hand (SPEC §22), so what somebody
+came for starts as high on the screen as it can:
+
+- **A page's title and its main button share a row.** `PageHeader`
+  `actions` take buttons of `size="header"` (44px with 12px text on a
+  phone, 48px from `sm`). They go under the title when they do not fit
+  beside it, never over it. `about` says what the page is for and shows
+  from `sm` only; `description` is a fact about what is shown (a date, an
+  address) and shows at every width. `back` names the page this one
+  belongs to, above the title; `links` are its related pages, a quiet line
+  under it. A second and third button in a header is a sign that one of
+  them is a `link`.
+- **A record opens with `RecordHeader`**: its number and state, its name,
+  what it belongs to, then what can be done with it, the main action first
+  and solid. A rare or final step (Archive, Change owner) has a card of its
+  own at the end of the page.
+- **A search box says in itself what it finds** (`placeholder`); there is
+  no line of help under it.
+- **Few controls before the list.** One row of segments (they share the
+  phone's whole width), the group chips where a board has groups (they wrap,
+  so none hides behind a sideways scroll, U1-8), and everything else behind
+  one Filters button that carries how many are on. The order is a
+  `SortSelect` at the end of the list's heading row.
+- **Stepping through days, weeks and months** is `StepNav`: the arrows stay
+  where they are, so stepping five times is one thumb in one place.
+- **A row says a thing once**: name first, then one line of facts; the
+  number of lines is the length of the list.
+
+`tests/e2e` runs every flow at 390px (iPhone 13) and on an iPad.
 
 ## Focus
 
@@ -150,9 +190,10 @@ The pattern every Server Action form follows (`staffAction` +
 ## Loading
 
 - Sections whose pages need nothing beyond `requireStaff()` have a
-  `loading.tsx` rendering `RouteLoading` (skeletons in an `aria-busy`
-  region): it is prefetched, so a tap shows the new screen's skeleton at
-  once.
+  `loading.tsx` rendering `ListLoading` (a list: title, search box, rows) or
+  `RouteLoading` (a record or a form: number, name, buttons, cards), both
+  skeletons in an `aria-busy` region drawn like the page to come: it is
+  prefetched, so a tap shows the new screen's skeleton at once.
 - A loading boundary makes the response stream, which commits it to HTTP
   200 before the page runs (Next docs, `loading.js` "Status Codes"): a page
   under it that calls `forbidden()` or `notFound()` shows the right UI with
@@ -265,9 +306,9 @@ upload itself, below).
 
 | Component | Notes |
 |---|---|
-| `SearchField` | Search box whose query lives in the URL (`?q=`, `src/lib/search-params.ts`): typing updates it after 300 ms with `router.replace` in a transition, Enter at once; other params (`archived`) are kept; back/forward and links update the field, but its own search arriving late never overwrites what was typed since (it remembers what it sent). A search still waiting for the pause is dropped when a link is clicked or the field unmounts, so it cannot pull staff back to the list. Pages render results on the server; lists say "First 30 matches" and how to narrow it when there are more. Used by `/customers`, `/bikes`, `/search`. |
+| `SearchField` | Search box whose query lives in the URL (`?q=`, `src/lib/search-params.ts`): typing updates it after 300 ms with `router.replace` in a transition, Enter at once; other params (`archived`) are kept; back/forward and links update the field, but its own search arriving late never overwrites what was typed since (it remembers what it sent). A search still waiting for the pause is dropped when a link is clicked or the field unmounts, so it cannot pull staff back to the list. Pages render results on the server; lists say "First 30 matches" and how to narrow it when there are more. Its `placeholder` says what can be typed; there is no hint under it. Used by every list. |
 | `ArchivedFilter` (server) | Active / Archived links for a list page, keeping `?q=`. The Archived list searches with `staff_search(…, archived => true)`, so a query matches exactly as on the active list. |
-| `ShortId` (server) | A human short ID in monospace, never wrapped; `large` is the identity header of a record (the number on the bike's label). `ShortIdLink` links the chip with a 44px (`--spacing-tap`) hit area from a transparent `::before` overlay, so a standalone chip link (job part lines, stock movements) meets the tap floor without changing the row. |
+| `ShortId` (server) | A human short ID in monospace, never wrapped; `large` is the identity header of a record (the number on the bike's label). `ShortIdLink` links the chip with a 44px target (`tap-area`), so a standalone chip link (job part lines, stock movements) meets the tap floor without changing the row. |
 | `CustomerSheet`, `NewCustomerButton`, `EditCustomerButton` | New/edit customer. Creating opens the new customer's page. |
 | `BikeSheet`, `NewBikeButton`, `EditBikeButton` | New/edit bike. A new bike's owner is preset (from a customer's page), picked (`CustomerPicker`), or none (shop and consigned bikes). The edit form has no owner: ownership changes only by transfer. Creating opens the bike, ready for photos. |
 | `TransferOwnershipButton` | Sheet: new owner (a customer via `CustomerPicker`, or the shop) and a required reason, kept in the bike's ownership history. The current owner is listed but not choosable. |
@@ -278,7 +319,7 @@ upload itself, below).
 | `ReasonConfirm` | The two-step destructive pattern with a required reason (below, "Forms"), shared by voiding a line and cancelling or reopening a job: focus in the reason field, the confirm button in a new position with a new key, presses ignored for 400 ms, and a dismiss button that returns focus to the first button. The dismiss button says what it keeps where "Cancel" would be ambiguous: "Keep job" beside "Cancel job", "Keep line" beside "Void line", "Back" for a reopen. `onConfirmingChange` lets a sheet hide its own submit while the confirmation is open. The first button's label ends with "…"; `startAccessibleName` gives it a distinct name where a list has one per row ("Delete the Tue 13 Oct closure…"). |
 | `LeadPicker` | The lead mechanic as `ChipRadioGroup` chips ("Me" first, Unassigned last), shared by the intake's People step and appointment check-in. |
 | `IntakeWizard` | `/jobs/new` (SPEC §7.1): one step at a time with "Step 2 of 5" and a progress bar, Back/Next as 48px buttons kept above the tab bar, Enter advancing on a keyboard (not in a textarea, a picker or a sheet). Customer (one `SearchPicker` over customers and bikes; a bike selects its owner; "New customer" opens `CustomerSheet` with `onCreated`), Bike (the customer's active bikes as large cards with an "Open job J-…" chip; "Add bike" opens `BikeSheet` with the owner preset and `onCreated`), Work (requested work, condition on arrival), People (lead as single-select chips, "Me" first, Unassigned allowed; additional staff as toggles; active staff only, D22), Services (chips by category, a filter above 12, −/+ quantity, a preview subtotal and, only with view_costs, a Cult Commons preview), then Review with Edit per section. It owns the job's and each service line's `newId()` key, so a double tap or retry makes one job. Draft: `src/lib/intake-draft.ts`, one per device under `bicii.intake-draft.v2` (the staff id, ids, labels, typed text; guarded like recent searches), offered back as "Continue the intake you started at 10:42?" / Discard only to the staff member who started it and only for 24 hours (otherwise removed, as is any v1 draft), cleared on success, and removed with recent searches by `SignOutButton` and whenever the login page opens (`src/lib/device-data.ts`); Continue drops services no longer offered and staff no longer active (they could not be seen or removed, and the job would be refused every time) and says what it removed. A bike whose owner is archived is "Owned by … (archived)", never a shop bike: choosing it says to unarchive the owner or transfer the bike. If the bikes cannot be loaded, an error with "Try again" replaces the skeleton. The progress bar has one segment per counted step, full at "Step 5 of 5". Rendered only in the browser (the draft is in localStorage). |
-| `JobStatusActions` | The usual next steps (`primaryActions`) as large buttons with a toast, disabled for 400 ms after every status change (the next step's button lands under the finger). "Collected…" is final (D15), so it opens a confirmation naming the job and the customer, focus on Back, "Mark collected" disabled for 400 ms; when the customer paid (`paid`, from `paidSummary`, D154, D161) it first says, in semibold, "$60.00 was paid online. Take only $85.00." (or "…paid at the counter…", or "$345.00 was paid ($300.00 online, $45.00 at the counter). Take only $35.00.", or "…That is $35.00 more than the job total; take nothing more.", or "$135.00 was paid online. Nothing is left to pay; take nothing." when balance_due is 0, `nothingLeft`); while Stripe confirms a payment (processing_online, never in net_paid or the balance) it names no amount to take: "$50.00 was paid online." then "Stripe is still confirming $Z paid online, so $Y still to pay may already be covered. Press Check with Stripe before taking anything." (also when nothing is paid yet), or, when nothing is left to take anyway, the take-nothing sentence then "$Z paid online is being confirmed by Stripe; don't take it again.", from `collectedNotes`. "Change status": a sheet listing the other allowed moves (`allowedTransitions`) with nothing pre-selected, an optional note and, when Collected is picked, the same sentence and that it is final; plus Reopen and Cancel as `ReasonConfirm` (D15, D16), during which the sheet's own submit is hidden. D149b, D149c: with approved or ordered indent items (`settle`, from the page), a move out of the open statuses, by button or by Change status, opens `SettleItemsSheet` instead and the button reads "Complete…", "Ready for collection…"; Change status's Cancel section says to cancel those items too and its "Cancel job…" opens the checklist; a move refused by the database for them (a stale page, `work_order_has_unfitted_requests`) toasts, refreshes and opens it. Nothing for a collected or cancelled job. |
+| `JobStatusActions` | The usual next steps (`primaryActions`) as large buttons with a toast, disabled for 400 ms after every status change (the next step's button lands under the finger). "Collected…" is final (D15), so it opens a confirmation naming the job and the customer, focus on Back, "Mark collected" disabled for 400 ms; when the customer paid (`paid`, from `paidSummary`, D154, D161) it first says, in semibold, "$60.00 was paid online. Take only $85.00." (or "…paid at the counter…", or "$345.00 was paid ($300.00 online, $45.00 at the counter). Take only $35.00.", or "…That is $35.00 more than the job total; take nothing more.", or "$135.00 was paid online. Nothing is left to pay; take nothing." when balance_due is 0, `nothingLeft`); while Stripe confirms a payment (processing_online, never in net_paid or the balance) it names no amount to take: "$50.00 was paid online." then "Stripe is still confirming $Z paid online, so $Y still to pay may already be covered. Press Check with Stripe before taking anything." (also when nothing is paid yet), or, when nothing is left to take anyway, the take-nothing sentence then "$Z paid online is being confirmed by Stripe; don't take it again.", from `collectedNotes`. It draws the job page's header too (the number and status are its `badges`, the bike, customer and times its children), so that **Change** ("Change status" for a screen reader) sits beside the status it changes and the next steps share one row on a phone. It opens a sheet listing the other allowed moves (`allowedTransitions`) with nothing pre-selected, an optional note and, when Collected is picked, the same sentence and that it is final; plus Reopen and Cancel as `ReasonConfirm` (D15, D16), during which the sheet's own submit is hidden. D149b, D149c: with approved or ordered indent items (`settle`, from the page), a move out of the open statuses, by button or by Change status, opens `SettleItemsSheet` instead and the button reads "Complete…", "Ready for collection…"; Change status's Cancel section says to cancel those items too and its "Cancel job…" opens the checklist; a move refused by the database for them (a stale page, `work_order_has_unfitted_requests`) toasts, refreshes and opens it. Nothing for a collected or cancelled job. |
 | `SettleItemsSheet` (`settle-items-sheet.tsx`) | The checklist before a job leaves the open statuses (D149b, D149c(1)): title "Before completing J-…", "Before marking J-… ready", "…collected" or "Before cancelling J-…" (`settleTitle`), description "Fit or cancel each approved or ordered item first." or, cancelling, "Cancel each approved or ordered item first. A cancelled job can't keep items waiting." (`settleDescription`). One row per approved or ordered item: "{qty} × {description} · {line total}", a done "Approved" or info "Ordered · PO-… · Arrived / Not arrived yet" `Badge`, the deposit badge ("Deposit paid" shown too), an "Open PO-…" link for Manage purchasing; Fit (or Add to job) and "Cancel item…", which open the shared `FitSheet` and `CancelSheet` (`indent-sheets.tsx`) over it; Cancel only when cancelling the job (a line would block it, D16) and, on a job completed before the guard, `notFittedNote` instead of Fit. The list comes from the page, so each Fit or Cancel refreshes it in place; with none left a done panel "All settled." The footer's Back and the move's own button ("Complete job", "Mark ready", "Collected…" → the Collected confirmation), disabled until the list is empty; cancelling ends in a `ReasonConfirm` "Cancel job…" in the body, disabled until then; a stale cancel refused for items toasts "Cancel the job's approved and ordered items before cancelling it." (`CANCEL_UNSETTLED_REFUSAL`, never the mapped "Fit or cancel…"). A note typed in Change status is kept and sent with the move (Back drops it). An open quote is named: "Completing the job withdraws the quote sent …: the customer's link will say it was withdrawn, and its 2 items go back to Proposed." (`quoteWithdrawNote`, D149c(2)). A sheet opened over it restores the checklist's toast inset when it closes, so the toasts its Fit and Cancel raise stay clear of the footer. |
 | `LineTable` | A job's lines, dense (`text-dense`, `tabular-nums`): description, qty, unit price, total, and with view_costs unit cost, yield and Cult Commons per line. Its layout follows its own width (container queries: 28rem without costs, 42rem with), not the screen's, since the lines card is narrow on an iPad; narrower, each line is a stacked row. Voided lines stay, struck through with who, when and why, behind "Show voided". Each live line of an open job has `VoidLineControl`. A manual line added without a cost shows a "Cost pending" badge to everyone (D14), and "—" as its unit cost. |
 | `VoidLineControl` | "Void…" on a line: `ReasonConfirm` calling `voidLine`. A part line's confirmation says what goes back to stock; a line a fitted indent item became (D160, `fittedIndentLines` from the job page through `LineTable`'s `indentLines`) first says "Voiding puts <part> back to approved: fit it again or cancel it before completing the job." (or "back to ordered"), and its toast is "<part> is back to approved". |
@@ -288,8 +329,8 @@ upload itself, below).
 | `TotalsSummary` (server) — the job yield panel | The compact summary row under the lines (SPEC §22, not a modal): the running sale total for everyone; with view_costs also Cost, Yield, Cult Commons (with the rate when every line shares it) and BICII yield after Cult Commons, from `job_page`, marked "Provisional" while a live line has no cost entered (D14), with what to do about it. It is PLAN Phase 5's job yield panel (no second economics block): for view_costs holders `job_page` also carries the job's `work_order_yield`, passed as `report`, which labels Cult Commons with the lines' snapshot rates ("30%", or "25–30%" when they differ, `formatRateRange`), adds the loss note shared with Today ("1 line sold at a loss: −$15.00. Losses don't reduce Cult Commons on other lines.", D1) and says when the job counts in reports: "Counted in reports on Sat, 3 Oct 2026 (completed)" from its current completion (D32), "Counted in reports once the job is completed" while open or after a reopen, or "Not counted in reports (cancelled)" on a cancelled job (final, D15; never recognised, D32). Without view_costs: the sale total only, and no recognition text anywhere on the page. Phase 14 (D154, D161): when money is held for the job, online or at the counter, or Stripe is still confirming a payment, the Lines card adds one semibold line under it (`paidSummary`, aria-label "Paid and still to pay"), "Paid $… · Still to pay $…", with "($A online, $B at the counter)" when both, "· Paid ahead $…" on an open job or "· Paid above the bill $…" on a completed or ready one, and "· $Z being confirmed by Stripe" in the waiting tone; the first part a link to the Customer payments card (`#customer-payments`), because the total above it does not include that money; on a collected or cancelled job "Paid $… · $… more than the bill" (`held_over_total`). R-082: approved indent items not on the bill are a waiting-tone memo under the total, a link to the indent card (`#indent-parts`): "Approved, not on the bill yet: N items, $X. Fit them to bill them." while the job is open, "Approved but never fitted: $X (not billed)." after (`unfittedMemo` over `work_order_unfitted_requests`); never part of the total, yield or Cult Commons. |
 | `Timeline` (server, `job-timeline.tsx`) | A job's events newest first: `describeEvent` titles (`src/lib/workshop-timeline.ts`), notes and reasons quoted, the actor ("Recorded outside the app" when none) and the time. Payloads carry no costs. The page shows the newest 200 (`?events=all`: 1,000); when older ones exist it says so ("Earlier ones, including the check-in, are not shown") with "Show earlier events". |
 | `PhotoViewer` | Sheet: the photo enlarged (tap for full size), who can see it (`SegmentedControl` Internal / Customer / Public, applied immediately with `useOptimistic` and a toast; each level explained; Public disabled on a customer record, PLAN D13, and on a job, D19; Customer and Public disabled on a consignment item, D52, with "Agreement photos show the consignor's terms, so they stay internal." shown once), caption, and delete with a reason (two steps; Cancel returns focus to "Delete photo…"). A change that went through but could not remove the old copy from Storage is reported as done, with "Finish" (toast and inline), not as a failure; the next showing of the record finishes it anyway. |
-| `LinkSegments`, `GroupChips`, `ActiveFilterChips`, `JobRow` (server, `workshop-board.tsx`) | The board's pieces as links, so every view is a URL and works before hydration: the All / My jobs / Unassigned switch (styled like `SegmentedControl`, `aria-current` on the current one); the groups as a horizontally scrolling chip row with counts ("All open" first; wraps from `sm`); the active filters as removable chips (`Remove filter: …`) and "Clear"; and the job row (whole row tappable, ≥ 64px): J- number, `StatusPill` (text + tone), bike, customer, lead or "Unassigned" (waiting tone), age ("3 d") and, for D20, a solid danger "Overdue" badge with its word. No money on the board. |
-| `BoardFiltersButton` / `BoardFilterSheet` | "Filters (n)": a Sheet with statuses as checkboxes under their board group (several at once, e.g. only "Waiting on parts", which the Waiting group otherwise merges with the customer and paused), mechanic chips ("Anyone" first; jobs they are on as lead or additional), customer and bike `SearchPicker`s (the intake search action), checked in (Any, Today, Last 7 days, Last 30 days; Singapore time) and age (Any, Over 3 days, Overdue). "Show jobs" writes them to the URL (`boardQuery`); Reset clears the sheet. |
+| `ActiveFilterChips`, `JobRow` (server, `workshop-board.tsx`) | The board's pieces as links, so every view is a URL and works before hydration: the active filters as removable chips (`Remove filter: …`) and "Clear"; and the job row (whole row tappable, ≥ 64px): J- number, `StatusPill` (text + tone), bike, customer, lead or "Unassigned" (waiting tone), age ("3 d") and, for D20, a solid danger "Overdue" badge with its word. No money on the board. |
+| `BoardFiltersButton` / `BoardFilterSheet` | "Filters (n)": a Sheet with statuses as checkboxes under their board group (several at once, e.g. only "Waiting on parts", which the Waiting group otherwise merges with the customer and paused), mechanic chips ("Anyone" first; jobs they are on as lead or additional), customer and bike `SearchPicker`s (the intake search action), checked in (Any, Today, Last 7 days, Last 30 days; Singapore time), age (Any, Over 3 days, Overdue) and one job by its number however typed ("Type all six digits, like J-000123." for half of one; the search at the top opens a job directly). "Show jobs" writes them to the URL (`boardQuery`); Reset clears the sheet. |
 | `AssignmentsCard` | The job's "People": the lead and "Also on the job", each with Remove (toast "… removed from the job"), and "Assign": a Sheet with active staff as radio chips (their current role noted) and Lead / Additional; choosing Lead says "Replaces <lead> as lead; they leave the job." (D22), moving the lead to Additional says the job will have no lead. Read-only on collected and cancelled jobs. |
 | `ApprovalSwitch` | "Customer approved extra work": a `Switch` applied at once (`useOptimistic`, toast; it snaps back if refused) that keeps the stored note, with an optional approval note saved by its own button (shown only when changed); the note follows the stored one when the page brings a newer one. Hidden on collected and cancelled jobs, where the flag shows as a badge. |
 | `NoteButtons` / `NoteSheet` | "Add note" and "Add diagnosis" (any status): a Sheet with one textarea (1–5,000 characters) that keeps what was typed when refused; the note is append-only, in the timeline, and the sheet's `newId()` note key makes a retry add one note. |
@@ -396,9 +437,10 @@ upload itself, below).
 ### Inventory
 
 - **Screens.** `/inventory` (search by P- number, SKU, name or brand;
-  All · Low stock · Archived as links keeping `?q=`; rows with `StockBadge`
-  and a publication pill when public or sold; New product for
-  manage_inventory; a Movements link), `/products/[id]` (large P- number,
+  All · Low stock · Archived as links keeping `?q=`; the order as a
+  `SortSelect`; rows with `StockBadge` and a publication pill when public
+  or sold; New product for manage_inventory; Groups, Movements and
+  Reconcile stock as links under the title), `/products/[id]` (large P- number,
   publication pill, stock by location with the total, low-stock and
   "recount needed" notes, units for unique products, prices, photos,
   recent movements, history, archive), `/units/[id]` (large U- number,
@@ -443,11 +485,11 @@ upload itself, below).
   "What the public sees". The unit page has a read-only "Public listing"
   card: "Listing follows P-… (its product's publication status)", a link
   to change it there, its QR URL and its own `public_items` row.
-- **Split off as unique item** sits with Adjust stock and Transfer on a
+- **Split off as unique item** comes after Adjust stock and Transfer on a
   counted product's Stock card (both permissions); the new item is a draft
   at the same location and keeps the source's cost (D28).
-- **Change owner** sits in the product header beside Edit details, for
-  admins only (D162); a consigned product's header line adds "·
+- **Change owner** has an "Owner" card at the end of the product page,
+  before Archive, for admins only (D162): it is rare and final. A consigned product's header line adds "·
   Consigned stock" after how it is counted.
 - **Locations settings** (`/settings/locations`, listed in Settings): the
   services-settings pattern: readable by every staff member, with its own
@@ -656,9 +698,9 @@ consignor liability" (view_financial_reports and view_costs, D30) to
   loses nothing.
 - **The board** (`/jobs`, SPEC §7.2): a list of rows by group rather than
   columns, so it works one-handed on a phone (Kanban is optional). Order:
-  title with "New job" (on phones a full-width button at the top instead),
-  the view switch, the job number box (`SearchField`, exact number however
-  typed) and Filters, the active filter chips, the group chips with counts,
+  title with "New job" beside it, the view switch with Filters beside it
+  (on a phone its icon and how many are on), the active filter chips, the
+  group chips with counts,
   then one section per non-empty group, oldest check-in first (the
   longest-waiting bike on top). "All open" shows every group but Closed;
   a group chip shows that group alone; Closed lists jobs collected or
@@ -676,8 +718,9 @@ consignor liability" (view_financial_reports and view_costs, D30) to
   rate in force large, scheduled rates (admins: Cancel) and earlier ones
   with who set them and when, cancelled ones marked "Cancelled". It has a
   `loading.tsx` (no permission gate below it).
-- **Job page order** (phone): header (J- number, status, overdue badge,
-  bike, customer with tap-to-call, check-in date and age), status actions,
+- **Job page order** (phone): header (J- number, status, Change, overdue
+  badge, bike, customer with tap-to-call, check-in date and age), the next
+  steps as large buttons,
   intake photos (intake only), requested work and condition, lines with
   totals, the indent parts and quote card (not on a closed job where nothing
   was ever proposed), the Customer payments card (when `showsPaymentsCard`
@@ -786,8 +829,8 @@ consignor liability" (view_financial_reports and view_costs, D30) to
 |---|---|
 | `StatTile`, `MoneyTile`, `TileGrid`, `TodaySection` (`stat-tile.tsx`) | A figure as `<dl>` with label, value, hint, optional link, tone (value colour only) and `notTracked` ("—" and `NOT_TRACKED`, "Not tracked yet", for screen readers: the one source of that wording); money formatted with a real minus sign and its currency, scaled to the tile (see Layout); the grid; a section with its `<h2>`. |
 | `AppointmentsSection`, `TodayArrivals` (`appointments-section.tsx`) | The appointment tiles and the expected arrivals, above. |
-| `DayNavigator` (client) | ‹ Previous day / Today / Next day › links and a GET form (`<input type="date" name="day">` with `min` and `max`, "Go"); works before hydration; once hydrated the router opens the day, the form dimmed meanwhile ([Loading](#loading)), and a picked date submits after a 600 ms pause (typing a year passes through "0002"), or at once with Enter or Go. |
-| `RefreshButton` (client) | "Updated 10:42 am" and Refresh: `router.refresh()` in a transition with a spinner; returning to the tab refreshes once the figures are a minute old. |
+| `DayNavigator` (client) | A `StepNav` "Days" (‹ Previous day, Today, Next day ›; Today is solid and `aria-current` on today, an outline on another day) and a GET form (`<input type="date" name="day">` with `min` and `max`, "Go"); works before hydration; once hydrated the router opens the day, the form dimmed meanwhile ([Loading](#loading)), and a picked date submits after a 600 ms pause (typing a year passes through "0002"), or at once with Enter or Go. |
+| `RefreshButton` (client) | "Updated 10:42 am" with a Refresh icon button, beside the date above the greeting: `router.refresh()` in a transition with a spinner; returning to the tab refreshes once the figures are a minute old. |
 | `ActivityList` | One flow's jobs from `work_order_activity_on`: J- number, status pill, Overdue badge, customer, bike, sale total; the heading's id is the flow tile's anchor. Checked in, Completed and Collected always; Started, Ready for collection and Cancelled when not empty; "Nothing happened on this day" for a quiet day. |
 | `AdjustmentList` | The day's adjustments and damaged stock: signed delta, P- link, reason, type · location · actor · time, a "Significant" badge (D33) and the value at cost when present. Significant ones first, then newest first; the first `ADJUSTMENT_ROWS` (5) listed and the rest behind a `<details>` "Show N more" (no JavaScript), so an opening stock count does not push "Needs attention" screens down. |
 | `LowStockList` | The first 5 of P4's `reporting.low_stock` (largest shortfall first) with `StockBadge`; "See all" opens `/inventory?filter=low`. |
@@ -809,7 +852,8 @@ slot functions exactly, `status.ts`, `history.ts`, `time.ts`,
 
 - **The list** is a URL: `?date=` (shop-local today when missing or not a
   real day) and `?view=day|week`; Day/Week links styled like
-  `SegmentedControl` (`LinkSegments`), Today, ‹ › by a day or a week. The
+  `SegmentedControl` (`LinkSegments`), and a `StepNav` "Dates": ‹ Today ›,
+  by a day or a week. The
   Monday–Sunday strip sticks under the header: 64px day links with the
   weekday, date, the count of appointments that are not cancelled (D41)
   and "Closed" / "Short day" ("Short" on phones), `aria-current="date"` on
@@ -1437,5 +1481,5 @@ URL state in `src/lib/reconciliation.ts`, reads in
   line says "Showing the first 1,000. Choose a product to see the rest."
   Export CSV for products by location and for unique items, honouring
   `all` and `product`.
-- **Inventory.** The `/inventory` PageHeader has a "Reconcile stock"
-  outline ButtonLink beside Movements.
+- **Inventory.** `/inventory` has a "Reconcile stock" link under its title,
+  beside Movements.

@@ -183,12 +183,13 @@ export function JobStatusActions({
           <Button
             variant="ghost"
             size="sm"
-            aria-label="Change status"
             disabled={pending}
             onClick={() => setSheetOpen(true)}
             className="px-3 underline underline-offset-4"
           >
-            Change
+            <span>
+              Change<span className="max-sm:sr-only"> status</span>
+            </span>
           </Button>
         ) : null}
       </div>

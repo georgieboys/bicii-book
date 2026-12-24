@@ -55,7 +55,9 @@ export function ManualLineButton({
         disabled={disabled}
         onClick={() => setOpen(true)}
       >
-        <span className="max-sm:sr-only">Add </span>manual line
+        <span>
+          <span className="max-sm:sr-only">Add</span> manual line
+        </span>
       </Button>
       {open ? (
         <ManualLineSheet

@@ -40,6 +40,7 @@ export function WeekStrip({
           >
             <TapLink
               href={href(day)}
+              prefetch={false}
               aria-current={day === selected ? "date" : undefined}
               className={cn(
                 "flex min-h-tap items-center underline-offset-4 hover:underline",
@@ -116,6 +117,7 @@ export function WeekStrip({
                 <th scope="row" className="px-4 py-1 text-left font-[inherit]">
                   <TapLink
                     href={href(day)}
+                    prefetch={false}
                     aria-current={day === selected ? "date" : undefined}
                     className="inline-flex min-h-tap items-center whitespace-nowrap underline-offset-4 hover:underline"
                   >

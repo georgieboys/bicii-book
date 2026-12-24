@@ -52,7 +52,11 @@ export function DayNavigator({
     <div className="flex flex-wrap items-center gap-x-2 gap-y-2">
       <nav aria-label="Days" className="flex flex-wrap items-center gap-1">
         {previousHref ? (
-          <TapLink href={previousHref} className={cn(linkClasses, "hover:bg-dust-100")}>
+          <TapLink
+            href={previousHref}
+            prefetch={false}
+            className={cn(linkClasses, "hover:bg-dust-100")}
+          >
             <span aria-hidden="true">‹&nbsp;</span>Previous day
           </TapLink>
         ) : (
@@ -62,13 +66,18 @@ export function DayNavigator({
         )}
         <TapLink
           href="/"
+          prefetch={false}
           aria-current={isToday ? "page" : undefined}
           className={cn(linkClasses, isToday ? "bg-ink text-paper" : "hover:bg-dust-100")}
         >
           Today
         </TapLink>
         {nextHref ? (
-          <TapLink href={nextHref} className={cn(linkClasses, "hover:bg-dust-100")}>
+          <TapLink
+            href={nextHref}
+            prefetch={false}
+            className={cn(linkClasses, "hover:bg-dust-100")}
+          >
             Next day<span aria-hidden="true">&nbsp;›</span>
           </TapLink>
         ) : (

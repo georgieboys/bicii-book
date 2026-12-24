@@ -119,7 +119,11 @@ export default async function PayoutsPage({ searchParams }: PageProps<"/payouts"
 
       <nav aria-label="Months" className="flex flex-wrap items-center gap-1">
         {previous ? (
-          <TapLink href={`/payouts?month=${previous}`} className={cn(navLink, "hover:bg-dust-100")}>
+          <TapLink
+            href={`/payouts?month=${previous}`}
+            prefetch={false}
+            className={cn(navLink, "hover:bg-dust-100")}
+          >
             <span aria-hidden="true">‹&nbsp;</span>Previous month
           </TapLink>
         ) : null}
@@ -127,7 +131,11 @@ export default async function PayoutsPage({ searchParams }: PageProps<"/payouts"
           {label}
         </span>
         {next ? (
-          <TapLink href={`/payouts?month=${next}`} className={cn(navLink, "hover:bg-dust-100")}>
+          <TapLink
+            href={`/payouts?month=${next}`}
+            prefetch={false}
+            className={cn(navLink, "hover:bg-dust-100")}
+          >
             Next month<span aria-hidden="true">&nbsp;›</span>
           </TapLink>
         ) : null}

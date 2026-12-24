@@ -31,6 +31,7 @@ export function TabBar() {
               <li key={tab.href} className="flex justify-center">
                 <Link
                   href={tab.href}
+                  prefetch={tab.prefetch}
                   aria-current={active ? "page" : undefined}
                   className="-mt-5 flex flex-col items-center gap-1 pb-2"
                 >
@@ -54,6 +55,7 @@ export function TabBar() {
             <li key={tab.href}>
               <Link
                 href={tab.href}
+                prefetch={tab.prefetch}
                 aria-current={active ? "page" : undefined}
                 className={cn(
                   "flex min-h-16 flex-col items-center justify-center gap-1 pt-2 pb-2",

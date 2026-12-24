@@ -27,6 +27,7 @@ const LINKS = [
     label: "Reorder",
     active: (p: string) => p.startsWith("/purchasing/reorder"),
     manageOnly: true,
+    prefetch: false, // no loading.tsx: a real 403 (as in shell/nav.ts)
   },
 ] as const;
 
@@ -41,6 +42,7 @@ export function PurchasingNav({ canReorder = false }: { canReorder?: boolean }) 
             <li key={l.href} className="shrink-0">
               <TapLink
                 href={l.href}
+                prefetch={"prefetch" in l ? l.prefetch : undefined}
                 aria-current={current ? "page" : undefined}
                 className={cn(
                   "inline-flex min-h-tap items-center rounded-full px-4 font-display text-xs font-bold tracking-wide whitespace-nowrap uppercase focus-inset transition-colors",

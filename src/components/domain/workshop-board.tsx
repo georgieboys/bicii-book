@@ -13,7 +13,8 @@ import { ShortId } from "./short-id";
 /**
  * Pieces of the workshop board (/jobs, SPEC §7.2). Server Components: the
  * filters are links, so the board works before hydration and every view
- * is a shareable URL.
+ * is a shareable URL. They stay on this page, whose loading.tsx does not
+ * show again, so nothing is fetched ahead for them (`prefetch={false}`).
  */
 
 export type LinkOption = {
@@ -36,6 +37,7 @@ export function LinkSegments({ label, options }: { label: string; options: LinkO
           <li key={o.key} className="shrink-0">
             <TapLink
               href={o.href}
+              prefetch={false}
               replace
               scroll={false}
               aria-current={o.current ? "page" : undefined}
@@ -67,6 +69,7 @@ export function GroupChips({ label, options }: { label: string; options: LinkOpt
           <li key={o.key} className="shrink-0">
             <TapLink
               href={o.href}
+              prefetch={false}
               replace
               scroll={false}
               aria-current={o.current ? "page" : undefined}
@@ -112,6 +115,7 @@ export function ActiveFilterChips({
           <li key={c.key}>
             <TapLink
               href={c.removeHref}
+              prefetch={false}
               replace
               scroll={false}
               aria-label={`Remove filter: ${c.text}`}
@@ -125,6 +129,7 @@ export function ActiveFilterChips({
       </ul>
       <TapLink
         href={clearHref}
+        prefetch={false}
         replace
         scroll={false}
         className="inline-flex min-h-tap items-center px-2 text-sm font-semibold underline underline-offset-4"

@@ -197,6 +197,7 @@ async function TodayContent({
             <p>
               <TapLink
                 href="/"
+                prefetch={false}
                 className="inline-flex min-h-tap items-center font-semibold underline"
               >
                 Back to today

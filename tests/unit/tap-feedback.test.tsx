@@ -13,12 +13,19 @@ let waiting = false;
 vi.mock("next/link", () => ({
   default: ({
     href,
+    prefetch,
     className,
     children,
     "aria-label": label,
     "aria-current": current,
-  }: ComponentProps<"a">) => (
-    <a href={href} className={className} aria-label={label} aria-current={current}>
+  }: ComponentProps<"a"> & { prefetch?: boolean }) => (
+    <a
+      href={href}
+      data-prefetch={String(prefetch)}
+      className={className}
+      aria-label={label}
+      aria-current={current}
+    >
       {children}
     </a>
   ),
@@ -168,6 +175,39 @@ describe("the controls made of links", () => {
     render(CONTROLS[name]);
     for (const link of screen.getAllByRole("link")) {
       expect(mark(link), link.outerHTML).not.toBeNull();
+    }
+  });
+
+  // Another filter, day or tab of the page that is open: its loading.tsx
+  // does not show again, so fetching one ahead brings nothing.
+  it.each([
+    "the board's segments",
+    "the board's groups",
+    "the active filters and Clear",
+    "Active / Archived",
+    "Today's day links",
+    "Today's last seven days",
+    "the appointments' week",
+    "a report's dimensions",
+    "a report's rows",
+  ])("%s: nothing is fetched ahead", (name) => {
+    render(CONTROLS[name]);
+    for (const link of screen.getAllByRole("link")) {
+      expect(link.dataset.prefetch, link.outerHTML).toBe("false");
+    }
+  });
+
+  it("a report's rows by job are fetched ahead: a job has a loading screen", () => {
+    render(
+      <BreakdownView
+        rows={[{ ...ROW, href: "/jobs/1" }]}
+        dimension="job"
+        showCosts={false}
+        caption="By job"
+      />,
+    );
+    for (const link of screen.getAllByRole("link")) {
+      expect(link.dataset.prefetch).toBe("undefined");
     }
   });
 

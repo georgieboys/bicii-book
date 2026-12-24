@@ -68,7 +68,11 @@ export default async function MyPayPage({ searchParams }: PageProps<"/my-pay">) 
 
       <nav aria-label="Months" className="flex flex-wrap items-center gap-1">
         {previous ? (
-          <TapLink href={`/my-pay?month=${previous}`} className={cn(navLink, "hover:bg-dust-100")}>
+          <TapLink
+            href={`/my-pay?month=${previous}`}
+            prefetch={false}
+            className={cn(navLink, "hover:bg-dust-100")}
+          >
             <span aria-hidden="true">‹&nbsp;</span>Previous month
           </TapLink>
         ) : null}
@@ -76,7 +80,11 @@ export default async function MyPayPage({ searchParams }: PageProps<"/my-pay">) 
           {label}
         </span>
         {next ? (
-          <TapLink href={`/my-pay?month=${next}`} className={cn(navLink, "hover:bg-dust-100")}>
+          <TapLink
+            href={`/my-pay?month=${next}`}
+            prefetch={false}
+            className={cn(navLink, "hover:bg-dust-100")}
+          >
             Next month<span aria-hidden="true">&nbsp;›</span>
           </TapLink>
         ) : null}

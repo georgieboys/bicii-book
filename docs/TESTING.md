@@ -1423,8 +1423,11 @@ key stays the browser's, the root's error screen and the 401 load afresh,
 and no script of these screens imports `next/link` or `next/image`, which
 every page would then load twice), and `tap-feedback.test.tsx` (every
 shared control made of links carries the pending mark, with no box and no
-words; the date form, a short ID in the header and Go to Today wait in a
+words; the filters, days and tabs of the open page fetch nothing ahead;
+the date form, a short ID in the header and Go to Today wait in a
 transition and show it; a picked date opens once, after its pause).
+`nav-prefetch.test.tsx` holds what the menus fetch ahead against the
+`loading.tsx` files: a page without one is never fetched, every other is.
 
 ### Database (SPEC §27.2 and §23)
 

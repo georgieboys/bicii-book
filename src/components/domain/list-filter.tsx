@@ -39,6 +39,7 @@ export function ArchivedFilter({
           <li key={o.key}>
             <TapLink
               href={o.href}
+              prefetch={false}
               replace
               scroll={false}
               aria-current={o.current ? "page" : undefined}

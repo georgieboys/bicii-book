@@ -63,6 +63,7 @@ export function AppointmentWeekStrip({
             <li key={d.day} className="min-w-0">
               <TapLink
                 href={appointmentsHref(d.day, view)}
+                prefetch={false}
                 replace
                 scroll={false}
                 aria-current={current ? "date" : undefined}
@@ -315,6 +316,7 @@ export function WeekAgenda({
             <h2 className="flex flex-wrap items-center justify-between gap-1">
               <TapLink
                 href={appointmentsHref(d.day, "day")}
+                prefetch={false}
                 className="flex min-h-tap items-center font-semibold underline-offset-4 hover:underline"
               >
                 {formatShopDayShort(d.day)}

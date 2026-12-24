@@ -18,6 +18,7 @@ export function AppHeader({ profile }: { profile: ReactNode }) {
       <div className="gutter flex h-16 items-center gap-3">
         <TapLink
           href="/"
+          prefetch={false}
           className="flex min-h-tap shrink-0 items-center md:hidden"
           aria-label="BICII Admin, Today"
         >

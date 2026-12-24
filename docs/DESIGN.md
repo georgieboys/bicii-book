@@ -176,6 +176,15 @@ The pattern every Server Action form follows (`staffAction` +
 - What moves with `router.push` runs it in a transition and shows that:
   Today's date form and `StatusLink` dim the same way, and the header
   search turns its icon into a spinner while a short ID opens.
+- A link on screen fetches its page ahead, which here brings only the
+  `loading.tsx`. Links it cannot help fetch nothing (`prefetch={false}`):
+  another filter, day, month or tab of the page that is open (its skeleton
+  does not show again), and the menu entries whose page has no
+  `loading.tsx` (`prefetch: false` in `nav.ts`; the marks, which link to
+  Today; the Purchasing and Adventures section links).
+  `tests/unit/nav-prefetch.test.tsx` holds the menus against the files, so
+  a `loading.tsx` added or removed later changes its flag too. Never
+  `prefetch={true}`: it keeps a page's data for five minutes.
 - The print view (`/print/labels/[jobId]`, route group `(print)`, outside
   the app shell: no tab bar, rail or header) has no `loading.tsx`; its
   layout and page both call `requireStaff()`, so a signed-in customer or
@@ -239,7 +248,7 @@ The pattern every Server Action form follows (`staffAction` +
 | `SideRail` (client) | md and up: sticky labelled rail with the mark, the four primary sections (Scan in yellow) and every More destination this staff member can open (`moreItemsFor`: admin-only ones, Shopify, for admins only; the staff layout renders it through the server `StaffSideRail` under `Suspense`, whose fallback is the rail without them). |
 | `AppHeader` | Sticky; mark (phones only), `HeaderSearch`, and `ProfileChip` (initials → `/settings/profile`) streamed in `<Suspense>`. Clears `env(safe-area-inset-top)`. |
 | `HeaderSearch` (client) | The global search field ("Search customers, bikes, jobs and stock"): a `next/form` GET form to `/search?q=` (works before hydration), remembered in recent searches on submit; a query that is exactly a short ID in any case ("p-000123") opens the record straight away through `/q/{id}` instead (`shortIdJump`, `src/lib/search.ts`; still remembered), its icon a spinner until the record is there; `/` focuses it from anywhere on a keyboard. On `/search` it steps aside for the page's own field. |
-| `nav.ts` | Single source for tabs, More items and active-state matching. |
+| `nav.ts` | Single source for tabs, More items, active-state matching and which entries are not fetched ahead ([Loading](#loading)). |
 | `ComingSoon` | `PageHeader` + `EmptyState` naming the phase that builds a section. |
 | `StatusScreen` | 401/403/404/500 pages. Every page of the app loads their scripts, shown or not, so they use a plain `<img>` and plain `<a>` links styled with `buttonClasses`, never `next/image` or `next/link` (`tests/unit/status-screens.test.tsx` follows their imports). |
 | `StatusLink` (client) | **Go to Today** on the 403 and 404 screens, which also show inside the staff shell: a plain `<a>` whose tap the router takes, because a full page load would drop photos still uploading. The 401 and the error screen of the root load the page afresh. |

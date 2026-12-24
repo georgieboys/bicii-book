@@ -98,6 +98,7 @@ export default async function AppointmentsPage({ searchParams }: PageProps<"/app
         <nav aria-label="Dates" className="flex items-center gap-1">
           <ButtonLink
             href={appointmentsHref(previous, view)}
+            prefetch={false}
             aria-label={view === "week" ? "Previous week" : "Previous day"}
             variant="ghost"
             size="sm"
@@ -107,6 +108,7 @@ export default async function AppointmentsPage({ searchParams }: PageProps<"/app
           </ButtonLink>
           <ButtonLink
             href={appointmentsHref(today, view)}
+            prefetch={false}
             aria-current={date === today ? "date" : undefined}
             variant="outline"
             size="sm"
@@ -115,6 +117,7 @@ export default async function AppointmentsPage({ searchParams }: PageProps<"/app
           </ButtonLink>
           <ButtonLink
             href={appointmentsHref(next, view)}
+            prefetch={false}
             aria-label={view === "week" ? "Next week" : "Next day"}
             variant="ghost"
             size="sm"
@@ -171,6 +174,7 @@ function DayView({ day, now }: { day: Awaited<ReturnType<typeof listDay>>; now: 
             day.nextOpenDay ? (
               <ButtonLink
                 href={appointmentsHref(day.nextOpenDay, "day")}
+                prefetch={false}
                 variant="outline"
                 size="sm"
               >

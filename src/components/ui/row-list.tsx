@@ -43,12 +43,15 @@ export function RowList({
  */
 export function RowLink({
   href,
+  prefetch,
   label,
   className,
   after,
   children,
 }: {
   href: string;
+  /** `false` when the page has no loading.tsx: nothing to show from it ahead. */
+  prefetch?: false;
   /** The link's accessible name when its text alone would run together. */
   label?: string;
   className?: string;
@@ -59,6 +62,7 @@ export function RowLink({
     <li className="group/row">
       <TapLink
         href={href}
+        prefetch={prefetch}
         aria-label={label}
         className={cn(
           "flex min-h-16 items-center gap-4 px-4 py-3 focus-inset transition-colors hover:bg-dust-100",

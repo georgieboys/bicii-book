@@ -18,7 +18,7 @@ export default async function MorePage() {
           {moreItemsFor(staff.role).map((item) => {
             const Icon = item.icon;
             return (
-              <RowLink key={item.href} href={item.href}>
+              <RowLink key={item.href} href={item.href} prefetch={item.prefetch}>
                 <span
                   aria-hidden="true"
                   className="flex size-10 shrink-0 items-center justify-center rounded-full bg-sunken"

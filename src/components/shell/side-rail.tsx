@@ -17,6 +17,7 @@ function RailLink({ item, pathname }: { item: NavItem; pathname: string }) {
     <li>
       <TapLink
         href={item.href}
+        prefetch={item.prefetch}
         aria-current={active ? "page" : undefined}
         className={cn(
           "flex min-h-tap items-center gap-3 rounded-xl px-3 font-display text-sm font-bold tracking-wide uppercase transition-colors",
@@ -50,6 +51,7 @@ export function SideRail({ role = null }: { role?: StaffRole | null }) {
     >
       <TapLink
         href="/"
+        prefetch={false}
         className="flex min-h-tap items-center px-3"
         aria-label="BICII Admin, Today"
       >

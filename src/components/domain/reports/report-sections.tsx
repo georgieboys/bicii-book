@@ -336,6 +336,7 @@ export function DimensionStrip({
           <li key={d}>
             <TapLink
               href={reportHref("/reports", params, { by: d })}
+              prefetch={false}
               scroll={false}
               aria-current={d === by ? "page" : undefined}
               className={cn(
@@ -374,7 +375,8 @@ function YieldLine({
 
 /**
  * One page of the breakdown: rows on phones, a dense table from md. The
- * job dimension opens the job or sale; every other group opens its lines.
+ * job dimension opens the job or sale; every other group opens its lines,
+ * a page without a loading.tsx, so those are not fetched ahead.
  */
 export function BreakdownView({
   rows,
@@ -388,11 +390,12 @@ export function BreakdownView({
   caption: string;
 }) {
   const qty = dimension === "product";
+  const prefetch = dimension === "job" ? undefined : false;
   return (
     <>
       <RowList label={caption} className="md:hidden">
         {rows.map((r) => (
-          <RowLink key={r.key} href={r.href}>
+          <RowLink key={r.key} href={r.href} prefetch={prefetch}>
             <span className="flex min-w-0 flex-1 flex-col gap-0.5">
               <span className="flex items-baseline justify-between gap-3">
                 <span className="truncate font-semibold">{r.label}</span>
@@ -449,6 +452,7 @@ export function BreakdownView({
                 <th scope="row" className="min-w-56 px-3 py-2 text-left font-normal">
                   <TapLink
                     href={r.href}
+                    prefetch={prefetch}
                     className="inline-flex min-h-tap flex-col justify-center underline-offset-2 hover:underline"
                   >
                     <span className="font-semibold">{r.label}</span>

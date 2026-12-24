@@ -170,6 +170,25 @@ describe("a staff page that failed", () => {
     expect(reset).toHaveBeenCalledTimes(2);
   });
 
+  it("its own menu entry, tapped again, asks for the page again", async () => {
+    const retry = vi.fn();
+    render(
+      // As next/link does: the browser does not follow it.
+      <nav onClick={(e) => e.preventDefault()}>
+        <a href={window.location.href}>
+          <b>This page</b>
+        </a>
+        <a href="/inventory">Another page</a>
+        <StaffError error={error} retry={retry} reset={reset} />
+      </nav>,
+    );
+    fireEvent.click(screen.getByText("Another page"));
+    fireEvent.click(screen.getByRole("heading"));
+    expect(retry).not.toHaveBeenCalled();
+    await act(async () => fireEvent.click(screen.getByText("This page")));
+    expect(retry).toHaveBeenCalledTimes(1);
+  });
+
   it.each([
     ["/jobs", true],
     ["/?day=2026-12-01", true],

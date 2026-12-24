@@ -35,6 +35,18 @@ export default function StaffError({
     startTransition(() => reset());
   }, [query, reset]);
 
+  // Nor does it when nothing changes: this page's own menu entry, tapped
+  // again, would load the page and still leave the screen up.
+  useEffect(() => {
+    const onClick = ({ target }: MouseEvent) => {
+      if (target instanceof Element && target.closest("a")?.href === window.location.href) {
+        startTransition(() => retry());
+      }
+    };
+    document.addEventListener("click", onClick);
+    return () => document.removeEventListener("click", onClick);
+  }, [retry]);
+
   return (
     <ErrorScreen
       digest={error.digest}

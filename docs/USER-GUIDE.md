@@ -71,6 +71,15 @@ If it fails:
 
 A link you opened before signing in takes you back there afterwards.
 
+What you tap dims until its page is there. One tap is enough, also on slow
+Wi-Fi.
+
+A page that can't be shown says **Something went wrong** and a reference.
+The menus stay, and photos you added keep uploading. Press **Try again**, or
+open another page. If you had just saved a change, check the record before
+you repeat it. If it keeps happening, give an admin the reference. (Not
+covered by an E2E spec.)
+
 From Shopify: in the store admin, open **Apps → BICII Admin** and the Admin
 shows inside Shopify. Sign in once there; it keeps its own sign-in, apart
 from the Admin opened at its own address. The camera scanner may not work

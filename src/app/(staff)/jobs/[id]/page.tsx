@@ -4,10 +4,11 @@ import { notFound } from "next/navigation";
 
 import { AddPartButton } from "@/components/domain/add-part-sheet";
 import { AddServiceButton } from "@/components/domain/add-service-sheet";
-import { AssignmentsCard } from "@/components/domain/assignments-card";
+import { AssignmentsCard, JobLead } from "@/components/domain/assignments-card";
 import { DiscountButton } from "@/components/domain/discount-sheet";
 import { JobBuildPanel } from "@/components/domain/build-package-controls";
 import { IndentCard } from "@/components/domain/indent-card";
+import { LatestNotes } from "@/components/domain/job-latest-notes";
 import { ApprovalSwitch, EditDetailsButton, NoteButtons } from "@/components/domain/job-notes";
 import { PaymentsCard } from "@/components/domain/payments-card";
 import { RefreshPageButton } from "@/components/domain/refresh-page-button";
@@ -16,6 +17,7 @@ import { JobStatusActions } from "@/components/domain/job-status-actions";
 import { LineTable } from "@/components/domain/line-table";
 import { ManualLineButton } from "@/components/domain/manual-line-sheet";
 import { PhotoGrid } from "@/components/domain/photo-grid";
+import { QuoteAnswerRow } from "@/components/domain/quote-answer-row";
 import { ShortId } from "@/components/domain/short-id";
 import { TellCustomerButton } from "@/components/domain/tell-customer";
 import { ToPayRow } from "@/components/domain/to-pay-row";
@@ -272,6 +274,12 @@ export default async function JobPage({ params, searchParams }: PageProps<"/jobs
             </>
           ) : null}
         </p>
+        <JobLead
+          workOrderId={job.id}
+          jobNumber={job.jobNumber}
+          assignments={job.assignments}
+          editable={!closed}
+        />
         <p className="text-sm text-dust-500">
           Checked in {formatDateTime(job.stamps.checkedInAt)} · {age(job.stamps.checkedInAt, now)}
           {overdue ? ` · open more than ${OVERDUE_AFTER_DAYS} days` : ""}
@@ -291,6 +299,7 @@ export default async function JobPage({ params, searchParams }: PageProps<"/jobs
           </p>
         ) : null}
       </JobStatusActions>
+      {open ? <QuoteAnswerRow entries={job.timeline} panel={indent} /> : null}
 
       {canTellCustomer(job.status) ? (
         // The bike is ready: what the counter takes first, then telling the
@@ -383,6 +392,7 @@ export default async function JobPage({ params, searchParams }: PageProps<"/jobs
                 <p className="mt-1 whitespace-pre-line text-dust-700">{job.intakeNotes}</p>
               </>
             ) : null}
+            <LatestNotes workOrderId={job.id} entries={job.timeline} now={now} />
           </Card>
 
           <Card
@@ -591,6 +601,7 @@ export default async function JobPage({ params, searchParams }: PageProps<"/jobs
             workOrderId={job.id}
             assignments={job.assignments}
             staff={activeStaff}
+            me={staff.staffId}
             editable={!closed}
           />
 

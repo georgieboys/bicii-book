@@ -23,6 +23,7 @@ import {
   searchIntakeOptions as searchIntake,
   setApprovalFlag as setApproval,
   setWorkOrderStatus as setStatus,
+  takeJob as take,
   unassignStaff as unassign,
   updateWorkOrderDetails as updateDetails,
 } from "@/lib/domain/workshop";
@@ -320,6 +321,17 @@ export const assignStaff = staffAction(
   { name: "jobs.assign_staff" },
   async (input, { supabase }) => {
     const result = await assign(supabase, input);
+    refresh();
+    return result;
+  },
+);
+
+/** Lead a job that has no lead; one a colleague took meanwhile stays theirs. */
+export const takeJob = staffAction(
+  z.object({ workOrderId }),
+  { name: "jobs.take" },
+  async (input, { supabase, staff }) => {
+    const result = await take(supabase, { ...input, staffId: staff.staffId });
     refresh();
     return result;
   },

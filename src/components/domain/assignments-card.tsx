@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 
-import { assignStaff, unassignStaff } from "@/app/(staff)/jobs/actions";
+import { assignStaff, takeJob, unassignStaff } from "@/app/(staff)/jobs/actions";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ChipRadioGroup } from "@/components/ui/chip";
@@ -26,12 +26,15 @@ export function AssignmentsCard({
   workOrderId,
   assignments,
   staff,
+  me,
   editable,
 }: {
   workOrderId: string;
   assignments: Person[];
   /** Active staff, by name: who can be assigned. */
   staff: { id: string; name: string }[];
+  /** The signed-in person's staff id: first in Assign, as "Me". */
+  me: string;
   editable: boolean;
 }) {
   const { toast } = useToast();
@@ -120,10 +123,68 @@ export function AssignmentsCard({
           lead={lead}
           assignments={assignments}
           staff={staff}
+          me={me}
           onClose={() => setAssigning(false)}
         />
       ) : null}
     </Card>
+  );
+}
+
+/**
+ * The lead under the job's customer, to be seen before work starts. Without
+ * one, "Take this job" makes the signed-in person the lead. Nothing but that
+ * press assigns them: service pay follows the lead (D276).
+ */
+export function JobLead({
+  workOrderId,
+  jobNumber,
+  assignments,
+  editable,
+}: {
+  workOrderId: string;
+  jobNumber: string;
+  assignments: Person[];
+  editable: boolean;
+}) {
+  const { toast } = useToast();
+  const [pending, startTransition] = useTransition();
+  const lead = assignments.find((a) => a.role === "lead");
+
+  if (lead) {
+    return (
+      <p className="text-dust-700">
+        Lead: <span className="font-medium text-ink">{lead.name}</span>
+      </p>
+    );
+  }
+  if (!editable) return null;
+
+  const take = () =>
+    startTransition(async () => {
+      const result = await callAction(() => takeJob({ workOrderId }));
+      toast(
+        !result.ok
+          ? { title: "Not assigned", description: result.error, tone: "error" }
+          : result.data.taken
+            ? { title: `You lead ${jobNumber}`, tone: "success" }
+            : { title: `${jobNumber} already has a lead` },
+      );
+    });
+
+  return (
+    <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
+      <span className="font-medium text-waiting-deep">No lead</span>
+      <Button
+        variant="outline"
+        size="sm"
+        pending={pending}
+        pendingLabel="Assigning…"
+        onClick={take}
+      >
+        Take this job
+      </Button>
+    </p>
   );
 }
 
@@ -132,12 +193,14 @@ function AssignSheet({
   lead,
   assignments,
   staff,
+  me,
   onClose,
 }: {
   workOrderId: string;
   lead: Person | null;
   assignments: Person[];
   staff: { id: string; name: string }[];
+  me: string;
   onClose: () => void;
 }) {
   const { toast } = useToast();
@@ -147,6 +210,7 @@ function AssignSheet({
   const [error, setError] = useState<string | null>(null);
   const chosen = staff.find((s) => s.id === staffId) ?? null;
   const current = (id: string) => assignments.find((a) => a.staffId === id) ?? null;
+  const ordered = [...staff.filter((s) => s.id === me), ...staff.filter((s) => s.id !== me)];
 
   const submit = () => {
     if (!chosen) {
@@ -202,20 +266,18 @@ function AssignSheet({
               setStaffId(id);
               setError(null);
             }}
-            options={staff.map((s) => {
-              const on = current(s.id);
+            options={ordered.map((s) => {
+              const role = current(s.id)?.role;
+              const on = role ? ` (${role === "lead" ? "lead" : "on the job"})` : "";
               return {
                 value: s.id,
                 children: (
                   <>
-                    {s.name}
-                    {on ? (
-                      <span className="text-xs font-normal opacity-80">
-                        ({on.role === "lead" ? "lead" : "on the job"})
-                      </span>
-                    ) : null}
+                    {s.id === me ? "Me" : s.name}
+                    {on ? <span className="text-xs font-normal opacity-80">{on}</span> : null}
                   </>
                 ),
+                label: `${s.id === me ? `Me (${s.name})` : s.name}${on}`,
               };
             })}
           />

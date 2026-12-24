@@ -117,6 +117,28 @@ managers.
 
 ## Routine tasks
 
+### See what is in the workshop
+
+- Before you start: nothing; every staff member sees every job.
+- Steps: open **Jobs**. The jobs stand in groups (Received, Waiting, Ready,
+  In progress, Completed, Ready for collection), the longest waiting first.
+  A row says the job's number and status, the bike and its customer, how
+  long ago it came in, what is to be done (the first line of the requested
+  work) and who leads it, or **Unassigned**; **Overdue** marks a job open
+  for more than 7 days, and **Approved, to fit** one where the customer
+  approved something on a quote that is not ordered or fitted yet. Press a
+  row to open the job.
+  - **My jobs** shows the ones you lead or help on, **Unassigned** the ones
+    without a lead.
+  - A group's button shows that group alone; **Closed** has the jobs
+    collected or cancelled in the last 30 days.
+  - **Filters** narrows the list by status, mechanic, customer, bike,
+    check-in date, age or job number; **Clear** drops them all.
+- Success looks like: the next job is chosen without opening one after the
+  other.
+- If it fails: "No jobs match these filters" means that a filter is on:
+  press **Clear**.
+
 ### Check a bike in as a new job
 
 - Before you start: the customer's name (or find them by name, phone,
@@ -247,6 +269,40 @@ managers.
   was never fitted, D149.) Once collected or cancelled,
   a job with money paid above its bill shows it under the total: "Paid
   $120.00 · $120.00 more than the bill".
+
+### Put people on a job
+
+- Before you start: open the job. Any staff member can do this until the
+  job is collected or cancelled.
+- Steps:
+  1. The lead is under the customer at the top of the job: "Lead: Marcus
+     Tan". Where it says **No lead**, press **Take this job** to lead it
+     yourself. Starting work assigns nobody, and service pay follows the
+     lead, so take the job first.
+  2. For someone else, press **Assign** on the **People** card, choose who
+     (you are first, as **Me**), then **Lead** or **Additional**, and
+     press **Assign**. A new lead replaces the old one, who leaves the job.
+  3. **Remove** beside a name takes that person off the job.
+- Success looks like: a toast ("You lead J-…", "… is now the lead", "… added
+  to the job" or "… removed from the job"), and the change in the
+  timeline.
+- If it fails: "Only active staff can be assigned to a job." After **Take
+  this job**, "J-… already has a lead": a colleague took it while you had
+  it open, and the job now shows who.
+
+### Write a note on a job
+
+- Before you start: open the job, in any status.
+- Steps: press **Add note** under the **Requested work**, type it, then
+  **Add note**. What you found on the bike can go in as a diagnosis: **Add
+  diagnosis** on the **Notes** card.
+- Success looks like: a toast "Note added" and the note under the requested
+  work, with who wrote it and when. The newest two notes or diagnoses show
+  there, three lines of each at most; the **Timeline** has them all in
+  full. **Tell the customer** leaves a note too, so a colleague sees there
+  that the customer was told.
+- If it fails: what you typed stays in the sheet, to send again. A note
+  can't be changed or removed later: add another one.
 
 ### Add services, parts and other lines to a job
 
@@ -552,14 +608,19 @@ while an approved or ordered item is neither fitted nor cancelled:
      bike, each item with its price, and the total. They choose
      **Approve** or **Decline** for every item, type **Your name** and
      press **Send my answer**; the page then thanks them and shows what
-     they approved. They can answer once. The card then says "Quote
-     answered by <name>" and each item shows **Approved** or **Declined**;
-     the job's approval is ticked with a note of what was approved, and the
-     timeline records it. Anyone with the link can answer, so if in doubt
-     confirm by phone. Under the job's total in **Lines** a memo says what
-     is approved but not on the bill yet: "Approved, not on the bill yet: 2
-     items, $275.00. Fit them to bill them." (it is never added to the
-     total).
+     they approved. They can answer once. The top of the job, under the
+     status buttons, then says "Customer answered the quote: 1 approved, 0
+     declined" (press it to go down to the card) until every approved item
+     is ordered, fitted or cancelled; if they approved nothing, until you
+     cancel the declined items or send another quote. While something
+     approved waits, the job's row in **Jobs** says **Approved, to fit**. The
+     card says "Quote answered by <name>" and each item shows **Approved** or
+     **Declined**; the job's approval is ticked with a note of what was
+     approved, and the timeline records it. Anyone with the link can answer,
+     so if in doubt confirm by phone. Under the job's total in **Lines** a
+     memo says what is approved but not on the bill yet: "Approved, not on
+     the bill yet: 2 items, $275.00. Fit them to bill them." (it is never
+     added to the total).
      When an admin has set a deposit (Settings → **Customer payments**,
      below; the shop's current setting is 100% since 2026-10-15), the open
      quote also says the shop asks for a deposit of N% of the parts they

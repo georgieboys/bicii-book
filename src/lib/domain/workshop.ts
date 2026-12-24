@@ -565,6 +565,10 @@ export type BoardJob = {
   customerLabel: string;
   bikeTitle: string;
   bikeShortId: string;
+  /** The first line of the requested work, at most 80 characters. */
+  work: string;
+  /** The job is open and an item the customer approved is not ordered, fitted or cancelled yet. */
+  toFit: boolean;
   /** Null when the job has no lead. */
   leadName: string | null;
 };
@@ -586,7 +590,7 @@ export type Board = {
 export const BOARD_OPEN_CAP = 300;
 
 const BOARD_COLUMNS =
-  "id, job_number, status, checked_in_at, status_changed_at, lead_mechanic_id, customer:customers(first_name, last_name, display_name, email, phone), bike:bikes(short_id, brand, model, variant)";
+  "id, job_number, status, checked_in_at, status_changed_at, requested_work, lead_mechanic_id, customer:customers(first_name, last_name, display_name, email, phone), bike:bikes(short_id, brand, model, variant), approved:job_part_requests(id)";
 
 const OPEN_STATUSES = WORK_ORDER_STATUSES.filter((s) => !isClosedStatus(s));
 const CLOSED_STATUSES = WORK_ORDER_STATUSES.filter(isClosedStatus);
@@ -629,7 +633,8 @@ function selectBoardJobs(
             .eq("a2.staff_id", people[1])
             .is("a2.unassigned_at", null);
 
-  let q = query;
+  // One approved item is enough for the row to say so.
+  let q = query.eq("approved.status", "approved").limit(1, { referencedTable: "approved" });
   if (f.view === "unassigned") q = q.is("lead_mechanic_id", null);
   if (f.statuses.length > 0) q = q.in("status", f.statuses);
   if (f.customerId) q = q.eq("customer_id", f.customerId);
@@ -650,12 +655,16 @@ type BoardRow = {
   status: WorkOrderStatus;
   checked_in_at: string;
   status_changed_at: string;
+  requested_work: string;
   lead_mechanic_id: string | null;
   customer: NameColumns | null;
   bike: { short_id: string; brand: string; model: string; variant: string | null } | null;
+  approved: { id: string }[];
 };
 
 function toBoardJob(r: BoardRow, names: Map<string, string>): BoardJob {
+  // A row shows no more, so the page does not carry whole texts.
+  const work = r.requested_work.split("\n")[0].trim();
   return {
     id: r.id,
     jobNumber: r.job_number,
@@ -665,6 +674,8 @@ function toBoardJob(r: BoardRow, names: Map<string, string>): BoardJob {
     customerLabel: r.customer ? labelOf(r.customer) : "Customer",
     bikeTitle: r.bike ? bikeTitle(r.bike) : "Bike",
     bikeShortId: r.bike?.short_id ?? "",
+    work: work.length > 80 ? `${work.slice(0, 79)}…` : work,
+    toFit: isOpenStatus(r.status) && r.approved.length > 0,
     leadName: r.lead_mechanic_id ? (names.get(r.lead_mechanic_id) ?? "A former colleague") : null,
   };
 }
@@ -890,6 +901,27 @@ export async function assignStaff(
   } catch (err) {
     rethrowOnField(err, { staff_inactive: "staffId" });
   }
+}
+
+/**
+ * "Take this job": `staffId` leads a job that has no lead. Not taken when a
+ * colleague leads it by now (an older page): service pay follows the lead
+ * (D276), so only Assign, which names whom it replaces, takes it from them.
+ */
+export async function takeJob(
+  supabase: ServerSupabase,
+  input: { workOrderId: string; staffId: string },
+): Promise<{ taken: boolean }> {
+  const job = unwrap(
+    await supabase
+      .from("work_orders")
+      .select("lead_mechanic_id")
+      .eq("id", input.workOrderId)
+      .maybeSingle(),
+  );
+  if (job?.lead_mechanic_id && job.lead_mechanic_id !== input.staffId) return { taken: false };
+  await assignStaff(supabase, { ...input, role: "lead" });
+  return { taken: true };
 }
 
 /** Takes someone off a job (RPC unassign_staff). False when they were not on it. */

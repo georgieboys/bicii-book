@@ -589,8 +589,12 @@ review, on `feat/staff-roles` in the second worktree, database
   a second step (job and customer named, focus on Back, confirm armed after
   400 ms), the Change status sheet with nothing pre-selected and its submit
   hidden while a cancel reason is open, "Keep job" beside "Cancel job"
-  (`job-status-actions.test.tsx`, action mocked); the timeline saying when
-  earlier events were left out (`job-timeline.test.tsx`); decimal
+  (`job-status-actions.test.tsx`, action mocked); the job's lead under the
+  customer, **Take this job** assigning only when pressed, and "Me" first
+  in Assign (`assignments-card.test.tsx`, action mocked), and a job that a
+  colleague took meanwhile staying theirs (`take-job.test.ts`); the newest two
+  notes under the requested work (`job-latest-notes.test.tsx`); the timeline
+  saying when earlier events were left out (`job-timeline.test.tsx`); decimal
   quantities and fraction-keeping steppers (`number-input.test.tsx`);
   `ChipRadioGroup`'s single Tab stop, Arrow / Home / End and `disabled`
   (`chip.test.tsx`).
@@ -600,7 +604,10 @@ review, on `feat/staff-roles` in the second worktree, database
   defaults out), the Singapore check-in presets and the Over 3 days /
   Overdue windows (`checkedInSince`, `checkedInBefore`, the overdue window
   agreeing with `isOverdue`),
-  `groupBoardJobs` and `visibleGroups`; Cult Commons rates typed as
+  `groupBoardJobs` and `visibleGroups`; a row of the list, from the
+  database's answer to what it says (`workshop-board.test.tsx`: the first
+  line of the work, cut to 80 characters, no lead, Overdue, and an approved
+  item to fit, asked for in the same request); Cult Commons rates typed as
   percentages (`cult-commons.test.ts`: `percentToRate` exact to 4 dp and
   refusing anything else, `formatRate`, `classifyRates` current / scheduled /
   past / cancelled as `private.cult_commons_rate_at` reads them);
@@ -1139,7 +1146,11 @@ for cost or purchasing holders only); `settleNeeded` over the 11 job
 statuses × 7 request statuses mirrors the trigger (a move out of the open
 statuses with an approved or ordered item); `settleTitle`,
 `settleDescription` and `quoteWithdrawNote` (open and expired quotes only,
-the item count's words). `tests/unit/job-status-actions.test.tsx`: Complete
+the item count's words). `tests/unit/quote-answer-row.test.tsx`: the
+customer's answer at the top of the job, its link and tone, while an
+approved item is not ordered, fitted or cancelled; with nothing approved,
+until the declined items are cancelled or another quote is sent.
+`tests/unit/job-status-actions.test.tsx`: Complete
 with items reads **Complete…**, opens "Before completing J-…" and calls
 nothing; **Complete job** is disabled until the page's list is empty, then
 completes; Change status opens the same checklist; Cancel job offers only
@@ -2177,7 +2188,8 @@ Phase 3 step 4 (`workshop-board.spec.ts`, read-only on the seeded jobs so
 the phone and iPad runs share one database): as mechanic2 (Nur Aisyah, no
 view_costs) My jobs lists J-000002, J-000003 (as additional), J-000005 and
 J-000009 and not Marcus's J-000004, with group counts and no money on the
-board; Unassigned lists J-000007; the Overdue age filter lists J-000006
+board; Unassigned lists J-000007 with its work, "Squeaky brakes."; the
+Overdue age filter lists J-000006
 with its Overdue badge (D20) and not J-000002 (ready for collection, so
 never overdue however old the seed is, as with `E2E_RESET=0`); the status filter "Waiting on parts" lists
 J-000005 and not J-000006 and its chip removes it; "j000004" in the job
@@ -2193,11 +2205,13 @@ for it lists Jobs first and opens J-000004, which Chloe's Giant's
 Service history also lists. On a tagged service and job: the service
 created in settings is offered in the job's Add service; the lead is
 reassigned from Marcus Tan to Nur Aisyah in the Assign sheet (which says
-Marcus leaves the job); a note, the approval switch and a details edit
+Marcus leaves the job); a note (which then shows under the requested
+work), the approval switch and a details edit
 (a blank requested work refused with the typed internal note kept); the
 timeline shows both lead assignments, "Marcus Tan removed from the job",
 the note, "Marked customer-approved" and the details change; the board
-finds the job by number with Nur as lead.
+finds the job by number with the new work and Nur as lead; Nur removed,
+the admin leads it with **Take this job**.
 
 Phase 5 (`today.spec.ts`, phone and iPad; today's values asserted as
 deltas read just before acting, past days only from `seedAnchor()` /
@@ -2597,7 +2611,10 @@ supplier; sending with nothing chosen says "Approve or decline every item
 (2 still need an answer)."; approving both shows "You approve $275.00";
 with a name the answer is thanked ("You approved 2 of 2 items"), and a
 reload shows the answer with no form; a 43-character link that is no
-quote's says "This link is not valid" (not the sign-in page). The card
+quote's says "This link is not valid" (not the sign-in page). The job's row
+on the board says **Approved, to fit**, and the job says "Customer answered
+the quote: 2 approved, 0 declined" at the top, which leads down to the card
+and is gone once both are fitted. The card
 shows "Quote answered by …" and Approved; **Order approved
 parts** adds the part to the supplier's draft and the job's header shows
 Waiting on parts; the order is submitted and received in SQL as the admin

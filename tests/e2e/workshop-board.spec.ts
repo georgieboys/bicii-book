@@ -2,6 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 import { BIKE, WORK_ORDER } from "../fixtures/ids";
 import { createJobViaIntake, section, signIn, tagFor, toast } from "./helpers";
+import { expectNoSideScroll } from "./purchasing-helpers";
 
 /**
  * M1.3 workshop, on a phone and an iPad: the board and My Jobs with their
@@ -27,6 +28,9 @@ test("the board: My jobs, Unassigned, the Overdue age and a single status", asyn
   await signIn(page, "mechanic2");
   await page.goto("/jobs");
   const views = page.getByRole("navigation", { name: "Show jobs" });
+  // However long the names and the work on the rows are.
+  await expect(job(page, "J-000004")).toBeVisible();
+  await expectNoSideScroll(page);
 
   // My jobs: Nur leads J2, J5, J9 and helps on J3; Marcus's J4 is not hers.
   await views.getByRole("link", { name: "My jobs" }).click();
@@ -45,10 +49,13 @@ test("the board: My jobs, Unassigned, the Overdue age and a single status", asyn
   ).toBeVisible();
   await expect(page.getByRole("main")).not.toContainText("$");
 
-  // Unassigned: J7 has no lead.
+  // Unassigned: J7 has no lead; its row says what is to be done.
   await views.getByRole("link", { name: "Unassigned" }).click();
   await expect(page).toHaveURL(/view=unassigned/);
   await expect(job(page, "J-000007")).toBeVisible();
+  await expect(page.getByRole("link").filter({ hasText: "J-000007" })).toContainText(
+    "Squeaky brakes.",
+  );
   await expect(job(page, "J-000002")).toHaveCount(0);
 
   // Overdue (D20): J6, checked in 8 days ago and still open.
@@ -234,20 +241,24 @@ test("a new service reaches a new job; the lead is reassigned and a note added",
   await expect(people.getByRole("list", { name: "Lead" })).toContainText("Nur Aisyah");
   await expect(people).not.toContainText("Marcus Tan");
 
-  // A note.
-  await page.getByRole("button", { name: "Add note" }).click();
+  // A note, from under the requested work, where it then shows.
+  const requested = section(page, "Requested work");
+  await requested.getByRole("button", { name: "Add note" }).click();
   const noteSheet = page.getByRole("dialog", { name: "Add note" });
   await noteSheet.getByLabel("Note").fill(`Tagged note ${tag}`);
   await noteSheet.getByRole("button", { name: "Add note" }).click();
   await expect(noteSheet).toBeHidden();
   await expect(toast(page, "Note added")).toBeVisible();
+  await expect(requested.getByRole("list", { name: "Latest notes" })).toContainText(
+    `Tagged note ${tag}`,
+  );
 
   // The customer approved the extra work (applies at once).
   await page.getByRole("switch", { name: "Customer approved extra work" }).click();
   await expect(toast(page, "Marked as approved by the customer")).toBeVisible();
 
   // Details: a blank requested work is refused and what was typed stays.
-  await section(page, "Requested work").getByRole("button", { name: "Edit" }).click();
+  await requested.getByRole("button", { name: "Edit" }).click();
   const details = page.getByRole("dialog", { name: "Edit job details" });
   await details.getByLabel("Requested work").fill("");
   await details.getByLabel("Internal notes").fill(`Seat post seized ${tag}`);
@@ -277,9 +288,16 @@ test("a new service reaches a new job; the lead is reassigned and a note added",
     ),
   ).toBeVisible();
 
-  // On the board, the job now shows Nur as its lead.
+  // On the board, the job now shows the new work and Nur as its lead.
   await page.goto(`/jobs?q=${jobNumber}`);
-  await expect(page.getByRole("link", { name: new RegExp(`^${jobNumber}`) })).toContainText(
-    "Nur Aisyah",
-  );
+  const row = page.getByRole("link", { name: new RegExp(`^${jobNumber}`) });
+  await expect(row).toContainText("Gears slipping, index both derailleurs");
+  await expect(row).toContainText("Nur Aisyah");
+
+  // Without a lead, one tap at the top of the job takes it.
+  await row.click();
+  await people.getByRole("button", { name: "Remove Nur Aisyah" }).click();
+  await page.getByRole("button", { name: "Take this job" }).click();
+  await expect(toast(page, `You lead ${jobNumber}`)).toBeVisible();
+  await expect(page.getByText("Lead: Asha Admin", { exact: true })).toBeVisible();
 });

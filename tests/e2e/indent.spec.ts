@@ -9,7 +9,8 @@ import { createSupplier } from "./purchasing-helpers";
  * Indent parts and quotes (Phase 13 step 2; PLAN D140-D146, ADR-024), on a
  * phone and an iPad: the admin proposes a part the shop doesn't stock and
  * its fitting on a new job, sends a quote and gets the link once; the
- * customer opens it signed out and approves both items on the quote page;
+ * customer opens it signed out and approves both items on the quote page,
+ * which the board's row and the top of the job then say;
  * the supplier's delivery is made in SQL as the admin through the same
  * RPCs (receiving has its own spec); then the admin
  * orders the approved part onto the supplier's draft (the job moves to
@@ -161,7 +162,15 @@ test("indent part: proposed, quoted, answered, ordered, received and fitted", as
   await expect(customer.getByRole("heading", { level: 1 })).toHaveText("This link is not valid");
   await customerContext.close();
 
-  await page.reload();
+  // The board marks the job; its answer stands at the top and leads down to the card.
+  await page.goto(`/jobs?q=${job.jobNumber}`);
+  const row = page.getByRole("link", { name: new RegExp(`^${job.jobNumber}`) });
+  await expect(row).toContainText("Approved, to fit");
+  await row.click();
+  const answer = page.getByRole("link", { name: /^Customer answered the quote/ });
+  await expect(answer).toHaveText("Customer answered the quote: 2 approved, 0 declined");
+  await answer.click();
+  await expect(page).toHaveURL(/#indent-parts$/);
   await expect(card.getByLabel("Quote status")).toContainText(`Quote answered by Intake ${tag}`);
   await expect(items.getByRole("listitem", { name: partName })).toContainText("Approved");
   // R-082: approved items are a memo under the total until they are fitted.
@@ -243,8 +252,9 @@ test("indent part: proposed, quoted, answered, ordered, received and fitted", as
   const lines = section(page, "Lines");
   await expect(lines).toContainText(partName);
   await expect(lines).toContainText("Wheel True");
-  // Both are on the bill now: no memo.
+  // Both are on the bill now: no memo, and nothing left to do about the answer.
   await expect(memo).toHaveCount(0);
+  await expect(answer).toHaveCount(0);
 
   // Fitted parts are no longer reserved.
   await page.goto(product.url);

@@ -58,8 +58,8 @@ export function FinancialEntries({
       open={open}
       className="group scroll-mt-20 rounded-2xl border border-hairline bg-card"
     >
-      <summary className="flex min-h-tap cursor-pointer items-center justify-between gap-3 rounded-2xl px-4 py-2 font-semibold focus-inset">
-        What makes up these figures
+      <summary className="flex min-h-tap cursor-pointer items-center gap-3 rounded-2xl px-4 py-2 font-semibold focus-inset">
+        <span className="flex-1">What makes up these figures</span>
         <span className="text-sm font-normal text-dust-500 tabular-nums">
           {lineCount === 1 ? "1 line" : `${lineCount} lines`}
         </span>

@@ -260,7 +260,11 @@ function BookAppointmentBody({
       onOpenChange={onOpenChange}
       dismissible={!pending}
       title="Book appointment"
-      description="Times follow the shop's hours, closures and capacity."
+      description={
+        <span className="max-sm:sr-only">
+          Times follow the shop&apos;s hours, closures and capacity.
+        </span>
+      }
       footer={
         <>
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={pending}>

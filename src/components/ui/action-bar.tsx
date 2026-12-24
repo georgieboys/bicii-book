@@ -12,8 +12,8 @@ import { useKeyboardInset } from "./use-keyboard-inset";
  * on both. `data-sticky-footer` keeps two things off it: a focused control
  * (scroll-padding, globals.css) and the toasts (toast.tsx).
  *
- * The caller adds the layout and the shape (`rounded-full p-1` around
- * buttons alone, a bordered box with words beside them), and
+ * The caller adds the layout and the shape (`-mx-1 p-1` around buttons alone,
+ * a bordered box with words beside them), and
  * `md:static md:before:hidden` where it need not follow on an iPad. One that
  * scrolls itself also needs `before:hidden after:hidden`.
  */

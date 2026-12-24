@@ -508,6 +508,9 @@ export function SearchPicker<T extends PickerOption = PickerOption>({
         // Keep focus in the input when tapping inside the popup (blur closes it)
         onMouseDown={(e) => e.preventDefault()}
       >
+        {state.kind === "results" && items.length === 0 ? (
+          <p className="px-4 py-3 text-sm text-dust-500">{emptyMessage}</p>
+        ) : null}
         <ul
           id={listId}
           role="listbox"
@@ -562,7 +565,8 @@ export function SearchPicker<T extends PickerOption = PickerOption>({
               onClick={() => tapped(runAction)}
               onMouseMove={() => !loading && active !== actionIndex && setActive(actionIndex)}
               className={cn(
-                "mt-1 flex min-h-tap cursor-pointer items-center gap-2 rounded-xl border-t border-hairline px-3 py-2 font-display text-sm font-bold tracking-wide uppercase",
+                "flex min-h-tap cursor-pointer items-center gap-2 rounded-xl px-3 py-2 font-display text-sm font-bold tracking-wide uppercase",
+                items.length > 0 && "mt-1 border-t border-hairline",
                 inSheet && BELOW_FIELD,
                 active === actionIndex && "bg-dust-100",
               )}
@@ -571,9 +575,6 @@ export function SearchPicker<T extends PickerOption = PickerOption>({
             </li>
           ) : null}
         </ul>
-        {state.kind === "results" && items.length === 0 ? (
-          <p className="px-4 py-3 text-sm text-dust-500">{emptyMessage}</p>
-        ) : null}
         {loading ? (
           <p
             className={

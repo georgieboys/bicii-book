@@ -262,7 +262,7 @@ export function CheckInForm({
           )}
         </fieldset>
 
-        <ActionBar className="-mx-1 rounded-full p-1 md:static md:mx-0 md:bg-transparent md:p-0 md:before:hidden">
+        <ActionBar className="-mx-1 p-1 md:static md:mx-0 md:bg-transparent md:p-0 md:before:hidden">
           <Button type="submit" size="lg" fullWidth pending={pending} pendingLabel="Checking in…">
             {linkJob ? `Check in and link ${linkJob.jobNumber}` : "Check in and open job"}
           </Button>

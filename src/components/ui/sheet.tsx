@@ -384,7 +384,7 @@ export function Sheet({
         <div
           ref={bodyRef}
           className={cn(
-            "min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 md:px-6",
+            "min-h-0 flex-1 scroll-py-4 overflow-y-auto overscroll-contain px-5 md:px-6",
             // Without a footer the body is the bottom edge: clear the iPhone
             // home indicator (viewport-fit=cover), as the footer does.
             footer ? "pb-5" : "pb-[max(1.25rem,env(safe-area-inset-bottom))]",

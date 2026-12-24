@@ -78,7 +78,8 @@ export function CustomerPicker({
           size="sm"
           icon={<PlusIcon className="size-4" />}
           onClick={() => setCreating("")}
-          className="-ml-4 self-start"
+          // Not beside the same offer at the end of the open list.
+          className="-ml-4 self-start [:has([aria-expanded='true'])+&]:hidden"
         >
           New customer
         </Button>

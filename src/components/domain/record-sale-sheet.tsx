@@ -399,7 +399,11 @@ function RecordSaleSheet({
       onOpenChange={(next) => (next ? null : onClose())}
       dismissible={!pending}
       title="New sale"
-      description="An in-store sale. The stock goes down when you record it."
+      description={
+        <span className="max-sm:sr-only">
+          An in-store sale. The stock goes down when you record it.
+        </span>
+      }
       // "Sell" has its item already: nothing to type, so no field (and no
       // phone's keyboard) is opened over it.
       initialFocus={preset ? formRef : undefined}
@@ -509,7 +513,8 @@ function RecordSaleSheet({
                     <div className="flex min-w-0 flex-col gap-1">
                       <span className="font-medium break-words">{row.title}</span>
                       <span className="flex flex-wrap items-center gap-2 text-sm text-dust-700">
-                        <ShortId value={shortIdOf(row)} />
+                        {/* Its chip has the card's colour: set the number under the name. */}
+                        <ShortId value={shortIdOf(row)} className="-ml-2" />
                         <span>{stockText(row)}</span>
                         {consignedText(row) ? (
                           <Badge tone="info">{consignedText(row)}</Badge>
@@ -581,16 +586,16 @@ function RecordSaleSheet({
                     </p>
                   ) : null}
                   {warnings.length > 0 ? (
-                    <ul role="status" className="flex flex-col gap-1">
+                    <div role="status" className="flex flex-col gap-1">
                       {warnings.map((w) => (
-                        <li
+                        <p
                           key={w}
                           className="rounded-lg bg-waiting-soft px-3 py-2 text-sm font-medium text-waiting-deep"
                         >
                           {w}
-                        </li>
+                        </p>
                       ))}
-                    </ul>
+                    </div>
                   ) : null}
                   {row.kind === "product" ? (
                     <p className="flex items-baseline justify-between text-sm tabular-nums">
@@ -664,7 +669,7 @@ function RecordSaleSheet({
           </Field>
         ) : (
           <div>
-            <Button variant="ghost" size="sm" onClick={() => setEarlier(true)}>
+            <Button variant="ghost" size="sm" className="-ml-4" onClick={() => setEarlier(true)}>
               Sold earlier?
             </Button>
           </div>

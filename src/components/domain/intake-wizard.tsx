@@ -658,7 +658,7 @@ function Wizard({ me, staff, services, viewCosts, ccRate, preset, currency }: In
 
       {/* On a phone at the bottom of the screen on every step, however
           short: Next is where the thumb left it. */}
-      <ActionBar className="-mx-1 flex justify-between gap-3 rounded-full p-1 max-md:mt-auto">
+      <ActionBar className="-mx-1 flex justify-between gap-3 p-1 max-md:mt-auto">
         <Button variant="outline" disabled={step === 0 || creating} onClick={() => goTo(step - 1)}>
           Back
         </Button>

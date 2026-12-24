@@ -190,13 +190,13 @@ export default async function BikePage({ params, searchParams }: PageProps<"/bik
           )
         ) : (
           <div className="flex flex-col gap-2">
+            <JobHistoryList label="Service history" jobs={jobs.items} />
             {jobs.more ? (
               <p className="text-sm text-dust-700">
                 Showing the latest {jobs.items.length} jobs. There are more: find an older one by
                 its J- number in Search.
               </p>
             ) : null}
-            <JobHistoryList label="Service history" jobs={jobs.items} />
           </div>
         )}
       </Card>

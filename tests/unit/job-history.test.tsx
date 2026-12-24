@@ -2,7 +2,7 @@
 import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import { InTheShop } from "@/components/domain/job-history";
+import { InTheShop, JobHistoryList } from "@/components/domain/job-history";
 import type { HistoryJob } from "@/lib/domain/workshop";
 
 const job = (n: number, over: Partial<HistoryJob> = {}): HistoryJob => ({
@@ -51,5 +51,27 @@ describe("InTheShop", () => {
   it("names the bike on a customer's page", () => {
     render(<InTheShop jobs={[job(4)]} showBike />);
     expect(screen.getByRole("link")).toHaveTextContent("Giant TCR");
+  });
+});
+
+describe("JobHistoryList", () => {
+  const jobs = [9, 8, 7, 6, 5, 4, 3].map((n) => job(n));
+  const numbers = (list: string) =>
+    within(screen.getByRole("list", { name: list }))
+      .getAllByRole("link")
+      .map((link) => link.getAttribute("href"));
+
+  it("shows five and keeps the rest, in order, behind a line that says how many", () => {
+    const { container } = render(<JobHistoryList label="Service history" jobs={jobs} />);
+    expect(numbers("Service history")).toEqual([9, 8, 7, 6, 5].map((n) => `/jobs/job-${n}`));
+    expect(screen.getByText("Show 2 more")).toBeInTheDocument();
+    expect(container.querySelector("details")).not.toHaveAttribute("open");
+    expect(numbers("More jobs")).toEqual(["/jobs/job-4", "/jobs/job-3"]);
+  });
+
+  it("folds nothing while five are all there is", () => {
+    const { container } = render(<JobHistoryList label="Service history" jobs={jobs.slice(2)} />);
+    expect(numbers("Service history")).toHaveLength(5);
+    expect(container.querySelector("details")).toBeNull();
   });
 });

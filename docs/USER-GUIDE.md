@@ -141,7 +141,8 @@ managers.
   customer or the bike has one that is still in the shop, Completed and
   Ready for collection included; the customer's and the bike's own page start
   with it too, under **In the shop**. A collected or cancelled job is found by
-  its J- number, or further down on those pages.
+  its J- number, or further down on those pages (the latest five, the rest
+  under **Show … more**).
 - If it fails: "Nothing matches “…”" means check the spelling, or type fewer
   words. "Showing the 30 best matches; there are more." means add more of the
   name or the phone number. "No record with J-000022" (in Jobs, "No job

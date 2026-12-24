@@ -115,7 +115,10 @@ came for starts as high on the screen as it can:
 - **A record page answers "what is happening with it" first**, at every
   width. A bike: In the shop (its open jobs, when it has any), Stock (shop
   and consigned bikes), Service history, Photos, Owner and Ownership history,
-  Details and Internal notes, Labels, Archive.
+  Details and Internal notes, Labels, Archive. A customer: In the shop,
+  Contact and Internal notes (side by side from `lg`; below it, no empty
+  notes card between the phone number and the jobs), Jobs, Appointments,
+  Bikes, Photos, Archive.
 - **A search box says in itself what it finds** (`placeholder`); there is
   no line of help under it.
 - **Few controls before the list.** One row of segments (they share the
@@ -348,7 +351,7 @@ upload itself, below).
 | `ApprovalSwitch` | "Customer approved extra work": a `Switch` applied at once (`useOptimistic`, toast; it snaps back if refused) that keeps the stored note, with an optional approval note saved by its own button (shown only when changed); the note follows the stored one when the page brings a newer one. Hidden on collected and cancelled jobs, where the flag shows as a badge. |
 | `NoteButtons` / `NoteSheet` | "Add note" and "Add diagnosis" (any status): a Sheet with one textarea (1–5,000 characters) that keeps what was typed when refused; the note is append-only, in the timeline, and the sheet's `newId()` note key makes a retry add one note. |
 | `EditDetailsButton` / `DetailsSheet` | "Edit" on Requested work: requested work (required), condition on arrival, internal notes and completion notes; only the fields changed since the sheet opened are sent (a colleague's newer text elsewhere is kept); an emptied note is cleared; a failed save shows what was typed (`values`). One "… updated" timeline entry names what changed. |
-| `InTheShop`, `JobHistoryList` (server, `job-history.tsx`) | The jobs on a bike's and a customer's page, newest first: J- number, status, the first line of the requested work (with the bike on a customer's page), checked-in / completed / collected dates and the lead; each row opens the job. `InTheShop` is the card right under the page's header with the jobs that are not collected or cancelled yet, however old (they are read with the bike or the customer itself); without one it is not there. They are not repeated under Service history and Jobs, which list the closed ones. |
+| `InTheShop`, `JobHistoryList` (server, `job-history.tsx`) | The jobs on a bike's and a customer's page, newest first: J- number, status, the first line of the requested work (with the bike on a customer's page), checked-in / completed / collected dates and the lead; each row opens the job. `InTheShop` is the card right under the page's header with the jobs that are not collected or cancelled yet, however old (they are read with the bike or the customer itself); without one it is not there. They are not repeated under Service history and Jobs, which list the closed ones. A list shows five; the rest wait in place behind "Show N more" (`<details>`, no JavaScript), and "Showing the latest N jobs. There are more…" stands under it when even older ones were not read. |
 | `ServiceSheet`, `NewServiceButton`, `EditServiceButton` | manage_inventory: name, category (`Select`, "No category (Other)"), price, the cost only with view_costs (on edit, empty keeps the current cost), description, Active and Public switches; `newId()` key; values kept on failure (controlled state); the snapshot note; editing also offers `ArchiveControl` (kind `service`). |
 | `CategoriesEditor` (`categories-card.tsx`) | manage_inventory: service categories with Rename (in place) and Archive, "New category", and archived ones with Unarchive. Written through the RLS client; never deleted. |
 | `ScheduleRateButton` / `CancelRateButton` | Admin, D21. Schedule: a percentage (up to 2 decimals, converted exactly to the 4 dp fraction, `percentToRate`) starting Now or Later (a Singapore `datetime-local`, never past), then a second step in place saying it applies to lines added from then on and never changes existing lines; its confirm button is disabled for 400 ms and focus starts on Back; the sheet's `newId()` rate key makes a retried "now" one rate. Cancel (a future rate only): "Cancel…" opens a confirmation with focus on "Keep it" and "Cancel rate" disabled for 400 ms. |
@@ -947,7 +950,7 @@ slot functions exactly, `status.ts`, `history.ts`, `time.ts`,
 - **Schedule warning badges** (D38): solid waiting "Outside opening hours"
   / "Shop closed" on a row, and "N appointments affected" on a closure in
   settings, linking to the first affected day.
-- **Customer page**: an Appointments card (upcoming from today, soonest
+- **Customer page**: an Appointments card, after Jobs (upcoming from today, soonest
   first, then "Past" with the latest five; `CustomerAppointmentRows`: day
   and time range, `StatusPill`, source badge, type, bike and job) with
   "Book appointment" (`BookAppointmentButton` with `presetCustomer`,

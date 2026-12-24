@@ -647,7 +647,8 @@ review, on `feat/staff-roles` in the second worktree, database
   another customer, an archived owner leaves the bike out and says why; a
   bike and a customer come with their open jobs, whatever their age, and the
   closed ones are a list of their own (`job-history.test.tsx`: no "In the
-  shop" without an open job, and the bike's name on a customer's page); a
+  shop" without an open job, the bike's name on a customer's page, and a list
+  that shows five and folds the rest); a
   status change is one call, a missing reason lands on the note in the words
   for the move, and a job that is gone says so. `search-picker.test.tsx`:
   one search at a time (an answer to older text is dropped, text typed over
@@ -2125,9 +2126,10 @@ but no cost, no New service, no Edit and no Cult Commons card. mechanic1
 sees Cult Commons $52.80 and BICII yield after Cult Commons $123.20 on
 J-000002 and the 30% rate (without Schedule). The admin's header search
 for "j4" opens J-000004 directly (Phase 4's short-ID jump), /search
-for "j-4" lists Jobs first and opens J-000004, and Chloe's page and her
-Giant's both start with it under In the shop (the Giant's cards in their
-order, DESIGN "Phones"). On a tagged service and
+for "j-4" lists Jobs first and opens J-000004. Priya's page and Chloe's
+Giant's both start with In the shop, which has J-000002 (Ready for
+collection, on her Domane) and J-000004, and their other cards follow in
+order (DESIGN "Phones"). On a tagged service and
 job: the service created in settings is offered in the job's Add service; the lead is
 reassigned from Marcus Tan to Nur Aisyah in the Assign sheet (which says
 Marcus leaves the job); a note, the approval switch and a details edit

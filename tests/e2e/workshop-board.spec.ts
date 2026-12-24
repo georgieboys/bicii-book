@@ -160,7 +160,7 @@ test("a mechanic with cost access sees the job's Cult Commons", async ({ page })
   await expect(page.getByRole("button", { name: "Schedule a new rate" })).toHaveCount(0);
 });
 
-test("search finds a job by number and by its bike; its bike and its customer show it first", async ({
+test("search finds a job by number and by its bike; a bike and a customer start with theirs", async ({
   page,
 }) => {
   await signIn(page, "admin");
@@ -190,15 +190,25 @@ test("search finds a job by number and by its bike; its bike and its customer sh
   await expect(jobs.getByRole("link").filter({ hasText: "J-000004" })).toContainText("Chloe Lim");
   await expect(page.getByRole("list", { name: "Bikes" })).toContainText("Giant TCR Advanced Pro");
 
-  // The customer's page and the bike's open with the job it is in the shop for.
+  // A customer's page starts with the jobs they have in the shop, each with
+  // its bike. Priya has no internal notes, so below lg no card for them.
   const cards = page.getByRole("main").getByRole("heading", { level: 2 });
-  const inTheShop = page
-    .getByRole("list", { name: "In the shop" })
-    .getByRole("link")
-    .filter({ hasText: "J-000004" });
-  await page.goto(`/customers/${CUSTOMER.chloe}`);
-  await expect(cards.first()).toHaveText("In the shop");
-  await expect(inTheShop).toContainText("Giant TCR Advanced Pro");
+  const inTheShop = page.getByRole("list", { name: "In the shop" }).getByRole("link");
+  await page.goto(`/customers/${CUSTOMER.priya}`);
+  await expect(cards).toHaveText([
+    "In the shop",
+    "Contact",
+    "Jobs",
+    "Appointments",
+    "Bikes",
+    "Photos",
+    "Archive",
+  ]);
+  await expect(inTheShop.filter({ hasText: "J-000002" })).toContainText(
+    /Ready for collection.*Trek Domane/,
+  );
+
+  // And so does the bike's.
   await page.goto(`/bikes/${BIKE.chloeGiant}`);
   await expect(cards).toHaveText([
     "In the shop",
@@ -211,7 +221,7 @@ test("search finds a job by number and by its bike; its bike and its customer sh
     "Labels",
     "Archive",
   ]);
-  await inTheShop.click();
+  await inTheShop.filter({ hasText: "J-000004" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("J-000004");
 });
 

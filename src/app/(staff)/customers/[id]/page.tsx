@@ -34,12 +34,14 @@ import { isUuid } from "@/lib/uuid";
 export const metadata: Metadata = { title: "Customer" };
 
 /**
- * One customer (SPEC §21): the jobs they have in the shop, how to reach
- * them, staff notes, the bikes they own now (add one here), their
- * appointments (upcoming first, then the last CUSTOMER_PAST_APPOINTMENTS;
- * "Book appointment" with the customer fixed), their earlier jobs (latest
- * 20, "New job"), photos on their record (never public, PLAN D13), and
- * archiving. Archived customers can't be booked or given bikes.
+ * One customer (SPEC §21), what is happening with them first: the jobs they
+ * have in the shop, how to reach them with the staff notes (an empty notes
+ * card only where it stands beside the contact, from lg), their earlier jobs
+ * (latest 20, "New job"), their appointments (upcoming first, then the last
+ * CUSTOMER_PAST_APPOINTMENTS; "Book appointment" with the customer fixed),
+ * the bikes they own now (add one here), photos on their record (never
+ * public, PLAN D13), and archiving. Archived customers can't be booked or
+ * given bikes.
  */
 export default async function CustomerPage({ params }: PageProps<"/customers/[id]">) {
   const [{ id }, supabase] = await Promise.all([params, createClient()]);
@@ -127,7 +129,11 @@ export default async function CustomerPage({ params }: PageProps<"/customers/[id
             <p className="text-dust-700">No phone number or email on file.</p>
           )}
         </Card>
-        <Card title="Internal notes" eyebrow="Staff only">
+        <Card
+          title="Internal notes"
+          eyebrow="Staff only"
+          className={customer.internalNotes ? undefined : "max-lg:hidden"}
+        >
           {customer.internalNotes ? (
             <p className="whitespace-pre-line text-dust-700">{customer.internalNotes}</p>
           ) : (
@@ -136,43 +142,37 @@ export default async function CustomerPage({ params }: PageProps<"/customers/[id
         </Card>
       </div>
       <Card
-        title="Bikes"
+        title="Jobs"
         actions={
-          <NewBikeButton
-            owner={{ id: customer.id, label: customer.label }}
-            disabled={archived}
-            variant="outline"
-          />
+          archived ? null : (
+            <ButtonLink
+              href={`/jobs/new?customer=${customer.id}`}
+              variant="outline"
+              size="sm"
+              icon={<PlusIcon className="size-4" />}
+            >
+              New job
+            </ButtonLink>
+          )
         }
       >
-        {archived ? (
-          <p className="mb-3 text-sm text-dust-500">
-            Archived customers cannot receive bikes. Unarchive them first.
-          </p>
-        ) : null}
-        {customer.bikes.length === 0 ? (
+        {jobs.items.length === 0 ? (
           <p className="flex items-center gap-2 text-dust-700">
-            <BikeIcon className="size-5 shrink-0 text-dust-500" />
-            No bikes registered to {customer.label} yet.
+            <WrenchIcon className="size-5 shrink-0 text-dust-500" />
+            {customer.openJobs.length > 0
+              ? "No earlier jobs."
+              : `No jobs for ${customer.label} yet.`}
           </p>
         ) : (
-          <RowList label={`Bikes of ${customer.label}`}>
-            {customer.bikes.map((bike) => (
-              <RowLink key={bike.id} href={`/bikes/${bike.id}`}>
-                <span className="flex min-w-0 flex-1 flex-col">
-                  <span className="flex items-center gap-2">
-                    <span className="line-clamp-2 font-medium break-words">{bike.title}</span>
-                    {bike.archived ? <Badge>Archived</Badge> : null}
-                  </span>
-                  {bike.detail ? (
-                    <span className="truncate text-sm text-dust-500">{bike.detail}</span>
-                  ) : null}
-                </span>
-                <ShortId value={bike.shortId} />
-                <ChevronRightIcon className="size-5 shrink-0 text-dust-500" />
-              </RowLink>
-            ))}
-          </RowList>
+          <div className="flex flex-col gap-2">
+            <JobHistoryList label={`Jobs of ${customer.label}`} jobs={jobs.items} showBike />
+            {jobs.more ? (
+              <p className="text-sm text-dust-700">
+                Showing the latest {jobs.items.length} jobs. There are more: find an older one by
+                its J- number in Search, or on a bike&rsquo;s service history.
+              </p>
+            ) : null}
+          </div>
         )}
       </Card>
       <Card
@@ -225,37 +225,43 @@ export default async function CustomerPage({ params }: PageProps<"/customers/[id
         )}
       </Card>
       <Card
-        title="Jobs"
+        title="Bikes"
         actions={
-          archived ? null : (
-            <ButtonLink
-              href={`/jobs/new?customer=${customer.id}`}
-              variant="outline"
-              size="sm"
-              icon={<PlusIcon className="size-4" />}
-            >
-              New job
-            </ButtonLink>
-          )
+          <NewBikeButton
+            owner={{ id: customer.id, label: customer.label }}
+            disabled={archived}
+            variant="outline"
+          />
         }
       >
-        {jobs.items.length === 0 ? (
+        {archived ? (
+          <p className="mb-3 text-sm text-dust-500">
+            Archived customers cannot receive bikes. Unarchive them first.
+          </p>
+        ) : null}
+        {customer.bikes.length === 0 ? (
           <p className="flex items-center gap-2 text-dust-700">
-            <WrenchIcon className="size-5 shrink-0 text-dust-500" />
-            {customer.openJobs.length > 0
-              ? "No earlier jobs."
-              : `No jobs for ${customer.label} yet.`}
+            <BikeIcon className="size-5 shrink-0 text-dust-500" />
+            No bikes registered to {customer.label} yet.
           </p>
         ) : (
-          <div className="flex flex-col gap-2">
-            {jobs.more ? (
-              <p className="text-sm text-dust-700">
-                Showing the latest {jobs.items.length} jobs. There are more: find an older one by
-                its J- number in Search, or on a bike&rsquo;s service history.
-              </p>
-            ) : null}
-            <JobHistoryList label={`Jobs of ${customer.label}`} jobs={jobs.items} showBike />
-          </div>
+          <RowList label={`Bikes of ${customer.label}`}>
+            {customer.bikes.map((bike) => (
+              <RowLink key={bike.id} href={`/bikes/${bike.id}`}>
+                <span className="flex min-w-0 flex-1 flex-col">
+                  <span className="flex items-center gap-2">
+                    <span className="line-clamp-2 font-medium break-words">{bike.title}</span>
+                    {bike.archived ? <Badge>Archived</Badge> : null}
+                  </span>
+                  {bike.detail ? (
+                    <span className="truncate text-sm text-dust-500">{bike.detail}</span>
+                  ) : null}
+                </span>
+                <ShortId value={bike.shortId} />
+                <ChevronRightIcon className="size-5 shrink-0 text-dust-500" />
+              </RowLink>
+            ))}
+          </RowList>
         )}
       </Card>
       <Card title="Photos" eyebrow="On the customer record">

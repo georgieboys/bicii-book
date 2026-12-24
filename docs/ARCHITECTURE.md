@@ -62,8 +62,10 @@ Installed versions (from `package.json` and `node_modules`, 2026-10-05;
 2026-11-13 for published security fixes):
 `next` 16.4.6, `react` / `react-dom` 19.2.8, `@supabase/ssr` 0.12.7,
 `@supabase/supabase-js` 2.117.2, `zod` 4.6.7, `decimal.js` 10.6.0, `pino`
-10.4.0, `@zxing/browser` 0.2.1 (the Scan screen imports it dynamically, only
-when the browser has no `BarcodeDetector` for QR codes), and for labels
+10.4.0, `@zxing/library` 0.23.0 (four of its files, for the Scan screen's
+own QR reader, `src/lib/qr-reader.ts`, which a phone downloads only when its
+browser has no `BarcodeDetector` for QR codes; `@zxing/browser` 0.2.1 is a
+dev dependency that a unit test holds the reader to), and for labels
 (Phase 8 step 2) `qrcode` 1.5.4 (the QR matrix) and `pdf-lib` 1.17.1 (the
 PDF adapter, server only), both MIT, bundled by Turbopack with no webpack
 configuration. The label fonts' character widths, shared by the SVG and the

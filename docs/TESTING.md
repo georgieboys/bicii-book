@@ -771,7 +771,7 @@ review, on `feat/staff-roles` in the second worktree, database
   nothing, submits nothing and keeps one Tab stop on the first enabled
   segment.
 - Period reports (Phase 9 step 2; D100–D105): `period-reports.test.ts`
-  checks the vocabulary built from the generated enums and the cost-gated
+  checks the vocabulary of the generated enums and the cost-gated
   columns (D30); ISO Monday–Sunday weeks (a Sunday anchor included),
   month ends (29 February 2028), year boundaries, `shiftPeriod` by the
   first of the month (31 January → 1 February), `shiftRange`, the
@@ -1430,8 +1430,9 @@ focus.
 What a phone downloads (2026-12-24). `client-imports.test.ts` follows the
 imports of every `"use client"` file, and of what those files load later
 with `import()`, and fails, printing the chain, when a heavy module (zod,
-`db-errors.ts`, the generated `Constants`, `decimal.js`) reaches a file
-that is not on its list; an entry nothing needs any more fails too.
+`db-errors.ts`, the generated `Constants`, `decimal.js`, the whole of ZXing)
+reaches a file that is not on its list; an entry nothing needs any more
+fails too.
 `enum-lists.test.ts`: each list of an enum's values that the browser uses
 equals the generated one, value by value and in order.
 `supabase-browser.test.ts`: the browser's Supabase client reads the
@@ -1439,6 +1440,15 @@ project's address and key by name, trimmed, without `env.ts`.
 `today-components.test.tsx` adds Today's counter payments to review: the
 row's words, the count and "N more after these", Looks right sends that
 payment, a failure says so and leaves the button working.
+`qr-reader.test.tsx`: the Scan screen's own QR reader gives the same answer
+as `@zxing/browser`'s `BrowserQRCodeReader`, a text or nothing, for about
+125 pictures of rendered labels: turned any way, near and far, leaning, out
+of focus, grainy, faded, in shade, several of these at once, and for other
+shops' codes. `scanner.test.tsx` (the camera, video and canvas stood in
+for): that reader downloads while "Allow camera" waits, once, and never for
+a blocked camera or a browser with its own; a label read opens `/q/…`; a
+failed download, or no picture for 5 seconds, says the camera would not
+start, and Try again works.
 
 ### Database (SPEC §27.2 and §23)
 

@@ -580,9 +580,15 @@ consignor liability" (view_financial_reports and view_costs, D30) to
 - **Decoder choice**: `BarcodeDetector` when it exists and
   `getSupportedFormats()` includes `qr_code`, run at most ~6 times a second
   on `requestVideoFrameCallback` (else a throttled `requestAnimationFrame`);
-  otherwise `@zxing/browser`'s `BrowserQRCodeReader.decodeFromVideoElement`,
-  imported dynamically only then, so ZXing (~470 KB) is never in the first
-  load.
+  otherwise (Firefox, and iPhones, where Safari keeps its own switched off)
+  our own reader, `src/lib/qr-reader.ts`, in the same loop on
+  `requestAnimationFrame`, with 166 ms of rest after each look. It is
+  ZXing's QR reader and nothing else of ZXing (~25 KB compressed;
+  the whole library is ~120 KB), never in the first load. Its download
+  starts on arrival, while the camera starts or "Allow camera" waits, unless
+  the camera is known to be blocked, unsupported or refused by an insecure
+  page. A reader that cannot be downloaded, or a camera that shows no
+  picture for 5 seconds, is "The camera would not start…" with Try again.
 - **Camera lifecycle**: `getUserMedia({ video: { facingMode: "environment" } })`
   starts at once when access is already granted, otherwise after "Allow
   camera". Every track stops on unmount, on `visibilitychange` to hidden

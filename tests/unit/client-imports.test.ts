@@ -20,8 +20,9 @@ import { describe, expect, it } from "vitest";
 const ROOT = path.resolve(__dirname, "../..");
 
 /**
- * The heavy modules (a package, or a file of ours), and the client files
- * each may reach, with why. "folder/*" is every file directly in it.
+ * The heavy modules (a package by its name, or a file of ours), and the
+ * client files each may reach, with why. "folder/*" is every file directly
+ * in it.
  */
 const ALLOWED: Record<string, Record<string, string>> = {
   // 30 KB compressed. Forms are validated by their Server Action.
@@ -45,6 +46,10 @@ const ALLOWED: Record<string, Record<string, string>> = {
     "src/app/(customer)/quote/[token]/quote-form.tsx": "adds up the parts a customer accepts",
     "src/app/dev/ui/demos.tsx": "the component gallery, off in production",
   },
+  // 120 KB: every barcode format. src/lib/qr-reader.ts takes the four files a
+  // QR code needs, each by its own path (which is not this name).
+  "@zxing/library": {},
+  "@zxing/browser": {},
 };
 
 const allows = (entry: string, file: string) =>
@@ -83,14 +88,14 @@ function read(file: string): Module {
   return parsed;
 }
 
-/** A file of ours as "src/…", or the package's name. */
+/** A file of ours as "src/…"; a package's as it is named. */
 function resolve(from: string, specifier: string): string {
   const base = specifier.startsWith("@/")
     ? path.posix.join("src", specifier.slice(2))
     : specifier.startsWith(".")
       ? path.posix.join(path.posix.dirname(from), specifier)
       : undefined;
-  if (base === undefined) return specifier.split("/", specifier.startsWith("@") ? 2 : 1).join("/");
+  if (base === undefined) return specifier;
   const file = [".ts", ".tsx", "/index.ts", "/index.tsx", ""]
     .map((ending) => base + ending)
     .find((candidate) => /\.\w+$/.test(candidate) && existsSync(path.join(ROOT, candidate)));
@@ -136,6 +141,7 @@ function clientGraph(): Map<string, Map<string, string[]>> {
       for (const specifier of lazy) {
         const to = resolve(file, specifier);
         if (to.startsWith("src/")) roots.add(to);
+        else if (!chains.has(to)) chains.set(to, [...chains.get(file)!, to]);
       }
     }
   }

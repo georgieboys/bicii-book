@@ -292,11 +292,11 @@ from the code:
   TypeScript; the database does the authoritative arithmetic.
 - **What the browser downloads** is everything a `"use client"` file
   imports, however deep. `tests/unit/client-imports.test.ts` follows those
-  imports and fails when zod, `db-errors.ts`, the generated `Constants` or
-  `decimal.js` reaches a client file that is not on its short, explained
-  list. So: a Server Action's zod schema belongs in a `*-forms.ts` module
-  that no client file imports (only label settings validates in the
-  browser); a text limit its sheet shares is in
+  imports and fails when zod, `db-errors.ts`, the generated `Constants`,
+  `decimal.js` or the whole of ZXing reaches a client file that is not on
+  its short, explained list. So: a Server Action's zod schema belongs in a
+  `*-forms.ts` module that no client file imports (only label settings
+  validates in the browser); a text limit its sheet shares is in
   [`form-limits.ts`](../src/lib/form-limits.ts) (or `reasons.ts`); an error
   text the browser also shows has its own small module
   ([`report-range.ts`](../src/lib/report-range.ts)); a component that only

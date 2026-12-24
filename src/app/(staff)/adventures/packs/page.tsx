@@ -3,10 +3,11 @@ import Link from "next/link";
 
 import { PackStatusButtons } from "@/components/domain/adventures/booking-sheets";
 import { ListPager } from "@/components/domain/adventures/list-pager";
-import { AdventuresSectionNav, PillLink } from "@/components/domain/adventures/section-nav";
+import { AdventuresSectionNav } from "@/components/domain/adventures/section-nav";
 import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/empty-state";
 import { RouteIcon } from "@/components/ui/icons";
+import { LinkSegments } from "@/components/ui/link-segments";
 import { PageHeader } from "@/components/ui/page-header";
 import { RowList } from "@/components/ui/row-list";
 import { canManageAdventures, PACK_STATUS_LABELS, REVOKED_PACK_TEXT } from "@/lib/adventures";
@@ -39,14 +40,18 @@ export default async function AdventurePacksPage({ searchParams }: PageProps<"/a
     <>
       <PageHeader title="Adventures" about="Finisher packs for certified riders." />
       <AdventuresSectionNav current="/adventures/packs" />
-      <nav aria-label="Show packs" className="mb-4 flex flex-wrap gap-2">
-        <PillLink href="/adventures/packs" active={!collected}>
-          Open
-        </PillLink>
-        <PillLink href="/adventures/packs?show=collected" active={collected}>
-          Collected
-        </PillLink>
-      </nav>
+      <LinkSegments
+        label="Show packs"
+        options={[
+          { key: "open", text: "Open", href: "/adventures/packs", current: !collected },
+          {
+            key: "collected",
+            text: "Collected",
+            href: "/adventures/packs?show=collected",
+            current: collected,
+          },
+        ]}
+      />
       {packs.length === 0 ? (
         <EmptyState
           icon={<RouteIcon />}

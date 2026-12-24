@@ -55,7 +55,7 @@ export default async function AdventureReviewPage({
   params,
 }: PageProps<"/adventures/reviews/[id]">) {
   const [{ id }, supabase] = await Promise.all([params, createClient()]);
-  const [staff, w] = await requireStaffWith(
+  const [, w] = await requireStaffWith(
     isUuid(id) ? getReviewWorkspace(supabase, id) : Promise.resolve(null),
     async () => {
       const reviewer = await requireStaff();

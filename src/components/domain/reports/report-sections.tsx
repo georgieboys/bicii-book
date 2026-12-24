@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { MoneyTile, StatTile } from "@/components/domain/today/stat-tile";
 import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/empty-state";
+import { GroupChips } from "@/components/ui/link-segments";
 import { RowLink, RowList } from "@/components/ui/row-list";
 import { TapLink } from "@/components/ui/tap-link";
 import { cn } from "@/lib/cn";
@@ -327,29 +328,15 @@ export function DimensionStrip({
   by: ReportDimension;
 }) {
   return (
-    <nav
-      aria-label="Break down by"
-      className="-mx-4 [scrollbar-width:none] overflow-x-auto px-4 sm:mx-0 sm:px-0"
-    >
-      <ul className="flex gap-1">
-        {DIMENSION_VALUES.map((d) => (
-          <li key={d}>
-            <TapLink
-              href={reportHref("/reports", params, { by: d })}
-              prefetch={false}
-              scroll={false}
-              aria-current={d === by ? "page" : undefined}
-              className={cn(
-                "inline-flex min-h-tap items-center rounded-full px-4 font-display text-xs font-bold tracking-wide whitespace-nowrap uppercase",
-                d === by ? "bg-ink text-paper" : "border border-hairline hover:bg-dust-100",
-              )}
-            >
-              {DIMENSIONS[d].label}
-            </TapLink>
-          </li>
-        ))}
-      </ul>
-    </nav>
+    <GroupChips
+      label="Break down by"
+      options={DIMENSION_VALUES.map((d) => ({
+        key: d,
+        text: DIMENSIONS[d].label,
+        href: reportHref("/reports", params, { by: d }),
+        current: d === by,
+      }))}
+    />
   );
 }
 

@@ -58,12 +58,22 @@ export function LinkSegments({
 const FILTER_LINK = { prefetch: false, replace: true, scroll: false } as const;
 
 /**
- * Filters with a count each, as links (the board's groups, SPEC §7.2; the
- * kinds of stock movement). They wrap, on a phone too, so that every one is
- * in view without a hidden sideways scroll (U1-8). A chip is drawn 36px
- * tall and takes a tap 44px tall (`tap-area`).
+ * One of several, as links, with a count each where it has one (the
+ * board's groups, SPEC §7.2; the kinds of stock movement; a report's
+ * dimensions). They wrap, on a phone too, so that every one is in view
+ * without a hidden sideways scroll (U1-8). A chip is drawn 36px tall and
+ * takes a tap 44px tall (`tap-area`). `pages` as for LinkSegments
+ * (Adventures' sections).
  */
-export function GroupChips({ label, options }: { label: string; options: readonly LinkOption[] }) {
+export function GroupChips({
+  label,
+  options,
+  pages = false,
+}: {
+  label: string;
+  options: readonly LinkOption[];
+  pages?: boolean;
+}) {
   return (
     <nav aria-label={label}>
       <ul className="flex flex-wrap gap-2 py-1">
@@ -71,7 +81,7 @@ export function GroupChips({ label, options }: { label: string; options: readonl
           <li key={o.key} className="flex shrink-0">
             <TapLink
               href={o.href}
-              {...FILTER_LINK}
+              {...(pages ? { prefetch: o.prefetch } : FILTER_LINK)}
               aria-current={o.current ? "page" : undefined}
               className={cn(
                 "tap-area inline-flex min-h-9 items-center gap-1.5 rounded-full border-2 px-3 text-sm font-semibold whitespace-nowrap transition-colors",

@@ -8,8 +8,8 @@ import { COUNTER_METHOD_LABELS } from "@/lib/payments";
 import { ReviewCounterPaymentButton } from "./review-counter-payment-button";
 
 /**
- * D270: counter payments recorded by someone who is not an admin, for an
- * admin to check against the till or the terminal and press Looks right.
+ * D270, D272: counter payments recorded by a mechanic, for an admin or a
+ * manager to check against the till or the terminal and press Looks right.
  * Nothing waits for it: the payment already counts on the job. One that
  * was wrong is voided on the job's Customer payments card. The server
  * renders the rows; only the button runs in the browser.
@@ -31,9 +31,8 @@ export function CounterReviewList({
         Counter payments to review ({total})
       </h2>
       <p className="text-sm text-info-deep">
-        Recorded at the counter by staff who aren&apos;t admins. They already count on the job.
-        Check each against the till or the terminal, then press Looks right; void one that is wrong
-        on its job.
+        Recorded by a mechanic, and already counted on the job. Check each against the till or the
+        terminal, then press Looks right; void a wrong one on its job.
       </p>
       <ul className="flex flex-col gap-2">
         {rows.map((row) => (

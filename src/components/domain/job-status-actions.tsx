@@ -188,7 +188,7 @@ export function JobStatusActions({
             className="px-3 underline underline-offset-4"
           >
             <span>
-              Change<span className="max-sm:sr-only"> status</span>
+              Change <span className="max-sm:sr-only">status</span>
             </span>
           </Button>
         ) : null}

@@ -10,7 +10,7 @@ import { Spinner } from "@/components/ui/spinner";
 import type { PhotoTarget } from "@/lib/attachments";
 import { cn } from "@/lib/cn";
 
-import { usePhotoUploads, type PendingUpload } from "./photo-uploads";
+import { preloadUploadClient, usePhotoUploads, type PendingUpload } from "./photo-uploads";
 
 /**
  * The camera control used everywhere photos are taken (SPEC §8, §22:
@@ -146,6 +146,7 @@ function FilePick({
         capture={capture ? "environment" : undefined}
         multiple={multiple}
         disabled={disabled}
+        onClick={preloadUploadClient}
         onChange={onChange}
         className="sr-only"
       />

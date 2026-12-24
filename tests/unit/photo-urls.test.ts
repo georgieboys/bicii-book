@@ -12,7 +12,7 @@ vi.mock("server-only", () => ({}));
 const env: { STORAGE_IMAGE_TRANSFORMS?: "true" } = {};
 vi.mock("@/lib/env", () => ({ getServerEnv: () => env }));
 
-const { listPhotos } = await import("@/lib/domain/attachments");
+const { listPhotos, recordPhoto } = await import("@/lib/domain/attachments");
 import type { ServerSupabase } from "@/lib/supabase/server";
 
 const row = (id: string, bucket: string, path: string) => ({
@@ -112,5 +112,31 @@ describe("listPhotos URLs", () => {
       url: "https://s/sign/job/a.jpg",
       thumbUrl: "https://s/sign/job/a.jpg",
     });
+  });
+});
+
+describe("recordPhoto", () => {
+  it("answers with the photo's id and signs nothing: the record signs its photos when it shows", async () => {
+    const rpc = vi.fn(async () => ({
+      data: row("a", "media-internal", "work_order/job-1/a.jpg"),
+      error: null,
+    }));
+    const from = vi.fn();
+    const supabase = { rpc, storage: { from } } as unknown as ServerSupabase;
+    const photo = await recordPhoto(supabase, {
+      ...target,
+      attachmentId: "a",
+      path: "work_order/job-1/a.jpg",
+      mediaType: "image/jpeg",
+      byteSize: 600_000,
+      width: 2048,
+      height: 1536,
+    });
+    expect(photo).toEqual({ id: "a" });
+    expect(rpc).toHaveBeenCalledExactlyOnceWith(
+      "record_attachment",
+      expect.objectContaining({ attachment_id: "a", storage_path: "work_order/job-1/a.jpg" }),
+    );
+    expect(from).not.toHaveBeenCalled();
   });
 });

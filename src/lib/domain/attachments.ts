@@ -320,9 +320,13 @@ export type RecordInput = PhotoTarget & {
 
 /**
  * Records an uploaded photo (RPC record_attachment: checks the object is in
- * Storage at the canonical path; replaying returns the same row).
+ * Storage at the canonical path; replaying returns the same row). Its links
+ * are signed when the record is next shown (listPhotos), not here.
  */
-export async function recordPhoto(supabase: ServerSupabase, input: RecordInput): Promise<Photo> {
+export async function recordPhoto(
+  supabase: ServerSupabase,
+  input: RecordInput,
+): Promise<{ id: string }> {
   const row = unwrap(
     await supabase.rpc("record_attachment", {
       attachment_id: input.attachmentId,
@@ -337,8 +341,7 @@ export async function recordPhoto(supabase: ServerSupabase, input: RecordInput):
       visibility: "internal",
     }),
   ) as Row;
-  const urls = await urlsFor(supabase, [row]);
-  return toPhoto(row, urls.get(row.storage_path));
+  return { id: row.id };
 }
 
 async function readRow(supabase: ServerSupabase, id: string): Promise<Row | null> {

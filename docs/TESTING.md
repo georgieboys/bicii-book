@@ -1449,6 +1449,15 @@ for): that reader downloads while "Allow camera" waits, once, and never for
 a blocked camera or a browser with its own; a label read opens `/q/…`; a
 failed download, or no picture for 5 seconds, says the camera would not
 start, and Try again works.
+`capture-button.test.tsx`: the photo upload client downloads when Take photo
+or Choose photos is pressed, or with a photo picked before that, once, never
+with the page; a download that failed starts again with the photo.
+`upload-store.test.ts`: a record's waiting photos share one request for
+upload links, a link each and at most 20; a photo that is not a JPEG asks
+for its own; a failed request fails only the photos waiting for it, and
+Retry all asks once more; a link over 90 minutes old, or from a request with
+a refused link, is not used. `photo-urls.test.ts` adds that recording a
+photo answers with its id and signs no links.
 
 ### Database (SPEC §27.2 and §23)
 

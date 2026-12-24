@@ -10,6 +10,8 @@ export const MAX_PHOTO_EDGE = 2048;
 export const PHOTO_JPEG_QUALITY = 0.85;
 /** The buckets' file_size_limit (20 MiB, media storage migration). */
 export const MAX_PHOTO_BYTES = 20 * 1024 * 1024;
+/** The most photos one request may ask upload links for (prepareUploads). */
+export const MAX_UPLOAD_LINKS = 20;
 
 /** What the buckets and record_attachment accept. */
 export const PHOTO_MEDIA_TYPES = [

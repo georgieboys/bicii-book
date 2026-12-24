@@ -303,7 +303,10 @@ from the code:
   shows an amount is rendered by the server, with the button alone as a
   client file; and a list of an enum's values is written out and compared
   with the generated types in `tests/unit/enum-lists.test.ts`, so a value a
-  migration adds fails there until the list has it.
+  migration adds fails there until the list has it. What only one tap needs
+  (the print sheet, the photo upload client, the scanner's QR reader) has an
+  `import()` of its own, started as soon as that tap is likely; when it
+  fails, the next try downloads it again.
 - **Record ids in forms.** Action schemas check ids with `z.guid()`: any
   8-4-4-4-12 hex id, as Postgres and `UUID_RE` take them. `z.uuid()` also
   demands an RFC 4122 version and variant and refused 23 consignment items

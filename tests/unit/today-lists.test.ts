@@ -24,8 +24,9 @@ const TODAY = {
   arrivals: { expected: 0, rows: [] },
   low_stock: { rows: [], reorder: false },
   counter_review: null,
-  payouts: null,
+  to_pay: null,
   my_pay: [],
+  owners: null,
   exceptions: { rows: [], total: 0 },
 };
 
@@ -61,8 +62,9 @@ describe("getTodayLists", () => {
       arrivals: null,
       lowStock: null,
       counterReview: null,
-      payouts: null,
+      toPay: null,
       myPay: null,
+      owners: null,
       exceptions: null,
     });
     returns(TODAY);
@@ -70,24 +72,34 @@ describe("getTodayLists", () => {
       arrivals: { day: DAY, expected: 0, arrivals: [] },
       lowStock: { items: [], reorder: false },
       counterReview: null,
-      payouts: null,
+      toPay: null,
       myPay: null,
+      owners: null,
       exceptions: { rows: [], total: 0 },
     });
     expect(error).not.toHaveBeenCalled();
   });
 
   it("keeps the other lists when one failed in the database, and logs its code", async () => {
-    returns({ ...TODAY, exceptions: { error: "57014" }, payouts: { error: "XX000" } });
+    const owners = [{ id: "c1", name: "Ben", outstanding: 40, items: 1 }];
+    returns({ ...TODAY, owners, exceptions: { error: "42501" }, to_pay: { error: "XX000" } });
     const lists = await getTodayLists(supabase, null);
     expect(lists.exceptions).toBeNull();
-    expect(lists.payouts).toBeNull();
+    expect(lists.toPay).toBeNull();
+    expect(lists.owners!.total).toBe("40.00");
     expect(lists.arrivals).not.toBeNull();
     expect(lists.lowStock).not.toBeNull();
     expect(error.mock.calls.map(([o]) => [o.section, o.err.code])).toEqual([
-      ["payouts", "XX000"],
-      ["exceptions", "57014"],
+      ["to_pay", "XX000"],
+      ["exceptions", "42501"],
     ]);
+  });
+
+  it("has nothing for the lists after the one the database's time ran out in", async () => {
+    returns({ ...PAST, activity: { error: "57014" }, week: undefined });
+    const lists = await getTodayLists(supabase, DAY);
+    expect(lists).toMatchObject({ adjustments: [], activity: null, week: null });
+    expect(error.mock.calls.map(([o]) => [o.section, o.err.code])).toEqual([["activity", "57014"]]);
   });
 
   it("keeps the other lists when one holds rows its module cannot read", async () => {
@@ -182,13 +194,11 @@ describe("getTodayLists", () => {
           },
         ],
       },
-      payouts: {
-        to_pay: { month: "2026-09-01", total: 1234.5, currency: "SGD" },
-        owners: [
-          { id: "c1", name: "Ben", outstanding: 40, items: 1 },
-          { id: "c2", name: "Aisha", outstanding: 120.5, items: 3 },
-        ],
-      },
+      to_pay: { month: "2026-09-01", total: 1234.5, currency: "SGD" },
+      owners: [
+        { id: "c1", name: "Ben", outstanding: 40, items: 1 },
+        { id: "c2", name: "Aisha", outstanding: 120.5, items: 3 },
+      ],
     });
     const lists = await getTodayLists(supabase, null);
     expect(lists.lowStock).toEqual({
@@ -199,8 +209,8 @@ describe("getTodayLists", () => {
       total: 12,
       rows: [expect.objectContaining({ amount: "40.00", recordedBy: "A former colleague" })],
     });
-    expect(lists.payouts!.toPay).toEqual({ month: "2026-09", total: "1234.50", currency: "SGD" });
-    expect(lists.payouts!.owners).toEqual({
+    expect(lists.toPay).toEqual({ month: "2026-09", total: "1234.50", currency: "SGD" });
+    expect(lists.owners).toEqual({
       total: "160.50",
       items: 4,
       consignors: [
@@ -210,8 +220,10 @@ describe("getTodayLists", () => {
     });
   });
 
-  it("hides the owner cards with nobody owed and no transfer to see", async () => {
-    returns({ ...TODAY, payouts: { to_pay: null, owners: [] } });
-    expect((await getTodayLists(supabase, null)).payouts).toEqual({ toPay: null, owners: null });
+  it("tells nobody owed, which hides the card, from a list that could not be read", async () => {
+    returns({ ...TODAY, owners: [] });
+    expect((await getTodayLists(supabase, null)).owners).toMatchObject({ consignors: [] });
+    returns({ ...TODAY, owners: { error: "42P01" } });
+    expect((await getTodayLists(supabase, null)).owners).toBeNull();
   });
 });

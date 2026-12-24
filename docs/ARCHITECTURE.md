@@ -655,8 +655,9 @@ All records: [decisions/README.md](decisions/README.md).
   extension point, created here only if absent so both merge orders work.
   The flow (step 4): the database decides each issue and who sees it; the
   app only words and links it. `/reports/exceptions` reads
-  `operational_exceptions(200)` and `report_exception_counts()` in
-  parallel and groups the rows by kind; `/reports/reconciliation` reads
+  `operational_exceptions(200)`, groups the rows by kind and counts them
+  itself; only when the list is cut (its `total_count` is above its rows)
+  does it ask `report_exception_counts()`. `/reports/reconciliation` reads
   the two reconciliation RPCs with `p_only_issues` and `p_product_id` from
   the URL. Every row links to its record, where the existing guarded flow
   is the fix; the threshold is the only write (a Server Action, admin,

@@ -175,6 +175,7 @@ describe.skipIf(!reachable)("label context", () => {
       defaultTemplateId: LABEL_TEMPLATE.unit,
       publication: { status: unit.product.publicationStatus },
     });
+    expect(labels.recentJobs.length).toBeGreaterThan(0);
     expect(labels.recentJobs.map((j) => j.shortId)).toEqual(
       labels.recentJobs.map(() => unit.shortId),
     );

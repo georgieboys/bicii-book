@@ -14,7 +14,11 @@ import { randomUUID } from "node:crypto";
 
 import { beforeAll, describe, expect, it } from "vitest";
 
+import { getConsignmentItem } from "@/lib/domain/consignment";
+import { getPurchaseOrder, getReceiveForm } from "@/lib/domain/purchasing";
+
 import { LOCATION } from "../fixtures/ids";
+import { appClient } from "./app-client";
 import {
   addCharge,
   createConsignor,
@@ -636,6 +640,20 @@ describe.skipIf(!isolatedDatabase())("consigned items and orders in one read (AD
           await scalar(tx, "select count(*)::int from public.staff_directory()"),
         );
       });
+    });
+  });
+
+  it("have every key the app reads from them (app-client.ts)", async () => {
+    await each(async (tx, who) => {
+      for (const id of items()) {
+        expect((await getConsignmentItem(appClient(tx), id))!.id, who).toBe(id);
+      }
+      for (const id of orders()) {
+        expect((await getPurchaseOrder(appClient(tx), id))!.id, who).toBe(id);
+        const form = await getReceiveForm(appClient(tx), id);
+        // The form is for an order that something can still be received on.
+        if (id === w.poId) expect(form?.lines.length, who).toBeGreaterThan(0);
+      }
     });
   });
 

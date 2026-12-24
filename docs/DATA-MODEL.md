@@ -2342,10 +2342,9 @@ changes.
   `add_work_order_note(note_id, work_order_id, 'note', body)`, one
   `note_id` per channel per opening of the sheet, so a second tap replays.
   No message is sent by BICII.
-- **Today → Pay owners** (manage_consignments) reads the `owners` of
-  `today_lists`' `payouts`: every consignor with something outstanding,
-  archived ones too (an archived consignor can still be owed), most owed
-  first. It sums their `outstanding` for display only, as the consignor page
+- **Today → Pay owners** (manage_consignments) reads `today_lists`'
+  `owners`: every consignor with something outstanding, archived ones too
+  (an archived consignor can still be owed), most owed first. It sums their `outstanding` for display only, as the consignor page
   sums its statement.
 
 ### One-off parts (D264)

@@ -254,7 +254,7 @@ describe("Today: Pay owners", () => {
   ];
 
   it("totals the consignors owed money, most owed first", () => {
-    const owed = owedToConsignors(rows)!;
+    const owed = owedToConsignors(rows);
     expect(owed.total).toBe("160.50");
     expect(owed.items).toBe(4);
     expect(owed.consignors.map((c) => c.id)).toEqual(["c2", "c1"]);
@@ -264,11 +264,11 @@ describe("Today: Pay owners", () => {
   });
 
   it("is nothing when nobody is owed anything", () => {
-    expect(owedToConsignors([])).toBeNull();
+    expect(owedToConsignors([])).toEqual({ total: "0.00", items: 0, consignors: [] });
   });
 
   it("links each consignor to their page, and See all only past the first few", () => {
-    const { unmount } = render(<PayOwners owed={owedToConsignors(rows)!} />);
+    const { unmount } = render(<PayOwners owed={owedToConsignors(rows)} />);
     expect(screen.getByText("Owed to consignors: $160.50 on 4 items")).toBeTruthy();
     expect(screen.getByRole("link", { name: /Aisha/ }).getAttribute("href")).toBe(
       "/consignment/consignors/c2",
@@ -277,7 +277,7 @@ describe("Today: Pay owners", () => {
     unmount();
 
     const many = Array.from({ length: 12 }, (_, i) => ({ ...rows[0], id: `d${i}` }));
-    render(<PayOwners owed={owedToConsignors(many)!} />);
+    render(<PayOwners owed={owedToConsignors(many)} />);
     expect(screen.getByRole("link", { name: /See all/ }).getAttribute("href")).toBe("/consignment");
   });
 });

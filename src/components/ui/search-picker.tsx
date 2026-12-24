@@ -388,12 +388,17 @@ export function SearchPicker<T extends PickerOption = PickerOption>({
         if (!open) openList();
         else move(e.key === "ArrowDown" ? 1 : -1);
         return;
-      case "Enter":
-        if (editing && query.trim()) e.preventDefault();
-        if (loading) entered.current = true;
-        else if (expanded && active >= 0 && active === actionIndex) runAction();
-        else if (expanded && active >= 0 && items[active]) choose(items[active]);
+      case "Enter": {
+        // While there is text to look up or a row to take, Enter is not the
+        // form's: the row it takes is still to be looked at.
+        const typed = editing && query.trim() !== "";
+        const highlighted = expanded && !loading && active >= 0;
+        if (typed || highlighted) e.preventDefault();
+        if (loading) entered.current = typed;
+        else if (highlighted && active === actionIndex) runAction();
+        else if (highlighted && items[active]) choose(items[active]);
         return;
+      }
       case "Escape":
         if (expanded) {
           e.preventDefault();

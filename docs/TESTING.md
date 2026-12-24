@@ -645,7 +645,10 @@ review, on `feat/staff-roles` in the second worktree, database
   while the next search runs, Enter before the answer takes the match only
   when it is the only one, and a short list offered whole (`minChars` 0).
   `service-picker.test.tsx`: the services are read once and narrowed in the
-  browser.
+  browser. `today-lists.test.ts` (unit): Today's lists come from one
+  request; a list that failed is null and logged while the others show, a
+  list left out (a past day, or no permission) is null without a word, and
+  the reason a future day has no lists is kept.
 
 - Phase 5 (M1.5) app: shop days for people (`dates.test.ts`: today
   flips at 16:00:00Z, `shopDayToDate` is noon Singapore time and reads back

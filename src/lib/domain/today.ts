@@ -47,11 +47,9 @@ type ListRows = {
   arrivals: ArrivalRows;
   low_stock: { rows: LowStockRow[]; reorder: boolean };
   counter_review: { rows: CounterReviewRow[]; total: number };
-  payouts: {
-    to_pay: { month: string; total: number; currency: string } | null;
-    owners: { id: string; name: string; outstanding: number; items: number }[];
-  };
+  to_pay: { month: string; total: number; currency: string };
   my_pay: MyServicePayRow[];
+  owners: { id: string; name: string; outstanding: number; items: number }[];
   exceptions: { rows: ExceptionRow[]; total: number };
 };
 
@@ -69,13 +67,12 @@ export type TodayLists = {
   lowStock: { items: LowStockItem[]; reorder: boolean } | null;
   /** Admins and managers (D272). */
   counterReview: { rows: CounterPaymentToReview[]; total: number } | null;
-  /** `toPay`: admins (D276). `owners`: manage_consignments. Null inside: nothing to show. */
-  payouts: {
-    toPay: { month: string; total: string; currency: string } | null;
-    owners: OwedToConsignors | null;
-  } | null;
+  /** What the owner transfers for the month Payouts opens on (admins, D276). */
+  toPay: { month: string; total: string; currency: string } | null;
   /** The caller's own service pay (D277). */
   myPay: MyServicePay | null;
+  /** The consignors still owed (manage_consignments). */
+  owners: OwedToConsignors | null;
   exceptions: { rows: OperationalException[]; total: number } | null;
 };
 
@@ -113,17 +110,15 @@ export async function getTodayLists(
       reorder,
     })),
     counterReview: part("counter_review", toCounterReview),
-    payouts: part("payouts", ({ to_pay, owners }) => ({
-      toPay: to_pay && {
-        month: monthOf(to_pay.month),
-        total: toMoneyString(to_pay.total, to_pay.currency),
-        currency: to_pay.currency,
-      },
-      owners: owedToConsignors(
-        owners.map((o) => ({ ...o, outstanding: toMoneyString(o.outstanding) })),
-      ),
+    toPay: part("to_pay", ({ month, total, currency }) => ({
+      month: monthOf(month),
+      total: toMoneyString(total, currency),
+      currency,
     })),
     myPay: part("my_pay", toMyServicePay),
+    owners: part("owners", (rows) =>
+      owedToConsignors(rows.map((o) => ({ ...o, outstanding: toMoneyString(o.outstanding) }))),
+    ),
     exceptions: part("exceptions", ({ rows, total }) => ({
       rows: rows.map(toOperationalException),
       total,

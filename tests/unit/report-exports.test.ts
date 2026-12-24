@@ -1,8 +1,10 @@
 // @vitest-environment node
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { effectivePermissions, type PermissionKey } from "@/lib/auth/permissions";
 import { toCsv } from "@/lib/csv";
+import type { ExportError } from "@/lib/domain/period-reports";
+import { EXPORT_FETCHERS, type ExportQuery } from "@/lib/domain/report-exports";
 import type { HeldJob, PaymentItem } from "@/lib/payment-reports";
 import type { PeriodSummary } from "@/lib/period-reports";
 import {
@@ -18,6 +20,10 @@ import {
   mayExport,
   type ExportKind,
 } from "@/lib/report-exports";
+
+import { fakeDatabase } from "./fake-database";
+
+vi.mock("server-only", () => ({}));
 
 const headers = (kind: ExportKind, costs: boolean) =>
   exportColumns(kind, costs).map((c) => c.header);
@@ -245,6 +251,24 @@ describe("the snapshot exports (Phase 9 step 4; D106–D108)", () => {
       "unsettled_consignment,warning,unsettled_consignment,C-000007,C-000007 · =cmd,'=HYPERLINK(),300.00,SGD,2026-08-22 12:00",
     );
     expect(lines[2]).toBe("overdue_job,warning,overdue_job,J-000017,J-000017,,,,");
+  });
+
+  it("refuses a cut list of exceptions, from the list's own total", async () => {
+    const row = { kind: "stock_negative", severity: "danger", title: "Below zero" };
+    const read = (total: number, rows: number) => {
+      const db = fakeDatabase(() => ({
+        data: Array.from({ length: rows }, () => ({ ...row, total_count: total })),
+      }));
+      return EXPORT_FETCHERS.exceptions(db.client, {} as ExportQuery).then(
+        (list) => ({ list: list.length, asked: db.names() }),
+        (err: unknown) => ({ refused: (err as ExportError).reason, asked: db.names() }),
+      );
+    };
+    // One request each time: nothing is counted a second time.
+    const asked = ["operational_exceptions"];
+    expect(await read(200, 200)).toEqual({ list: 200, asked });
+    expect(await read(201, 200)).toEqual({ refused: "too_large", asked });
+    expect(await read(0, 0)).toEqual({ list: 0, asked });
   });
 
   it("names a snapshot by the day it was taken", () => {

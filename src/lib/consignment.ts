@@ -481,10 +481,9 @@ export type OwedToConsignors = { total: string; items: number; consignors: OwedC
  * owed for items that sold (reporting.consignor_ledger, archived ones too),
  * most owed first, with the total and the items awaiting payment. A display
  * sum of the ledger's own figures, as the consignor page sums its
- * statement; null when nobody is owed anything, so the card hides.
+ * statement.
  */
-export function owedToConsignors(owed: readonly OwedConsignor[]): OwedToConsignors | null {
-  if (owed.length === 0) return null;
+export function owedToConsignors(owed: readonly OwedConsignor[]): OwedToConsignors {
   const total = owed.reduce((acc, r) => acc.plus(toDecimal(r.outstanding)), new Decimal(0));
   return {
     total: total.toFixed(2),

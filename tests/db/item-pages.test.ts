@@ -15,7 +15,11 @@ import { randomUUID } from "node:crypto";
 
 import { beforeAll, describe, expect, it } from "vitest";
 
+import { getProductPage } from "@/lib/domain/product-page";
+import { getUnitPage } from "@/lib/domain/unit-page";
+
 import { LABEL_TEMPLATE, LOCATION, PRINTER_PROFILE, PRODUCT, UNIT } from "../fixtures/ids";
+import { appClient } from "./app-client";
 import { createConsignor, intakeQuantity, recordSale, staffWith } from "./consignment-fixtures";
 import {
   attachmentPath,
@@ -593,6 +597,27 @@ describe.skipIf(!isolatedDatabase())("the product and unit pages in one read (AD
       });
     });
 
+    it("has every key the app reads from it (app-client.ts)", async () => {
+      await each(async (tx, who) => {
+        for (const id of [w.shopProductId, w.consignedProductId, w.consignedCountedId]) {
+          const { product } = (await getProductPage(appClient(tx), id))!;
+          expect(product.id, who).toBe(id);
+          expect(product.movements.length, who).toBeGreaterThan(0);
+        }
+        // The product with the most on it has something in every part.
+        const page = (await getProductPage(appClient(tx), w.quantityProductId))!;
+        expect(page.product.photos.length, who).toBeGreaterThan(0);
+        expect(page.product.history.length, who).toBeGreaterThan(0);
+        expect(page.product.publicPreview, who).not.toBeNull();
+        expect(page.purchasing!.suppliers.length, who).toBe(2);
+        expect(page.purchasing!.openOrders.length, who).toBe(2);
+        expect(page.labels.recentJobs.length, who).toBe(3);
+        expect(page.grouping.membership, who).not.toBeNull();
+        const consigned = (await getProductPage(appClient(tx), w.consignedCountedId))!;
+        expect(consigned.consignments.length, who).toBe(2);
+      });
+    });
+
     it("names the jobs that arrived stock waits for (D146)", async () => {
       await inTransaction(conn, async (tx) => {
         const q = await quoted(tx);
@@ -615,6 +640,7 @@ describe.skipIf(!isolatedDatabase())("the product and unit pages in one read (AD
         expect((await productPage(tx, q.productId))!.reservations).toEqual([
           { work_order_id: q.job.id, job_number: q.job.job_number, quantity: 2 },
         ]);
+        expect((await getProductPage(appClient(tx), q.productId))!.reserved).toHaveLength(1);
       });
     });
 
@@ -777,6 +803,21 @@ describe.skipIf(!isolatedDatabase())("the product and unit pages in one read (AD
         expect(page.unit, who).toEqual({ ...row, selling_price: 850 });
         expect(page.unit.product.id, who).toBe(w.shopProductId);
         expect([page.job, page.consignment, page.sale], who).toEqual([null, null, null]);
+      });
+    });
+
+    it("has every key the app reads from it (app-client.ts)", async () => {
+      await each(async (tx, who) => {
+        const pages = [];
+        for (const id of [w.shopUnitId, w.heldUnitId, w.soldUnitId, w.consignedUnitId]) {
+          const page = (await getUnitPage(appClient(tx), id))!;
+          expect(page.unit.id, who).toBe(id);
+          expect(page.unit.movements.length, who).toBeGreaterThan(0);
+          pages.push(page);
+        }
+        const [shop, held, sold, consigned] = pages;
+        expect([shop.unit.bike, shop.unit.publicPreview], who).not.toContain(null);
+        expect([held.unit.job, sold.sale, consigned.consignment], who).not.toContain(null);
       });
     });
 

@@ -138,6 +138,42 @@ describe("SearchPicker", () => {
     expect(input).toHaveAttribute("aria-expanded", "true");
   });
 
+  it("Enter on a highlighted row only takes the row, also with nothing typed", async () => {
+    const onAction = vi.fn();
+    const { input, onSelect } = setup({
+      minChars: 0,
+      debounceMs: 0,
+      action: { label: () => "New", onSelect: onAction },
+    });
+    act(() => input.focus());
+    await pass(0);
+    // Nothing highlighted: Enter is the form's.
+    expect(key(input, "Enter")).toBe(true);
+    key(input, "ArrowDown");
+    expect(key(input, "Enter")).toBe(false);
+    expect(onSelect).toHaveBeenCalledExactlyOnceWith(parts[0]);
+    // The next one, once the choice has settled, is the form's again.
+    await pass(CONFIRM_GUARD_MS + 1);
+    expect(key(input, "Enter")).toBe(true);
+
+    fireEvent.click(input);
+    await pass(0);
+    key(input, "ArrowUp");
+    expect(key(input, "Enter")).toBe(false);
+    expect(onAction).toHaveBeenCalledOnce();
+  });
+
+  it("an early Enter with nothing typed chooses nothing", async () => {
+    const { search, answer } = byHand();
+    const { input, onSelect } = setup({ search, minChars: 0, debounceMs: 0 });
+    act(() => input.focus());
+    await pass(0);
+    expect(key(input, "Enter")).toBe(true);
+    await answer[""]([parts[0]]);
+    expect(screen.getAllByRole("option")).toHaveLength(1);
+    expect(onSelect).not.toHaveBeenCalled();
+  });
+
   it("reports the text as it is typed, whatever the search is doing", async () => {
     const onQueryChange = vi.fn();
     const { search } = byHand();

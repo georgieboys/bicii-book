@@ -755,9 +755,9 @@ URLs, or customer data in this file.
   every active staff member read internal photos. A signed agreement
   shows the amount owed to the consignor, which D48 otherwise reveals only
   to Manage consignments or View costs. The item page loads and shows
-  agreement photos only to those staff (`getConsignmentItem` in
-  `src/lib/domain/consignment.ts` with `canSeeMoney`); the database does
-  not enforce it.
+  agreement photos only to those staff (`consignment_item_page` leaves
+  them out of its document for everyone else, ADR-031); the `attachments`
+  policies do not enforce it.
 - Evidence and confidence: high; `src/app/(staff)/consignment/items/[id]/page.tsx`
   ("Agreement photos" card), the attachments policies in
   `supabase/migrations/20261004000900_attachments.sql`;
@@ -1930,7 +1930,7 @@ URLs, or customer data in this file.
 - Phase 9 step 4's snapshot exports have their own limits, also refused
   rather than written short: `exceptions` lists at most 200 rows
   (`public.operational_exceptions` clamps to 200) and answers 413 when
-  `report_exception_counts` says there are more; `stock` and `units` stop
+  the list's own `total_count` says there are more; `stock` and `units` stop
   at the reconciliation RPCs' 1,000-row clamp and answer 413 at 1,000 rows
   (one row short of certain: exactly 1,000 is also refused). The screens
   show the same caps: "Showing the N most urgent of M" on Exceptions and

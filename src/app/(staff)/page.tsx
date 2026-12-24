@@ -415,8 +415,8 @@ async function TodayContent({
           read only hides the card (Payouts shows the error). */}
       {isToday && staff.role === "admin" ? (
         <Suspense fallback={null}>
-          <SectionPart part={list("payouts")} failed={null}>
-            {({ toPay }) => (toPay ? <ToPay {...toPay} /> : null)}
+          <SectionPart part={list("toPay")} failed={null}>
+            {(toPay) => <ToPay {...toPay} />}
           </SectionPart>
         </Suspense>
       ) : null}
@@ -433,8 +433,8 @@ async function TodayContent({
       {/* Who is owed for consigned items that sold (manage_consignments); hidden when nobody is. */}
       {isToday && hasPermission(staff, "manage_consignments") ? (
         <Suspense fallback={null}>
-          <SectionPart part={list("payouts")}>
-            {({ owners }) => (owners ? <PayOwners owed={owners} /> : null)}
+          <SectionPart part={list("owners")}>
+            {(owed) => (owed.consignors.length > 0 ? <PayOwners owed={owed} /> : null)}
           </SectionPart>
         </Suspense>
       ) : null}

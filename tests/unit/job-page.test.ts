@@ -394,7 +394,7 @@ describe("getJobPage", () => {
     ]);
   });
 
-  it("goes on without the payments card when that part failed, logged by its code only", async () => {
+  it("goes on when the payments could not be read (null: the page says so), logged by its code only", async () => {
     const page = (await read({ ...PAGE, payments: { error: "42P01" } }))!;
     expect(page.payments).toBeNull();
     expect(page.job.jobNumber).toBe("J-000123");

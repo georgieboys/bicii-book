@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import { ChipRadioGroup } from "@/components/ui/chip";
 
-function Lead({ initial }: { initial: string | null | undefined }) {
+function Lead({ initial, disabled }: { initial: string | null | undefined; disabled?: boolean }) {
   const [value, setValue] = useState(initial);
   return (
     <>
@@ -13,6 +13,7 @@ function Lead({ initial }: { initial: string | null | undefined }) {
         labelledBy="lead"
         value={value}
         onChange={setValue}
+        disabled={disabled}
         options={[
           { value: "me", children: "Me", label: "Me (Marcus)" },
           { value: "nur", children: "Nur" },
@@ -58,5 +59,12 @@ describe("ChipRadioGroup", () => {
     fireEvent.keyDown(radio("Me (Marcus)"), { key: "End" });
     expect(radio("Unassigned")).toHaveAttribute("aria-checked", "true");
     expect(radio("Unassigned")).toHaveAttribute("tabindex", "0");
+  });
+
+  it("disabled: nothing changes the choice, which stays marked", () => {
+    render(<Lead initial="nur" disabled />);
+    for (const chip of screen.getAllByRole("radio")) expect(chip).toBeDisabled();
+    fireEvent.click(radio("Unassigned"));
+    expect(radio("Nur")).toHaveAttribute("aria-checked", "true");
   });
 });

@@ -117,23 +117,60 @@ managers.
 
 ## Routine tasks
 
+### See what is in the workshop
+
+- Before you start: nothing; every staff member sees every job.
+- Steps: open **Jobs**. The jobs stand in groups (Received, Waiting, Ready,
+  In progress, Completed, Ready for collection), the longest waiting first.
+  A row says the job's number and status, the bike and its customer, how
+  long ago it came in, what is to be done (the first line of the requested
+  work) and who leads it, or **Unassigned**; **Overdue** marks a job open
+  for more than 7 days, and **Approved, to fit** one where the customer
+  approved something on a quote that is not ordered or fitted yet. Press a
+  row to open the job.
+  - **My jobs** shows the ones you lead or help on, **Unassigned** the ones
+    without a lead.
+  - A group's button shows that group alone; **Closed** has the jobs
+    collected or cancelled in the last 30 days.
+  - **Filters** narrows the list by status, mechanic, customer, bike,
+    check-in date, age or job number; **Clear** drops them all.
+- Success looks like: the next job is chosen without opening one after the
+  other.
+- If it fails: "No jobs match these filters" means that a filter is on:
+  press **Clear**.
+
 ### Check a bike in as a new job
 
 - Before you start: the customer's name (or find them by name, phone,
   email, B- number or serial).
 - Steps:
-  1. **Jobs** → **New job**. The intake has five steps and a review.
+  1. **Jobs** → **New job**. The intake has five steps and a review. A step
+     that is answered already is skipped; **Back** (an arrow on a phone)
+     leads to it.
   2. Customer: search, or **New customer** (First name, Last name; what you
-     searched for is filled in) → **Create customer**.
-  3. Bike: choose one of theirs, or **Add bike** (Brand, Model) → **Add
-     bike**. **Next**.
-  4. Work: **Requested work** (required) and **Condition on arrival**.
-     **Next**.
+     searched for is filled in) → **Create customer**. A bike that you find
+     here brings its owner: you go straight on to Work. "… already has this
+     number." under **Phone** (or **Email**) means that they are on file:
+     **Use …** takes them instead, wherever you add a customer (from
+     Customers it opens their page). A family may share a number: **Create
+     customer** still adds a new one.
+  3. Bike: tap one of theirs, or **Add bike** (Brand, Model) → **Add
+     bike**. When a customer has only one bike, it is chosen by itself.
+  4. Work: the first line names the bike and the customer. Type the
+     **Requested work** (required) and the **Condition on arrival**. Now
+     **Create job** makes the job: people and services can be added on it
+     later. Or go on with **Next**.
   5. People: pick the **Lead mechanic** and any **Additional staff**.
      **Next**.
   6. Services: tap the services to include, and set how many (1.5 for an
-     hour and a half). **Next**, check the review, then **Create job**.
+     hour and a half). **Create job**, or **Next** to check the review
+     first.
   7. The job opens on **Intake photos**: **Choose photos**, then **Done**.
+     Or press **Start work** at once: the photos go on uploading and are
+     then in the **Photos** card.
+- "This bike is already in the shop on J-…": it has an open job. **Open
+  J-…** goes there (what you typed here is kept); or go on, for a second
+  job.
 - Success looks like: the job page with its J- number, the photos, the
   people and the totals; its timeline starts "Checked in as J-…".
 - If it fails: an interrupted intake offers "Continue the intake you
@@ -144,29 +181,50 @@ managers.
   else. Transfer it to this customer first." "That customer is archived.
   Unarchive them before checking in a bike."
 
+### Find a customer, a bike or a job
+
+- Before you start: nothing.
+- Steps: type in the search at the top of the screen and press Return: part
+  of a name, a phone number or its last digits, an email address, a brand or
+  model, or a serial number. A number from a label or a job opens that record
+  at once; its zeros can be left out: `J-28` (or `J28`), `B-7`, `P-123`. In
+  **Jobs** → **Filters** → **Job number**, `28` alone will do.
+- Success looks like: the matches by kind. **Jobs** comes first when the
+  customer or the bike has one that is still in the shop, Completed and
+  Ready for collection included; the customer's and the bike's own page start
+  with it too, under **In the shop**. A collected or cancelled job is found by
+  its J- number, or further down on those pages (the latest five, the rest
+  under **Show … more**).
+- If it fails: "Nothing matches “…”" means check the spelling, or type fewer
+  words; a number typed on the results page itself needs its zeros, like
+  `B-000007` (a J- number does not). "Showing the 30 best matches; there are
+  more." means add more of the name or the phone number. "No record with
+  J-000022" (in Jobs, "No job J-000022") means nothing has that number.
+
 ### Move a job through its statuses
 
-- Before you start: open the job (Jobs, search, or scan its label).
+- Before you start: open the job (Jobs, search, or scan the bike's label:
+  its job is at the top of the bike's page, under **In the shop**).
 - Steps: use the large buttons for the usual next step: **Start work**,
   **Diagnose**, **Waiting on parts**, **Pause**, **Resume**, **Complete**,
   **Ready for collection**, then **Collected…** and **Mark collected**
-  (Collected is final, so it asks again). When the customer paid online
-  or an admin recorded money taken at the counter, the confirmation says
-  so first ("$60.00 was paid online. Take only $85.00.", "$45.00 was paid
-  at the counter. Take only $100.00." or "$345.00 was paid ($300.00
-  online, $45.00 at the counter). Take only $35.00."), or "Nothing is
-  left to pay; take nothing." when the bill is paid. While Stripe is
-  still confirming a payment (PayNow can take a while) it names no amount
-  to take: "Stripe is still confirming $Z paid online, so $Y still to pay
-  may already be covered. Press Check with Stripe before taking
-  anything." Press **Check with Stripe** on the Customer payments card
-  first and take nothing until the payment shows **Paid**. The same
-  figures are under
-  the job's total in **Lines** ("Paid $60.00 · Still to pay $85.00"):
-  take only what is left at the counter (see "Take payment at
-  collection"). Any other allowed move is under **Change status**, beside
-  the status at the top (on a phone it reads **Change**), with an optional
-  **Note**; picking **Collected** there shows the same sentences.
+  (Collected is final, so it asks again). The confirmation first says
+  what is recorded as paid and what to take ("Nothing is recorded as
+  paid. Take $145.00.", "$60.00 was paid online. Take only $85.00.",
+  "$45.00 was paid at the counter. Take only $100.00." or "$345.00 was
+  paid ($300.00 online, $45.00 at the counter). Take only $35.00."), or
+  "Nothing is left to pay; take nothing." when the bill is paid. While
+  Stripe is still confirming a payment (PayNow can take a while) it names
+  no amount to take: "Stripe is still confirming $Z paid online, so $Y
+  still to pay may already be covered. Press Check with Stripe before
+  taking anything." Press **Check with Stripe** on the Customer payments
+  card first and take nothing until the payment shows **Paid**. The same
+  figures are under the job's total in **Lines** ("Paid $60.00 · Still to
+  pay $85.00") and, once the job is completed, under the status buttons
+  (**To pay**, see "Take payment at collection"). Any other allowed move
+  is under **Change status**, beside the status at the top (on a phone it
+  reads **Change**), with an optional **Note**; picking **Collected**
+  there shows the same sentences.
   - Approved indent items come first (D149b): if the job has approved or
     ordered indent items, the button reads **Complete…** and opens
     **Before completing J-…** ("Fit or cancel each approved or ordered
@@ -185,32 +243,40 @@ managers.
     before this rule may still have such items: its checklist says to
     reopen the job to fit them, or cancel them.
   - Reopen a completed job (or one ready for collection): **Change
-    status** → **Reopen job…**, answer "Why are you reopening this job?",
-    then **Reopen job**. A unique item sold on the job goes back on hold
+    status** → **Reopen job…**, answer "Why are you reopening this job?"
+    (tap **Completed by mistake** or **More work found**, or type), then
+    **Reopen job**. A unique item sold on the job goes back on hold
     for it. (Reopen is not covered by an E2E spec.)
   - Cancel an open job: **Change status** → **Cancel job…**, answer "Why
-    is this job being cancelled?", then **Cancel job**. With approved or
-    ordered indent items, **Cancel job…** opens **Before cancelling J-…**
-    ("Cancel each approved or ordered item first. A cancelled job can't
-    keep items waiting."): press **Cancel item…** on each (no Fit: a line
-    would stop the cancel), then **Cancel job…** in that sheet.
+    is this job being cancelled?", then **Cancel job**. A cancelled job
+    keeps nothing on its bill, so with lines on it, or approved or ordered
+    indent items, **Cancel job…** opens **Before cancelling J-…**, which
+    lists them: press **Cancel item…** on each item (no Fit: a line would
+    stop the cancel) and **Void…** on each line under **On the bill** (a
+    part goes back to stock). Once it says "All settled.", press **Cancel
+    job…** in that sheet.
 - Success looks like: a toast "J-…: <new status>" and the status in the
-  timeline. A completed job still takes new lines without a reopen (D269,
-  see [add lines](#add-services-parts-and-other-lines-to-a-job)); voiding
-  a line still needs a reopen. A collected or cancelled job says "This job
+  timeline. A job completed with nothing on its bill says so in the toast
+  ("Nothing is on its bill yet."), under the status buttons (**Nothing on
+  the bill yet**, with **Add service** beside it) and before Collected;
+  nothing is refused, so free work goes on. A completed job still takes
+  new lines without a reopen (D269, see
+  [add lines](#add-services-parts-and-other-lines-to-a-job)); voiding a
+  line still needs a reopen. A collected or cancelled job says "This job
   is closed, so its lines can't change."
 - **Tell the customer** (completed and ready-for-collection jobs): the
   button under the status buttons opens a message, ready to change: "Hi
   <first name>, your <bike> is ready for collection at BICII (job J-…).",
   "Balance due on collection: $…." (or "It is all paid, nothing is due on
-  collection.") and "Collect it at <the shop's address>.". **Open
-  WhatsApp** (with the customer's phone) or **Email** (with their email)
-  opens your own app with it filled in, and leaves a note in the job's
-  timeline ("Told the customer the bike is ready (opened WhatsApp with
-  this message): …"); **Copy message** copies it. Without a phone or
-  email on file the sheet says "The customer has no WhatsApp number or
-  email on file. Copy the message and send it another way, or add their
-  phone or email on their customer page." BICII sends nothing itself.
+  collection."; no word about money while the bill is $0.00) and "Collect
+  it at <the shop's address>.". **Open WhatsApp** (with the customer's
+  phone) or **Email** (with their email) opens your own app with it filled
+  in, and leaves a note in the job's timeline ("Told the customer the bike
+  is ready (opened WhatsApp with this message): …"); **Copy message**
+  copies it. Without a phone or email on file the sheet says "The customer
+  has no WhatsApp number or email on file. Copy the message and send it
+  another way, or add their phone or email on their customer page." BICII
+  sends nothing itself.
 - If it fails: "A job can't move to that status from where it is now."
   "Give a reason for this change." "Void the job's lines before cancelling
   it. Voiding a part returns it to stock." "Fit or cancel the job's
@@ -224,6 +290,40 @@ managers.
   was never fitted, D149.) Once collected or cancelled,
   a job with money paid above its bill shows it under the total: "Paid
   $120.00 · $120.00 more than the bill".
+
+### Put people on a job
+
+- Before you start: open the job. Any staff member can do this until the
+  job is collected or cancelled.
+- Steps:
+  1. The lead is under the customer at the top of the job: "Lead: Marcus
+     Tan". Where it says **No lead**, press **Take this job** to lead it
+     yourself. Starting work assigns nobody, and service pay follows the
+     lead, so take the job first.
+  2. For someone else, press **Assign** on the **People** card, choose who
+     (you are first, as **Me**), then **Lead** or **Additional**, and
+     press **Assign**. A new lead replaces the old one, who leaves the job.
+  3. **Remove** beside a name takes that person off the job.
+- Success looks like: a toast ("You lead J-…", "… is now the lead", "… added
+  to the job" or "… removed from the job"), and the change in the
+  timeline.
+- If it fails: "Only active staff can be assigned to a job." After **Take
+  this job**, "J-… already has a lead": a colleague took it while you had
+  it open, and the job now shows who.
+
+### Write a note on a job
+
+- Before you start: open the job, in any status.
+- Steps: press **Add note** under the **Requested work**, type it, then
+  **Add note**. What you found on the bike can go in as a diagnosis: **Add
+  diagnosis** on the **Notes** card.
+- Success looks like: a toast "Note added" and the note under the requested
+  work, with who wrote it and when. The newest two notes or diagnoses show
+  there, three lines of each at most; the **Timeline** has them all in
+  full. **Tell the customer** leaves a note too, so a colleague sees there
+  that the customer was told.
+- If it fails: what you typed stays in the sheet, to send again. A note
+  can't be changed or removed later: add another one.
 
 ### Add services, parts and other lines to a job
 
@@ -291,10 +391,17 @@ managers.
   - **Add manual line**: **Description**, **Quantity**, **Unit price** and,
     with cost access, **Unit cost** ("Enter 0 when there is no direct cost.
     Left empty, the line is marked cost pending.").
-  - To remove a line: **Void…** on its row, give the reason, **Void line**.
-    Nothing is deleted; **Show voided** lists them. Voiding a part returns
-    it to stock. Voiding the line a fitted indent item became puts the
-    item back to approved or ordered, to fit again or cancel (D160, see
+  - To put a wrong quantity right: **Quantity…** on its row, **+** or **−**
+    (or type it), **Change to 2**. The price stays. The old line is voided
+    with "Quantity 1 to 2" as its reason and the new one stands at the end
+    of the list; a part's stock follows. A unique item, a part fitted from
+    a quote and a build's labour line have no **Quantity…**: void those.
+  - To remove a line: **Void…** on its row, tap a reason (**Wrong part**,
+    **Wrong quantity**, **Not needed** or **Customer said no**)
+    or type one, **Void line**. Nothing is deleted; **Show voided** lists
+    them. Voiding a part returns it to stock. Voiding the line a fitted
+    indent item became puts the item back to approved or ordered, to fit
+    again or cancel (D160, see
     [indent parts](#quote-and-order-a-part-the-shop-doesnt-stock-indent-part)).
 - Success looks like: a toast such as "Added 1 × <part>. 39 left at Shop
   floor." (a unique item: "It is on hold for this job."), and the totals
@@ -506,7 +613,7 @@ while an approved or ordered item is neither fitted nor cancelled:
      **New product** and give its **Name** and **Selling price**. Set
      **Quantity**; **Price each for this job** is optional (empty quotes the
      selling price). Staff with cost access can add the **Expected cost
-     each** and the **Supplier**. Press **Propose part**. Nothing comes out
+     each** and the **Supplier** (type part of the name). Press **Propose part**. Nothing comes out
      of stock and nothing is on the job yet.
   2. **Propose service** for the fitting labour, the same way.
   3. **Send quote (N items)**: tick the items, check the **Quote total**,
@@ -522,14 +629,19 @@ while an approved or ordered item is neither fitted nor cancelled:
      bike, each item with its price, and the total. They choose
      **Approve** or **Decline** for every item, type **Your name** and
      press **Send my answer**; the page then thanks them and shows what
-     they approved. They can answer once. The card then says "Quote
-     answered by <name>" and each item shows **Approved** or **Declined**;
-     the job's approval is ticked with a note of what was approved, and the
-     timeline records it. Anyone with the link can answer, so if in doubt
-     confirm by phone. Under the job's total in **Lines** a memo says what
-     is approved but not on the bill yet: "Approved, not on the bill yet: 2
-     items, $275.00. Fit them to bill them." (it is never added to the
-     total).
+     they approved. They can answer once. The top of the job, under the
+     status buttons, then says "Customer answered the quote: 1 approved, 0
+     declined" (press it to go down to the card) until every approved item
+     is ordered, fitted or cancelled; if they approved nothing, until you
+     cancel the declined items or send another quote. While something
+     approved waits, the job's row in **Jobs** says **Approved, to fit**. The
+     card says "Quote answered by <name>" and each item shows **Approved** or
+     **Declined**; the job's approval is ticked with a note of what was
+     approved, and the timeline records it. Anyone with the link can answer,
+     so if in doubt confirm by phone. Under the job's total in **Lines** a
+     memo says what is approved but not on the bill yet: "Approved, not on
+     the bill yet: 2 items, $275.00. Fit them to bill them." (it is never
+     added to the total).
      When an admin has set a deposit (Settings → **Customer payments**,
      below; the shop's current setting is 100% since 2026-10-15), the open
      quote also says the shop asks for a deposit of N% of the parts they
@@ -551,7 +663,9 @@ while an approved or ordered item is neither fitted nor cancelled:
      "The shop will tell you how to pay the deposit." No deposit is asked
      under S$0.50 (Stripe's minimum) or on a quote in another currency.
   5. **Order approved parts** (Manage purchasing): choose the **Supplier**
-     (the one proposed is preset) and press **Add to order**. The parts go
+     (the one proposed is preset; type part of the name for another, and
+     **New supplier** at the end of the list adds one) and press **Add to
+     order**. The parts go
      on that supplier's draft purchase order (a new draft if there is none),
      with the job number in the line's note; submit the order from
      Purchasing as usual. **Move the job to Waiting on parts** is on by
@@ -1277,12 +1391,15 @@ while an approved or ordered item is neither fitted nor cancelled:
 
 - Before you start: the camera works only over HTTPS or on `localhost`.
 - Steps: **Scan**. Allow camera access and hold the label inside the
-  square, or type the code into **Or type the code on the label** (any
-  case) and press **Open**.
-- Success looks like: the bike, job, product or unit opens.
-- If it fails: "Enter a code like P-000123" (not a code). "No record with
-  P-999999" with **Scan again**. A QR code from elsewhere shows "Not a BICII
-  label" and is never opened; scanning continues. "The camera only works
+  square, or type the code into **Or type the code on the label** and press
+  **Open**. Any case will do, and the dash and zeros can be left out: `b7` is
+  B-000007.
+- Success looks like: the bike (the job it is in the shop for comes first on
+  its page), job, product or unit opens.
+- If it fails: "Enter a code like P-000123" (not a code, or a number without
+  its letter). "No record with P-999999" with **Scan again**. A QR code from
+  elsewhere shows "Not a BICII label" and is never opened; scanning
+  continues. "The camera only works
   over a secure connection. Open the app over HTTPS (or on localhost)."
   (type the code instead; [RUNBOOK](RUNBOOK.md#the-camera-scanner-on-phones-and-ipads)).
   "Camera access is blocked. On iPhone: Settings → Safari → Camera → Allow,
@@ -2169,30 +2286,38 @@ trackers and handovers needs **Manage adventures**.
 ### Take payment at collection
 
 - Before you start: the job is **Ready for collection** (or completed).
-  Read the Customer payments card and the line under **Lines**: they say
-  what was paid, online and at the counter, and what is left.
+  Under its status buttons it says **To pay** with the amount, and what
+  was paid already ("$50.00 paid at the counter"), or "Paid in full,
+  $250.00". The Customer payments card has the details.
 - Steps, by how the customer pays:
   - Through Stripe on their phone: **Send payment link** (any staff
     member, above), the customer pays on the page, and the card shows the
     balance **Paid** (press **Check with Stripe** if it doesn't after a
     minute). Then **Collected…**: it says "$… was paid online. Nothing
     is left to pay; take nothing.", and **Mark collected**.
-  - Cash, the shop's card terminal or the shop's own PayNow: take what
-    **Collected…** says ("Take only $…") and **Mark collected**. Nothing
-    needs recording: money taken as the bike leaves is not recorded in
-    BICII (D161e). Record a counter payment only for
-    money that came in **before** collection (a deposit, or part of the
-    bill on an earlier visit), so the page, the link and Collected ask the
-    right amount.
+  - Cash, the shop's card terminal or the shop's own PayNow: take the
+    amount under **To pay** (**Collected…** says it again) and **Mark
+    collected**. Nothing needs recording: money taken as the bike leaves
+    need not be in BICII (D161e). If you want it there, **Record payment**
+    beside the amount opens the sheet with it filled in. Do record money
+    that came in **before** collection (a deposit, or part of the bill on
+    an earlier visit), so the page, the link and Collected ask the right
+    amount.
 - While Stripe is still confirming a payment, **Collected…** says
   "Stripe is still confirming $Z paid online, so $Y still to pay may
   already be covered. Press Check with Stripe before taking anything."
-  and names no amount to take. Press **Check with Stripe** on the
+  and names no amount to take; the line under the status buttons says the
+  same instead of **To pay**. Press **Check with Stripe** on the
   Customer payments card first, and take nothing until the payment shows
   **Paid**; then **Collected…** says what is left, if anything. BICII
   does not stop you marking the job collected meanwhile
   ([R-093](RISKS.md#r-093--mark-collected-is-allowed-while-stripe-is-confirming-a-payment)).
   Collected stops any payment link.
+- If it fails: "Couldn't load what is paid. Refresh before you take or
+  give back money." instead of **To pay** (rare: the rest of the page
+  loaded, the payments did not). Press **Refresh** beside it, or on the
+  Customer payments card. Until then **Collected…** says the same, and
+  **Tell the customer** leaves the amount out of its message and says so.
 
 ### Record a counter payment
 
@@ -2203,7 +2328,8 @@ trackers and handovers needs **Manage adventures**.
   manager to check (see "Review counter payments (admins and managers)").
   One an admin or manager records needs no check (D272).
 - Steps: on the job's **Customer payments** card press **Record counter
-  payment**. Under **What it is for** choose a deposit that is due (or
+  payment** (on a completed job also **Record payment** beside the amount
+  to pay). Under **What it is for** choose a deposit that is due (or
   was refunded in Stripe), "Record the $120.00 deposit for the quote
   answered …" (its amount is fixed: the deposit's), or **Towards the
   bill** (any amount, prefilled with what is left to pay, also before the
@@ -2215,12 +2341,14 @@ trackers and handovers needs **Manage adventures**.
   or PayNow reference) and a **Note** if useful. Press **Record $… cash…**
   (or "by card…", "by PayNow…"), check the question that repeats the
   amount and method, then **Record $…**.
-- Warnings, which never stop you: "The customer's quote page still asks
-  the full $… deposit online. Record the deposit instead if this money is
-  for it."; "The deposit stays 'due' on this card, and is asked online
-  again if the job is reopened, unless you record it as the deposit.";
-  "This is $… more than still to pay; it will show as paid above the
-  bill."
+- Warnings, which never stop you: "$10.00 by PayNow was already recorded
+  on this job at 10:08 pm by Marcus Tan." (the same amount, paid the same
+  way, in the last 15 minutes: check that it is not the same money); "The
+  customer's quote page still asks the full $… deposit online. Record the
+  deposit instead if this money is for it."; "The deposit stays 'due' on
+  this card, and is asked online again if the job is reopened, unless you
+  record it as the deposit."; "This is $… more than still to pay; it will
+  show as paid above the bill."
 - Success looks like: a toast "Recorded $… at the counter on J-…", the
   row under **At the counter** ("Deposit · PayNow", the amount, "Paid …
   · Ref … · recorded by …"), **Paid at the counter** in the totals and the
@@ -2258,9 +2386,10 @@ trackers and handovers needs **Manage adventures**.
     $380 bill), record the $400 as **Given back…**, then record the $380
     kept as a new counter payment dated today, not back-dated, or that
     day counts twice.
-  Answer "Why was it recorded in error?" or "Why was it given back?",
-  then **Void payment** or **Record as given back** (or **Keep payment**
-  to leave it).
+  Answer "Why was it recorded in error?" (tap **Recorded twice**, **Wrong
+  amount** or **Wrong job**, or type) or "Why was it given back?", then
+  **Void payment** or **Record as given back** (or **Keep payment** to
+  leave it).
 - Success looks like: a toast "$… voided: recorded in error" or "$…
   recorded as given back"; the row struck through with "Recorded in error:
   …" or "Given back: …", who and when; the timeline "Counter payment of $…

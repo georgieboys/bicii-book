@@ -46,6 +46,8 @@ export type EventDescription = {
   tone: StatusTone;
   /** Where the title links (the appointment a job was opened from). */
   href?: string;
+  /** How many of the quote's items the customer approved and declined (quote_answered). */
+  answer?: { approved: number; declined: number };
 };
 
 type Payload = Record<string, unknown>;
@@ -282,6 +284,7 @@ export function describeEvent(
         title: `Quote answered${name ? ` by ${name}` : ""}: ${approved} approved, ${declined} declined`,
         detail: null,
         tone: approved > 0 ? "done" : "waiting",
+        answer: { approved, declined },
       };
     }
     case "part_ordered": {

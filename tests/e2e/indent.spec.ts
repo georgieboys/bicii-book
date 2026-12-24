@@ -9,7 +9,8 @@ import { createSupplier } from "./purchasing-helpers";
  * Indent parts and quotes (Phase 13 step 2; PLAN D140-D146, ADR-024), on a
  * phone and an iPad: the admin proposes a part the shop doesn't stock and
  * its fitting on a new job, sends a quote and gets the link once; the
- * customer opens it signed out and approves both items on the quote page;
+ * customer opens it signed out and approves both items on the quote page,
+ * which the board's row and the top of the job then say;
  * the supplier's delivery is made in SQL as the admin through the same
  * RPCs (receiving has its own spec); then the admin
  * orders the approved part onto the supplier's draft (the job moves to
@@ -19,10 +20,11 @@ import { createSupplier } from "./purchasing-helpers";
  * it (R-082). Then (D149a, D149b, D149c): Complete opens a checklist of the
  * approved items, where a part never ordered in BICII is fitted as bought
  * outside BICII at the cost the admin enters (the stock count does not
- * change); and Cancel job lists them with Cancel only, naming the open
- * quote it withdraws. D160: voiding the line a fitted item became puts the
- * item back to approved, with Fit and Cancel, and it is fitted again from
- * the stock the void returned. Every record carries tagFor(testInfo).
+ * change); and Cancel job lists them with Cancel only and the job's lines
+ * with Void, naming the open quote it withdraws. D160: voiding the line a
+ * fitted item became puts the item back to approved, with Fit and Cancel,
+ * and it is fitted again from the stock the void returned. Every record
+ * carries tagFor(testInfo).
  */
 
 /** Sends the job's proposed items as a quote and returns the link (shown once). */
@@ -70,7 +72,8 @@ test("indent part: proposed, quoted, answered, ordered, received and fitted", as
   await partSheet.getByRole("combobox", { name: /^Part/ }).fill(tag);
   await partSheet.getByRole("option", { name: new RegExp(partName) }).click();
   await partSheet.getByLabel("Quantity").fill("2");
-  await partSheet.getByLabel("Supplier").selectOption({ label: supplierName });
+  await partSheet.getByRole("combobox", { name: /^Supplier/ }).fill(tag);
+  await partSheet.getByRole("option", { name: new RegExp(supplierName) }).click();
   await partSheet.getByRole("button", { name: "Propose part" }).click();
   await expect(partSheet).toBeHidden();
   await expect(toast(page, /Part proposed/)).toBeVisible();
@@ -159,7 +162,15 @@ test("indent part: proposed, quoted, answered, ordered, received and fitted", as
   await expect(customer.getByRole("heading", { level: 1 })).toHaveText("This link is not valid");
   await customerContext.close();
 
-  await page.reload();
+  // The board marks the job; its answer stands at the top and leads down to the card.
+  await page.goto(`/jobs?q=${job.jobNumber}`);
+  const row = page.getByRole("link", { name: new RegExp(`^${job.jobNumber}`) });
+  await expect(row).toContainText("Approved, to fit");
+  await row.click();
+  const answer = page.getByRole("link", { name: /^Customer answered the quote/ });
+  await expect(answer).toHaveText("Customer answered the quote: 2 approved, 0 declined");
+  await answer.click();
+  await expect(page).toHaveURL(/#indent-parts$/);
   await expect(card.getByLabel("Quote status")).toContainText(`Quote answered by Intake ${tag}`);
   await expect(items.getByRole("listitem", { name: partName })).toContainText("Approved");
   // R-082: approved items are a memo under the total until they are fitted.
@@ -171,7 +182,7 @@ test("indent part: proposed, quoted, answered, ordered, received and fitted", as
   // 4. Order the approved part from its supplier; the job waits on parts.
   await card.getByRole("button", { name: "Order approved parts" }).click();
   const orderSheet = page.getByRole("dialog", { name: "Order approved parts" });
-  await expect(orderSheet.getByLabel("Supplier")).toHaveValue(/.+/);
+  await expect(orderSheet.getByRole("combobox", { name: /^Supplier/ })).toHaveValue(supplierName);
   await orderSheet.getByRole("button", { name: "Add to order" }).click();
   await expect(orderSheet).toBeHidden();
   await expect(toast(page, "Added to the supplier's draft order.")).toBeVisible();
@@ -241,8 +252,9 @@ test("indent part: proposed, quoted, answered, ordered, received and fitted", as
   const lines = section(page, "Lines");
   await expect(lines).toContainText(partName);
   await expect(lines).toContainText("Wheel True");
-  // Both are on the bill now: no memo.
+  // Both are on the bill now: no memo, and nothing left to do about the answer.
   await expect(memo).toHaveCount(0);
+  await expect(answer).toHaveCount(0);
 
   // Fitted parts are no longer reserved.
   await page.goto(product.url);
@@ -330,7 +342,12 @@ test("Cancel job lists the approved items with Cancel only, and withdraws the op
   test.setTimeout(240_000);
   const tag = tagFor(testInfo);
   await signIn(page, "admin");
-  const job = await createJobViaIntake(page, { tag, requestedWork: "Wheel check" });
+  // With a line on its bill, which a cancelled job can't keep either (D16).
+  const job = await createJobViaIntake(page, {
+    tag,
+    requestedWork: "Wheel check",
+    services: ["Full Service"],
+  });
   const card = section(page, "Indent parts and quote");
   const propose = async (service: string) => {
     await card.getByRole("button", { name: "Propose service" }).click();
@@ -354,7 +371,7 @@ test("Cancel job lists the approved items with Cancel only, and withdraws the op
   await change.getByRole("button", { name: "Cancel job…" }).click();
   const checklist = page.getByRole("dialog", { name: `Before cancelling ${job.jobNumber}` });
   await expect(checklist).toContainText(
-    "Cancel each approved or ordered item first. A cancelled job can't keep items waiting.",
+    "Cancel each approved or ordered item and void each line first.",
   );
   await expect(checklist).toContainText("Cancelling the job withdraws the quote sent");
   await expect(checklist).toContainText("its item goes back to Proposed.");
@@ -367,6 +384,14 @@ test("Cancel job lists the approved items with Cancel only, and withdraws the op
   await cancelItem.getByLabel(/^Reason/).fill("Customer took the bike elsewhere");
   await cancelItem.getByRole("button", { name: "Cancel item" }).click();
   await expect(cancelItem).toBeHidden();
+  // Not settled yet: the line, voided in the same sheet.
+  await expect(checklist).toContainText("Void each line first.");
+  await expect(checklist).not.toContainText("All settled.");
+  const line = checklist.getByRole("listitem", { name: "Full Service" });
+  await line.getByRole("button", { name: "Void Full Service" }).click();
+  await line.getByRole("button", { name: "Customer said no" }).click();
+  await page.waitForTimeout(500); // the confirm button ignores presses for 400 ms
+  await line.getByRole("button", { name: "Void line" }).click();
   await expect(checklist).toContainText("All settled.");
 
   await checklist.getByRole("button", { name: "Cancel job…" }).click();
@@ -424,7 +449,7 @@ test("Voiding a fitted indent part puts it back to approved, with Fit and Cancel
 
   // Void its line: the confirmation says the item goes back to approved.
   const partLine = page.getByRole("row", { name: new RegExp(partName) });
-  await partLine.getByRole("button", { name: "Void…" }).click();
+  await partLine.getByRole("button", { name: `Void ${partName}` }).click();
   await expect(partLine).toContainText(
     `Voiding puts ${partName} back to approved: fit it again or cancel it before completing the job.`,
   );

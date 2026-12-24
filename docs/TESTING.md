@@ -500,6 +500,12 @@ review, on `feat/staff-roles` in the second worktree, database
 - Device data on sign-out (`sign-out-device-data.test.tsx`, the actions
   mocked): Sign out and the login page remove the intake draft (v1 and
   v2), recent searches and kept notes, and nothing else.
+  `sign-in-connection.test.tsx`: when no answer comes, the email or the code
+  stays typed and says so, a refused code does not stay, Sign out says that
+  the session is still open, and an invitation keeps its name, email and role.
+  `use-focus-invalid.test.tsx`: a refused form sends the same list, ticks,
+  radio and text at the next press (React's reset used to put the list on its
+  first option), and a location keeps its kind.
   `note-draft.test.tsx`: a note not added yet is there again on its own job
   and kind, a tap beside the sheet does not close it, Cancel drops it, and it
   goes once the note is added, not when it was refused.
@@ -583,10 +589,14 @@ review, on `feat/staff-roles` in the second worktree, database
   a second step (job and customer named, focus on Back, confirm armed after
   400 ms), the Change status sheet with nothing pre-selected and its submit
   hidden while a cancel reason is open, "Keep job" beside "Cancel job"
-  (`job-status-actions.test.tsx`, action mocked); the timeline saying when
-  earlier events were left out (`job-timeline.test.tsx`); decimal
+  (`job-status-actions.test.tsx`, action mocked); the job's lead under the
+  customer, **Take this job** assigning only when pressed, and "Me" first
+  in Assign (`assignments-card.test.tsx`, action mocked), and a job that a
+  colleague took meanwhile staying theirs (`take-job.test.ts`); the newest two
+  notes under the requested work (`job-latest-notes.test.tsx`); the timeline
+  saying when earlier events were left out (`job-timeline.test.tsx`); decimal
   quantities and fraction-keeping steppers (`number-input.test.tsx`);
-  `ChipRadioGroup`'s single Tab stop and Arrow / Home / End
+  `ChipRadioGroup`'s single Tab stop, Arrow / Home / End and `disabled`
   (`chip.test.tsx`).
   Step 4: the board's filters from the URL (`workshop.test.ts`: defaults,
   every filter read, unknown views, groups, statuses, dates, ages and limits
@@ -594,12 +604,16 @@ review, on `feat/staff-roles` in the second worktree, database
   defaults out), the Singapore check-in presets and the Over 3 days /
   Overdue windows (`checkedInSince`, `checkedInBefore`, the overdue window
   agreeing with `isOverdue`),
-  `groupBoardJobs` and `visibleGroups`; Cult Commons rates typed as
+  `groupBoardJobs` and `visibleGroups`; a row of the list, from the
+  database's answer to what it says (`workshop-board.test.tsx`: the first
+  line of the work, cut to 80 characters, no lead, Overdue, and an approved
+  item to fit, asked for in the same request); Cult Commons rates typed as
   percentages (`cult-commons.test.ts`: `percentToRate` exact to 4 dp and
   refusing anything else, `formatRate`, `classifyRates` current / scheduled /
   past / cancelled as `private.cult_commons_rate_at` reads them);
   `shopDayStart`, `fromShopLocal`, `toShopLocal` (`dates.test.ts`); jobs in
-  search (`search.test.ts`: an exact J- number puts Jobs first, `/jobs/{id}`).
+  search (`search.test.ts`: an exact J- number, or a job found by its customer
+  or bike, puts Jobs first, part of a number does not, `/jobs/{id}`).
 - Phase 4 (M1.4) app: the stock display helpers (`inventory.test.ts`:
   `stockTone` danger at 0 or with a location below zero, waiting at the
   reorder point; `stockLabel` and `signedQuantity` with a real minus sign;
@@ -624,6 +638,8 @@ review, on `feat/staff-roles` in the second worktree, database
   unchanged.
 - Phase 4 Step 4: `hrefForRecord` (`ids.test.ts`: B/J/P/U to their pages,
   C, PO and S null until Phases 6 and 7, every kind covered);
+  `typedShortId` (a typed number without its dash and zeros; a bare one only
+  where a kind is given), while `parseShortId` stays strict;
   `interpretScan` (`scan.test.ts`: bare IDs in any case, the public QR URL
   of each accepted base, the Admin's own /q URL, other hosts and paths,
   `http` against an `https` base, javascript:, data:, file: and Wi-Fi
@@ -633,8 +649,9 @@ review, on `feat/staff-roles` in the second worktree, database
   Sold, a unique product without an available unit has no Publish;
   `publicationChecklist`, `missingRequirements`,
   `publicAvailabilityLabel`); the header jump (`search.test.ts`:
-  `shortIdJump` opens an exact short ID in any case through /q, anything
-  else goes to the results); the camera states (`camera.test.ts`:
+  `shortIdJump` opens a short ID through /q in any case and without its
+  zeros, a job's without the dash too; S5, C60, a bare number and anything
+  else go to the results); the camera states (`camera.test.ts`:
   getUserMedia errors to denied / insecure / unsupported / failed, Phase
   0's messages kept; since D275, inside a frame a denied camera says the
   camera doesn't work inside Shopify, and `isFramed` tells a framed window
@@ -650,6 +667,10 @@ review, on `feat/staff-roles` in the second worktree, database
   live. `workshop-reads.test.ts`: intake reads a customer's bikes with the
   newest open job of each in one request, a preset bike's owner wins over
   another customer, an archived owner leaves the bike out and says why; a
+  bike and a customer come with their open jobs, whatever their age, and the
+  closed ones are a list of their own (`job-history.test.tsx`: no "In the
+  shop" without an open job, the bike's name on a customer's page, and a list
+  that shows five and folds the rest); a
   status change is one call, a missing reason lands on the note in the words
   for the move, and a job that is gone says so. `search-picker.test.tsx`:
   a search that failed runs again with Try again, with Enter and when the
@@ -672,8 +693,17 @@ review, on `feat/staff-roles` in the second worktree, database
   leaves a real one alone. `toast-action.test.tsx`: a confirmation leaves
   with the next tap, an error stays. `people.test.ts` and
   `customer-from-search.test.tsx`: the search that found nobody starts the
-  new customer. `intake-wizard.test.tsx`: 1.5 hours typed at check-in are
-  billed as 1.5 (they became 15). `record-sale-sheet.test.tsx`: the search
+  new customer; somebody on file with the same number (with or without the
+  country code) or address is named and can be taken, and that search is left
+  out when the form is sent first, its late answer dropped, and never more
+  than one is on its way.
+  `intake-wizard.test.tsx`: New job starts in its search; a bike that was
+  found, tapped or just added, and the only bike a customer has, lead
+  straight to the work, and Back to the bike; a bike with an open job says so
+  on Work and Review; the job can be made once the work is typed, not in the
+  button's first 400 ms, and a refusal is said on the step it came on; 1.5
+  hours typed at check-in are billed as 1.5 (they became 15).
+  `record-sale-sheet.test.tsx`: the search
   stays under the items, and no cost, yield or Cult Commons shows until it is
   opened. `today-lists.test.ts` (unit): Today's lists come from one
   request; a list that failed is null and logged while the others show, a
@@ -1125,21 +1155,38 @@ for cost or purchasing holders only); `settleNeeded` over the 11 job
 statuses × 7 request statuses mirrors the trigger (a move out of the open
 statuses with an approved or ordered item); `settleTitle`,
 `settleDescription` and `quoteWithdrawNote` (open and expired quotes only,
-the item count's words). `tests/unit/job-status-actions.test.tsx`: Complete
+the item count's words). `tests/unit/quote-answer-row.test.tsx`: the
+customer's answer at the top of the job, its link and tone, while an
+approved item is not ordered, fitted or cancelled; with nothing approved,
+until the declined items are cancelled or another quote is sent; after
+several quotes, the newest answer that leaves something to do.
+`tests/unit/job-status-actions.test.tsx`: Complete
 with items reads **Complete…**, opens "Before completing J-…" and calls
 nothing; **Complete job** is disabled until the page's list is empty, then
 completes; Change status opens the same checklist; Cancel job offers only
 **Cancel item…** (an ordered part's PO link for Manage purchasing) and its
-own **Cancel job…** waits; a job completed before the guard lists its
-items with "Reopen the job…" on Collected; after the checklist Collected…
-still asks for the confirmation; the open-quote note; a stale
-`work_order_has_unfitted_requests` toasts, refreshes and opens the
+own **Cancel job…** waits; it lists the lines on the bill too, or alone,
+voids one in the sheet, and says "All settled." only without items and
+lines, while Complete goes straight on with lines; a job completed before
+the guard lists its items with "Reopen the job…" on Collected; after the
+checklist Collected… still asks for the confirmation; the open-quote note;
+a stale `work_order_has_unfitted_requests` toasts, refreshes and opens the
 checklist; a stale Cancel job, from Change status or from the checklist's
 own, says "Cancel the job's approved and ordered items before cancelling
-it." and never "Fit or cancel"; the Change status note reaches the move
-after the checklist (Complete job) and after the Collected confirmation,
-and Back drops it. The Collected confirmation's sentence is the paid-online one
-only (`collectedNotes` in `payments.test.ts`). `tests/unit/indent-sheets.test.tsx`
+it." and never "Fit or cancel"; one refused for a line
+(`work_order_has_lines`) shows that line with the fresh page, by either
+way, and never "All settled." while the page is on its way; the Change
+status note reaches the move after the checklist (Complete job) and after
+the Collected confirmation, and Back drops it. The Collected
+confirmation and Change status say the money's sentences (`collectedNotes`
+in `payments.test.ts`), with nothing paid "Nothing is recorded as paid.
+Take $145.00.". `tests/unit/to-pay-row.test.tsx`: the amount to pay with
+what was paid and how, **Record payment** with it filled in, a paid or
+empty bill without the button (the sheet stays while it has news of an
+online payment), no amount while Stripe confirms one, nor when the payments
+could not be read (**Refresh** instead). A job without a line says so on
+Complete, by either way, and before Collected.
+`tests/unit/indent-sheets.test.tsx`
 (the Fit sheet): **Bought outside BICII** only for `canBuyOutside`, the
 cost prefilled from the expected cost with its hint and the total; never
 for an ordered part, a service or without the permission; **Record and
@@ -1157,8 +1204,10 @@ voided", or ordered; the bought-outside detail); `indent.test.ts` D160's
 plain-words notes; `void-line-control.test.tsx` the void confirmation: a
 part line's stock sentence alone, a fitted indent line's "Voiding puts
 <part> back to approved: fit it again or cancel it before completing the
-job." before it, "back to ordered" for an ordered item, and the toast
-"<item> is back to ordered"; `sheet.test.tsx` that a sheet over another puts the outer sheet's
+job." before it, "back to ordered" for an ordered item, the toast
+"<item> is back to ordered", a ready reason in one tap (the focus on the
+first, never in the field) or a typed one, and a refusal above the reason,
+which stays, until the next try; `sheet.test.tsx` that a sheet over another puts the outer sheet's
 toast inset back when it closes.
 
 The customer's quote page and quote emails (Phase 13 step 3, D142–D144):
@@ -1315,12 +1364,12 @@ money formatted as Postgres sent it, `heldOverTotal` included, processing,
 unknown states and figures that do not apply); `job-page.test.ts`
 (`getJobPage` over a stub client, ADR-031: the whole page from one
 request, costs only where the document holds them, the memo of approved
-items not on the bill (R-082) or the payments card missing on its own,
-with the error's code logged, when that part failed);
+items not on the bill (R-082) or the payments missing on their own, with
+the error's code logged, when that part failed);
 `docs-links.test.ts` (the runbook link is `georgieboys/bicii-book` and
 names headings the runbook has); `job-status-actions.test.tsx` (the
 Collected button's confirmation says what was paid online and what to
-take, and nothing about payments when there were none; Change status warns
+take, or that nothing is recorded as paid; Change status warns
 that Collected is final when it is picked. Neither names approved items
 not on the bill any more (R-082): since D149b the settle checklist comes
 first, below);
@@ -1420,11 +1469,14 @@ and none with nothing open, the two notes; void: admin only,
 nothing expired); `payment-sheets.test.tsx` (`SendBalanceLinkSheet`'s
 channels and replaces line, live or already expired,
 `BalanceLinkSentSheet`'s alerts, `CounterPaymentSheet`'s choices, fixed
-deposit amount, prefill, warnings, two-step commit and dates, the cap
-before the confirm step and focus on the first invalid field after a
-refusal); `payment-step3.test.ts` (labels, warnings,
-notes, `linkLine`, `payPath`, `canSendLink`, the message and email,
-`counterReceivedAt`, `depositBadge`); `balance-email.test.ts` (the key
+deposit amount, prefill, warnings, a payment that looks recorded twice
+named in the form and in the question, two-step commit and dates, the cap
+before the confirm step, focus on the first invalid field after a refusal,
+and the recorded deposit's amount once the page no longer offers it);
+`payment-step3.test.ts` (labels, warnings, the same amount the
+same way within 15 minutes among them, notes, `linkLine`, `payPath`,
+`canSendLink`, the message and email, `counterReceivedAt`,
+`depositBadge`); `balance-email.test.ts` (the key
 `balance-<link id>`, off sends nothing, the failure log holds no token,
 address or amount); `payment-reports.test.ts` (labels, copy,
 `movementCount`, `heldGroups`' order and exact display totals, the cursor);
@@ -1440,7 +1492,8 @@ names, the live link without its hash, counter issues),
 `payments.test.ts` (`paidSummary`, the renamed `paidOnlineSummary`, for
 counter-only, mixed and processing jobs, and `nothingLeft` only when
 balance_due is 0 with nothing paid ahead; `collectedNotes`, with "Nothing
-is left to pay; take nothing." and no "Take only" while Stripe is
+is left to pay; take nothing.", what is due when nothing is recorded, that
+what is paid could not be read, and no "Take only" while Stripe is
 confirming a payment, also when nothing else is paid);
 `heldOverSentence` by source), `payments-card.test.tsx` (the render rule,
 header actions, totals, the link line, "Part of the balance", issue keys,
@@ -1519,8 +1572,8 @@ every page would then load twice), and `tap-feedback.test.tsx` (every
 shared control made of links carries the pending mark, with no box and no
 words; the filters, days and tabs of the open page fetch nothing ahead;
 the date form, a short ID in the header and Go to Today wait in a
-transition and show it; a picked date opens once, after its pause or at
-once with Enter or Go).
+transition and show it; a number typed short there is remembered in full;
+a picked date opens once, after its pause or at once with Enter or Go).
 `nav-prefetch.test.tsx` holds what the menus fetch ahead against the
 `loading.tsx` files: a page without one is never fetched, every other is;
 nor is a page's link to itself for another month or search.
@@ -1563,7 +1616,8 @@ for): that reader downloads while "Allow camera" waits, once, and never for
 a blocked camera or a browser with its own; a label read opens `/q/…`; the
 page has 166 ms to itself after each look, however long the look took; a
 failed download, or no picture for 5 seconds, says the camera would not
-start, and Try again works.
+start, and Try again works; typed, "b28" opens B-000028 and "28" alone asks
+for a code.
 `capture-button.test.tsx`: the photo upload client downloads when Take photo
 or Choose photos is pressed, or with a photo picked before that, once, never
 with the page; a download that failed starts again with the photo.
@@ -1662,9 +1716,10 @@ Each invariant from SPEC §23 has at least one test, named after it:
 | Assignments (D22) | one active lead per job; a new lead closes the previous lead's row (not demoted); additional → lead switch; replay no-op; unassign returns null on replay; `staff_inactive`; `work_order_closed` on collected/cancelled jobs; `lead_mechanic_id` equals the active lead after every operation; rows are immutable except closing once (`assignment_immutable`). |
 | Job photos are never public (D19) | `record_attachment` on a job writes `photo_added`; `delete_attachment` writes `photo_removed` with the reason; unknown job P0002; `product` and `inventory_unit` accepted from Phase 4 and `consignment_item` from Phase 6 (unknown → P0002); public via `record_attachment` or `set_attachment_visibility` → `attachment_work_order_never_public`; CHECK `attachments_work_order_never_public` exists. |
 | Lines (D14, D15) | `work-order-lines.test.ts`: sale-price overrides by anyone, cost overrides only with view_costs (42501); a manual line with no cost (mechanic2's always, an admin's left empty) is `cost_pending` with cost 0 while one with cost 0 entered is not, `work_order_totals_staff.cost_pending_count` counts the live ones and drops a voided one once it is re-added with its cost, the flag is immutable for the owner and the CHECK keeps it to costless manual lines; mechanic2's bad quantity or price on `add_service_line` / `add_manual_line` / `create_work_order` services gets 23514 with the constraint and no DETAIL (the service's cost never appears); inactive/archived service `service_unavailable`; quantity 0/10000/negative price 23514, NaN quantity refused, overflowing totals 22003; lines locked once completed (`work_order_locked` for a new add and for void) and unlocked after reopen; replays of add_* after completion return the original id with no new event; void needs a reason, keeps the row, replays without a second event and leaves the totals; owner edits, un-voids and deletes → `line_immutable`; Phase 4: voiding an inventory line writes its linked reversal and restores stock (`line_type_unsupported` is gone); same line id on another job or type → `line_conflict`; line and service RPCs return ids only. |
+| A line's quantity changed | `change-line-quantity.test.ts` (14): price, cost, words and pending cost kept, whoever changes it; the Cult Commons rate in force now; a part goes back to its own shelf and comes from there again, below zero if need be; consigned stock over two consignments; a discounted line, a build's part and an extra; refused for a unique item, a quoted line, a labour line, a completed job, impossible quantities and a line somebody else changed; a retry and two people at once count once |
 | Workshop concurrency (SPEC §25, D18, D22) | `workshop-concurrency.test.ts` (committed, real connections): same-id check-ins → one job, one `checked_in`; a check-in waiting on a bike being transferred fails with `bike_owner_mismatch`; a transfer is still pending (and waiting on a lock in `pg_stat_activity`) while a check-in holds the bike, and succeeds once it commits; two leads at once → one active lead mirrored on the job; a line racing completion is either before `completed_at` or refused with `work_order_locked` (both orders and a free race); same line id twice → one line, one event; two collections → one `collected`; two voids → one `line_voided`. |
 | Customer job projection (SPEC §4.2, §23; D8, D17, D19) | `workshop-customer-access.test.ts`, on the seeded jobs: a signed-in customer reads 0 rows from `work_orders`, `work_order_assignments`, `work_order_events`, `work_order_line_items`, `services`, `categories`, `cult_commons_rates`, `work_order_totals` and the three `_staff` views; `my_work_orders` returns exactly their non-cancelled jobs newest first (Tan: J-000001, not the cancelled J-000008) with exactly the documented keys and the coarse status (Priya's diagnosing J-000009 reads `received`, its voided line out of the total); `private.customer_job_status` maps all 11 statuses; `my_work_order_lines` has exactly description, quantity, unit price, total, currency and id, live lines only; `my_work_order_timeline` is check-in plus customer-status changes only (received → diagnosing, notes, approvals, assignments, lines and in_progress ↔ paused add nothing; completing and reopening do) plus customer photos still on the job (internal, re-hidden and deleted ones absent); `my_work_order_attachments` never internal; cancelled jobs and another customer's job return nothing; D17: after a transfer the previous owner keeps the job and the new owner does not see it (also on the seeded Bianchi sale), a job on a bike archived afterwards is still listed; staff without a customers row and archived customers get nothing; anon is refused (42501). |
-| Jobs in staff search (SPEC §7.2, §20) | `staff-search.test.ts`: "J-000004", "j000004", "J000004" rank 1.0 with Chloe's Giant as title, "customer · requested work" as subtitle and the job number as short_id; "000004" contains-match at 0.6; at least three characters; cancelled and collected jobs found; the kinds filter keeps jobs in or out; `archived = true` returns no jobs; an unknown kind is 22023 (`supplier` since Phase 4 made `product` known). |
+| Jobs in staff search (SPEC §7.2, §20) | `staff-search.test.ts`: "J-000004", "j000004", "J000004" and, without the zeros, "J-4", "j4" rank 1.0 with Chloe's Giant as title, "customer · requested work" as subtitle and the job number as short_id; "000004" contains-match at 0.6; at least three characters; cancelled and collected jobs found; the kinds filter keeps jobs in or out; `archived = true` returns no jobs; an unknown kind is 22023 (`supplier` since Phase 4 made `product` known). By customer and bike (`20261224001700`): Priya's name, phone (whole or in part) and email find her four jobs, newest check-in first, from 0.92 down, above every match by words and below an exact phone number or email; 60 more customers of the same name do not push them off a page of 30; a bike's name, serial number (whole or in part) and B- number find its jobs; Completed and Ready for collection are found, collected and cancelled only by number; a job found by number and by name is one row; part of a B- number brings no jobs; a name in Chinese does; when more than 100 match, the newest are listed. |
 | The seed's timelines read true (TESTING "Seed data") | `workshop-seed.test.ts`: J-000001…J-000009 with their customer, bike, status, lead (= the active lead assignment) and stamps at their exact offsets from check-in; J-000001/J-000002 totals exactly as documented through `work_order_totals_staff`; J-000009's voided line out of its total; exactly one D20-overdue job at seed time (J-000006, through `isOverdue` with `now` pinned to J-000007's check-in, so an existing seeded database that has aged still passes); for every job: events in id order strictly increasing in time, exactly the expected events by type, nothing but J-000007 stamped within 30 minutes of the seed, every trigger-written actor equal to the row's `created_by` / `assigned_by` / `voided_by` and every status change by the job's lead, costed lines added by a view_costs holder, no line event after completion; J-000007 checked in after the Bianchi's `transferred` event. |
 | Stock-consuming line consumes once (Phase 4) | `inventory-ledger.test.ts` "a stock-consuming work-order line cannot consume inventory twice": a replay of `add_inventory_line` → one line, one `job_consumption`, stock decremented once, `replayed = true`, also after completion; the same line id with other arguments or on another job → `line_conflict`; concurrent (committed) for a quantity part and a unique unit → one line and one movement, the second call `replayed = true`. |
 | Void creates reversal, never deletes (Phase 4) | `inventory-ledger.test.ts`: original intact, one `reversal` with `reversal_of_id`, stock restored, `stock_reversed` and `line_voided` once each, second void a no-op, two concurrent voids one reversal; "voiding is never blocked by publication rules" (photo removed and price cleared after the sale, then reopen and void → unit available, product public). `work-order-lines.test.ts` proves the same through Phase 3's void path. |
@@ -1696,7 +1751,7 @@ Each invariant from SPEC §23 has at least one test, named after it:
 | Public QR pages expose only explicitly published records (Phase 4, SPEC §23) | `inventory-publication.test.ts` "public QR pages expose only explicitly published records": as anon, `reporting.public_items` has no draft, internal_only or archived product and no unit of an unpublished product (unknown and unpublished short IDs equally absent); its columns equal the documented list exactly (no cost, serial, SKU, internal note or location; a unit's cost and serial never appear in the rows); `sale_price` equals `private.selling_price` for product and unit rows and follows a price change; a product row shows only its public photos, oldest first, as `{bucket, path, width, height, caption}`; a unit row shows the unit's, then the product's, then the bike's; held units and their product read `unavailable`, a sold unit and its product `sold`, a quantity product without stock `sold_out`; a written-off unit and every unit of a sold-then-archived product are absent; a linked bike's photos created before `sold_at` appear and those at or after it never do; a bike photo taken after the first handover to a buyer stays hidden after the bike returns to the shop and the job is reopened and completed again (D29); signed-in customers and staff see the same rows; anon calling `private.selling_price` directly gets 42501. |
 | Publication by hand (Phase 4, D26) | `inventory-publication.test.ts` "set_publication_status": for quantity products and unique products with and without an available unit, from every state, the targets the RPC accepts equal `manualPublicationTargets` and every refusal has its code (`publication_transition_invalid`, `publication_sold_by_sale`, `publication_requires_available_unit`); a manual `sold` and sold → public/internal_only refused, sold → archived allowed; a unit registered on a sold product restores it to public (`publication_changed` {sold → public}, both rows `available` to anon), so 'sold' with an available unit is unreachable and skipped in the matrix; same status is a no-op without an event; `publication_requires_photo` (none, or internal only) and `publication_requires_price` (a unique product with no price on product or unit); the slug is assigned once and survives unpublish, rename, archive and republish, `item-p-…` for a name without letters or digits; `publication_changed` events carry `{from, to}`, the actor and the trimmed reason; `reason_too_long`; mechanic1, mechanic2 and anon 42501; unknown product P0002. |
 | Split to a unique item (Phase 4, D28) | `inventory-split.test.ts`: the source loses one at the location and a draft unique product (name, description, brand, category and currency from the source; price from the source unless given) gets an available shop-owned unit there, both costs equal the source's default cost (read through the cost views as the admin), one `stock_adjustment` each side with "Split to U-…: reason", cost snapshot and request_id = unit id, `created` event with actor and reason; replay with the same ids returns the same result with one pair of movements, a reused unit or product id is `unit_conflict`; `insufficient_stock` (empty or other location), `location_inactive`, `product_not_quantity`, `product_archived`, `ownership_not_saleable`, `reason_required`, `reason_too_long` (> 480), a blank name 23514 without DETAIL; needs both adjust_stock and manage_inventory (42501 otherwise, anon too); mechanic2 with both but no view_costs splits and the carried costs equal the source's while their direct cost UPDATEs on the new product and unit are 42501; committed concurrency: the same unit id twice → one result, one pair of movements; two splits racing for the last item → one succeeds, the other `insufficient_stock`. |
-| Products and units in staff search (Phase 4) | `staff-search.test.ts`: the SKU typed as "shi l05a rf", "shil05arf" or in mixed case finds P-000001 at rank 1.0 with subtitle "SHI-L05A-RF · Shimano · 34 in stock"; SKU contains (≥ 3 characters) 0.7; exact P- and U- IDs rank 1.0 with or without the dash; name and brand words 0.45-0.85; on-hand from the ledger across locations (road tube 60), "Unique item" for unique products, "Inactive" appended for an inactive product; units by exact serial (1.0), part of it (0.7) and product-name words, subtitle "Available · Shop floor · S/N …"; the shop Brompton's serial finds both the bike and its unit at 1.0; the archived chain and an archived unit are left out and are the only hits with `archived = true`; "brompton" across all kinds adds products P-000005, P-000014 and unit U-000002 (the bike assertion is scoped to `['bike']`); 'product' and 'inventory_unit' are known kinds. |
+| Products and units in staff search (Phase 4) | `staff-search.test.ts`: the SKU typed as "shi l05a rf", "shil05arf" or in mixed case finds P-000001 at rank 1.0 with subtitle "SHI-L05A-RF · Shimano · 34 in stock"; SKU contains (≥ 3 characters) 0.7; exact P- and U- IDs rank 1.0 with or without the dash; name and brand words 0.45-0.85; on-hand from the ledger across locations (road tube 60), "Unique item" for unique products, "Inactive" appended for an inactive product; units by exact serial (1.0), part of it (0.7) and product-name words, subtitle "Available · Shop floor · S/N …"; the shop Brompton's serial finds both the bike and its unit at 1.0; the archived chain and an archived unit are left out and are the only hits with `archived = true`; "brompton" across all kinds adds products P-000005, P-000014 and unit U-000002, and since `20261224001700` the customers' three Brompton jobs still in the shop (the bike assertion is scoped to `['bike']`); 'product' and 'inventory_unit' are known kinds. |
 | Cult Commons end to end (Phase 5; SPEC §10, §31; D1) | `reporting.test.ts` "Cult Commons is 30% of positive yield after direct costs, per line": every `LINE_FIXTURES` row on its own job completed on its own isolated `TEST_DAY` equals the line's generated columns, its `financial_lines` entry (owner) and `daily_summary(day, day)` (admin); every `JOB_FIXTURES` row equals `work_order_yield` and the day's totals; the seeded loss-line job's Cult Commons is 12.00, not 7.50 (the Phase 5 fixture rows run through `cult-commons.test.ts` and `work-order-lines.test.ts` too). |
 | Negative yield never pays negative Cult Commons (Phase 5; SPEC §10; D32) | `reporting.test.ts`: as owner, every `financial_lines` entry's share is ≥ 0 and equals its line's share, `is_loss` matches the line's yield; every `daily_summary` row has `cult_commons_share` ≥ 0 and `loss_total` ≤ 0; a day with two loss lines and a 40.00 line: CC 12.00, yield −5.00, loss −45.00. |
 | Reports derived, never a second truth (Phase 5; SPEC §19.2) | `reporting.test.ts`: `reporting` holds views only (also `meta.test.ts`); over three test days with service, part, voided-part, collected, cancelled and open jobs, `daily_summary` money equals Σ `financial_lines` by day (both admin RPCs), each job's entries equal `work_order_totals_staff` and `work_order_yield`, the `jobs_*` counts equal the `work_order_activity_on` rows with the matching `*_on_day` flag, parts consumed/returned equal ledger sums, an empty day is a zero row, the appointment columns equal `appointment_daily` (d1 two scheduled and one no-show, d3 one arrived, 0 elsewhere) and the consignment placeholders are NULL; catalog price/cost edits and archiving the service leave the days and entries unchanged (snapshots). |
@@ -1758,7 +1813,7 @@ Each invariant from SPEC §23 has at least one test, named after it:
 | Snapshots, restatement, refunds, currency, mechanic (Phase 9; SPEC §23; D21, D101–D104) | `period-reports.test.ts`: new catalogue prices and costs and a 50% Cult Commons rate leave March 2025 unchanged, archived services, products and staff appear by name; reopening job B, voiding its loss line and completing it on 11 March moves it (200.00 / 0.00 / 200.00 / 60.00); a manager's refund counts on its recording day in `refunds_total` / `refund_count` and changes no gross, cost, yield or Cult Commons (restocked line kept), NULL on other bases; a USD line is excluded and counted in `excluded_foreign_line_count`; the by-mechanic breakdown and `report_activity_by_mechanic` credit the lead, 'unassigned' and 'not_workshop'; `report_activity` for the week |
 | Purchases and stock value (Phase 9; D105, D60) | `period-reports.test.ts`: a receipt today adds 1 receipt, 4 units and 30.00 purchases (deltas); `report_stock_value` adds 50.00 for +4 at 12.50, counts a NULL-cost product as uncosted and does not value it, values a 0.00 cost at 0, ignores a location below zero, counts a consigned unit and never values it |
 | Report arguments and access (Phase 9; D30, D91, D92) | `period-reports.test.ts`: reversed or NULL bounds `report_range_invalid`, 732 days `report_range_too_long` (731 pass) on all six ranged RPCs; bad keys, keys of another dimension and half or conflicting cursors `report_key_invalid`; a mechanic with only `view_financial_reports` as an exception (granted by the admin) gets gross, counts, refunds and consignment counts with every cost column NULL, full figures with `view_costs` added, as do a manager and the admin; mechanic1 (view_costs only) and mechanic2 get 42501 from the financial RPCs and may read activity; a customer gets 42501 from all seven; anon has no EXECUTE; no report RPC returns a float; each period-report column leads a valid index |
-| What a page reads beside the staff check, for whom (ADR-031 point 7) | `page-readers.stack.test.ts` (through PostgREST on the devstack, skips without it unless `BICII_REQUIRE_STACK=1`; read-only): the pages' own readers asked by an admin and by a mechanic without any exception. A sale, the sales list, movements, services, the Cult Commons rate, a consignor and a supplier give the mechanic the same records without costs and money, never an error; an unknown record is null; the board of one mechanic holds that person's jobs; a period's days and one job's figures; the adventures with each one's current version |
+| What a page reads beside the staff check, for whom (ADR-031 point 7) | `page-readers.stack.test.ts` (through PostgREST on the devstack, skips without it unless `BICII_REQUIRE_STACK=1`; read-only): the pages' own readers asked by an admin and by a mechanic without any exception. A sale, the sales list, movements, services, the Cult Commons rate, a consignor and a supplier give the mechanic the same records without costs and money, never an error; an unknown record is null; the board of one mechanic holds that person's jobs; a bike and a customer come with the jobs they have in the shop, the closed ones apart; a period's days and one job's figures; the adventures with each one's current version |
 | The app's report reads and export pagers (Phase 9 step 2; D30, D100) | `period-report-exports.stack.test.ts` (through PostgREST on the devstack, as the app calls it): walking `report_breakdown` two groups at a time with the cursor passed back as received visits every group once, in one page's order (job, product and mechanic); the breakdown export's groups add up to the summary's `line_count` and end with the summary's own TOTAL row; the lines export of the period and of J-000013 number their counts, newest first; mechanic1 (View costs only) and mechanic2 get 42501 from the summary; the by-mechanic rows are for any staff, the lead-less one "Unassigned" |
 | Stock reconciles with the ledger (Phase 9 step 3; SPEC §12, §23, §26; D106) | `stock-reconciliation.test.ts`: the seed has no unit or stock issue (no seeded negative_on_hand) and every unit's ledger equals the on-hand its status implies; running both RPCs and the exceptions writes nothing (movement, unit, unit-event and consignment row counts and stamps unchanged); the exact columns, none a cost, the 1..1000 clamp. Every RPC-reachable unit state reconciles after EVERY step, with the expected disposition: unit 1 held (`add_inventory_line`), voided back to available, held again, sold at completion, reopened to held (D25), sold again; unit 2 sold by `record_retail_sale`, refunded (still sold_by_sale, D7), restocked (in_stock while the old sale line still names it), transferred (ledger location = the new one); unit 3 held, voided, job cancelled (D16); unit 4 a consigned unit sold on a job (D44, item sold); unit 5 consigned and returned; unit 6 written off; none of them is an exception, and Phase 4's deferred check agrees. Each corruption, written as the owner with `session_replication_role = replica` and rolled back, gives exactly its code and the same `issue` in `operational_exceptions` (as the admin): an extra +1 at a second location `ledger_out_of_range`; a sold unit set available `sale_without_sold_status`; a sold unit given a later +1 `sold_without_sale`; a held unit whose job is cancelled without a void `held_without_open_job`, listed once as Phase 5's `unit_hold_stale`; an available unit given −1 `in_stock_without_ledger`; set written_off without a movement `ledger_without_stock_status`; location changed without movements `location_mismatch`; the item set sold while its unit is available `consignment_status_mismatch`; a quantity product below zero `negative_on_hand`, mirrored by exactly one `negative_stock` row; a unitless unique-product movement `unique_movement_without_unit` (the unit itself still clean); a moved unit `unit_count_mismatch` at both locations. `unit_expected_on_hand` equals `assert_unit_consistent`'s rule for all six statuses (consistent at net 1 exactly when it says 1, at net 0 exactly when it says 0). Access: every seeded staff member may call both RPCs; a customer gets 42501, anon has no EXECUTE, no API role selects the three views; a mechanic without `view_costs` reads the same unit row as the admin. |
 | Operational exceptions, extended (Phase 9 step 3; D34, D104, D107, D108) | `operational-exceptions.test.ts`: with one row of each Phase 5 kind, the first nine columns of `reporting.operational_exceptions` for Phase 5's kinds equal exactly what Phase 5's own view body (read from `20261004002500_daily_summary.sql`) returns, and the appended columns are `issue` (the kind; `negative_on_hand` for negative_stock), `short_id` = `title` = `entity_label`, `detail` = `subject_label`, `amount` and `currency` NULL; the RPC returns `OPERATIONAL_EXCEPTIONS_COLUMNS` (Phase 5's nine, then the six appended). D107: an item received 60 and sold 45 shop days ago is raised for the admin with amount 300.00, currency SGD, days 45, since = the sale and the consignor's name in subject and title; the threshold hides it at 60 and 45 and shows it at 44 and 30; the current value again writes no `schedule_events` row and a change writes one with `{from, to}`; 0, 366 and NULL are `alert_days_out_of_range`; a direct UPDATE as the admin is 42501 and changes nothing; a mechanic with `manage_consignments`, mechanic2, mechanic1 and the manager get 42501; a partial settlement leaves 200.00, a full one clears it, a restock clears another item, and a sale 5 days ago is not raised. D108: the admin, the manager, mechanic1 (`view_costs`) and a mechanic with `manage_consignments` see the unsettled row, a mechanic with only `view_financial_reports` and mechanic2 do not; everyone sees a `unit_state_mismatch`; for each of the six, `report_exception_counts` per kind equals the list per kind and `today_dashboard(null).exceptions_now` its length. `private.integration_exceptions()` has exactly Phase 10's nine-column signature (from the catalogue), is definer, stable, `search_path=""`, executable by no API role, and is Phase 10's body (since reporting joined `main`): the admin sees each seeded `needs_attention` job once, as `integration_failed` with `issue`, `title` and `detail` filled by the view, and mechanic2 sees none (R-058); `exception_visible` gives the per-kind rule for the admin, the manager and mechanic2 (since Phase 14 step 2 also `payment_attention` and `stripe_attention`; the integration count is by kind). D104: an owner-written USD work-order line and a two-line USD sale are listed (`work_order_line` and `sale`, with S- number, description · USD and since = `recognized_at`), and they are exactly the documents `private.report_rows(…, true)` returns and `excluded_foreign_line_count` counts (1, 2 and 3). |
@@ -2027,6 +2082,9 @@ a result while a search is still waiting to be sent keeps the record open.
 A last test covers what sheets share: a tap beside New customer closes it
 only while nothing was typed, Return goes to the next field, and a name
 searched for while booking starts the new customer, over the booking.
+Somebody whose number is on file, typed again without its country code, is
+named: from Customers their page opens, at check-in the job goes on with
+them, and somebody else can still be added with that number.
 
 Phase 3 E2E helpers live in `tests/e2e/helpers.ts`, not a workshop
 module, because later phases' specs create jobs too: `tagFor(testInfo)`,
@@ -2039,22 +2097,33 @@ the wizard walked to Create job, intake photos skipped; signs nobody in).
 
 Phase 3 spec (`workshop.spec.ts`, `tagFor` from `helpers.ts`): SPEC §27.3
 journey 1 (its part line came with Phase 4, below), as the admin: /jobs → New job → a new
-customer and a new bike from the intake's sheets → requested work and
+customer and a new bike from the intake's sheets (which leads to the work;
+Back shows the bike chosen, with its B- number) → requested work and
 condition → Marcus Tan lead, Nur Aisyah additional → Full Service →
 Review → Create job; the job opens on its J- number with the Intake photos
 card, the fixture photo uploads and shows, Done drops `?intake`; People
 lists both; Wheel True × 2 gives $270.00, cost $0.00, yield $270.00, Cult
 Commons $81.00, after Cult Commons $189.00; a manual "Valve core" 1 × $5.00
 costing $2.00 (after Phase 4's part line) gives $284.00 and $83.46; voiding
-it with "Not needed" (two steps, 400 ms guard) brings $279.00 back and the voided line shows its
-reason; Start work → Complete (Add service now disabled with the lock
-explanation) → Ready for collection → Collected, with Completed and
+it with the ready reason "Not needed" (two steps, 400 ms guard) brings $279.00 back and the voided line shows its
+reason; Start work (no Intake photos card after it, even with
+`?intake=photos` in the address) → Complete (To pay $279.00, which Record
+payment fills in; Add service says that the job is completed again, D269)
+→ Ready for collection → Collected, which says to take it (Add service
+then disabled with the lock explanation), with Completed and
 Collected as separate dated rows; the timeline lists check-in, both
 assignments, the photo, the four lines, the part's stock use, the void and its reason, work
 started, completed, ready for collection and collected. Collected is the
-second step of "Collected…" (the job named, focus on Back). A reload mid-intake
+second step of "Collected…" (the job named, focus on Back). A job completed
+with nothing on its bill says so in the toast, under the status buttons and
+in Tell the customer, whose message names no money; **Add service** beside
+the words adds Wheel True, and it reads To pay $35.00. A reload mid-intake
 offers the draft back (Continue restores step and customer; Discard starts
-afresh). mechanic2 (no view_costs) opens J-000002 and sees its $300.00 total
+afresh). A known bike: the search has the cursor, the bike found goes
+straight to the work, which says that it is in the shop on its open job and
+links there; its owner, found by name, brings the only bike by itself; and
+Create job on Work makes the second job (at 320 px it still ends inside the
+screen). mechanic2 (no view_costs) opens J-000002 and sees its $300.00 total
 but no cost, yield or Cult Commons, and the page's data holds no cost key.
 
 Phase 4 (`inventory.spec.ts`, phone and iPad, every record tagged and
@@ -2107,8 +2176,8 @@ no longer offered. Split: one of a tagged product's 5 is split off with a
 reason; the new unit page shows its U- number and Available, and the
 source reads 4. Bike link: B-000011's page reads "In stock as U-000001 ·
 Available", archiving it toasts the `bike_in_stock` message, and the link
-opens the unit. Scanning: typing P-000001 opens the product, `b-000001`
-the bike, "hello" gives "Enter a code like P-000123", P-999999 shows "No
+opens the unit. Scanning: typing P-000001 opens the product, `b1` the
+bike, "hello" gives "Enter a code like P-000123", P-999999 shows "No
 record with P-999999" whose "Scan again" returns to /scan, and
 `/q/U-000001` (also lower case) redirects to the unit. The camera is
 stubbed in an init script with the permission granted:
@@ -2133,27 +2202,33 @@ Phase 3 step 4 (`workshop-board.spec.ts`, read-only on the seeded jobs so
 the phone and iPad runs share one database): as mechanic2 (Nur Aisyah, no
 view_costs) My jobs lists J-000002, J-000003 (as additional), J-000005 and
 J-000009 and not Marcus's J-000004, with group counts and no money on the
-board; Unassigned lists J-000007; the Overdue age filter lists J-000006
+board; Unassigned lists J-000007 with its work, "Squeaky brakes."; the
+Overdue age filter lists J-000006
 with its Overdue badge (D20) and not J-000002 (ready for collection, so
 never overdue however old the seed is, as with `E2E_RESET=0`); the status filter "Waiting on parts" lists
-J-000005 and not J-000006 and its chip removes it; "j000004" in the job
-number box finds J-000004. With the server's answer held back, a tap on My
+J-000005 and not J-000006 and its chip removes it; "j4" in the job number
+box finds J-000004, a name there is refused in place and 999999 is "No job
+J-999999". With the server's answer held back, a tap on My
 jobs marks and dims the link at once over the old board, and the mark is
 gone when the answer is in. On J-000002 she sees Total $300.00 and no
 "Cost", "Yield" or "Cult Commons" anywhere; on /settings/services prices
 but no cost, no New service, no Edit and no Cult Commons card. mechanic1
 sees Cult Commons $52.80 and BICII yield after Cult Commons $123.20 on
 J-000002 and the 30% rate (without Schedule). The admin's header search
-for "j-000004" opens J-000004 directly (Phase 4's short-ID jump), /search
-for it lists Jobs first and opens J-000004, which Chloe's Giant's
-Service history also lists. On a tagged service and job: the service
-created in settings is offered in the job's Add service; the lead is
+for "j4" opens J-000004 directly (Phase 4's short-ID jump), /search
+for "j-4" lists Jobs first and opens J-000004. Priya's page and Chloe's
+Giant's both start with In the shop, which has J-000002 (Ready for
+collection, on her Domane) and J-000004, and their other cards follow in
+order (DESIGN "Phones"). On a tagged service and
+job: the service created in settings is offered in the job's Add service; the lead is
 reassigned from Marcus Tan to Nur Aisyah in the Assign sheet (which says
-Marcus leaves the job); a note, the approval switch and a details edit
+Marcus leaves the job); a note (which then shows under the requested
+work), the approval switch and a details edit
 (a blank requested work refused with the typed internal note kept); the
 timeline shows both lead assignments, "Marcus Tan removed from the job",
 the note, "Marked customer-approved" and the details change; the board
-finds the job by number with Nur as lead.
+finds the job by number with the new work and Nur as lead; Nur removed,
+the admin leads it with **Take this job**.
 
 Phase 5 (`today.spec.ts`, phone and iPad; today's values asserted as
 deltas read just before acting, past days only from `seedAnchor()` /
@@ -2363,7 +2438,7 @@ helpers in `tests/e2e/purchasing-helpers.ts`: `createSupplier`,
 POSTs (`next-action` header) on purpose). Suppliers and orders: a buyer
 adds a supplier (tel: and https links), orders from it with the supplier
 preset, changes a line, submits and finds the PO from the header search
-however typed; mechanic2 follows PO-000002 (18 of 20, Overdue, DN-5531)
+without its dash; mechanic2 follows PO-000002 (18 of 20, Overdue, DN-5531)
 without any cost or control; a cancel needs a reason and keeps it in the
 history; a received PO is closed. Journey 3's receiving step: a counted
 product (reorder point 20, cost 12.00) and a tagged supplier; an order of
@@ -2553,7 +2628,10 @@ supplier; sending with nothing chosen says "Approve or decline every item
 (2 still need an answer)."; approving both shows "You approve $275.00";
 with a name the answer is thanked ("You approved 2 of 2 items"), and a
 reload shows the answer with no form; a 43-character link that is no
-quote's says "This link is not valid" (not the sign-in page). The card
+quote's says "This link is not valid" (not the sign-in page). The job's row
+on the board says **Approved, to fit**, and the job says "Customer answered
+the quote: 2 approved, 0 declined" at the top, which leads down to the card
+and is gone once both are fitted. The card
 shows "Quote answered by …" and Approved; **Order approved
 parts** adds the part to the supplier's draft and the job's header shows
 Waiting on parts; the order is submitted and received in SQL as the admin
@@ -2577,13 +2655,15 @@ completes the job, the part is in Lines and the timeline reads "Bought
 outside BICII · Bike Hub receipt 4471"; the product's Recent movements
 are exactly "Bought outside BICII +1" and "Used on job". Test 3, "Cancel
 job lists the approved items with Cancel only, and withdraws the open
-quote" (D149c): Wheel True approved on one quote, Basic Service on a
-second, open one; **Change status** says to cancel the approved and
-ordered indent items too, and its **Cancel job…** opens "Before cancelling
-J-…" ("Cancel each approved or ordered item first…", "Cancelling the job
-withdraws the quote sent …", "its item goes back to Proposed.") with no
-**Add to job** and its own **Cancel job…** disabled; **Cancel item…**
-with a reason, then "All settled.", **Cancel job…** with a reason (after
+quote" (D149c): Full Service on the bill, Wheel True approved on one
+quote, Basic Service on a second, open one; **Change status** says to
+cancel the approved and ordered indent items too, and its **Cancel job…**
+opens "Before cancelling J-…" ("Cancel each approved or ordered item and
+void each line first…", "Cancelling the job withdraws the quote sent …",
+"its item goes back to Proposed.") with no **Add to job** and its own
+**Cancel job…** disabled; **Cancel item…** with a reason, then "Void each
+line first…", **Void…** on Full Service with a ready reason in the same
+sheet, then "All settled.", **Cancel job…** with a reason (after
 the 400 ms confirm guard), the toast "J-… cancelled", the header
 Cancelled, the quote line "The last quote was withdrawn." and Basic
 Service back to Proposed. Test 4, "Voiding a fitted indent part puts it
@@ -2725,7 +2805,8 @@ $120.00 by PayNow…**, then the group "Record $120.00 by PayNow?" (focus
 on Back, "as the deposit on J-…?") and **Record $120.00**; the toast;
 Deposit paid, the "At the counter" row "Deposit $120.00, PayNow" with
 "Ref …" and "recorded by", Paid at the counter $120.00, the timeline
-"Deposit of $120.00 taken at the counter (PayNow)"; the part no longer
+"Deposit of $120.00 taken at the counter (PayNow)"; the sheet opened again
+for $120.00 by PayNow says it was already recorded (cancelled); the part no longer
 "Deposit due" and the order sheet lists it ticked with **Add to order**
 enabled and no callout (cancelled without ordering); the customer's page
 "Deposit of $120.00 paid. Thank you." with no Pay. **Given back…** hides

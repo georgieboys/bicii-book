@@ -339,10 +339,10 @@ describe("board filters from the URL (SPEC §7.2)", () => {
   });
 
   it("reads a job number however staff type it", () => {
-    for (const typed of ["J-000123", "j-000123", "J000123", "j 000123", "000123"]) {
+    for (const typed of ["J-000123", "j000123", "j 123", "J123", "J-123", "000123", "123"]) {
       expect(normalizeJobNumber(typed), typed).toBe("J-000123");
     }
-    for (const typed of ["123", "J-12345", "J-0001234", "B-000123", "Priya"]) {
+    for (const typed of ["J-1234567", "J-0", "B-000123", "B-123", "Priya"]) {
       expect(normalizeJobNumber(typed), typed).toBeNull();
     }
   });

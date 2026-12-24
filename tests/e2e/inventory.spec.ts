@@ -147,7 +147,7 @@ test("journey 3: a product is stocked, used on a job, returned to stock and used
   // 5. Void the line: back to 10, with a reversal linked to the original.
   await page.goto(`/jobs/${job.id}`);
   const partLine = page.getByRole("row", { name: new RegExp(name) });
-  await partLine.getByRole("button", { name: "Void…" }).click();
+  await partLine.getByRole("button", { name: `Void ${name}` }).click();
   await expect(partLine).toContainText(
     "Voiding returns 1 to Shop floor (a reversal is recorded; nothing is deleted).",
   );
@@ -189,6 +189,22 @@ test("journey 3: a product is stocked, used on a job, returned to stock and used
   await expect(toast(page, `Added 1 × ${name}. 9 left at Shop floor.`)).toBeVisible();
   await page.goto(product.url);
   await expect(section(page, "Stock").getByText("9 in stock")).toBeVisible();
+
+  // 7. It was three: the quantity is put right on the line, and the shelf follows.
+  await page.goto(`/jobs/${job.id}`);
+  const usedLine = page.getByRole("row", { name: new RegExp(name) });
+  await usedLine.getByRole("button", { name: `Quantity of ${name}` }).click();
+  await usedLine.getByRole("button", { name: "Increase" }).click();
+  await usedLine.getByRole("button", { name: "Increase" }).click();
+  await expect(usedLine).toContainText("3 × $12.00 = $36.00");
+  await usedLine.getByRole("button", { name: "Change to 3" }).click();
+  await expect(toast(page, `${name}: quantity 3`)).toBeVisible();
+  await expect(usedLine).toContainText("7 left at Shop floor");
+  await expect(page.getByLabel("Totals", { exact: true })).toContainText(/Total\s*\$36\.00/);
+  await page.getByRole("button", { name: "Show voided (2)" }).click();
+  await expect(page.getByRole("row").filter({ hasText: "Quantity 1 to 3" })).toHaveCount(1);
+  await page.goto(product.url);
+  await expect(section(page, "Stock").getByText("7 in stock")).toBeVisible();
 });
 
 test("a unique item goes on one job only, and is held for it", async ({ page }, testInfo) => {

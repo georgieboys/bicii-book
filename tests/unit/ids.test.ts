@@ -8,6 +8,7 @@ import {
   parseShortId,
   qrPayload,
   SHORT_ID_KINDS,
+  typedShortId,
 } from "@/lib/ids";
 
 describe("formatShortId", () => {
@@ -54,6 +55,30 @@ describe("parseShortId", () => {
     for (const bad of ["J-45", "J-0004567", "J000456", "X-000456", "J-00045a", "", "PO000001"]) {
       expect(parseShortId(bad), bad).toBeNull();
       expect(isShortId(bad)).toBe(false);
+    }
+  });
+});
+
+describe("typedShortId", () => {
+  it("reads a short ID without its dash and leading zeros, in any case", () => {
+    for (const typed of ["J-28", "J28", "j 28", " j - 28 ", "J-0028", "j000028", "J-000028"]) {
+      expect(typedShortId(typed), typed).toBe("J-000028");
+    }
+    expect(typedShortId("b7")).toBe("B-000007");
+    expect(typedShortId("po 12")).toBe("PO-000012");
+    expect(typedShortId("S-999999")).toBe("S-999999");
+  });
+
+  it("reads a bare number only in a box where numbers are of one kind", () => {
+    expect(typedShortId("28")).toBeNull();
+    expect(typedShortId("28", "J")).toBe("J-000028");
+    expect(typedShortId("000028", "J")).toBe("J-000028");
+    expect(typedShortId("B-28", "J")).toBe("B-000028");
+  });
+
+  it("is null for anything else", () => {
+    for (const other of ["", "J", "J-0", "0", "J-1234567", "X-28", "J-28a", "28 mm", "Priya"]) {
+      expect(typedShortId(other, "J"), other).toBeNull();
     }
   });
 });

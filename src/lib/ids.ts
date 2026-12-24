@@ -23,6 +23,7 @@ export const SHORT_ID_DIGITS = 6;
 
 // PO before P so the alternation never stops at "P" for "PO-…".
 const SHORT_ID_RE = /^(PO|B|J|P|U|C|S)-(\d{6})$/;
+const TYPED_ID_RE = /^(PO|B|J|P|U|C|S)?\s*-?\s*0*(\d{1,6})$/;
 
 export type ScanResult = { kind: ShortIdKind; shortId: string };
 
@@ -45,6 +46,20 @@ export function parseShortId(input: string): ScanResult | null {
 
 export function isShortId(input: string): boolean {
   return parseShortId(input) !== null;
+}
+
+/**
+ * The short ID a person typed, with or without its dash and leading zeros:
+ * "j 28", "J28" and "J-28" are J-000028, and so is "28" in a box where
+ * `fallback` says that numbers are jobs. Null for anything else. Only for
+ * what people type: labels and QR codes are read by parseShortId, so half a
+ * code never opens another record.
+ */
+export function typedShortId(input: string, fallback?: ShortIdPrefix): string | null {
+  const m = TYPED_ID_RE.exec(input.trim().toUpperCase());
+  const prefix = (m?.[1] as ShortIdPrefix | undefined) ?? fallback;
+  const n = Number(m?.[2]);
+  return prefix && n > 0 ? formatShortId(prefix, n) : null;
 }
 
 /**

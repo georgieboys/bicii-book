@@ -5,6 +5,8 @@ import { voidIndentNote, type FittedIndentLine } from "@/lib/indent";
 
 import { ReasonConfirm } from "./reason-confirm";
 
+const QUICK_REASONS = ["Wrong part", "Wrong quantity", "Not needed", "Customer said no"] as const;
+
 /**
  * Void one line, with a required reason (two steps, ReasonConfirm). The
  * line stays on the job, struck through, with who voided it, when and why;
@@ -39,10 +41,12 @@ export function VoidLineControl({
   return (
     <ReasonConfirm
       startLabel="Void…"
+      startAccessibleName={`Void ${description}`}
       startVariant="ghost"
       startSize="sm"
       question={`Why are you voiding ${description}?`}
       hint="Kept on the line and the job's timeline."
+      quickReasons={QUICK_REASONS}
       confirmLabel="Void line"
       dismissLabel="Keep line"
       pendingLabel="Voiding…"

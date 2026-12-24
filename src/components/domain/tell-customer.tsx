@@ -29,17 +29,20 @@ export function TellCustomerButton({
   phone,
   email,
   message: initialMessage,
+  note = null,
 }: {
   workOrderId: string;
   jobNumber: string;
   phone: string | null;
   email: string | null;
   message: string;
+  /** What to know before sending it, above the message. */
+  note?: string | null;
 }) {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Button variant="outline" onClick={() => setOpen(true)}>
+      <Button variant="outline" size="sm" onClick={() => setOpen(true)}>
         Tell the customer
       </Button>
       {open ? (
@@ -49,6 +52,7 @@ export function TellCustomerButton({
           phone={phone}
           email={email}
           initialMessage={initialMessage}
+          note={note}
           onClose={() => setOpen(false)}
         />
       ) : null}
@@ -62,6 +66,7 @@ function TellCustomerSheet({
   phone,
   email,
   initialMessage,
+  note,
   onClose,
 }: {
   workOrderId: string;
@@ -69,6 +74,7 @@ function TellCustomerSheet({
   phone: string | null;
   email: string | null;
   initialMessage: string;
+  note: string | null;
   onClose: () => void;
 }) {
   const { toast } = useToast();
@@ -121,9 +127,11 @@ function TellCustomerSheet({
       }
     >
       <div className="flex flex-col gap-5">
-        <Field label="Message">
+        {note ? (
+          <p className="rounded-xl bg-waiting-soft p-3 text-sm text-waiting-deep">{note}</p>
+        ) : null}
+        <Field label="Message" id="tell-customer-message">
           <Textarea
-            id="tell-customer-message"
             rows={6}
             maxLength={2000}
             value={message}

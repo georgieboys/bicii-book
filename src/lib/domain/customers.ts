@@ -7,6 +7,8 @@ import type { ServerSupabase } from "@/lib/supabase/server";
 
 import { DomainError, staleEdit } from "./errors";
 import type { ListPage } from "./list";
+import { CLOSED, HISTORY_COLUMNS, toHistoryJob, type HistoryJob } from "./workshop";
+import { staffNames } from "@/lib/domain/staff-directory";
 
 /**
  * Customers (SPEC §4.1, §21; DATA-MODEL §2). Staff read and write the
@@ -51,6 +53,8 @@ export type CustomerDetail = {
   updatedAt: string;
   /** Bikes this customer owns now, oldest first. */
   bikes: CustomerBike[];
+  /** Their jobs that are not collected or cancelled yet, newest check-in first. */
+  openJobs: HistoryJob[];
 };
 
 export type CustomerInput = {
@@ -125,22 +129,26 @@ export async function listCustomers(
   };
 }
 
-/** A customer with the bikes they own now, or null when there is no such customer. */
+/** A customer with the bikes they own now and their open jobs, or null. */
 export async function getCustomer(
   supabase: ServerSupabase,
   id: string,
 ): Promise<CustomerDetail | null> {
-  const row = unwrap(
-    await supabase
+  const [result, names] = await Promise.all([
+    supabase
       .from("customers")
       .select(
-        "id, first_name, last_name, display_name, email, phone, internal_notes, archived_at, created_at, updated_at, bikes(id, short_id, brand, model, variant, colour, serial_number, archived_at, created_at)",
+        `id, first_name, last_name, display_name, email, phone, internal_notes, archived_at, created_at, updated_at, bikes(id, short_id, brand, model, variant, colour, serial_number, archived_at, created_at), open_jobs:work_orders!work_orders_customer_id_fkey(${HISTORY_COLUMNS})`,
       )
       .eq("id", id)
       .order("archived_at", { referencedTable: "bikes", ascending: true, nullsFirst: true })
       .order("created_at", { referencedTable: "bikes", ascending: true })
+      .not("open_jobs.status", "in", CLOSED)
+      .order("checked_in_at", { referencedTable: "open_jobs", ascending: false })
       .maybeSingle(),
-  );
+    staffNames(supabase),
+  ]);
+  const row = unwrap(result);
   if (!row) return null;
   const label = customerLabel({
     firstName: row.first_name,
@@ -168,6 +176,7 @@ export async function getCustomer(
       detail: bikeDetails({ colour: b.colour, serialNumber: b.serial_number }),
       archived: b.archived_at !== null,
     })),
+    openJobs: row.open_jobs.map((j) => toHistoryJob(j, names)),
   };
 }
 

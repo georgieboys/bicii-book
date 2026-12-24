@@ -102,8 +102,8 @@ export async function getJobPage(
 
   const names = new Map(page.staff.map((s) => [s.id, s.display_name]));
   const orders = page.build_orders.map(toBuildOrder);
-  // The page goes on without its Customer payments card, or the memo under
-  // the total: the database rules hold whatever it shows.
+  // The page goes on without its payments, which it says in their place, or
+  // the memo under the total: the database rules hold whatever it shows.
   const part = <T extends object>(value: T | PartError | null, name: string): T | null => {
     if (value === null || !("error" in value)) return value;
     logger.error({ workOrderId: id, code: value.error }, `${name} read failed`);

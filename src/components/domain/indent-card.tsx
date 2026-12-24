@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useMemo, useState, useTransition } from "react";
+import { useId, useMemo, useState, useTransition } from "react";
 
 import {
   orderPartRequestsAction,
@@ -8,7 +8,6 @@ import {
   proposeServiceAction,
   searchIndentProductOptions,
   sendQuoteAction,
-  supplierOptions,
   withdrawQuoteAction,
 } from "@/app/(staff)/jobs/indent-actions";
 import { Badge } from "@/components/ui/badge";
@@ -21,7 +20,6 @@ import { Input } from "@/components/ui/input";
 import { NumberInput } from "@/components/ui/number-input";
 import { SearchPicker, type PickerOption } from "@/components/ui/search-picker";
 import { SegmentedControl } from "@/components/ui/segmented-control";
-import { Select } from "@/components/ui/select";
 import { Sheet } from "@/components/ui/sheet";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
@@ -52,6 +50,7 @@ import { callAction, searchWith, UNREACHABLE } from "@/lib/call-action";
 import { CopyText } from "./copy-text";
 import { OneOffPartSheet, type OneOffOptions } from "./one-off-part-sheet";
 import { CancelSheet, DepositBadge, FitSheet } from "./indent-sheets";
+import { SupplierPicker } from "./purchasing/supplier-picker";
 import { ServicePicker, type ServicePick } from "./service-picker";
 
 type Errors = Record<string, string[]> | undefined;
@@ -325,6 +324,7 @@ export function IndentCard({
         <ProposePartSheet
           workOrderId={workOrderId}
           purchaseData={purchaseData}
+          canOrder={canOrder}
           canCreateProduct={canCreateProduct}
           onOneOff={
             oneOff && (oneOff.canShop || oneOff.canConsign)
@@ -413,34 +413,19 @@ type QuoteSent = {
   emailedTo: string | null;
   emailFailed: boolean;
 };
-type SupplierOption = { id: string; name: string };
-
-/** Active suppliers, loaded once when the sheet opens (cost holders only; others get none). */
-function useSuppliers(enabled: boolean) {
-  const [suppliers, setSuppliers] = useState<SupplierOption[]>([]);
-  useEffect(() => {
-    if (!enabled) return;
-    let live = true;
-    void supplierOptions({ q: "" }).then((result) => {
-      if (live && result.ok) setSuppliers(result.data);
-    });
-    return () => {
-      live = false;
-    };
-  }, [enabled]);
-  return suppliers;
-}
 
 /** Propose an existing product, or a new one (Manage inventory), with quantity and price. */
 function ProposePartSheet({
   workOrderId,
   purchaseData,
+  canOrder,
   canCreateProduct,
   onOneOff,
   onClose,
 }: {
   workOrderId: string;
   purchaseData: boolean;
+  canOrder: boolean;
   canCreateProduct: boolean;
   /** D265: switch to a new one-off item, carrying what was searched for. */
   onOneOff?: (query: string) => void;
@@ -457,10 +442,9 @@ function ProposePartSheet({
   const [newName, setNewName] = useState("");
   const [newPrice, setNewPrice] = useState("");
   const [cost, setCost] = useState("");
-  const [supplierId, setSupplierId] = useState("");
+  const [supplier, setSupplier] = useState<PickerOption | null>(null);
   const [result, setResult] = useState<ActionResult<{ id: string }> | null>(null);
   const [pending, start] = useTransition();
-  const suppliers = useSuppliers(purchaseData);
   const errors = errorsOf(result);
 
   const search = async (q: string): Promise<ProductPick[]> => {
@@ -497,7 +481,7 @@ function ProposePartSheet({
           quantity,
           unitSalePrice: price,
           expectedUnitCost: consignedPick ? "" : cost,
-          supplierId: consignedPick ? "" : supplierId,
+          supplierId: consignedPick ? "" : (supplier?.id ?? ""),
         }),
       );
       setResult(r);
@@ -625,14 +609,7 @@ function ProposePartSheet({
               hint="Optional: who it is ordered from."
               error={errors?.supplierId?.[0]}
             >
-              <Select value={supplierId} onChange={(e) => setSupplierId(e.target.value)}>
-                <option value="">Not chosen yet</option>
-                {suppliers.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.name}
-                  </option>
-                ))}
-              </Select>
+              <SupplierPicker value={supplier} onSelect={setSupplier} canCreate={canOrder} />
             </Field>
           </>
         ) : null}
@@ -968,12 +945,14 @@ function OrderSheet({
   const blockedNoteId = useId();
   const showBlockedNote = blocked.size > 0 && !canOverrideDeposit;
   const unpaidChosen = items.filter((i) => chosen.has(i.id) && blocked.has(i.id)).length;
-  const preset = items.find((i) => i.purchase?.supplierId)?.purchase?.supplierId ?? "";
-  const [supplierId, setSupplierId] = useState(preset);
+  // The one named when a part was proposed.
+  const [supplier, setSupplier] = useState<PickerOption | null>(() => {
+    const named = items.find((i) => i.purchase?.supplierId)?.purchase;
+    return named?.supplierId ? { id: named.supplierId, label: named.supplierName ?? "" } : null;
+  });
   const [moveToWaiting, setMoveToWaiting] = useState(true);
   const [result, setResult] = useState<ActionResult<{ purchaseOrderId: string }> | null>(null);
   const [pending, start] = useTransition();
-  const suppliers = useSuppliers(true);
   const errors = errorsOf(result);
 
   const submit = () =>
@@ -987,7 +966,7 @@ function OrderSheet({
       const r = await callAction(() =>
         orderPartRequestsAction({
           requestIds: items.filter((i) => chosen.has(i.id)).map((i) => i.id),
-          supplierId,
+          supplierId: supplier?.id ?? "",
           purchaseOrderId,
           moveToWaiting,
           // Only when a part whose deposit isn't paid is chosen (D152).
@@ -1087,14 +1066,7 @@ function OrderSheet({
           </>
         ) : null}
         <Field label="Supplier" error={errors?.supplierId?.[0]} required>
-          <Select value={supplierId} onChange={(e) => setSupplierId(e.target.value)}>
-            <option value="">Choose a supplier</option>
-            {suppliers.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.name}
-              </option>
-            ))}
-          </Select>
+          <SupplierPicker value={supplier} onSelect={setSupplier} />
         </Field>
         <Switch
           label="Move the job to Waiting on parts"

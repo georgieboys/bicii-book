@@ -22,7 +22,6 @@ import {
 } from "@/lib/domain/indent";
 import { createProduct, setProductArchived } from "@/lib/domain/inventory";
 import { oneOffPartSchema } from "@/lib/inventory-forms";
-import { listSuppliers } from "@/lib/domain/suppliers";
 import { QUOTE_DAYS, quotePath } from "@/lib/indent";
 import { quoteEmailEnabled, sendQuoteEmail } from "@/lib/integrations/email/quote";
 import { Decimal, parseMoney, toMoneyString } from "@/lib/money";
@@ -71,18 +70,6 @@ export const searchIndentProductOptions = staffAction(
   z.object({ q: z.string().trim().max(200) }),
   { name: "indent.search_products" },
   async ({ q }, { supabase }) => (q ? searchIndentProducts(supabase, q) : []),
-);
-
-/** Active suppliers for the order sheet and a proposal's expected supplier. */
-export const supplierOptions = staffAction(
-  z.object({ q: z.string().trim().max(200).default("") }),
-  { name: "indent.supplier_options" },
-  async ({ q }, { supabase, staff }) => {
-    if (!hasPermission(staff, "view_costs") && !hasPermission(staff, "manage_purchasing"))
-      return [];
-    const { items } = await listSuppliers(supabase, { q, limit: 50 });
-    return items.map((s) => ({ id: s.id, name: s.name }));
-  },
 );
 
 /**

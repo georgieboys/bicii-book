@@ -25,7 +25,7 @@ import {
 import { CounterPaymentSheet } from "@/components/domain/counter-payment-sheet";
 import { ToastProvider } from "@/components/ui/toast";
 import { shopToday, shiftShopDay } from "@/lib/dates";
-import type { JobDeposit } from "@/lib/domain/payments";
+import type { CounterPayment, JobDeposit } from "@/lib/domain/payments";
 
 const JOB = "66666666-7777-4888-9999-000000000000";
 const QUOTE = "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee";
@@ -209,8 +209,9 @@ const DEPOSIT: JobDeposit = {
   partRequestIds: ["r1"],
 };
 
-const counter = (props: Partial<Parameters<typeof CounterPaymentSheet>[0]> = {}) =>
-  wrap(
+type CounterProps = Partial<Parameters<typeof CounterPaymentSheet>[0]>;
+const counterSheet = (props: CounterProps) => (
+  <ToastProvider>
     <CounterPaymentSheet
       workOrderId={JOB}
       jobNumber="J-000123"
@@ -218,13 +219,16 @@ const counter = (props: Partial<Parameters<typeof CounterPaymentSheet>[0]> = {})
       jobOpen
       checkedInAt="2026-10-01T01:00:00Z"
       deposits={[DEPOSIT]}
+      counterPayments={[]}
       balanceDue="145.00"
       jobTotal="145.00"
       currency="SGD"
       onClose={vi.fn()}
       {...props}
-    />,
-  );
+    />
+  </ToastProvider>
+);
+const counter = (props: CounterProps = {}) => render(counterSheet(props));
 
 describe("CounterPaymentSheet (D161, C19)", () => {
   it("offers the due deposit with its fixed amount, and towards the bill prefilled with what is left", () => {
@@ -321,6 +325,44 @@ describe("CounterPaymentSheet (D161, C19)", () => {
     fireEvent.click(within(dialog).getByRole("button", { name: "Back" }));
     expect(within(dialog).getByRole("button", { name: "Record $145.00 by PayNow…" })).toHaveFocus();
     expect(recordCounterPaymentAction).not.toHaveBeenCalled();
+  });
+
+  it("says when the same amount was just recorded the same way, also in the question", () => {
+    const paid: CounterPayment = {
+      id: "cccccccc-dddd-4eee-8fff-000000000000",
+      kind: "balance",
+      quoteId: null,
+      amount: "145.00",
+      currency: "SGD",
+      method: "paynow",
+      receivedAt: new Date().toISOString(),
+      reference: null,
+      note: null,
+      recordedBy: "Marcus Tan",
+      createdAt: new Date().toISOString(),
+      awaitingReview: false,
+      voided: null,
+    };
+    counter({ deposits: [], counterPayments: [paid] });
+    const dialog = screen.getByRole("dialog");
+    expect(within(dialog).queryByRole("list", { name: "Before you record it" })).toBeNull();
+    fireEvent.click(within(dialog).getByRole("radio", { name: "PayNow" }));
+    const said = /\$145\.00 by PayNow was already recorded on this job at .+ by Marcus Tan\./;
+    expect(within(dialog).getByRole("list", { name: "Before you record it" })).toHaveTextContent(
+      said,
+    );
+
+    // Words only: the button works, and its question carries them (once).
+    fireEvent.click(within(dialog).getByRole("button", { name: "Record $145.00 by PayNow…" }));
+    const group = within(dialog).getByRole("group", { name: "Record $145.00 by PayNow?" });
+    expect(group).toHaveTextContent(said);
+    expect(within(dialog).getAllByRole("list", { name: "Before you record it" })).toHaveLength(1);
+    // The ways wait meanwhile, the chosen one still marked.
+    expect(within(dialog).getByRole("radio", { name: "Cash" })).toBeDisabled();
+    expect(within(dialog).getByRole("radio", { name: "PayNow" })).toHaveAttribute(
+      "aria-checked",
+      "true",
+    );
   });
 
   it("a deposit sends its quote and the deposit's own amount; an earlier day sends its instant", async () => {
@@ -450,5 +492,23 @@ describe("CounterPaymentSheet (D161, C19)", () => {
     expect(onClose).not.toHaveBeenCalled();
     fireEvent.click(within(done).getByRole("button", { name: "Done" }));
     expect(onClose).toHaveBeenCalled();
+  });
+
+  it("says the deposit that was recorded, also once the page no longer offers it", async () => {
+    recordCounterPaymentAction.mockResolvedValue({
+      ok: true,
+      data: { replayed: false, checkoutNote: "An online payment page may still be open." },
+    });
+    const { rerender } = counter();
+    fireEvent.click(screen.getByRole("radio", { name: /deposit for the quote/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Record $300.00 cash…" }));
+    await wait();
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Record $300.00" }));
+    });
+    rerender(counterSheet({ deposits: [{ ...DEPOSIT, state: "paid" }], balanceDue: "0.00" }));
+    expect(screen.getByRole("dialog", { name: "Counter payment recorded" })).toHaveTextContent(
+      "Recorded $300.00 at the counter on J-000123.",
+    );
   });
 });

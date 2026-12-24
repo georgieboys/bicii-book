@@ -18,7 +18,9 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 import { shiftShopDay, shopToday } from "@/lib/dates";
 import { getAdventure, listAdventures } from "@/lib/domain/adventures";
+import { getBike } from "@/lib/domain/bikes";
 import { getConsignor } from "@/lib/domain/consignment";
+import { getCustomer } from "@/lib/domain/customers";
 import { listMovements } from "@/lib/domain/inventory";
 import { getBreakdownRow, getPeriodSeries } from "@/lib/domain/period-reports";
 import { getReorderSuggestions } from "@/lib/domain/purchasing";
@@ -29,12 +31,20 @@ import {
   listServicesForSettings,
 } from "@/lib/domain/services";
 import { getSupplier } from "@/lib/domain/suppliers";
-import { listWorkOrders } from "@/lib/domain/workshop";
+import {
+  listClosedJobsForBike,
+  listClosedJobsForCustomer,
+  listWorkOrders,
+  type HistoryJob,
+} from "@/lib/domain/workshop";
 import type { ServerSupabase } from "@/lib/supabase/server";
 import { parseBoardFilters } from "@/lib/workshop";
 
 import {
+  BIKE,
   CONSIGNOR,
+  CUSTOMER,
+  JOB_NUMBER,
   REPORT_JOB,
   REPORT_JOB_NUMBER,
   SALE,
@@ -136,6 +146,32 @@ describe.skipIf(!reachable)("what the staff pages read, for whom", () => {
     expect(mine.length).toBeGreaterThan(0);
     expect(all.length).toBeGreaterThan(mine.length);
     expect(all).toEqual(expect.arrayContaining(mine));
+  });
+
+  it("a bike and a customer with the jobs in the shop, the closed ones apart", async () => {
+    const numbers = (jobs: HistoryJob[] | undefined) => jobs?.map((job) => job.jobNumber);
+    const ready = REPORT_JOB_NUMBER.rounding;
+    const closed = [REPORT_JOB_NUMBER.serviceOnly, JOB_NUMBER.tanBromptonCancelled];
+
+    const bike = await getBike(admin, BIKE.tanBrompton);
+    const customer = await getCustomer(admin, CUSTOMER.tan);
+    expect(numbers(bike?.openJobs)).toContain(ready);
+    expect(numbers(customer?.openJobs)).toContain(ready);
+    expect(customer?.openJobs.find((job) => job.jobNumber === ready)?.bikeShortId).toBe(
+      bike?.shortId,
+    );
+    expect(await getBike(mechanic, BIKE.tanBrompton)).toEqual(bike);
+    expect(await getCustomer(mechanic, CUSTOMER.tan)).toEqual(customer);
+
+    for (const { items } of [
+      await listClosedJobsForBike(mechanic, BIKE.tanBrompton),
+      await listClosedJobsForCustomer(mechanic, CUSTOMER.tan),
+    ]) {
+      expect(numbers(items)).toEqual(expect.arrayContaining(closed));
+      expect(numbers(items)).not.toContain(ready);
+    }
+    expect(await getBike(admin, NOBODY)).toBeNull();
+    expect(await getCustomer(admin, NOBODY)).toBeNull();
   });
 
   it("services and the Cult Commons rate; costs for those who may see them", async () => {

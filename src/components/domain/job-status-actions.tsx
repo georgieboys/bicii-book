@@ -19,7 +19,6 @@ import {
   type PartRequestStatus,
 } from "@/lib/indent";
 import { reopenUnitNote } from "@/lib/inventory";
-import { collectedNotes, type PaidSummary } from "@/lib/payments";
 import { REASON_MAX_LENGTH } from "@/lib/reasons";
 import {
   STATUS_LABELS,
@@ -33,8 +32,16 @@ import { callAction } from "@/lib/call-action";
 import { ReasonConfirm } from "./reason-confirm";
 import { SettleItemsSheet, type SettleContext } from "./settle-items-sheet";
 
+const REOPEN_REASONS = ["Completed by mistake", "More work found"] as const;
+
+/** On Complete and before Collected, which locks the lines. Words only: free work goes on. */
+const EMPTY_BILL = "Nothing is on its bill yet.";
+
 /** The code the settle guard refuses a move with (D149b, D149c). */
 const UNSETTLED = "work_order_has_unfitted_requests";
+
+/** A cancel refused for what its checklist lists, items or live lines (D16): a stale page. */
+const staleCancel = (code?: string) => code === UNSETTLED || code === "work_order_has_lines";
 
 /**
  * A cancel refused for unsettled items (a stale page) says to cancel them,
@@ -63,15 +70,17 @@ function cancelRefusal<T>(result: ActionResult<T>): ActionResult<T> {
  * the customer, focus on Back, whose confirm button is armed after the same
  * guard. Cancelling and reopening need a reason (ReasonConfirm). Both ways
  * to Collected (the button and Change status) say what was paid, online
- * or at the counter, and what Stripe is still confirming (D154, D161).
+ * or at the counter, what is left to take and what Stripe is still
+ * confirming (D154, D161).
  *
  * D149b, D149c(1): a move into completed, ready for collection, collected
  * or cancelled while an indent item is approved or ordered opens the settle
  * checklist instead (SettleItemsSheet: Fit and Cancel, Cancel only for
  * Cancel job), whichever way it was chosen; its button continues once none
- * is left, with the note typed in Change status, if any. A stale page
- * refused by the database (work_order_has_unfitted_requests) refreshes and
- * opens it.
+ * is left, with the note typed in Change status, if any. Cancel job opens
+ * it for live lines too (D16), which are voided in it. A stale page refused
+ * by the database (work_order_has_unfitted_requests, work_order_has_lines)
+ * refreshes, and opens it once the fresh page is there.
  */
 export function JobStatusActions({
   workOrderId,
@@ -79,7 +88,8 @@ export function JobStatusActions({
   customerLabel,
   status,
   heldUnits = [],
-  paid = null,
+  collectedNotes = [],
+  emptyBill = false,
   settle = null,
   badges,
   children,
@@ -89,19 +99,21 @@ export function JobStatusActions({
   customerLabel: string;
   status: WorkOrderStatus;
   /**
-   * D154, D161: money the customer already paid, online or at the counter
-   * (paidSummary), which the Collected confirmation says, so staff take
-   * only what is left and never money Stripe is still confirming.
+   * D154, D161: what the Collected confirmation says about money
+   * (collectedNotes()), so staff take only what is left and never money
+   * Stripe is still confirming.
    */
-  paid?: PaidSummary | null;
+  collectedNotes?: readonly string[];
+  /** No live line on the job. */
+  emptyBill?: boolean;
   /**
    * U- numbers of the unique units on the job's live part lines: a reopen
    * puts them back on hold for the job (D25), which the reopen says.
    */
   heldUnits?: readonly string[];
   /**
-   * D149b: the job's approved and ordered indent items and what the settle
-   * checklist needs; null (or no items) moves straight on.
+   * D149b: the job's approved and ordered indent items, its live lines and
+   * what else the settle checklist needs; null (or none) moves straight on.
    */
   settle?: SettleContext | null;
   /** The page's first line: the job number and its status, which Change sits beside. */
@@ -123,7 +135,15 @@ export function JobStatusActions({
   const primary = primaryActions(status);
   const transitions = allowedTransitions(status);
   const items = settle?.items ?? [];
-  const notes = collectedNotes(paid);
+  const notes = emptyBill ? [EMPTY_BILL, ...collectedNotes] : collectedNotes;
+
+  /** Say what the move did. */
+  const moved = (to: WorkOrderStatus) =>
+    toast({
+      title: `${jobNumber}: ${STATUS_LABELS[to]}`,
+      description: to === "completed" && emptyBill ? EMPTY_BILL : undefined,
+      tone: "success",
+    });
 
   /** Open the checklist for a move to `to`, keeping its note. */
   const startSettling = (to: ClosingStatus, note?: string) => {
@@ -137,15 +157,20 @@ export function JobStatusActions({
     setSettleNote(undefined);
   };
 
-  /**
-   * The database refused a stale page: refresh, then show what is left
-   * (`error` null when a ReasonConfirm already said why).
-   */
-  const refusedUnsettled = (to: ClosingStatus, error: string | null, note?: string) => {
-    if (error) toast({ title: "Status not changed", description: error, tone: "error" });
-    router.refresh();
-    setConfirmingCollected(false);
-    startSettling(to, note);
+  /** The database refused a stale page: say why, refresh, then show what is left. */
+  const refusedUnsettled = (to: ClosingStatus, error: string, note?: string) => {
+    toast({
+      title: to === "cancelled" ? "Job not cancelled" : "Status not changed",
+      description: error,
+      tone: "error",
+    });
+    // All with the fresh page: on the stale one the checklist says "All settled."
+    startTransition(() => {
+      router.refresh();
+      setSheetOpen(false);
+      setConfirmingCollected(false);
+      startSettling(to, note);
+    });
   };
 
   const move = (to: WorkOrderStatus, note?: string) => {
@@ -167,7 +192,7 @@ export function JobStatusActions({
       }
       setConfirmingCollected(false);
       stopSettling();
-      toast({ title: `${jobNumber}: ${STATUS_LABELS[to]}`, tone: "success" });
+      moved(to);
     });
   };
 
@@ -247,13 +272,15 @@ export function JobStatusActions({
           heldUnits={heldUnits}
           collectedNotes={notes}
           settleItems={items}
+          hasLines={settle !== null && settle.lines.length > 0}
           onSettle={(to, note) => {
             setSheetOpen(false);
             startSettling(to, note);
           }}
-          onRefused={(to, error, note) => {
+          onRefused={refusedUnsettled}
+          onMoved={(to) => {
             setSheetOpen(false);
-            refusedUnsettled(to, error, note);
+            moved(to);
           }}
           onClose={() => setSheetOpen(false)}
         />
@@ -283,7 +310,7 @@ export function JobStatusActions({
                 note: reason,
               }),
             );
-            if (!result.ok && result.code === UNSETTLED) router.refresh();
+            if (!result.ok && staleCancel(result.code)) router.refresh();
             return cancelRefusal(result);
           }}
           onCancelled={stopSettling}
@@ -295,9 +322,9 @@ export function JobStatusActions({
 
 /**
  * "Collected" is final (D15: no reopen, the job locks): a second step that
- * names the job and who collects it and what the customer already paid
- * online (D154), focus on Back, and a confirm button that ignores presses
- * for CONFIRM_GUARD_MS. Approved indent items are never left by then: the
+ * names the job, who collects it, what was paid and what to take (D154,
+ * D161), focus on Back, and a confirm button that ignores presses for
+ * CONFIRM_GUARD_MS. Approved indent items are never left by then: the
  * settle checklist comes first (D149b).
  */
 function CollectedConfirm({
@@ -310,7 +337,7 @@ function CollectedConfirm({
 }: {
   jobNumber: string;
   customerLabel: string;
-  /** collectedNotes(): what was paid, online or at the counter, if anything. */
+  /** collectedNotes(): what was paid and what to take. */
   notes: readonly string[];
   pending: boolean;
   onBack: () => void;
@@ -364,22 +391,27 @@ function ChangeStatusSheet({
   heldUnits,
   collectedNotes: notes,
   settleItems,
+  hasLines,
   onSettle,
   onRefused,
+  onMoved,
   onClose,
 }: {
   workOrderId: string;
   jobNumber: string;
   status: WorkOrderStatus;
   heldUnits: readonly string[];
-  /** The Collected confirmation's sentences (collectedNotes), shown when Collected is picked. */
+  /** The Collected confirmation's sentences, shown when Collected is picked. */
   collectedNotes: readonly string[];
   /** D149b: approved and ordered indent items; a move out of the open statuses settles them first. */
   settleItems: readonly { status: PartRequestStatus }[];
+  /** D16: live lines, which the checklist voids before a cancel. */
+  hasLines: boolean;
   /** Open the settle checklist for this move instead (this sheet closes), keeping the note. */
   onSettle: (to: ClosingStatus, note?: string) => void;
-  /** The database refused the move for unsettled items (a stale page); null: already said. */
-  onRefused: (to: ClosingStatus, error: string | null, note?: string) => void;
+  /** The database refused the move for what the checklist settles (a stale page). */
+  onRefused: (to: ClosingStatus, error: string, note?: string) => void;
+  onMoved: (to: WorkOrderStatus) => void;
   onClose: () => void;
 }) {
   const { toast } = useToast();
@@ -418,20 +450,18 @@ function ChangeStatusSheet({
         else toast({ title: "Status not changed", description: result.error, tone: "error" });
         return;
       }
-      toast({ title: `${jobNumber}: ${STATUS_LABELS[to]}`, tone: "success" });
-      onClose();
+      onMoved(to);
     });
   };
 
   const withReason = (target: WorkOrderStatus) => async (reason: string) => {
-    const result = await callAction(() =>
-      setWorkOrderStatus({ workOrderId, status: target, note: reason }),
+    const result = cancelRefusal(
+      await callAction(() => setWorkOrderStatus({ workOrderId, status: target, note: reason })),
     );
-    // A stale page: ReasonConfirm says why (cancel only, as the checklist
-    // that opens on the refresh offers); the reason was the cancel's own.
-    if (!result.ok && result.code === UNSETTLED && target === "cancelled") {
-      onRefused("cancelled", null);
-      return cancelRefusal(result);
+    // The checklist takes the place of this sheet and of the refusal in it,
+    // so a message says it; the reason was the cancel's own.
+    if (!result.ok && target === "cancelled" && staleCancel(result.code)) {
+      onRefused("cancelled", result.error);
     }
     return result;
   };
@@ -536,6 +566,7 @@ function ChangeStatusSheet({
               startLabel="Reopen job…"
               question="Why are you reopening this job?"
               hint="Kept on the job's timeline."
+              quickReasons={REOPEN_REASONS}
               confirmLabel="Reopen job"
               pendingLabel="Reopening…"
               failureTitle="Job not reopened"
@@ -556,8 +587,8 @@ function ChangeStatusSheet({
               Cancelling is final. Void the job&apos;s lines first
               {unsettled ? ", and cancel its approved and ordered indent items" : ""}.
             </p>
-            {unsettled ? (
-              // D149c(1): the checklist first; its own Cancel job… asks why.
+            {unsettled || hasLines ? (
+              // D149c(1), D16: the checklist first; its own Cancel job… asks why.
               <Button
                 variant="outline"
                 className="self-start"

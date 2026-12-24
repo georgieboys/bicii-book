@@ -112,7 +112,8 @@ const labelOf = (c: NameColumns) =>
     phone: c.phone,
   });
 
-const CLOSED = "(collected,cancelled)";
+/** The statuses of a job that is no longer in the shop, for a PostgREST filter. */
+export const CLOSED = "(collected,cancelled)";
 
 /** Timeline events the job page shows at first, and with "Show earlier events". */
 export const TIMELINE_ROWS = 200;
@@ -354,7 +355,7 @@ export type IntakeOption = {
   meta?: string;
   /** The customer this choice selects; null for a bike nobody owns (a shop bike). */
   customer: { id: string; label: string } | null;
-  bike: IntakeBikeRef | null;
+  bike: IntakeBike | null;
   /**
    * The bike's owner when they are archived: the bike is still theirs (D18),
    * so it is neither a shop bike nor theirs to check in until they are
@@ -378,11 +379,7 @@ export async function searchIntakeOptions(
   const bikeIds = hits.filter((h) => h.kind === "bike").map((h) => h.id);
   const bikes = new Map<
     string,
-    {
-      short_id: string;
-      brand: string;
-      model: string;
-      variant: string | null;
+    IntakeBikeRow & {
       owner: { id: string; label: string } | null;
       archivedOwner: { id: string; label: string } | null;
     }
@@ -393,9 +390,12 @@ export async function searchIntakeOptions(
         await supabase
           .from("bikes")
           .select(
-            "id, short_id, brand, model, variant, customer:customers(id, first_name, last_name, display_name, email, phone, archived_at)",
+            `${INTAKE_BIKE}, customer:customers(id, first_name, last_name, display_name, email, phone, archived_at)`,
           )
-          .in("id", bikeIds),
+          .in("id", bikeIds)
+          .not("open_jobs.status", "in", CLOSED)
+          .order("checked_in_at", { ...OPEN_JOBS, ascending: false })
+          .limit(1, OPEN_JOBS),
       ) ?? [];
     for (const r of rows) {
       const owner = r.customer ? { id: r.customer.id, label: labelOf(r.customer) } : null;
@@ -436,7 +436,7 @@ export async function searchIntakeOptions(
             : "Shop bike · no customer",
         meta: bike.short_id,
         customer: bike.owner,
-        bike: { id: h.id, shortId: bike.short_id, title: bikeTitle(bike) },
+        bike: toIntakeBike(bike),
         archivedOwner: bike.archivedOwner,
       },
     ];
@@ -566,6 +566,10 @@ export type BoardJob = {
   customerLabel: string;
   bikeTitle: string;
   bikeShortId: string;
+  /** The first line of the requested work, at most 80 characters. */
+  work: string;
+  /** The job is open and an item the customer approved is not ordered, fitted or cancelled yet. */
+  toFit: boolean;
   /** Null when the job has no lead. */
   leadName: string | null;
 };
@@ -587,7 +591,7 @@ export type Board = {
 export const BOARD_OPEN_CAP = 300;
 
 const BOARD_COLUMNS =
-  "id, job_number, status, checked_in_at, status_changed_at, lead_mechanic_id, customer:customers(first_name, last_name, display_name, email, phone), bike:bikes(short_id, brand, model, variant)";
+  "id, job_number, status, checked_in_at, status_changed_at, requested_work, lead_mechanic_id, customer:customers(first_name, last_name, display_name, email, phone), bike:bikes(short_id, brand, model, variant), approved:job_part_requests(id)";
 
 const OPEN_STATUSES = WORK_ORDER_STATUSES.filter((s) => !isClosedStatus(s));
 const CLOSED_STATUSES = WORK_ORDER_STATUSES.filter(isClosedStatus);
@@ -630,7 +634,8 @@ function selectBoardJobs(
             .eq("a2.staff_id", people[1])
             .is("a2.unassigned_at", null);
 
-  let q = query;
+  // One approved item is enough for the row to say so.
+  let q = query.eq("approved.status", "approved").limit(1, { referencedTable: "approved" });
   if (f.view === "unassigned") q = q.is("lead_mechanic_id", null);
   if (f.statuses.length > 0) q = q.in("status", f.statuses);
   if (f.customerId) q = q.eq("customer_id", f.customerId);
@@ -651,12 +656,16 @@ type BoardRow = {
   status: WorkOrderStatus;
   checked_in_at: string;
   status_changed_at: string;
+  requested_work: string;
   lead_mechanic_id: string | null;
   customer: NameColumns | null;
   bike: { short_id: string; brand: string; model: string; variant: string | null } | null;
+  approved: { id: string }[];
 };
 
 function toBoardJob(r: BoardRow, names: Map<string, string>): BoardJob {
+  // A row shows no more, so the page does not carry whole texts.
+  const work = r.requested_work.split("\n")[0].trim();
   return {
     id: r.id,
     jobNumber: r.job_number,
@@ -666,6 +675,8 @@ function toBoardJob(r: BoardRow, names: Map<string, string>): BoardJob {
     customerLabel: r.customer ? labelOf(r.customer) : "Customer",
     bikeTitle: r.bike ? bikeTitle(r.bike) : "Bike",
     bikeShortId: r.bike?.short_id ?? "",
+    work: work.length > 80 ? `${work.slice(0, 79)}…` : work,
+    toFit: isOpenStatus(r.status) && r.approved.length > 0,
     leadName: r.lead_mechanic_id ? (names.get(r.lead_mechanic_id) ?? "A former colleague") : null,
   };
 }
@@ -792,10 +803,12 @@ export async function boardFilterLabels(
 }
 
 // ---------------------------------------------------------------------------
-// Service history (bike and customer pages)
+// The jobs on a bike's and a customer's page: those still in the shop come
+// with the record itself, however old (getBike, getCustomer), the closed ones
+// as the lists below.
 // ---------------------------------------------------------------------------
 
-/** One job in a bike's or customer's service history. */
+/** One job on a bike's or customer's page. */
 export type HistoryJob = {
   id: string;
   jobNumber: string;
@@ -810,10 +823,38 @@ export type HistoryJob = {
   leadName: string | null;
 };
 
-const HISTORY_COLUMNS =
+/** What toHistoryJob reads of a work order. */
+export const HISTORY_COLUMNS =
   "id, job_number, status, checked_in_at, completed_at, collected_at, requested_work, lead_mechanic_id, bike:bikes(short_id, brand, model, variant)";
 
-async function listHistory(
+type HistoryRow = Pick<
+  Tables["work_orders"]["Row"],
+  | "id"
+  | "job_number"
+  | "status"
+  | "checked_in_at"
+  | "completed_at"
+  | "collected_at"
+  | "requested_work"
+  | "lead_mechanic_id"
+> & { bike: Pick<Tables["bikes"]["Row"], "short_id" | "brand" | "model" | "variant"> | null };
+
+export function toHistoryJob(r: HistoryRow, names: Map<string, string>): HistoryJob {
+  return {
+    id: r.id,
+    jobNumber: r.job_number,
+    status: r.status,
+    checkedInAt: r.checked_in_at,
+    completedAt: r.completed_at,
+    collectedAt: r.collected_at,
+    summary: r.requested_work.split("\n")[0].trim(),
+    bikeTitle: r.bike ? bikeTitle(r.bike) : "Bike",
+    bikeShortId: r.bike?.short_id ?? "",
+    leadName: r.lead_mechanic_id ? (names.get(r.lead_mechanic_id) ?? "A former colleague") : null,
+  };
+}
+
+async function listClosedHistory(
   supabase: ServerSupabase,
   column: "bike_id" | "customer_id",
   id: string,
@@ -824,6 +865,7 @@ async function listHistory(
       .from("work_orders")
       .select(HISTORY_COLUMNS)
       .eq(column, id)
+      .in("status", CLOSED_STATUSES)
       .order("checked_in_at", { ascending: false })
       .order("id", { ascending: false })
       .limit(limit + 1),
@@ -831,38 +873,27 @@ async function listHistory(
   ]);
   const rows = unwrap(result) ?? [];
   return {
-    items: rows.slice(0, limit).map((r) => ({
-      id: r.id,
-      jobNumber: r.job_number,
-      status: r.status,
-      checkedInAt: r.checked_in_at,
-      completedAt: r.completed_at,
-      collectedAt: r.collected_at,
-      summary: r.requested_work.split("\n")[0].trim(),
-      bikeTitle: r.bike ? bikeTitle(r.bike) : "Bike",
-      bikeShortId: r.bike?.short_id ?? "",
-      leadName: r.lead_mechanic_id ? (names.get(r.lead_mechanic_id) ?? "A former colleague") : null,
-    })),
+    items: rows.slice(0, limit).map((r) => toHistoryJob(r, names)),
     more: rows.length > limit,
   };
 }
 
-/** A bike's work orders, newest check-in first (whoever the customer was). */
-export function listWorkOrdersForBike(
+/** A bike's collected and cancelled jobs, newest check-in first (whoever the customer was). */
+export function listClosedJobsForBike(
   supabase: ServerSupabase,
   bikeId: string,
   { limit = 50 }: { limit?: number } = {},
 ): Promise<ListPage<HistoryJob>> {
-  return listHistory(supabase, "bike_id", bikeId, limit);
+  return listClosedHistory(supabase, "bike_id", bikeId, limit);
 }
 
-/** A customer's work orders (they are the job's customer), newest check-in first. */
-export function listWorkOrdersForCustomer(
+/** A customer's collected and cancelled jobs (as the job's customer), newest check-in first. */
+export function listClosedJobsForCustomer(
   supabase: ServerSupabase,
   customerId: string,
   { limit = 20 }: { limit?: number } = {},
 ): Promise<ListPage<HistoryJob>> {
-  return listHistory(supabase, "customer_id", customerId, limit);
+  return listClosedHistory(supabase, "customer_id", customerId, limit);
 }
 
 // ---------------------------------------------------------------------------
@@ -891,6 +922,27 @@ export async function assignStaff(
   } catch (err) {
     rethrowOnField(err, { staff_inactive: "staffId" });
   }
+}
+
+/**
+ * "Take this job": `staffId` leads a job that has no lead. Not taken when a
+ * colleague leads it by now (an older page): service pay follows the lead
+ * (D276), so only Assign, which names whom it replaces, takes it from them.
+ */
+export async function takeJob(
+  supabase: ServerSupabase,
+  input: { workOrderId: string; staffId: string },
+): Promise<{ taken: boolean }> {
+  const job = unwrap(
+    await supabase
+      .from("work_orders")
+      .select("lead_mechanic_id")
+      .eq("id", input.workOrderId)
+      .maybeSingle(),
+  );
+  if (job?.lead_mechanic_id && job.lead_mechanic_id !== input.staffId) return { taken: false };
+  await assignStaff(supabase, { ...input, role: "lead" });
+  return { taken: true };
 }
 
 /** Takes someone off a job (RPC unassign_staff). False when they were not on it. */

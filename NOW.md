@@ -1,7 +1,28 @@
 # Current state
 
-Updated: 2026-12-24 SGT (a lost connection; branch `perf/lost-connection` off
-`main` at `67d5bd4`, no migrations, PR open). **The app stays open when the
+Updated: 2026-12-25 SGT (the workshop's screens; branch `ux/workshop` off
+`main` at `c0f181d`, migrations `20261224001700_find_jobs_by_name` and
+`20261224001900_change_line_quantity`, PR open). From the audit of every
+screen. **Finding a job:** the search finds it by its customer or its bike, a
+number may be typed short (`J28`), and a bike's and a customer's page begin
+with what is in the shop. **Checking in:** a bike that is found goes straight
+to the work, **Create job** is there as soon as the work is typed, and the app
+says when the bike is in the shop already or the phone number is on file.
+**On the job:** the work, the lead and the customer's answer show in the list;
+"Take this job" gives a job a lead; the newest notes and the answer to a quote
+stand near the top; **Quantity…** puts a line's number right without typing
+the line again; a reason to void or reopen is one tap. **At the counter:** a
+finished job says what is to pay, or that nothing is on the bill, and warns of
+the same payment twice. **Every form stays as it was filled in** after a
+refusal: a list or a tick used to go back to its first value on the screen and
+in the next save, a workshop location becoming "Shop floor". No figure, access
+or stock rule changes. Verified: unit tests for each, database tests for both
+migrations; CI and E2E on the branch (see the pull request). Not verified: a
+real iPhone or iPad. First next action: merge when green, then the office and
+the stock batches of the same audit.
+Before that,
+Updated: 2026-12-24 SGT (a lost connection; PR #149, merged as `c0f181d`, no
+migrations). **The app stays open when the
 Wi-Fi drops:** it says "No connection" under the header, and the page that
 was tapped opens by itself when the connection is back, instead of the
 browser's error page ([DESIGN, App
@@ -18,8 +39,6 @@ sizes (a tab, a reload, a search, a save, a photo, a note);
 `connection.spec.ts`; CI and E2E on the branch (see the pull request). Not
 verified: Safari on a real iPhone or iPad
 ([R-142](docs/RISKS.md#r-142--a-lost-connection-has-only-been-tried-in-chrome)).
-First next action: merge when green, then the workshop and office batches of
-the same audit.
 Before that,
 Updated: 2026-12-24 SGT (sheets and fields; PR #148, merged as `67d5bd4`, no
 migrations). From the audit of every

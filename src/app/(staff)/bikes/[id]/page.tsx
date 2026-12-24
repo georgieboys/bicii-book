@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 
 import { ArchiveControl } from "@/components/domain/archive-control";
 import { EditBikeButton } from "@/components/domain/bike-sheet";
-import { JobHistoryList } from "@/components/domain/job-history";
+import { InTheShop, JobHistoryList } from "@/components/domain/job-history";
 import { HeaderPrintLabel, LabelsCard } from "@/components/domain/labels-card";
 import { PhotoGrid } from "@/components/domain/photo-grid";
 import { ShortId } from "@/components/domain/short-id";
@@ -24,7 +24,7 @@ import { getBikeStockUnit } from "@/lib/domain/inventory";
 import { getBikeLabels, resolvePrintPreset } from "@/lib/domain/labels";
 import { unitStatusLabel, type UnitStatus } from "@/lib/inventory";
 import { parsePrintParams } from "@/lib/printing/print-sheet";
-import { listWorkOrdersForBike } from "@/lib/domain/workshop";
+import { listClosedJobsForBike } from "@/lib/domain/workshop";
 import { createClient } from "@/lib/supabase/server";
 import { isUuid } from "@/lib/uuid";
 
@@ -40,16 +40,18 @@ function describe(event: OwnershipEvent): string {
 }
 
 /**
- * One bike (SPEC §5, §21): its permanent B- number first, photos with the
+ * One bike (SPEC §5, §21), what is happening with it first: its permanent
+ * B- number, the jobs it is in the shop for, its stock unit and its service
+ * history (earlier jobs, newest first, with "New job"); then photos with the
  * camera, the current owner with transfer, the ownership history (never
- * rewritten), service history (its jobs, newest first, with "New job"),
- * details and archiving. A bike that is (or was) a unique stock unit links
- * to it ("In stock as U-… · Available"); while it is in stock it cannot be
- * transferred to a customer or archived (bike_in_stock), and those
- * controls show that message. Phase 8: Print label (any staff) prints the
- * bike's B- tag (D57: workshop only, a public scan shows "not found"),
- * disabled with the reason while the bike is archived; the Labels card;
- * `?print=1&qty=N&reprint={job}` opens the print sheet preset.
+ * rewritten), details, labels and archiving. A bike that is (or was) a
+ * unique stock unit links to it ("In stock as U-… · Available"); while it is
+ * in stock it cannot be transferred to a customer or archived
+ * (bike_in_stock), and those controls show that message. Phase 8: Print
+ * label (any staff) prints the bike's B- tag (D57: workshop only, a public
+ * scan shows "not found"), disabled with the reason while the bike is
+ * archived; the Labels card; `?print=1&qty=N&reprint={job}` opens the print
+ * sheet preset.
  */
 export default async function BikePage({ params, searchParams }: PageProps<"/bikes/[id]">) {
   const [{ id }, supabase] = await Promise.all([params, createClient()]);
@@ -71,7 +73,7 @@ export default async function BikePage({ params, searchParams }: PageProps<"/bik
     Promise.all([
       getBike(supabase, id),
       listPhotos(supabase, { entityType: "bike", entityId: id }),
-      listWorkOrdersForBike(supabase, id),
+      listClosedJobsForBike(supabase, id),
       getBikeStockUnit(supabase, id),
     ]),
   );
@@ -136,6 +138,8 @@ export default async function BikePage({ params, searchParams }: PageProps<"/bik
         </p>
       </RecordHeader>
 
+      <InTheShop jobs={bike.openJobs} />
+
       {stockUnit ? (
         <Card title="Stock">
           <Link
@@ -159,6 +163,44 @@ export default async function BikePage({ params, searchParams }: PageProps<"/bik
         </Card>
       ) : null}
 
+      <Card
+        title="Service history"
+        actions={
+          archived ? null : (
+            <ButtonLink
+              href={`/jobs/new?bike=${bike.id}`}
+              variant="outline"
+              size="sm"
+              icon={<PlusIcon className="size-4" />}
+            >
+              New job
+            </ButtonLink>
+          )
+        }
+      >
+        {jobs.items.length === 0 ? (
+          bike.openJobs.length > 0 ? (
+            <p className="text-dust-700">No earlier jobs.</p>
+          ) : (
+            <EmptyState
+              icon={<WrenchIcon />}
+              title="No jobs yet"
+              description="Each visit to the workshop appears here, newest first."
+            />
+          )
+        ) : (
+          <div className="flex flex-col gap-2">
+            <JobHistoryList label="Service history" jobs={jobs.items} />
+            {jobs.more ? (
+              <p className="text-sm text-dust-700">
+                Showing the latest {jobs.items.length} jobs. There are more: find an older one by
+                its J- number in Search.
+              </p>
+            ) : null}
+          </div>
+        )}
+      </Card>
+
       <Card title="Photos">
         <PhotoGrid
           target={{ entityType: "bike", entityId: bike.id }}
@@ -166,14 +208,6 @@ export default async function BikePage({ params, searchParams }: PageProps<"/bik
           canAdd={!archived}
         />
       </Card>
-
-      <LabelsCard
-        kind="bike"
-        entityId={bike.id}
-        shortId={bike.shortId}
-        ctx={labels}
-        isAdmin={staff.role === "admin"}
-      />
 
       <div className="grid gap-6 lg:grid-cols-2">
         <Card
@@ -250,40 +284,6 @@ export default async function BikePage({ params, searchParams }: PageProps<"/bik
         </Card>
       </div>
 
-      <Card
-        title="Service history"
-        actions={
-          archived ? null : (
-            <ButtonLink
-              href={`/jobs/new?bike=${bike.id}`}
-              variant="outline"
-              size="sm"
-              icon={<PlusIcon className="size-4" />}
-            >
-              New job
-            </ButtonLink>
-          )
-        }
-      >
-        {jobs.items.length === 0 ? (
-          <EmptyState
-            icon={<WrenchIcon />}
-            title="No jobs yet"
-            description="Each visit to the workshop appears here, newest first."
-          />
-        ) : (
-          <div className="flex flex-col gap-2">
-            {jobs.more ? (
-              <p className="text-sm text-dust-700">
-                Showing the latest {jobs.items.length} jobs. There are more: find an older one by
-                its J- number in Search.
-              </p>
-            ) : null}
-            <JobHistoryList label="Service history" jobs={jobs.items} />
-          </div>
-        )}
-      </Card>
-
       <div className="grid gap-6 lg:grid-cols-2">
         <Card title="Details">
           <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2">
@@ -308,6 +308,14 @@ export default async function BikePage({ params, searchParams }: PageProps<"/bik
           )}
         </Card>
       </div>
+
+      <LabelsCard
+        kind="bike"
+        entityId={bike.id}
+        shortId={bike.shortId}
+        ctx={labels}
+        isAdmin={staff.role === "admin"}
+      />
 
       <Card title="Archive">
         <ArchiveControl kind="bike" id={bike.id} name={bike.shortId} archived={archived} />

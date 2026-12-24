@@ -9,6 +9,7 @@ import { Constants } from "@/lib/database.types";
 import {
   addManualLine as addManual,
   addServiceLine as addService,
+  changeLineQuantity as changeQuantity,
   voidLine as voidOne,
 } from "@/lib/domain/lines";
 import { setBuildLineExtra } from "@/lib/domain/build-packages";
@@ -22,6 +23,7 @@ import {
   searchIntakeOptions as searchIntake,
   setApprovalFlag as setApproval,
   setWorkOrderStatus as setStatus,
+  takeJob as take,
   unassignStaff as unassign,
   updateWorkOrderDetails as updateDetails,
 } from "@/lib/domain/workshop";
@@ -260,6 +262,21 @@ export const voidLine = staffAction(
   },
 );
 
+/** Put a line's quantity right: voided and added again in one step (open jobs only). */
+export const changeLineQuantity = staffAction(
+  z.object({
+    lineId: z.guid({ error: "Unknown line." }),
+    newLineId: z.guid({ error: "Open Quantity again." }),
+    quantity,
+  }),
+  { name: "jobs.change_line_quantity" },
+  async (input, { supabase }) => {
+    await changeQuantity(supabase, input);
+    refresh();
+    return null;
+  },
+);
+
 /** Intake step 1: customers and bikes matching a query. */
 export const searchIntakeOptions = staffAction(
   z.object({ q: z.string().trim().max(200) }),
@@ -304,6 +321,17 @@ export const assignStaff = staffAction(
   { name: "jobs.assign_staff" },
   async (input, { supabase }) => {
     const result = await assign(supabase, input);
+    refresh();
+    return result;
+  },
+);
+
+/** Lead a job that has no lead; one a colleague took meanwhile stays theirs. */
+export const takeJob = staffAction(
+  z.object({ workOrderId }),
+  { name: "jobs.take" },
+  async (input, { supabase, staff }) => {
+    const result = await take(supabase, { ...input, staffId: staff.staffId });
     refresh();
     return result;
   },

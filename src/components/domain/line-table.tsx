@@ -11,6 +11,7 @@ import type { FittedIndentLine } from "@/lib/indent";
 import { signedQuantity } from "@/lib/inventory";
 import { formatMoney, formatQuantity } from "@/lib/money";
 
+import { ChangeQuantityControl } from "./change-quantity-control";
 import { ShortIdLink } from "./short-id";
 import { StockBadge } from "./stock-badge";
 import { VoidLineControl } from "./void-line-control";
@@ -50,13 +51,16 @@ type Layout = (typeof LAYOUT)[keyof typeof LAYOUT];
  * line (Phase 4) links its P- or U- record and shows what is left where it
  * was taken from ("37 left"); voiding it says what goes back to stock, and
  * voiding a line a fitted indent item became says the item goes back to
- * approved or ordered (D160).
+ * approved or ordered (D160). A wrong quantity is put right in place, but
+ * not on a unique item (always one), a fitted indent item (the customer
+ * approved that many) or a build's labour line (`labourLineId`).
  */
 export function LineTable({
   lines,
   viewCosts,
   canVoid,
   indentLines = {},
+  labourLineId = null,
 }: {
   lines: Line[];
   viewCosts: boolean;
@@ -64,6 +68,8 @@ export function LineTable({
   canVoid: boolean;
   /** The job's fitted indent items by line id (D160, fittedIndentLines). */
   indentLines?: Readonly<Record<string, FittedIndentLine>>;
+  /** The job's build package's labour line (D248), if it has one. */
+  labourLineId?: string | null;
 }) {
   const [showVoided, setShowVoided] = useState(false);
   const voidedCount = lines.filter((l) => l.voided).length;
@@ -121,6 +127,7 @@ export function LineTable({
                   layout={layout}
                   canVoid={canVoid && !line.voided}
                   indent={indentLines[line.id] ?? null}
+                  labour={line.id === labourLineId}
                 />
               ))}
             </tbody>
@@ -149,12 +156,14 @@ function LineRow({
   layout,
   canVoid,
   indent,
+  labour,
 }: {
   line: Line;
   costs: boolean;
   layout: Layout;
   canVoid: boolean;
   indent: FittedIndentLine | null;
+  labour: boolean;
 }) {
   const money = (v: string) => formatMoney(v, line.currency);
   const struck = line.voided ? "text-dust-500 line-through" : undefined;
@@ -171,9 +180,14 @@ function LineRow({
             <span className={cn("text-dust-500", layout.stacked, struck)}>
               {formatQuantity(line.quantity)} × {money(line.unitSalePrice)}
             </span>
+            {/* Beside the quantity where the line is stacked; what they ask,
+                once open, takes the whole row. */}
+            {canVoid && !indent && !labour && !line.part?.unitId ? (
+              <div className="has-[input]:w-full">
+                <ChangeQuantityControl line={line} />
+              </div>
+            ) : null}
             {canVoid ? (
-              // Beside the quantity where the line is stacked; its question,
-              // once open, takes the whole row.
               <div className="has-[textarea]:w-full">
                 <VoidLineControl
                   lineId={line.id}
@@ -226,7 +240,7 @@ function LineRow({
 }
 
 /** "2 to Shop floor", "U-000001 to Shop floor"; null when the location is unknown. */
-function stockReturn(part: NonNullable<Line["part"]>): string | null {
+export function stockReturn(part: NonNullable<Line["part"]>): string | null {
   if (!part.locationName) return null;
   return `${part.unitId ? part.shortId : part.quantity} to ${part.locationName}`;
 }

@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
 
-import { customerFromSearch, customerLabel, mailtoHref, telHref } from "@/lib/people";
+import { contactKey, customerFromSearch, customerLabel, mailtoHref, telHref } from "@/lib/people";
 
 describe("customerLabel (mirrors private.customer_label)", () => {
   it("prefers the display name, then first + last", () => {
@@ -42,6 +42,24 @@ describe("mailtoHref", () => {
     expect(mailtoHref(" chloe.lim@example.com ")).toBe("mailto:chloe.lim@example.com");
     expect(mailtoHref("not an email")).toBeNull();
     expect(mailtoHref(undefined)).toBeNull();
+  });
+});
+
+describe("contactKey (whether two phone numbers or addresses are the same)", () => {
+  it.each([
+    // With and without the country code, however it is spaced.
+    ["+65 9123 4567", "91234567"],
+    ["91234567", "91234567"],
+    ["(65) 9123-4567", "91234567"],
+    // Not yet a number.
+    ["9123 456", null],
+    ["", null],
+    [" Seng@Example.com ", "seng@example.com"],
+    // Not yet an address, and never taken for the number it starts with.
+    ["12345678@qq", null],
+    ["12345678@qq.com", "12345678@qq.com"],
+  ])("%s", (typed, key) => {
+    expect(contactKey(typed)).toBe(key);
   });
 });
 

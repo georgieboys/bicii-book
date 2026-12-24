@@ -213,22 +213,21 @@ function BikeSheetBody({
   );
 }
 
+/** "New bike" beside a page's title or, with an owner, "Add bike" on their card. */
 export function NewBikeButton({
   owner,
   disabled = false,
-  variant = "solid",
 }: {
   owner?: { id: string; label: string };
   disabled?: boolean;
-  variant?: "solid" | "outline";
 }) {
   const [open, setOpen] = useState(false);
   return (
     <>
       <Button
-        size="header"
-        variant={variant}
-        icon={<PlusIcon className="size-5" />}
+        size={owner ? "sm" : "header"}
+        variant={owner ? "outline" : "solid"}
+        icon={<PlusIcon className={owner ? "size-4" : "size-5"} />}
         onClick={() => setOpen(true)}
         disabled={disabled}
       >

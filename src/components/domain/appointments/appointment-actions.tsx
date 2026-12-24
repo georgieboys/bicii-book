@@ -133,7 +133,8 @@ export function AppointmentActionBar({
     <ActionBar
       role="group"
       aria-label="Appointment actions"
-      className="-mx-1 flex max-h-[60dvh] flex-col gap-3 overflow-y-auto rounded-3xl p-1 md:static md:mx-0 md:max-h-none md:overflow-visible md:bg-transparent md:p-0"
+      // It scrolls when its question is open, so nothing may stick out of it.
+      className="-mx-1 flex max-h-[60dvh] flex-col gap-3 overflow-y-auto rounded-3xl p-1 before:hidden after:hidden md:static md:mx-0 md:max-h-none md:overflow-visible md:bg-transparent md:p-0"
     >
       <div className="flex flex-wrap items-center gap-2">
         {primary === "arrive" ? (

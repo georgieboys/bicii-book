@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-import { MoneyTile, StatTile } from "@/components/domain/today/stat-tile";
+import { MoneyTile, moneySizeClass, StatTile } from "@/components/domain/today/stat-tile";
 import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/empty-state";
 import { GroupChips } from "@/components/ui/link-segments";
@@ -81,7 +81,8 @@ export function ReportSection({
   );
 }
 
-const tileGrid = "grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-6";
+/** Beside the sidebar an iPad has room for three; six in a row need a wide screen. */
+const tileGrid = "grid grid-cols-2 gap-3 md:grid-cols-3 2xl:grid-cols-6";
 
 /** The period's figures (report_period_summary): gross and counts for all, costs with view_costs. */
 export function SummaryTiles({
@@ -107,13 +108,16 @@ export function SummaryTiles({
   const shopifyPending = costs
     ? shopifyFeePendingNote(summary.shopifyFeePendingSales, summary.shopifyFeePendingJobs)
     : null;
+  const counts = `${summary.jobCount} · ${summary.saleCount} · ${summary.lineCount}`;
   return (
     <div className="flex flex-col gap-2">
       <div role="group" aria-label="Period figures" className={tileGrid}>
         <MoneyTile label="Gross sales" amount={summary.saleTotal} currency={c} />
         <StatTile
           label="Jobs · sales · lines"
-          value={`${summary.jobCount} · ${summary.saleCount} · ${summary.lineCount}`}
+          value={
+            <span className={cn("whitespace-nowrap", moneySizeClass(counts.length))}>{counts}</span>
+          }
         />
         {costs ? (
           <>
@@ -221,7 +225,7 @@ export function SaleBasisFigures({
   const count = summary.consignmentSales ?? 0;
   return (
     <div className="flex flex-col gap-2">
-      <dl className="grid grid-cols-2 gap-3 md:grid-cols-4">
+      <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {summary.consignmentSalesTotal !== null ? (
           <Figure
             label="Consignment sales"
@@ -562,7 +566,7 @@ export function ActivityFigures({ activity }: { activity: PeriodActivity }) {
       <div
         role="group"
         aria-label="Jobs"
-        className="grid grid-cols-2 gap-3 md:grid-cols-4 lg:grid-cols-7"
+        className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-7"
       >
         <StatTile label="Checked in" value={a.checkedIn} />
         <StatTile label="Started" value={a.started} />
@@ -573,7 +577,7 @@ export function ActivityFigures({ activity }: { activity: PeriodActivity }) {
         <StatTile label="Open at end of period" value={a.openAtEnd} />
       </div>
       <p className="text-sm text-dust-500">Each counted on its own date.</p>
-      <dl className="grid grid-cols-2 gap-3 md:grid-cols-4">
+      <dl className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4">
         <Figure
           label="Check-in to completion"
           value={formatDuration(a.medianHoursToComplete)}

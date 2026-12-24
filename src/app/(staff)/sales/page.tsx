@@ -96,26 +96,31 @@ export default async function SalesPage({ searchParams }: PageProps<"/sales">) {
               return (
                 <RowLink key={s.id} href={`/sales/${s.id}`}>
                   <span className="flex min-w-0 flex-1 flex-col gap-1">
-                    <span className="flex flex-wrap items-center gap-2">
-                      <ShortId value={s.saleNumber} />
-                      <span className="text-sm text-dust-500">
-                        <time dateTime={s.recognizedAt}>
-                          {/* A search reaches every year; one day's list needs none. */}
-                          {q
-                            ? `${formatDate(s.recognizedAt)}, `
-                            : day || range === "today"
-                              ? null
-                              : `${formatDayMonth(s.recognizedAt)}, `}
-                          {formatTime(s.recognizedAt)}
-                        </time>
+                    <span className="flex items-start justify-between gap-2">
+                      <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                        <ShortId value={s.saleNumber} />
+                        <span className="text-sm text-dust-500">
+                          <time dateTime={s.recognizedAt}>
+                            {/* A search reaches every year; one day's list needs none. */}
+                            {q
+                              ? `${formatDate(s.recognizedAt)}, `
+                              : day || range === "today"
+                                ? null
+                                : `${formatDayMonth(s.recognizedAt)}, `}
+                            {formatTime(s.recognizedAt)}
+                          </time>
+                        </span>
+                        {refunded ? (
+                          <StatusPill status={saleStatusTone(s.status)}>
+                            {saleStatusLabel(s.status)}
+                          </StatusPill>
+                        ) : null}
+                        {s.restockedLines > 0 ? <Badge tone="info">Restocked</Badge> : null}
+                        {s.hasConsignment ? <Badge>Consigned</Badge> : null}
                       </span>
-                      {refunded ? (
-                        <StatusPill status={saleStatusTone(s.status)}>
-                          {saleStatusLabel(s.status)}
-                        </StatusPill>
-                      ) : null}
-                      {s.restockedLines > 0 ? <Badge tone="info">Restocked</Badge> : null}
-                      {s.hasConsignment ? <Badge>Consigned</Badge> : null}
+                      <span className="shrink-0 font-semibold tabular-nums">
+                        {formatMoney(s.saleTotal)}
+                      </span>
                     </span>
                     <span className="font-medium break-words">
                       {s.firstDescription}
@@ -133,9 +138,6 @@ export default async function SalesPage({ searchParams }: PageProps<"/sales">) {
                         {saleShopifyFeeLine(s.shopifyFees)}
                       </span>
                     ) : null}
-                  </span>
-                  <span className="shrink-0 font-semibold tabular-nums">
-                    {formatMoney(s.saleTotal)}
                   </span>
                   <ChevronRightIcon className="size-5 shrink-0 text-dust-500" />
                 </RowLink>

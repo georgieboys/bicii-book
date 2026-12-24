@@ -118,11 +118,10 @@ Supabase client (RLS) and Postgres RPCs (security definer, transactional)
   through RLS, and throw `redirect('/login')` or `forbidden()` as appropriate.
   `experimental.authInterrupts` is on so `forbidden.tsx` / `unauthorized.tsx`
   render 403/401.
-- A page may start its read beside that guard, not after it
-  (`requireStaffWith`; ADR-031): the read goes to the database as the
-  caller, where RLS and the functions refuse it on their own, and the guard
-  still answers first. A page that needs a permission checks it before it
-  reads.
+- A page starts its reads beside that guard, not after it
+  (`requireStaffWith`, `early`; ADR-031): they go to the database as the
+  caller, where RLS and the functions refuse or leave out on their own, and
+  the guard, with the permission the page names, still answers first.
 - `/login` (PLAN D10, D70, D72) calls Supabase Auth from Server Actions, so
   Auth sees the Admin's server as the caller and its per-IP limits are one
   bucket for everyone. The login actions therefore count each code request
@@ -194,12 +193,15 @@ Image delivery (revised in M1.2): Storage photos render as plain lazy
 `<img>` tags with width and height (`Picture`; at first `next/image`
 `unoptimized`, which writes the same tag with more script), with no
 `images.remotePatterns`. Internal photos are signed URLs that live five
-minutes and change on every render; passing them through the image
-optimizer would cache private photos on the server under ever-new keys, and
-the devstack's loopback Storage host would need
-`images.dangerouslyAllowLocalIP`. See DESIGN.md "Photos and images". If
-thumbnails become a bandwidth problem, Supabase Storage image
-transformations (a paid hosted feature) are the place to add sizes.
+minutes (since 2026-12-24 each server instance uses one again for half
+of that, `signedUrls` in `src/lib/domain/attachments.ts`; before, every
+render signed new ones and the browser loaded every picture again);
+passing them through the image optimizer would cache private photos on
+the server under ever-new keys, and the devstack's loopback Storage host
+would need `images.dangerouslyAllowLocalIP`. See DESIGN.md "Photos and
+images". If thumbnails become a bandwidth problem, Supabase Storage
+image transformations (a paid hosted feature) are the place to add
+sizes.
 
 Webhook and cron routes (revised in Phase 10 step 3): the two Route
 Handlers that act without a session, `api/shopify/webhooks` (POST,

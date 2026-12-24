@@ -12,7 +12,7 @@ import { PrintJobOutcome } from "@/components/domain/print-job-outcome";
 import { ShortId } from "@/components/domain/short-id";
 import { ChevronLeftIcon } from "@/components/ui/icons";
 import { StatusPill } from "@/components/ui/status-pill";
-import { requireStaff } from "@/lib/auth/session";
+import { requireStaffWith } from "@/lib/auth/session";
 import { getPrintJob } from "@/lib/domain/labels";
 import { LabelSheet } from "@/lib/printing/adapters/browser";
 import { buildLabelDocument } from "@/lib/printing/document";
@@ -39,10 +39,10 @@ export const metadata: Metadata = { title: "Print labels" };
  * sheet does not print.
  */
 export default async function PrintLabelsPage({ params }: PageProps<"/print/labels/[jobId]">) {
-  await requireStaff();
-  const { jobId } = await params;
-  if (!isUuid(jobId)) notFound();
-  const job = await getPrintJob(await createClient(), jobId);
+  const [{ jobId }, supabase] = await Promise.all([params, createClient()]);
+  const [, job] = await requireStaffWith(
+    isUuid(jobId) ? getPrintJob(supabase, jobId) : Promise.resolve(null),
+  );
   if (!job) notFound();
 
   const document = buildLabelDocument(job);

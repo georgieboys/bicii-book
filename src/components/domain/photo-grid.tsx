@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { startTransition, useRef, useState } from "react";
 
 import { Badge } from "@/components/ui/badge";
 import { CameraIcon } from "@/components/ui/icons";
@@ -25,7 +25,7 @@ const noPhotos = (
  *
  * Internal photos are shown through short-lived signed URLs; if one has
  * expired by the time it loads (a page left open), the page is refreshed
- * once to mint new ones.
+ * once for new ones and the pictures are asked for again.
  */
 export function PhotoGrid({
   target,
@@ -40,6 +40,7 @@ export function PhotoGrid({
   const router = useRouter();
   const [openId, setOpenId] = useState<string | null>(null);
   const refreshedAt = useRef(0);
+  const [attempt, setAttempt] = useState(0);
   const open = photos.find((p) => p.id === openId) ?? null;
 
   const onBroken = () => {
@@ -47,7 +48,12 @@ export function PhotoGrid({
     // not loop.
     if (Date.now() - refreshedAt.current < 60_000) return;
     refreshedAt.current = Date.now();
-    router.refresh();
+    startTransition(() => {
+      router.refresh();
+      // A link that did not fail by its age comes back the same, and a
+      // browser does not try the same address twice: a new picture does.
+      setAttempt((n) => n + 1);
+    });
   };
 
   return (
@@ -64,6 +70,7 @@ export function PhotoGrid({
               >
                 {photo.thumbUrl ? (
                   <Picture
+                    key={attempt}
                     src={photo.thumbUrl}
                     alt={photo.caption ?? ""}
                     width={photo.width ?? 400}
@@ -104,6 +111,7 @@ export function PhotoGrid({
           key={open.id}
           photo={open}
           index={photos.indexOf(open)}
+          attempt={attempt}
           onClose={() => setOpenId(null)}
           onBroken={onBroken}
         />

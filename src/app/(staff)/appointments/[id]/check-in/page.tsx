@@ -8,7 +8,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
 import { formatAppointmentWhen } from "@/lib/appointments/format";
 import { APPOINTMENT_STATUS_LABELS, availableActions } from "@/lib/appointments/status";
-import { requireStaff } from "@/lib/auth/session";
+import { requireStaffWith } from "@/lib/auth/session";
 import { getAppointment, openUnlinkedJobs } from "@/lib/domain/appointments";
 import { customerBikesForIntake, listActiveStaff } from "@/lib/domain/workshop";
 import { createClient } from "@/lib/supabase/server";
@@ -23,11 +23,10 @@ export const metadata: Metadata = { title: "Check in" };
  * no-show not reinstated) says what to do instead.
  */
 export default async function CheckInPage({ params }: PageProps<"/appointments/[id]/check-in">) {
-  const staff = await requireStaff();
-  const { id } = await params;
-  if (!isUuid(id)) notFound();
-  const supabase = await createClient();
-  const appt = await getAppointment(supabase, id);
+  const [{ id }, supabase] = await Promise.all([params, createClient()]);
+  const [staff, appt] = await requireStaffWith(
+    isUuid(id) ? getAppointment(supabase, id) : Promise.resolve(null),
+  );
   if (!appt) notFound();
   if (appt.job) redirect(`/jobs/${appt.job.id}`);
 

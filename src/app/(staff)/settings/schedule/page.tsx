@@ -13,7 +13,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
-import { requireStaff } from "@/lib/auth/session";
+import { requireStaffWith } from "@/lib/auth/session";
 import { unwrap } from "@/lib/db-errors";
 import {
   getShopSettings,
@@ -43,18 +43,19 @@ export const metadata: Metadata = { title: "Shop hours and closures" };
  * how many bookings they affect, linked to that day.
  */
 export default async function ScheduleSettingsPage() {
-  const staff = await requireStaff();
+  const supabase = await createClient();
+  const [staff, [settings, week, closures, directory]] = await requireStaffWith(
+    Promise.all([
+      getShopSettings(supabase),
+      getWeeklyHours(supabase),
+      listClosures(supabase),
+      staffDirectory(supabase),
+    ]),
+  );
   // Admin-only on purpose (D91): hours, closures and booking capacity are
   // shop settings, which no role but admin and no exception changes
   // (private.require_admin()).
   const admin = staff.role === "admin";
-  const supabase = await createClient();
-  const [settings, week, closures, directory] = await Promise.all([
-    getShopSettings(supabase),
-    getWeeklyHours(supabase),
-    listClosures(supabase),
-    staffDirectory(supabase),
-  ]);
   // D163b: booking alerts go to the chosen active staff and other addresses.
   const activeStaff = (unwrap(directory) ?? [])
     .filter((s) => s.active)

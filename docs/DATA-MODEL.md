@@ -889,7 +889,9 @@ over the overlapped windows before the booking); staff keep slots that
 have not ended, everyone else only starts within the notice and horizon of
 public active types (D37). It is the one-day call of
 `private.available_slots_between(from_day, to_day, type_id, as_of,
-for_staff)` (`20261224001100_booking_slots`), which works a whole range out
+for_staff)` (`20261224001100_booking_slots`;
+`20261224001600_booking_slots_clock_change` for the days on which a time
+zone's clocks change), which works a whole range out
 in one statement: the settings, the time zone, the closed blocks and the
 live appointments are read once, `capacity_for_window` is asked once per
 window, and a start is offered when its time lies inside one open stretch

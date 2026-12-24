@@ -9,7 +9,7 @@ import { ChevronRightIcon, RouteIcon } from "@/components/ui/icons";
 import { PageHeader } from "@/components/ui/page-header";
 import { RowLink, RowList } from "@/components/ui/row-list";
 import { canManageAdventures, DEPARTURE_KIND_LABELS } from "@/lib/adventures";
-import { requireStaff } from "@/lib/auth/session";
+import { requireStaffWith } from "@/lib/auth/session";
 import { formatDateTime } from "@/lib/dates";
 import { listDepartureRoutes, listDepartures, type Departure } from "@/lib/domain/departures";
 import { createClient } from "@/lib/supabase/server";
@@ -45,13 +45,11 @@ function DepartureRow({ d }: { d: Departure }) {
  * taken. manage_adventures adds dates; each opens its manifest.
  */
 export default async function DeparturesPage() {
-  const staff = await requireStaff();
-  const manage = canManageAdventures(staff);
   const supabase = await createClient();
-  const [{ upcoming, past }, routes] = await Promise.all([
-    listDepartures(supabase),
-    listDepartureRoutes(supabase),
-  ]);
+  const [staff, [{ upcoming, past }, routes]] = await requireStaffWith(
+    Promise.all([listDepartures(supabase), listDepartureRoutes(supabase)]),
+  );
+  const manage = canManageAdventures(staff);
 
   return (
     <>

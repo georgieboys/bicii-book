@@ -6,7 +6,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { ChevronRightIcon, SearchIcon } from "@/components/ui/icons";
 import { PageHeader } from "@/components/ui/page-header";
 import { RowLink, RowList } from "@/components/ui/row-list";
-import { requireStaff } from "@/lib/auth/session";
+import { requireStaffWith } from "@/lib/auth/session";
 import { staffSearch } from "@/lib/domain/search";
 import { groupHits, hrefForHit } from "@/lib/search";
 import { readQuery } from "@/lib/search-params";
@@ -26,11 +26,10 @@ export const metadata: Metadata = { title: "Search" };
  * serial numbers come first. Later kinds join as their phases land.
  */
 export default async function SearchPage({ searchParams }: PageProps<"/search">) {
-  await requireStaff();
-  const q = readQuery((await searchParams).q);
-  const { items: hits, more } = q
-    ? await staffSearch(await createClient(), q)
-    : { items: [], more: false };
+  const [params, supabase] = await Promise.all([searchParams, createClient()]);
+  const q = readQuery(params.q);
+  // Nothing typed answers nothing, without asking.
+  const [, { items: hits, more }] = await requireStaffWith(staffSearch(supabase, q));
   const groups = groupHits(hits);
 
   return (

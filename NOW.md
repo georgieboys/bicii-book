@@ -1,8 +1,26 @@
 # Current state
 
-Updated: 2026-12-24 SGT (background work; branch `perf/background-work` off
-`main` at `2ca1d64`, migration `20261224001500_background_work_due`, PR
-open). **One cron, every minute** (`/api/cron/work`): it asks Postgres what
+Updated: 2026-12-24 SGT (the last round trips; branch `perf/round-two` off
+`main` at `542e037`, migration `20261224001600_booking_slots_clock_change`,
+PR open). **Every staff page starts its reads beside the staff check**
+instead of after it (ADR-031, point 7): one trip to the database less on
+nearly every tap, about 85 to 100 ms on the hosted app. An adventure, a
+sale, a report's lines and a staff member are read in one round instead of
+two to four. **A photo keeps its signed address for half of its life**, so
+opening a record again takes its photos from the browser instead of
+downloading them. Bookable times are right on the days a time zone's clocks
+change (Singapore's never do). No rule, figure or access changes. Verified:
+the changed readers against the ones they replace on generated data, field
+by field (735 reads of records for seven kinds of staff sign-in, 70 of
+reports for an admin and a manager); the new
+`page-readers.stack.test.ts` through the real API; CI and E2E on the branch
+(see the pull request). Not verified: how long production's Storage lets a browser
+keep a signed photo. First next action: merge when green, then the findings
+of the phone and iPad audit.
+Before that,
+Updated: 2026-12-24 SGT (background work; PR #145, merged as `542e037`,
+migration `20261224001500_background_work_due`, applied to the hosted
+project by `migrate.yml`). **One cron, every minute** (`/api/cron/work`): it asks Postgres what
 is due and runs only that, instead of three crons that ran everything
 (about 12,400 database calls on an idle day, now about 1,500; counted from
 the schedules). A stock change is online within about a minute instead of
@@ -10,10 +28,11 @@ up to five. **A stock change sends Shopify the price and the quantity**,
 not the whole product with its photos (ADR-020, two amendments; D87,
 R-046, R-140). Verified: what is due compared with every step's own claim
 function in every state; the app's own sync on the real functions with the
-stand-in for Shopify; CI and E2E on the branch (see the pull request). Not
-verified: a real store. First next action: merge when green; then look in
-Vercel's log that `/api/cron/work` answers 200 every minute, and that a
-counter sale lowers the online quantity within about two minutes.
+stand-in for Shopify; CI and E2E on the branch (see the pull request);
+after the release, in the hosted project's log: `background_work_due` once a
+minute, 28 of 28 answered, and nothing else but the clean-ups at minute 7.
+Not verified: a real store (a counter sale should lower the online quantity
+within about two minutes).
 Before that,
 Updated: 2026-12-24 SGT (speed, lighter pages; PR #144, merged as
 `2ca1d64`, no migrations). Two batches together. **Less

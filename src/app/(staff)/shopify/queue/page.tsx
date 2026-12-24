@@ -5,7 +5,7 @@ import { LinkSegments } from "@/components/domain/workshop-board";
 import { EmptyState } from "@/components/ui/empty-state";
 import { CheckIcon } from "@/components/ui/icons";
 import { PageHeader } from "@/components/ui/page-header";
-import { requireAdmin } from "@/lib/auth/session";
+import { requireAdmin, requireStaffWith } from "@/lib/auth/session";
 import { getQueueJob, listQueue } from "@/lib/domain/shopify";
 import { QUEUE_EMPTY, QUEUE_VIEWS, readQueueView } from "@/lib/shopify";
 import { createClient } from "@/lib/supabase/server";
@@ -33,15 +33,16 @@ const EMPTY: Record<string, { title: string; description: string }> = {
  * `?job=<id>` opens that job's sheet (Today's exception row links here).
  */
 export default async function ShopifyQueuePage({ searchParams }: PageProps<"/shopify/queue">) {
-  await requireAdmin();
-  const params = await searchParams;
+  const [params, supabase] = await Promise.all([searchParams, createClient()]);
   const view = readQueueView(params.view);
   const jobParam = typeof params.job === "string" ? params.job : null;
-  const supabase = await createClient();
-  const [{ items, more }, deepLink] = await Promise.all([
-    listQueue(supabase, { view }),
-    jobParam && isUuid(jobParam) ? getQueueJob(supabase, jobParam) : Promise.resolve(null),
-  ]);
+  const [, [{ items, more }, deepLink]] = await requireStaffWith(
+    Promise.all([
+      listQueue(supabase, { view }),
+      jobParam && isUuid(jobParam) ? getQueueJob(supabase, jobParam) : Promise.resolve(null),
+    ]),
+    requireAdmin,
+  );
   const empty = EMPTY[view]!;
 
   return (

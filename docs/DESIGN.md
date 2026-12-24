@@ -1076,17 +1076,19 @@ unit numbers, serials, Stripe ids or other jobs, ever (D156f).
 - Photos are shown with `Picture` (a plain lazy `<img>` with width and
   height), not through the image optimizer, so there is no
   `images.remotePatterns` entry for Storage: internal photos are
-  short-lived signed URLs (5 minutes, minted on every render, one
-  `createSignedUrls` call per record), which the optimizer would fetch and
-  cache on the server under URLs that change every render, keeping private
-  photos in a server cache; and the devstack's Storage is on a loopback
-  address the optimizer refuses without `dangerouslyAllowLocalIP`. Public
-  photos use their public URL. Thumbnails are therefore the uploaded
-  photos (at most 2048 px, typically 200–600 KB), loaded lazily.
+  short-lived signed URLs (5 minutes; one is used again for the first half
+  of that, so the pictures of a page read again after an action come from
+  the browser's cache), which the optimizer would fetch and cache on the
+  server, keeping private photos in a server cache; and the devstack's
+  Storage is on a loopback address the optimizer refuses without
+  `dangerouslyAllowLocalIP`. Public photos use their public URL.
+  Thumbnails are therefore the uploaded photos (at most 2048 px, typically
+  200–600 KB), loaded lazily.
 - A signed URL that has expired by the time it loads (a page left open)
-  triggers one `router.refresh()` (at most once a minute) to mint new ones,
-  also when it failed before the page became interactive (a tab the browser
-  brought back): `Picture` asks for it again then.
+  triggers one `router.refresh()` (at most once a minute) for new ones,
+  and the pictures are asked for again, also when it failed before the
+  page became interactive (a tab the browser brought back): `Picture` asks
+  for it again then.
 - Who sees what: **Internal**, staff only; **Customer**, staff and the
   bike's current owner (or the customer, for a customer-record photo) on
   the BICII website once customer accounts launch (Phase 11); both live in

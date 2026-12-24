@@ -159,44 +159,92 @@ function storageResizes(): boolean {
 }
 
 /**
- * URLs for rows: one batch of signed URLs for the private bucket, public
- * URLs for the rest. When Storage resizes images, also each photo's
- * thumbnail: a public rendition URL costs no request, a private one is a
- * signed request per photo (Storage signs renditions one at a time), sent
- * alongside the batch; a thumbnail that cannot be signed falls back to the
- * original.
+ * Signed URLs made in the last minutes, per server instance. A page is read
+ * again after every action on it: under the same address the phone shows
+ * the pictures it already has, and Storage is not asked again. Only looked
+ * up for rows the database has just returned to the person asking, so
+ * nobody gets a photo they may not see, and no URL lives longer for it.
+ */
+const signedLately = new Map<string, { urls: PhotoUrls; until: number }>();
+
+/** A URL is reused while at least half of its life is left, so a page has time to load its pictures. */
+const REUSE_MS = (SIGNED_URL_TTL_SECONDS * 1000) / 2;
+
+/** The most photos whose URLs are kept; the oldest go first. */
+const SIGNED_KEPT = 500;
+
+/** For tests: forgets the URLs kept. */
+export function forgetSignedUrls(): void {
+  signedLately.clear();
+}
+
+/**
+ * Signed URLs for private photos, by path: the ones kept, and for the rest
+ * one batch, with one request per photo beside it when Storage resizes
+ * images (it signs renditions one at a time). A photo Storage did not sign
+ * is missing, a rendition it did not sign is null; neither is kept, so both
+ * are asked for again the next time.
+ */
+async function signedUrls(
+  supabase: ServerSupabase,
+  paths: string[],
+  resize: boolean,
+): Promise<Map<string, PhotoUrls>> {
+  const urls = new Map<string, PhotoUrls>();
+  const now = Date.now();
+  const keyOf = (path: string) => (resize ? `${path}?thumbnail` : path);
+  const missing = paths.filter((path) => {
+    const kept = signedLately.get(keyOf(path));
+    if (!kept || kept.until <= now) return true;
+    urls.set(path, kept.urls);
+    return false;
+  });
+  if (missing.length === 0) return urls;
+
+  const internal = supabase.storage.from(INTERNAL_BUCKET);
+  const [signed, thumbs] = await Promise.all([
+    internal.createSignedUrls(missing, SIGNED_URL_TTL_SECONDS),
+    Promise.all(
+      (resize ? missing : []).map((path) =>
+        internal.createSignedUrl(path, SIGNED_URL_TTL_SECONDS, { transform: THUMBNAIL }),
+      ),
+    ),
+  ]);
+  const thumbOf = new Map<string, string>();
+  thumbs.forEach((t, i) => {
+    if (t.data?.signedUrl && !t.error) thumbOf.set(missing[i], t.data.signedUrl);
+  });
+  for (const { path, signedUrl, error } of signed.data ?? []) {
+    if (!path || !signedUrl || error) continue;
+    const thumbUrl = thumbOf.get(path) ?? null;
+    const made = { url: signedUrl, thumbUrl };
+    urls.set(path, made);
+    if (resize && !thumbUrl) continue;
+    signedLately.delete(keyOf(path)); // so that it goes to the end
+    signedLately.set(keyOf(path), { urls: made, until: now + REUSE_MS });
+  }
+  for (const oldest of signedLately.keys()) {
+    if (signedLately.size <= SIGNED_KEPT) break;
+    signedLately.delete(oldest);
+  }
+  return urls;
+}
+
+/**
+ * URLs for rows: signed ones for the private bucket, public ones for the
+ * rest (no request). When Storage resizes images, also each photo's
+ * thumbnail; without one the grid shows the original.
  */
 async function urlsFor(
   supabase: ServerSupabase,
   rows: PhotoRow[],
 ): Promise<Map<string, PhotoUrls>> {
-  const urls = new Map<string, PhotoUrls>();
   const resize = storageResizes();
-  const privatePaths = rows
-    .filter((r) => r.storage_bucket !== PUBLIC_BUCKET)
-    .map((r) => r.storage_path);
-  const internal = supabase.storage.from(INTERNAL_BUCKET);
-  const [signed, thumbs] = await Promise.all([
-    privatePaths.length > 0
-      ? internal.createSignedUrls(privatePaths, SIGNED_URL_TTL_SECONDS)
-      : Promise.resolve({ data: [] }),
-    resize
-      ? Promise.all(
-          privatePaths.map((path) =>
-            internal.createSignedUrl(path, SIGNED_URL_TTL_SECONDS, { transform: THUMBNAIL }),
-          ),
-        )
-      : Promise.resolve([]),
-  ]);
-  const thumbOf = new Map<string, string>();
-  thumbs.forEach((t, i) => {
-    if (t.data?.signedUrl && !t.error) thumbOf.set(privatePaths[i], t.data.signedUrl);
-  });
-  for (const item of signed.data ?? []) {
-    if (item.path && item.signedUrl && !item.error) {
-      urls.set(item.path, { url: item.signedUrl, thumbUrl: thumbOf.get(item.path) ?? null });
-    }
-  }
+  const urls = await signedUrls(
+    supabase,
+    rows.filter((r) => r.storage_bucket !== PUBLIC_BUCKET).map((r) => r.storage_path),
+    resize,
+  );
   const publicBucket = supabase.storage.from(PUBLIC_BUCKET);
   for (const r of rows) {
     if (r.storage_bucket === PUBLIC_BUCKET) {

@@ -14,7 +14,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { RowLink, RowList } from "@/components/ui/row-list";
 import { StatusPill } from "@/components/ui/status-pill";
 import { canViewConsignmentMoney, hasPermission } from "@/lib/auth/permissions";
-import { requireStaff } from "@/lib/auth/session";
+import { requireStaffWith } from "@/lib/auth/session";
 import {
   ITEM_STATUS_FILTERS,
   consignmentStatusPill,
@@ -28,7 +28,7 @@ import { formatMoney } from "@/lib/money";
 import { readFlag, readQuery, withParam } from "@/lib/search-params";
 import { createClient } from "@/lib/supabase/server";
 
-import { loadIntakeContext } from "./intake-context";
+import { readIntake, toIntakeContext } from "./intake-context";
 
 export const metadata: Metadata = { title: "Consignment" };
 
@@ -43,10 +43,19 @@ export const metadata: Metadata = { title: "Consignment" };
  * manage_consignments.
  */
 export default async function ConsignmentPage({ searchParams }: PageProps<"/consignment">) {
-  const staff = await requireStaff();
-  const params = await searchParams;
+  const [params, supabase] = await Promise.all([searchParams, createClient()]);
   const view = params.view === "items" ? "items" : "consignors";
   const q = readQuery(params.q);
+  const archived = readFlag(params.archived);
+  const status = readItemStatusFilter(params.status);
+  const [staff, [consignors, items, receivedOnUse, intake]] = await requireStaffWith(
+    Promise.all([
+      view === "consignors" ? listConsignors(supabase, { q, archived }) : null,
+      view === "items" ? listConsignmentItems(supabase, { status, q }) : null,
+      listReceivedOnUse(supabase),
+      readIntake(supabase),
+    ]),
+  );
   const manage = hasPermission(staff, "manage_consignments");
   const money = canViewConsignmentMoney(staff);
 
@@ -72,50 +81,41 @@ export default async function ConsignmentPage({ searchParams }: PageProps<"/cons
 
   return (
     <>
-      <PageHeader title="Consignment" actions={manage ? <IntakeActions staff={staff} /> : null} />
-      {manage ? <ReceivedOnUse /> : null}
+      <PageHeader
+        title="Consignment"
+        actions={
+          manage ? (
+            <>
+              <ReceiveItemButton context={toIntakeContext(intake, staff)} />
+              <NewConsignorButton />
+            </>
+          ) : null
+        }
+      />
+      {/* D267: received on use, waiting for a manager's check. */}
+      {manage ? <ReceivedOnUseList items={receivedOnUse} /> : null}
       {tabs}
-      {view === "consignors" ? (
-        <ConsignorsView q={q} archived={readFlag(params.archived)} money={money} manage={manage} />
-      ) : (
-        <ItemsView q={q} status={readItemStatusFilter(params.status)} money={money} />
-      )}
+      {consignors ? (
+        <ConsignorsView list={consignors} q={q} archived={archived} money={money} manage={manage} />
+      ) : null}
+      {items ? <ItemsView list={items} q={q} status={status} money={money} /> : null}
     </>
   );
 }
 
-/** D267: the manager's list of items received on use, waiting for a check. */
-async function ReceivedOnUse() {
-  return <ReceivedOnUseList items={await listReceivedOnUse(await createClient())} />;
-}
-
-/**
- * Receive item and New consignor. Their own async component, so the intake
- * sheet's context loads alongside the list below instead of before it
- * (audit E1-8): React renders sibling server components concurrently.
- */
-async function IntakeActions({ staff }: { staff: Awaited<ReturnType<typeof requireStaff>> }) {
-  const intake = await loadIntakeContext(await createClient(), staff);
-  return (
-    <>
-      <ReceiveItemButton context={intake} />
-      <NewConsignorButton />
-    </>
-  );
-}
-
-async function ConsignorsView({
+function ConsignorsView({
+  list: { items: consignors, more },
   q,
   archived,
   money,
   manage,
 }: {
+  list: Awaited<ReturnType<typeof listConsignors>>;
   q: string;
   archived: boolean;
   money: boolean;
   manage: boolean;
 }) {
-  const { items: consignors, more } = await listConsignors(await createClient(), { q, archived });
   return (
     <>
       <div className="flex flex-col gap-3">
@@ -206,16 +206,17 @@ async function ConsignorsView({
   );
 }
 
-async function ItemsView({
+function ItemsView({
+  list: { items, more },
   q,
   status,
   money,
 }: {
+  list: Awaited<ReturnType<typeof listConsignmentItems>>;
   q: string;
   status: ReturnType<typeof readItemStatusFilter>;
   money: boolean;
 }) {
-  const { items, more } = await listConsignmentItems(await createClient(), { status, q });
   const base = new URLSearchParams({ view: "items" });
   return (
     <>

@@ -14,7 +14,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
 import { canManageAdventures, DEPARTURE_KIND_LABELS } from "@/lib/adventures";
-import { requireStaff } from "@/lib/auth/session";
+import { requireStaff, requireStaffWith } from "@/lib/auth/session";
 import { formatDateTime, toShopLocal } from "@/lib/dates";
 import { getDeparture, getDepartureWork } from "@/lib/domain/departures";
 import { createClient } from "@/lib/supabase/server";
@@ -28,14 +28,14 @@ export const metadata: Metadata = { title: "Departure" };
  * manage_adventures changes or cancels it.
  */
 export default async function DeparturePage({ params }: { params: Promise<{ id: string }> }) {
-  const staff = await requireStaff();
-  const { id } = await params;
-  if (!isUuid(id)) notFound();
-  const supabase = await createClient();
-  const [result, work] = await Promise.all([
-    getDeparture(supabase, id),
-    getDepartureWork(supabase, id),
-  ]);
+  const [{ id }, supabase] = await Promise.all([params, createClient()]);
+  if (!isUuid(id)) {
+    await requireStaff();
+    notFound();
+  }
+  const [staff, [result, work]] = await requireStaffWith(
+    Promise.all([getDeparture(supabase, id), getDepartureWork(supabase, id)]),
+  );
   if (!result) notFound();
   const { departure: d, riders } = result;
   const manage = canManageAdventures(staff) && d.status === "scheduled";

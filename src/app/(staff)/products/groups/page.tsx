@@ -8,7 +8,7 @@ import { BoxIcon } from "@/components/ui/icons";
 import { PageHeader } from "@/components/ui/page-header";
 import { RowLink, RowList } from "@/components/ui/row-list";
 import { hasPermission } from "@/lib/auth/permissions";
-import { requireStaff } from "@/lib/auth/session";
+import { requireStaffWith } from "@/lib/auth/session";
 import { listProductGroups } from "@/lib/domain/product-groups";
 import { createClient } from "@/lib/supabase/server";
 
@@ -20,9 +20,10 @@ export const metadata: Metadata = { title: "Product groups" };
  * Every staff member sees them; manage_inventory makes them.
  */
 export default async function ProductGroupsPage() {
-  const staff = await requireStaff();
+  const [staff, groups] = await requireStaffWith(
+    listProductGroups(await createClient(), { includeArchived: true }),
+  );
   const manage = hasPermission(staff, "manage_inventory");
-  const groups = await listProductGroups(await createClient(), { includeArchived: true });
 
   return (
     <>

@@ -19,7 +19,7 @@ import { WeekStrip } from "@/components/domain/today/week-strip";
 import { EmptyState } from "@/components/ui/empty-state";
 import { TapLink } from "@/components/ui/tap-link";
 import { canVoidCounterPayment, hasPermission } from "@/lib/auth/permissions";
-import { requireStaff } from "@/lib/auth/session";
+import { early, requireStaff } from "@/lib/auth/session";
 import {
   EARLIEST_SHOP_DAY,
   formatShopDay,
@@ -102,11 +102,8 @@ export default async function TodayPage({ searchParams }: PageProps<"/">) {
   // Before EARLIEST_SHOP_DAY is treated like garbage: today.
   const asked = parsed !== null && parsed >= EARLIEST_SHOP_DAY ? parsed : null;
   const supabase = await createClient();
-  const dash = forDay(asked, (day) => getTodayDashboard(supabase, day));
-  // Reported where it is awaited, if the session check lets the page render.
-  dash.catch(() => {});
-  const lists = forDay(asked, (day) => getTodayLists(supabase, day));
-  lists.catch(() => {});
+  const dash = early(forDay(asked, (day) => getTodayDashboard(supabase, day)));
+  const lists = early(forDay(asked, (day) => getTodayLists(supabase, day)));
   const staff = await requireStaff();
   const reading: Reading = {
     dash,

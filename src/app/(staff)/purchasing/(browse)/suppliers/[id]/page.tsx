@@ -16,7 +16,7 @@ import { Card } from "@/components/ui/card";
 import { ChevronRightIcon } from "@/components/ui/icons";
 import { PageHeader } from "@/components/ui/page-header";
 import { RowLink, RowList } from "@/components/ui/row-list";
-import { requireStaff } from "@/lib/auth/session";
+import { requireStaffWith } from "@/lib/auth/session";
 import { formatDate } from "@/lib/dates";
 import type { SupplierProductLink } from "@/lib/domain/suppliers";
 import { getSupplier } from "@/lib/domain/suppliers";
@@ -65,10 +65,10 @@ function LinkSummary({ link }: { link: SupplierProductLink }) {
  * order" preset to them; Edit and Archive for manage_purchasing.
  */
 export default async function SupplierPage({ params }: PageProps<"/purchasing/suppliers/[id]">) {
-  const staff = await requireStaff();
-  const { id } = await params;
-  if (!isUuid(id)) notFound();
-  const supplier = await getSupplier(await createClient(), id, staff);
+  const [{ id }, supabase] = await Promise.all([params, createClient()]);
+  const [staff, supplier] = await requireStaffWith(
+    isUuid(id) ? getSupplier(supabase, id) : Promise.resolve(null),
+  );
   if (!supplier) notFound();
   const manage = canManagePurchasing(staff);
   const archived = supplier.archivedAt !== null;

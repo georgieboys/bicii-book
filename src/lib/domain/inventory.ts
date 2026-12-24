@@ -540,13 +540,17 @@ function toMovements(
   });
 }
 
-/** Newest first (id desc), keyset by id; each row with its actor, job and reversal links. */
+/**
+ * Newest first (id desc), keyset by id; each row with its actor, job and
+ * reversal links. Whether the reader may see costs can be told later: the
+ * rows themselves do not wait for it.
+ */
 export async function listMovements(
   supabase: ServerSupabase,
   { productId, unitId, locationId, types, before, limit = 50 }: MovementQuery,
-  { viewCosts }: { viewCosts: boolean },
+  { viewCosts: mayViewCosts }: { viewCosts: Promise<boolean> },
 ): Promise<MovementPage> {
-  const [result, names] = await Promise.all([
+  const [result, names, viewCosts] = await Promise.all([
     supabase.rpc("stock_movements", {
       product_id: productId,
       unit_id: unitId,
@@ -557,6 +561,7 @@ export async function listMovements(
       max_rows: limit + 1,
     }),
     staffNames(supabase),
+    mayViewCosts,
   ]);
   const rows = (unwrap(result) ?? []) as MovementRow[];
   const shown = rows.slice(0, limit);

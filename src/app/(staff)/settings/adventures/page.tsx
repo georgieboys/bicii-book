@@ -7,7 +7,7 @@ import {
 } from "@/components/domain/adventures/booking-sheets";
 import { Card } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
-import { requireAdmin } from "@/lib/auth/session";
+import { requireAdmin, requireStaffWith } from "@/lib/auth/session";
 import { formatDateTime } from "@/lib/dates";
 import { getAdventureHealth, getAdventureSalesSettings } from "@/lib/domain/adventure-bookings";
 import { listWaivers } from "@/lib/domain/adventure-terms";
@@ -29,15 +29,17 @@ export const metadata: Metadata = { title: "Adventure sales" };
  * and how long a checkout stays open.
  */
 export default async function AdventureSalesSettingsPage() {
-  await requireAdmin();
   const supabase = await createClient();
-  const [settings, hire, devices, health, waivers] = await Promise.all([
-    getAdventureSalesSettings(supabase),
-    getTrackerHireSettings(supabase),
-    listTrackingDevices(supabase),
-    getAdventureHealth(supabase),
-    listWaivers(supabase),
-  ]);
+  const [, [settings, hire, devices, health, waivers]] = await requireStaffWith(
+    Promise.all([
+      getAdventureSalesSettings(supabase),
+      getTrackerHireSettings(supabase),
+      listTrackingDevices(supabase),
+      getAdventureHealth(supabase),
+      listWaivers(supabase),
+    ]),
+    requireAdmin,
+  );
   const n = (key: string) => Number(health[key] ?? 0);
   const at = (key: string) =>
     typeof health[key] === "string" ? formatDateTime(health[key] as string) : null;

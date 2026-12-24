@@ -61,9 +61,21 @@ efficient. What a page waited for, measured first:
    all read it. The time zone is read once for each statement.
 6. **The app maps the document in the domain module that owns each part**
    (`src/lib/domain/`), into the DTOs the components already took.
-   The page starts its read before it waits for the staff check, because the
-   read refuses on its own; the check still decides what the visitor sees
-   (sign-in, 403 or 404).
+7. **Every staff page starts its reads beside the staff check**, not after
+   it (first the record pages, since later the same day all of them): asking
+   who is signed in is a trip of its own, about 85 to 100 ms on the hosted
+   app, and the database checks each read for itself anyway.
+   `requireStaffWith(read, guard)` takes the page's first read and its own
+   guard; `early(read)` starts one that a later part of the page awaits. The
+   guard still answers first, so the sign-in and 403 screens keep their
+   status, and a read's failure counts only where it is awaited. A page that
+   needed the caller's permissions to know what to ask now asks for all of
+   it where the database gives the others nothing (the `_staff` views, the
+   Cult Commons rate, settlements, an online sale's fees). Where the database
+   refuses instead (the financial part of Reports, admin settings), nobody
+   reads the refusal; it stands in the database's log, a line for each. The
+   staff record itself is read beside the check of the session, which on a
+   server that has just started waits for the project's signing keys.
 
 Rules for the next function of this kind:
 
@@ -87,7 +99,11 @@ Rules for the next function of this kind:
 
 - **Embedding in PostgREST** (one request with nested selects). It fits
   tables; it cannot call the checked functions, follow the first consignment
-  in line or let one part fail alone. Kept for the simple pages.
+  in line or let one part fail alone. Used on the simple pages (a sale's
+  refunds and items, an adventure with its versions, checkpoints and offers).
+- **Permissions inside the access token**, so that no page has to ask. A
+  permission taken away would keep working until the token expires (D71
+  closes exactly that window for people who leave).
 - **Caching records between requests.** Counts, prices and money have to be
   what the database says now (ADR-001 A6).
 - **Keeping connections open longer.** Not ours to set on the hosted API, and
@@ -136,7 +152,12 @@ Migrations `20261224000100_day_figures`, `…000200_job_page`,
 | The sale search with 985 products | 5.5 to 13.8 s | 0.4 to 0.7 s |
 
 The last four are from one overloaded laptop, old and new side by side, so
-compare the columns, not the seconds with an earlier bench.
+compare the columns, not the seconds with an earlier bench. That a page
+starts its reads beside the check is held by `tests/unit/page-reads.test.ts`
+(it names any staff page that does not), `session-guard.test.ts` (the guard
+answers first, whatever became of the read) and
+`tests/db/page-readers.stack.test.ts` (what a person may not see is missing
+from the answer, through the real API).
 
 Before the pages changed, old and new were read side by side on generated
 data and compared field by field, for nine kinds of sign-in: the job page
@@ -147,3 +168,9 @@ items list (80 searches). Two things differed: someone who is not active
 staff gets nothing where some of the old reads raised an error (the page
 turns them away first), and a payment issue that is raised an hour after a
 payment appeared between two runs.
+
+For point 7 the changed readers were compared the same way, for seven kinds
+of staff sign-in: sales, movements, the board, services, the intake's
+context, consignors, suppliers, reorder suggestions and adventures (735
+reads), and a report's series, breakdowns and exports for the two who may
+see them (70). All the same.

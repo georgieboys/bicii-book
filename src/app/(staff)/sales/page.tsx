@@ -12,7 +12,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { RowLink, RowList } from "@/components/ui/row-list";
 import { StatusPill } from "@/components/ui/status-pill";
 import { canViewSaleCosts } from "@/lib/auth/permissions";
-import { requireStaff } from "@/lib/auth/session";
+import { requireStaffWith } from "@/lib/auth/session";
 import { formatDayShort, formatShopDay, formatTime } from "@/lib/dates";
 import { listSales } from "@/lib/domain/sales";
 import { formatMoney } from "@/lib/money";
@@ -41,19 +41,14 @@ export const metadata: Metadata = { title: "Sales" };
  * Every active staff member may record a sale (New sale).
  */
 export default async function SalesPage({ searchParams }: PageProps<"/sales">) {
-  const staff = await requireStaff();
-  const params = await searchParams;
+  const [params, supabase] = await Promise.all([searchParams, createClient()]);
   const q = readQuery(params.q);
   const range = readSaleRange(params.range);
   // ?day=: one shop day, as Today's consignment tile links to it.
   const day = readSaleDay(params.day);
-  const costs = canViewSaleCosts(staff);
   const bounds = q ? { from: null, to: null } : day ? saleDayRange(day) : saleRange(range);
-  const { items, more } = await listSales(await createClient(), {
-    ...bounds,
-    q,
-    viewCosts: costs,
-  });
+  const [staff, { items, more }] = await requireStaffWith(listSales(supabase, { ...bounds, q }));
+  const costs = canViewSaleCosts(staff);
 
   return (
     <>

@@ -63,7 +63,7 @@ beforeAll(async () => {
 describe.skipIf(!reachable)("period report reads and exports", () => {
   it("walks the breakdown keyset two groups at a time without losing or repeating one", async () => {
     for (const dimension of ["job", "product", "mechanic"] as const) {
-      const q = { ...REPORT, dimension, currency: "SGD" };
+      const q = { ...REPORT, dimension };
       const whole = await getBreakdown(admin, { ...q, limit: 500 });
       expect(whole.more).toBe(false);
       expect(whole.items.length).toBeGreaterThan(2);

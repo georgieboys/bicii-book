@@ -5,7 +5,7 @@ import { DepositPercentControl } from "@/components/domain/deposit-percent-contr
 import { Card } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
 import { StatusPill } from "@/components/ui/status-pill";
-import { requireAdmin } from "@/lib/auth/session";
+import { requireAdmin, requireStaffWith } from "@/lib/auth/session";
 import { formatDateTime } from "@/lib/dates";
 import { getIndentDepositPercent, listRecentStripeEvents } from "@/lib/domain/payments";
 import { stripeConnection } from "@/lib/integrations/stripe/client";
@@ -39,12 +39,11 @@ const RUNBOOK = runbookHref("stripe-payments");
  *   from Exceptions' "Stripe needs attention".
  */
 export default async function CustomerPaymentsPage() {
-  await requireAdmin();
   const supabase = await createClient();
-  const [percent, deliveries] = await Promise.all([
-    getIndentDepositPercent(supabase),
-    listRecentStripeEvents(supabase),
-  ]);
+  const [, [percent, deliveries]] = await requireStaffWith(
+    Promise.all([getIndentDepositPercent(supabase), listRecentStripeEvents(supabase)]),
+    requireAdmin,
+  );
   const stripe = stripeConnection();
   const on = stripe.state === "on";
   const offReason = stripe.reason ? STRIPE_OFF_REASONS[stripe.reason] : null;

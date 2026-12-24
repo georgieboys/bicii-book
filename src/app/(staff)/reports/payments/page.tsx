@@ -11,7 +11,7 @@ import { ExportLink } from "@/components/domain/reports/report-sections";
 import { SectionLoader, SectionSkeleton } from "@/components/domain/today/section-loader";
 import { ChevronLeftIcon } from "@/components/ui/icons";
 import { TapLink } from "@/components/ui/tap-link";
-import { requireStaff } from "@/lib/auth/session";
+import { early, requireStaff, requireStaffWith } from "@/lib/auth/session";
 import { shopToday } from "@/lib/dates";
 import { getPaymentItems, getPaymentSummary } from "@/lib/domain/payment-reports";
 import {
@@ -48,15 +48,26 @@ const PAYMENT_ROWS = 100;
  * that is half there or malformed is the not-found screen.
  */
 export default async function ReportPaymentsPage({ searchParams }: PageProps<"/reports/payments">) {
-  await requireStaff("view_financial_reports");
-  const sp = await searchParams;
+  const [sp, supabase] = await Promise.all([searchParams, createClient()]);
   const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
   const report = parseReportParams(sp, shopToday());
   const cursor = parsePaymentCursor(first(sp.after_at), first(sp.after_id));
-  if (cursor === "invalid") notFound();
-
-  const supabase = await createClient();
-  const summary = await getPaymentSummary(supabase, report.from, report.to);
+  if (cursor === "invalid") {
+    await requireStaff("view_financial_reports");
+    notFound();
+  }
+  const items = early(
+    getPaymentItems(supabase, {
+      from: report.from,
+      to: report.to,
+      limit: PAYMENT_ROWS,
+      after: cursor,
+    }),
+  );
+  const [, summary] = await requireStaffWith(
+    getPaymentSummary(supabase, report.from, report.to),
+    () => requireStaff("view_financial_reports"),
+  );
   const params = reportParams(report);
   const c = summary.currency;
   const range = formatRangeLabel(report.from, report.to);
@@ -115,17 +126,7 @@ export default async function ReportPaymentsPage({ searchParams }: PageProps<"/r
           key={cursor ? `${cursor.at}|${cursor.id}` : "newest"}
           fallback={<SectionSkeleton rows={8} />}
         >
-          <SectionLoader
-            name="report-payment-items"
-            load={() =>
-              getPaymentItems(supabase, {
-                from: report.from,
-                to: report.to,
-                limit: PAYMENT_ROWS,
-                after: cursor,
-              })
-            }
-          >
+          <SectionLoader name="report-payment-items" load={() => items}>
             {({ items, nextCursor }) =>
               items.length === 0 && !cursor ? (
                 <PaymentsEmpty />

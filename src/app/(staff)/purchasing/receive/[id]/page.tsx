@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 
 import { PurchaseOrderStatusPill } from "@/components/domain/purchasing/purchase-order-status-pill";
 import { ReceiveForm } from "@/components/domain/purchasing/receive-form";
-import { requireStaff } from "@/lib/auth/session";
+import { requireStaff, requireStaffWith } from "@/lib/auth/session";
 import { getReceiveForm } from "@/lib/domain/purchasing";
 import { itemsText, receiptTimeText } from "@/lib/receive-form";
 import { createClient } from "@/lib/supabase/server";
@@ -22,11 +22,12 @@ export const metadata: Metadata = { title: "Receive delivery" };
  * or cancelled order.
  */
 export default async function ReceivePage({ params }: PageProps<"/purchasing/receive/[id]">) {
-  await requireStaff("manage_purchasing");
-  const { id } = await params;
-  if (!isUuid(id)) notFound();
+  const [{ id }, supabase] = await Promise.all([params, createClient()]);
   const now = new Date();
-  const form = await getReceiveForm(await createClient(), id, now);
+  const [, form] = await requireStaffWith(
+    isUuid(id) ? getReceiveForm(supabase, id, now) : Promise.resolve(null),
+    () => requireStaff("manage_purchasing"),
+  );
   if (!form) notFound();
 
   return (

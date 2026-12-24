@@ -9,7 +9,7 @@ import { BikeIcon, BoxIcon, ChevronRightIcon, PrinterIcon, TagIcon } from "@/com
 import { PageHeader } from "@/components/ui/page-header";
 import { RowLink, RowList } from "@/components/ui/row-list";
 import { StatusPill } from "@/components/ui/status-pill";
-import { requireStaff } from "@/lib/auth/session";
+import { requireStaffWith } from "@/lib/auth/session";
 import { formatDateTime } from "@/lib/dates";
 import {
   decodeCursor,
@@ -49,12 +49,13 @@ const readFilter = (v: string | string[] | undefined): PrintJobFilter => {
  * and the status. "Show more" continues after the last row.
  */
 export default async function LabelsPage({ searchParams }: PageProps<"/labels">) {
-  await requireStaff();
-  const params = await searchParams;
+  const [params, supabase] = await Promise.all([searchParams, createClient()]);
   const q = readQuery(params.q);
   const filter = readFilter(params.status);
   const before = decodeCursor(Array.isArray(params.before) ? params.before[0] : params.before);
-  const { items, more, next } = await listPrintJobs(await createClient(), { filter, q, before });
+  const [, { items, more, next }] = await requireStaffWith(
+    listPrintJobs(supabase, { filter, q, before }),
+  );
   const base = (f: PrintJobFilter) => withParam(f === "all" ? "" : `status=${f}`, "q", q);
 
   return (

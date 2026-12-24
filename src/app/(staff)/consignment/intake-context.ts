@@ -11,13 +11,15 @@ import {
 import { currentCultCommonsRate } from "@/lib/domain/services";
 import type { ServerSupabase } from "@/lib/supabase/server";
 
+type IntakeReading = {
+  locations: LocationList;
+  categories: ProductCategory[];
+  ccRate: string | null;
+};
+
 /** The Receive item sheet's context from what a page has read. */
 export function toIntakeContext(
-  {
-    locations,
-    categories,
-    ccRate,
-  }: { locations: LocationList; categories: ProductCategory[]; ccRate: string | null },
+  { locations, categories, ccRate }: IntakeReading,
   staff: StaffDTO,
 ): IntakeContext {
   return {
@@ -30,19 +32,16 @@ export function toIntakeContext(
 }
 
 /**
- * What the Receive item sheet needs, loaded on the server for staff who
- * may receive (manage_consignments): the active locations in sort order
- * with the default, the product categories and, for view_costs only, the
- * Cult Commons rate in force for the yield preview.
+ * What the Receive item sheet needs: the locations, the product categories
+ * and the Cult Commons rate in force for the yield preview (the database
+ * gives it to view_costs holders only). A page starts it beside the staff
+ * check and makes the context of it for staff who may receive.
  */
-export async function loadIntakeContext(
-  supabase: ServerSupabase,
-  staff: StaffDTO,
-): Promise<IntakeContext> {
+export async function readIntake(supabase: ServerSupabase): Promise<IntakeReading> {
   const [locations, categories, ccRate] = await Promise.all([
     listLocations(supabase),
     listProductCategories(supabase),
-    canViewSaleCosts(staff) ? currentCultCommonsRate(supabase) : Promise.resolve(null),
+    currentCultCommonsRate(supabase),
   ]);
-  return toIntakeContext({ locations, categories, ccRate }, staff);
+  return { locations, categories, ccRate };
 }

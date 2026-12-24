@@ -24,7 +24,7 @@ import { RowLink, RowList } from "@/components/ui/row-list";
 import { ChevronRightIcon } from "@/components/ui/icons";
 import { TapLink } from "@/components/ui/tap-link";
 import { hasPermission } from "@/lib/auth/permissions";
-import { requireStaff } from "@/lib/auth/session";
+import { early, requireStaff } from "@/lib/auth/session";
 import { shopToday } from "@/lib/dates";
 import {
   getActivity,
@@ -49,7 +49,7 @@ import {
 import { getPaymentSummary, getPaymentsHeld } from "@/lib/domain/payment-reports";
 import { getExceptionCounts } from "@/lib/domain/reconciliation";
 import { logger } from "@/lib/logger";
-import { exceptionTotal } from "@/lib/reconciliation";
+import { exceptionTotal, type ExceptionCount } from "@/lib/reconciliation";
 import { exportHref } from "@/lib/report-exports";
 import { createClient, type ServerSupabase } from "@/lib/supabase/server";
 
@@ -59,6 +59,41 @@ export const metadata: Metadata = { title: "Reports" };
 const BREAKDOWN_ROWS = 25;
 
 /**
+ * Every read of the page, already under way (`early`). The financial ones
+ * too: the database refuses them to staff without view_financial_reports,
+ * whose page has no section that looks at them.
+ */
+function startReads(
+  supabase: ServerSupabase,
+  report: ReportParams,
+  cursor: BreakdownCursor | null,
+) {
+  const grain = autoGrain(report.from, report.to);
+  return {
+    summary: early(getPeriodSummary(supabase, report.from, report.to, report.basis)),
+    /** Null when the period is too short or too long to cut into buckets. */
+    series: grain && {
+      grain,
+      buckets: early(getPeriodSeries(supabase, { ...report, grain })),
+    },
+    breakdown: early(
+      getBreakdown(supabase, {
+        ...report,
+        dimension: report.by,
+        limit: BREAKDOWN_ROWS,
+        after: cursor,
+      }),
+    ),
+    payments: early(getPaymentSummary(supabase, report.from, report.to)),
+    held: early(getPaymentsHeld(supabase)),
+    stock: early(getStockValue(supabase)),
+    activity: early(getActivity(supabase, report)),
+    mechanics: early(getActivityByMechanic(supabase, report)),
+    exceptions: early(getExceptionCounts(supabase)),
+  };
+}
+
+/**
  * Reports (Phase 9; SPEC §19.2, §21, §22; PLAN D30, D100–D105; ADR-022):
  * a period (day, ISO week, month or custom range) on a date basis, with
  * its figures, buckets, breakdown, stock at cost now and activity. All
@@ -66,8 +101,9 @@ const BREAKDOWN_ROWS = 25;
  * breakdown cursor `after_total, after_key`).
  *
  * No loading.tsx under /reports (DESIGN "Loading"): a loading boundary
- * commits a 200 before a child page's forbidden() runs. requireStaff()
- * runs first; each section then streams in its own Suspense boundary.
+ * commits a 200 before a child page's forbidden() runs. The reads start
+ * beside requireStaff(), which answers first; each section then streams in
+ * its own Suspense boundary.
  * Financial content needs view_financial_reports; cost-derived figures
  * need view_costs, which the database enforces (NULL otherwise, D30) and
  * the layout follows. Activity is for every active staff member.
@@ -75,13 +111,9 @@ const BREAKDOWN_ROWS = 25;
  * but outside Figures: money held, not sales, and not driven by the basis.
  */
 export default async function ReportsPage({ searchParams }: PageProps<"/reports">) {
-  const staff = await requireStaff();
-  const sp = await searchParams;
+  const [sp, supabase] = await Promise.all([searchParams, createClient()]);
   const today = shopToday();
   const report = parseReportParams(sp, today);
-  const financial = hasPermission(staff, "view_financial_reports");
-  const showCosts = financial && hasPermission(staff, "view_costs");
-  const supabase = await createClient();
   const params = reportParams(report);
   const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
   const afterTotal = first(sp.after_total);
@@ -90,6 +122,10 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reports"
     afterTotal && afterKey && /^-?\d+(\.\d+)?$/.test(afterTotal)
       ? { saleTotal: afterTotal, key: afterKey }
       : null;
+  const reads = startReads(supabase, report, cursor);
+  const staff = await requireStaff();
+  const financial = hasPermission(staff, "view_financial_reports");
+  const showCosts = financial && hasPermission(staff, "view_costs");
   const range = formatRangeLabel(report.from, report.to);
 
   return (
@@ -106,7 +142,7 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reports"
 
       {financial ? (
         <FinancialSection
-          supabase={supabase}
+          reads={reads}
           report={report}
           params={params}
           cursor={cursor}
@@ -126,7 +162,7 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reports"
         description={`Jobs, appointments and stock movements in ${range}.`}
       >
         <Suspense fallback={<SectionSkeleton rows={4} />}>
-          <SectionLoader name="report-activity" load={() => getActivity(supabase, report)}>
+          <SectionLoader name="report-activity" load={() => reads.activity}>
             {(activity) => <ActivityFigures activity={activity} />}
           </SectionLoader>
         </Suspense>
@@ -135,10 +171,7 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reports"
           <ExportLink href={exportHref("mechanics", params)} name="jobs by mechanic" />
         </div>
         <Suspense fallback={<SectionSkeleton rows={3} />}>
-          <SectionLoader
-            name="report-mechanics"
-            load={() => getActivityByMechanic(supabase, report)}
-          >
+          <SectionLoader name="report-mechanics" load={() => reads.mechanics}>
             {(rows) => <MechanicList rows={rows} />}
           </SectionLoader>
         </Suspense>
@@ -149,7 +182,7 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reports"
           <RowLink href="/reports/exceptions">
             <span className="flex-1 font-semibold">Exceptions</span>
             <Suspense fallback={null}>
-              <ExceptionCountBadge supabase={supabase} />
+              <ExceptionCountBadge counts={reads.exceptions} />
             </Suspense>
             <ChevronRightIcon className="size-5 text-dust-500" />
           </RowLink>
@@ -167,10 +200,10 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reports"
  * How many exceptions the caller may see (report_exception_counts, D108),
  * on the Exceptions link; nothing while it loads or if the read fails.
  */
-async function ExceptionCountBadge({ supabase }: { supabase: ServerSupabase }) {
+async function ExceptionCountBadge({ counts }: { counts: Promise<ExceptionCount[]> }) {
   let total: number;
   try {
-    total = exceptionTotal(await getExceptionCounts(supabase));
+    total = exceptionTotal(await counts);
   } catch (err) {
     logger.error({ err, section: "report-exception-count" }, "report section failed to load");
     return null;
@@ -187,22 +220,22 @@ async function ExceptionCountBadge({ supabase }: { supabase: ServerSupabase }) {
  * The financial section (view_financial_reports): basis, figures, buckets,
  * breakdown, customer payments, stock value.
  */
-async function FinancialSection({
-  supabase,
+function FinancialSection({
+  reads,
   report,
   params,
   cursor,
   showCosts,
   range,
 }: {
-  supabase: ServerSupabase;
+  reads: ReturnType<typeof startReads>;
   report: ReportParams;
   params: Record<string, string>;
   cursor: BreakdownCursor | null;
   showCosts: boolean;
   range: string;
 }) {
-  const grain = autoGrain(report.from, report.to);
+  const { series } = reads;
   const basisLabel = BASES[report.basis].label;
   const dimensionLabel = DIMENSIONS[report.by].label;
   return (
@@ -214,10 +247,7 @@ async function FinancialSection({
       >
         <BasisControl basis={report.basis} />
         <Suspense fallback={<SectionSkeleton rows={3} />}>
-          <SectionLoader
-            name="report-summary"
-            load={() => getPeriodSummary(supabase, report.from, report.to, report.basis)}
-          >
+          <SectionLoader name="report-summary" load={() => reads.summary}>
             {(summary) => (
               <>
                 <SummaryTiles summary={summary} showCosts={showCosts} />
@@ -231,26 +261,17 @@ async function FinancialSection({
         </Suspense>
       </ReportSection>
 
-      {grain ? (
+      {series ? (
         <ReportSection
           id="reports-series"
           title="Over the period"
           actions={<ExportLink href={exportHref("series", params)} name="the period by bucket" />}
         >
           <Suspense fallback={<SectionSkeleton rows={5} />}>
-            <SectionLoader
-              name="report-series"
-              load={async () => {
-                const summary = await getPeriodSummary(
-                  supabase,
-                  report.from,
-                  report.to,
-                  report.basis,
-                );
-                return getPeriodSeries(supabase, { ...report, grain }, summary.currency);
-              }}
-            >
-              {(buckets) => <SeriesList buckets={buckets} grain={grain} showCosts={showCosts} />}
+            <SectionLoader name="report-series" load={() => series.buckets}>
+              {(buckets) => (
+                <SeriesList buckets={buckets} grain={series.grain} showCosts={showCosts} />
+              )}
             </SectionLoader>
           </Suspense>
         </ReportSection>
@@ -270,28 +291,10 @@ async function FinancialSection({
         <Suspense key={`${report.by}-${cursor?.key ?? ""}`} fallback={<SectionSkeleton rows={6} />}>
           <SectionLoader
             name="report-breakdown"
-            load={async () => {
-              const summary = await getPeriodSummary(
-                supabase,
-                report.from,
-                report.to,
-                report.basis,
-              );
-              const page =
-                summary.lineCount === 0
-                  ? null
-                  : await getBreakdown(supabase, {
-                      ...report,
-                      dimension: report.by,
-                      currency: summary.currency,
-                      limit: BREAKDOWN_ROWS,
-                      after: cursor,
-                    });
-              return { summary, page };
-            }}
+            load={() => Promise.all([reads.summary, reads.breakdown])}
           >
-            {({ page }) =>
-              page === null ? (
+            {([summary, page]) =>
+              summary.lineCount === 0 ? (
                 <ReportEmpty copy={emptyCopy(report.basis)} />
               ) : (
                 <>
@@ -345,10 +348,7 @@ async function FinancialSection({
         actions={<ExportLink href={exportHref("payments", params)} name="customer payments" />}
       >
         <Suspense fallback={<SectionSkeleton rows={3} />}>
-          <SectionLoader
-            name="report-payments"
-            load={() => getPaymentSummary(supabase, report.from, report.to)}
-          >
+          <SectionLoader name="report-payments" load={() => reads.payments}>
             {(summary) => <PaymentSummaryFigures summary={summary} />}
           </SectionLoader>
         </Suspense>
@@ -373,7 +373,7 @@ async function FinancialSection({
           <ExportLink href={exportHref("payments_held", {})} name="money held on jobs now" />
         </div>
         <Suspense fallback={<SectionSkeleton rows={4} />}>
-          <SectionLoader name="report-payments-held" load={() => getPaymentsHeld(supabase)}>
+          <SectionLoader name="report-payments-held" load={() => reads.held}>
             {(rows) => <HeldOnJobs rows={rows} />}
           </SectionLoader>
         </Suspense>
@@ -386,7 +386,7 @@ async function FinancialSection({
         actions={<ExportLink href={exportHref("stock_value", params)} name="stock at cost now" />}
       >
         <Suspense fallback={<SectionSkeleton rows={2} />}>
-          <SectionLoader name="report-stock-value" load={() => getStockValue(supabase)}>
+          <SectionLoader name="report-stock-value" load={() => reads.stock}>
             {(rows) => <StockValueCard rows={rows} showCosts={showCosts} />}
           </SectionLoader>
         </Suspense>

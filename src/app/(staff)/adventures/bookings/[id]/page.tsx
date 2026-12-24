@@ -30,7 +30,7 @@ import {
   HIRE_STATUS_LABELS,
   TRACKER_CONDITION_LABELS,
 } from "@/lib/adventures";
-import { requireStaff } from "@/lib/auth/session";
+import { requireStaff, requireStaffWith } from "@/lib/auth/session";
 import { formatDate, formatDateTime } from "@/lib/dates";
 import { getAdventureBooking } from "@/lib/domain/adventure-bookings";
 import { getBookingTerms } from "@/lib/domain/adventure-terms";
@@ -60,16 +60,19 @@ const PAYMENT_LABELS: Record<string, string> = {
 export default async function AdventureBookingPage({
   params,
 }: PageProps<"/adventures/bookings/[id]">) {
-  const staff = await requireStaff();
-  const { id } = await params;
-  if (!isUuid(id)) notFound();
-  const supabase = await createClient();
-  const [booking, hire, date, terms] = await Promise.all([
-    getAdventureBooking(supabase, id),
-    getBookingHire(supabase, id),
-    getBookingDate(supabase, id),
-    getBookingTerms(supabase, id),
-  ]);
+  const [{ id }, supabase] = await Promise.all([params, createClient()]);
+  if (!isUuid(id)) {
+    await requireStaff();
+    notFound();
+  }
+  const [staff, [booking, hire, date, terms]] = await requireStaffWith(
+    Promise.all([
+      getAdventureBooking(supabase, id),
+      getBookingHire(supabase, id),
+      getBookingDate(supabase, id),
+      getBookingTerms(supabase, id),
+    ]),
+  );
   if (!booking) notFound();
   const admin = staff.role === "admin";
   const verify = canVerifyAdventures(staff);

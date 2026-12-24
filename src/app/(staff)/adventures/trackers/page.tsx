@@ -14,7 +14,7 @@ import { RouteIcon } from "@/components/ui/icons";
 import { PageHeader } from "@/components/ui/page-header";
 import { RowList } from "@/components/ui/row-list";
 import { canManageAdventures, TRACKER_STATE_LABELS } from "@/lib/adventures";
-import { requireStaff } from "@/lib/auth/session";
+import { requireStaffWith } from "@/lib/auth/session";
 import { formatDateTime } from "@/lib/dates";
 import { listTrackingDevices, listTrackingFeeds } from "@/lib/domain/trackers";
 import { createClient } from "@/lib/supabase/server";
@@ -27,13 +27,11 @@ export const metadata: Metadata = { title: "Trackers" };
  * their state (never while someone has one).
  */
 export default async function TrackersPage() {
-  const staff = await requireStaff();
-  const manage = canManageAdventures(staff);
   const supabase = await createClient();
-  const [devices, feeds] = await Promise.all([
-    listTrackingDevices(supabase),
-    listTrackingFeeds(supabase),
-  ]);
+  const [staff, [devices, feeds]] = await requireStaffWith(
+    Promise.all([listTrackingDevices(supabase), listTrackingFeeds(supabase)]),
+  );
+  const manage = canManageAdventures(staff);
   const admin = staff.role === "admin";
 
   return (

@@ -20,7 +20,7 @@ import {
   HIRE_STATUS_LABELS,
   TRACKER_CONDITION_LABELS,
 } from "@/lib/adventures";
-import { requireStaff } from "@/lib/auth/session";
+import { requireStaffWith } from "@/lib/auth/session";
 import { formatDate, formatDateTime, shopToday } from "@/lib/dates";
 import {
   lateFeesIfReturnedToday,
@@ -42,14 +42,12 @@ const day = (d: string) => formatDate(`${d}T12:00:00+08:00`);
  * back; an admin cancels a hire nobody collected.
  */
 export default async function HandoversPage() {
-  const staff = await requireStaff();
+  const supabase = await createClient();
+  const [staff, [{ open, finished }, devices]] = await requireStaffWith(
+    Promise.all([listHandovers(supabase), listTrackingDevices(supabase)]),
+  );
   const manage = canManageAdventures(staff);
   const admin = staff.role === "admin";
-  const supabase = await createClient();
-  const [{ open, finished }, devices] = await Promise.all([
-    listHandovers(supabase),
-    listTrackingDevices(supabase),
-  ]);
   const free: DeviceChoice[] = devices
     .filter((d) => d.serviceState === "in_service" && !d.holder)
     .map((d) => ({ id: d.id, label: d.label }));

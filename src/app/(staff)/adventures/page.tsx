@@ -8,7 +8,7 @@ import { ChevronRightIcon, RouteIcon } from "@/components/ui/icons";
 import { PageHeader } from "@/components/ui/page-header";
 import { RowLink, RowList } from "@/components/ui/row-list";
 import { canManageAdventures, formatDistance, STATUS_LABELS } from "@/lib/adventures";
-import { requireStaff } from "@/lib/auth/session";
+import { requireStaffWith } from "@/lib/auth/session";
 import { listAdventures } from "@/lib/domain/adventures";
 import { createClient } from "@/lib/supabase/server";
 
@@ -21,9 +21,8 @@ export const metadata: Metadata = { title: "Adventures" };
  * edits.
  */
 export default async function AdventuresPage() {
-  const staff = await requireStaff();
+  const [staff, adventures] = await requireStaffWith(listAdventures(await createClient()));
   const manage = canManageAdventures(staff);
-  const adventures = await listAdventures(await createClient());
 
   return (
     <>

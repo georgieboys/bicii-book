@@ -13,7 +13,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { PlusIcon, WrenchIcon } from "@/components/ui/icons";
 import { PageHeader } from "@/components/ui/page-header";
 import { RowList } from "@/components/ui/row-list";
-import { requireStaff } from "@/lib/auth/session";
+import { requireStaff, requireStaffWith } from "@/lib/auth/session";
 import {
   BOARD_OPEN_CAP,
   boardFilterLabels,
@@ -92,15 +92,16 @@ function emptyCopy(f: BoardFilters): { title: string; description: string } {
  * money anywhere on it.
  */
 export default async function JobsPage({ searchParams }: PageProps<"/jobs">) {
-  const staff = await requireStaff();
-  const filters = parseBoardFilters(await searchParams);
-  const supabase = await createClient();
+  const [params, supabase] = await Promise.all([searchParams, createClient()]);
+  const filters = parseBoardFilters(params);
   const now = new Date();
-  const [board, activeStaff, labels] = await Promise.all([
-    listWorkOrders(supabase, filters, { staffId: staff.staffId, now }),
-    listActiveStaff(supabase),
-    boardFilterLabels(supabase, filters),
-  ]);
+  const [, [board, activeStaff, labels]] = await requireStaffWith(
+    Promise.all([
+      listWorkOrders(supabase, filters, { me: async () => (await requireStaff()).staffId, now }),
+      listActiveStaff(supabase),
+      boardFilterLabels(supabase, filters),
+    ]),
+  );
 
   const chips = [
     ...filters.statuses.map((s) => ({

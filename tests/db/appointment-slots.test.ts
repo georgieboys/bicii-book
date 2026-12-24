@@ -145,10 +145,12 @@ describe("a range of days in one statement (private.available_slots_between)", (
    * custom hours; Thursday in two touching stretches, its bookings
    * cancelled or missed; Friday opening off the grid and closing at 24:00,
    * with a closed block over midnight into Saturday, itself closed all day;
-   * Sunday from midnight, with a three-hour booking.
+   * Sunday from midnight, with a three-hour booking and one that runs over
+   * from Saturday (made before the hours changed). The horizon ends on
+   * Thursday at 10:15, between two starts.
    */
   const WEEK_OF_EVERYTHING: Omit<SlotContext, "type"> = {
-    settings: { ...SETTINGS, slotMinutes: 60, minNoticeMinutes: 120, horizonDays: 3 },
+    settings: { ...SETTINGS, slotMinutes: 60, minNoticeMinutes: 120, horizonDays: 2 },
     hours: [
       { weekday: 0, opens: "00:00", closes: "12:00", active: true },
       { weekday: 1, opens: "09:00", closes: "18:00", active: false },
@@ -174,18 +176,19 @@ describe("a range of days in one statement (private.available_slots_between)", (
     ],
     appointments: (
       [
-        ["2031-03-04", "12:00", "13:00", 1, "booked"],
-        ["2031-03-04", "13:00", "14:00", 2, "confirmed"],
-        ["2031-03-05", "13:00", "14:30", 1, "arrived"],
-        ["2031-03-05", "14:10", "14:20", 1, "completed"],
-        ["2031-03-06", "10:00", "11:00", 2, "cancelled"],
-        ["2031-03-06", "11:00", "12:00", 2, "no_show"],
-        ["2031-03-07", "12:30", "13:30", 1, "checked_in"],
-        ["2031-03-09", "08:00", "11:00", 2, "booked"],
+        ["2031-03-04 12:00", "2031-03-04 13:00", 1, "booked"],
+        ["2031-03-04 13:00", "2031-03-04 14:00", 2, "confirmed"],
+        ["2031-03-05 13:00", "2031-03-05 14:30", 1, "arrived"],
+        ["2031-03-05 14:10", "2031-03-05 14:20", 1, "completed"],
+        ["2031-03-06 10:00", "2031-03-06 11:00", 2, "cancelled"],
+        ["2031-03-06 11:00", "2031-03-06 12:00", 2, "no_show"],
+        ["2031-03-07 12:30", "2031-03-07 13:30", 1, "checked_in"],
+        ["2031-03-08 23:00", "2031-03-09 01:00", 1, "booked"],
+        ["2031-03-09 08:00", "2031-03-09 11:00", 2, "booked"],
       ] as const
-    ).map(([day, from, to, capacityUnits, status]) => ({
-      startsAt: sgt(day, from),
-      endsAt: sgt(day, to),
+    ).map(([from, to, capacityUnits, status]) => ({
+      startsAt: sgt(from.slice(0, 10), from.slice(11)),
+      endsAt: sgt(to.slice(0, 10), to.slice(11)),
       capacityUnits,
       status,
     })),
@@ -251,18 +254,23 @@ describe("a range of days in one statement (private.available_slots_between)", (
         expect(new Set(starts.map((s) => s.problem)).size).toBeGreaterThanOrEqual(4);
 
         const asOf = Date.parse(AS_OF);
-        const HOUR = 3_600_000;
+        const { minNoticeMinutes, horizonDays } = WEEK_OF_EVERYTHING.settings;
+        const notice = asOf + minNoticeMinutes * 60_000;
+        const horizon = asOf + horizonDays * 86_400_000;
         const seenBy = {
           // Staff: every accepted start whose slot has not ended.
           staff: accepted.filter((s) => s.ends.getTime() > asOf),
           // Everyone else: from the notice ahead to the horizon ahead (D37).
           public: accepted.filter(
-            (s) =>
-              s.starts.getTime() >= asOf + 2 * HOUR && s.starts.getTime() <= asOf + 3 * 24 * HOUR,
+            (s) => s.starts.getTime() >= notice && s.starts.getTime() <= horizon,
           ),
         };
         expect(seenBy.staff.length).toBeGreaterThan(seenBy.public.length);
-        expect(seenBy.public.length).toBeGreaterThan(0);
+        // The last of the public's starts is on the horizon's last day.
+        expect(seenBy.public.at(-1)).toMatchObject({
+          day: "2031-03-06",
+          starts: new Date(sgt("2031-03-06", "10:00")),
+        });
 
         for (const caller of ["staff", "public"] as const) {
           const offered = await rangeOf(tx, FROM, TO, typeId, AS_OF, caller === "staff");
@@ -288,6 +296,51 @@ describe("a range of days in one statement (private.available_slots_between)", (
           expect(limits.filter((l) => l.fits !== null)).toEqual([]);
           expect(limits.filter((l) => l.over !== "appointment_capacity_exceeded")).toEqual([]);
         }
+      });
+    });
+  }
+
+  // A time the clocks skip reads as a later one: a window can end before it
+  // starts (an hour skipped on a 30-minute grid), and a start can leave the
+  // grid (half an hour skipped on a 60-minute one).
+  for (const { timezone, day, slotMinutes } of [
+    { timezone: "America/New_York", day: "2031-03-09", slotMinutes: 30 },
+    { timezone: "America/New_York", day: "2031-11-02", slotMinutes: 30 },
+    { timezone: "Australia/Lord_Howe", day: "2031-10-05", slotMinutes: 60 },
+  ]) {
+    it(`offers exactly the starts the check accepts when the clocks change: ${timezone}, ${day}`, async () => {
+      await inTransaction(conn, async (tx) => {
+        const typeId = await applyContext(tx, {
+          settings: { ...SETTINGS, timezone, slotMinutes },
+          hours: [0, 1, 2, 3, 4, 5, 6].map((weekday) => ({
+            weekday,
+            opens: "00:00",
+            closes: "24:00",
+            active: true,
+          })),
+          closures: [],
+          appointments: [],
+          type: { durationMinutes: 60, capacityUnits: 1, public: true, active: true },
+        });
+        const [from, to] = [addDays(day, -1), addDays(day, 1)];
+        const { rows: accepted } = await tx.query<{ day: string; starts: Date }>(
+          `select to_char(d.day, 'YYYY-MM-DD') as day, a.starts
+             from generate_series($1::date, $2::date, interval '1 day') as d(day)
+            cross join generate_series(0, 1439, $3::int) as g(minute)
+            cross join lateral (select (d.day::date + make_interval(mins => g.minute))
+                                       at time zone $4 as starts) a
+            where private.appointment_slot_problem(a.starts, a.starts + interval '1 hour', 1, null)
+                  is null
+            order by a.starts`,
+          [from, to, slotMinutes, timezone],
+        );
+        expect(new Set(accepted.map((s) => s.day))).toEqual(new Set([from, day, to]));
+
+        const asOf = `${addDays(from, -2)}T00:00:00Z`;
+        const offered = await rangeOf(tx, from, to, typeId, asOf, true);
+        expect(offered.map(({ day: d, start }) => ({ day: d, start }))).toEqual(
+          accepted.map((s) => ({ day: s.day, start: s.starts.getTime() })),
+        );
       });
     });
   }

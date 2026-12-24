@@ -8,7 +8,7 @@ import { ChevronRightIcon, RouteIcon } from "@/components/ui/icons";
 import { PageHeader } from "@/components/ui/page-header";
 import { RowLink, RowList } from "@/components/ui/row-list";
 import { BOOKING_STATUS_LABELS, PARTICIPATION_LABELS } from "@/lib/adventures";
-import { requireStaff } from "@/lib/auth/session";
+import { requireStaffWith } from "@/lib/auth/session";
 import { formatDateTime } from "@/lib/dates";
 import { listAdventureBookings, type BookingFilter } from "@/lib/domain/adventure-bookings";
 import { decodeKeyset, encodeKeyset } from "@/lib/keyset";
@@ -39,14 +39,11 @@ const filterHref = (f: BookingFilter) =>
 export default async function AdventureBookingsPage({
   searchParams,
 }: PageProps<"/adventures/bookings">) {
-  await requireStaff();
-  const params = await searchParams;
+  const [params, supabase] = await Promise.all([searchParams, createClient()]);
   const filter = parseFilter(params.show);
   const before = decodeKeyset(Array.isArray(params.before) ? params.before[0] : params.before);
-  const { items: bookings, next } = await listAdventureBookings(
-    await createClient(),
-    filter,
-    before,
+  const [, { items: bookings, next }] = await requireStaffWith(
+    listAdventureBookings(supabase, filter, before),
   );
   const base = filterHref(filter);
   const page = (cursor: string) => `${base}${base.includes("?") ? "&" : "?"}before=${cursor}`;

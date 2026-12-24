@@ -96,4 +96,21 @@ describe("a record's photos", () => {
     for (const img of document.querySelectorAll("img")) fireEvent.error(img);
     expect(refresh).toHaveBeenCalledTimes(1);
   });
+
+  it("asks for a failed picture again even when its link comes back the same", () => {
+    render(
+      <PhotoGrid target={{ entityType: "bike", entityId: "b1" }} photos={photos} canAdd={false} />,
+    );
+    const [first] = document.querySelectorAll("img");
+    fireEvent.error(first);
+    expect(refresh).toHaveBeenCalledTimes(1);
+    // A browser gives up on an <img> whose address failed: it takes a new one.
+    const [again] = document.querySelectorAll("img");
+    expect(again).toHaveAttribute("src", "/expired-1.jpg");
+    expect(again).not.toBe(first);
+    // Not in a loop: a photo that is really missing is left alone for a minute.
+    fireEvent.error(again);
+    expect(refresh).toHaveBeenCalledTimes(1);
+    expect(document.querySelector("img")).toBe(again);
+  });
 });

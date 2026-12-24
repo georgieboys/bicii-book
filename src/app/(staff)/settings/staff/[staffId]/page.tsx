@@ -18,7 +18,7 @@ import {
   roleChangeBlocker,
 } from "@/lib/auth/permissions";
 import { joinList } from "@/lib/auth/role-change";
-import { requireStaff } from "@/lib/auth/session";
+import { requireStaff, requireStaffWith } from "@/lib/auth/session";
 import { getStaffMember, listStaffHistory } from "@/lib/domain/staff";
 import { createClient } from "@/lib/supabase/server";
 
@@ -36,13 +36,16 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
  * blockers in src/lib/auth/permissions.ts) and shows why it is off.
  */
 export default async function StaffMemberPage({ params }: PageProps<"/settings/staff/[staffId]">) {
-  const me = await requireStaff("manage_staff");
-  const { staffId } = await params;
-  if (!UUID.test(staffId)) notFound();
-  const supabase = await createClient();
-  const member = await getStaffMember(supabase, staffId);
+  const [{ staffId }, supabase] = await Promise.all([params, createClient()]);
+  const known = UUID.test(staffId);
+  const [me, [member, history]] = await requireStaffWith(
+    Promise.all([
+      known ? getStaffMember(supabase, staffId) : null,
+      known ? listStaffHistory(supabase, staffId) : [],
+    ]),
+    () => requireStaff("manage_staff"),
+  );
   if (!member) notFound();
-  const history = await listStaffHistory(supabase, staffId);
 
   const roleLabel = ROLE_LABELS[member.role];
   const included = ROLE_PERMISSIONS[member.role];

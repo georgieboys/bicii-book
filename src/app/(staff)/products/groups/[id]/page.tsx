@@ -12,7 +12,7 @@ import { BoxIcon } from "@/components/ui/icons";
 import { PageHeader } from "@/components/ui/page-header";
 import { RowLink, RowList } from "@/components/ui/row-list";
 import { hasPermission } from "@/lib/auth/permissions";
-import { requireStaff } from "@/lib/auth/session";
+import { requireStaffWith } from "@/lib/auth/session";
 import { getProductGroup } from "@/lib/domain/product-groups";
 import { createClient } from "@/lib/supabase/server";
 import { isUuid } from "@/lib/uuid";
@@ -25,12 +25,12 @@ export const metadata: Metadata = { title: "Product group" };
  * their own page; manage_inventory edits and archives the group.
  */
 export default async function ProductGroupPage({ params }: { params: Promise<{ id: string }> }) {
-  const staff = await requireStaff();
-  const { id } = await params;
-  if (!isUuid(id)) notFound();
-  const manage = hasPermission(staff, "manage_inventory");
-  const group = await getProductGroup(await createClient(), id);
+  const [{ id }, supabase] = await Promise.all([params, createClient()]);
+  const [staff, group] = await requireStaffWith(
+    isUuid(id) ? getProductGroup(supabase, id) : Promise.resolve(null),
+  );
   if (!group) notFound();
+  const manage = hasPermission(staff, "manage_inventory");
 
   return (
     <>

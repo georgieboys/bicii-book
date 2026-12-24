@@ -8,7 +8,7 @@ import { ChevronRightIcon, RouteIcon } from "@/components/ui/icons";
 import { PageHeader } from "@/components/ui/page-header";
 import { RowLink, RowList } from "@/components/ui/row-list";
 import { canVerifyAdventures, SUBMISSION_STATE_LABELS } from "@/lib/adventures";
-import { requireStaff } from "@/lib/auth/session";
+import { requireStaffWith } from "@/lib/auth/session";
 import { formatDateTime } from "@/lib/dates";
 import { listReviewQueue } from "@/lib/domain/adventure-bookings";
 import { createClient } from "@/lib/supabase/server";
@@ -21,9 +21,8 @@ export const metadata: Metadata = { title: "Ride reviews" };
  * staff with verify_adventures open the evidence and decide.
  */
 export default async function AdventureReviewsPage() {
-  const staff = await requireStaff();
+  const [staff, queue] = await requireStaffWith(listReviewQueue(await createClient()));
   const verify = canVerifyAdventures(staff);
-  const queue = await listReviewQueue(await createClient());
 
   return (
     <>

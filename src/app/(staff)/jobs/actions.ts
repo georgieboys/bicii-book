@@ -286,11 +286,8 @@ export const listIntakeBikes = staffAction(
 export const searchServiceOptions = staffAction(
   z.object({ q: z.string().trim().max(200).default("") }),
   { name: "jobs.search_services" },
-  async ({ q }, { supabase, staff }) =>
-    matchServices(
-      await listActiveServices(supabase, { viewCosts: hasPermission(staff, "view_costs") }),
-      q,
-    ),
+  async ({ q }, { supabase }) =>
+    matchServices(await listActiveServices(supabase, { costs: true }), q),
 );
 
 /**

@@ -9,7 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/empty-state";
 import { CheckIcon } from "@/components/ui/icons";
 import { PageHeader } from "@/components/ui/page-header";
-import { requireStaff } from "@/lib/auth/session";
+import { early, requireStaff } from "@/lib/auth/session";
 import { formatDateTime } from "@/lib/dates";
 import {
   getConsignmentAlertDays,
@@ -51,8 +51,10 @@ const STOCK_KINDS: ReadonlySet<string> = new Set([
  * else sees it as text.
  */
 export default async function ExceptionsPage() {
-  const staff = await requireStaff();
   const supabase = await createClient();
+  const alertDays = early(getConsignmentAlertDays(supabase));
+  const exceptions = early(loadExceptions(supabase));
+  const staff = await requireStaff();
   const admin = staff.role === "admin";
 
   return (
@@ -63,7 +65,7 @@ export default async function ExceptionsPage() {
         actions={<ExportLink href={exportHref("exceptions", {})} name="exceptions" />}
       />
       <Suspense fallback={<SectionSkeleton rows={1} />}>
-        <SectionLoader name="alert-days" load={() => getConsignmentAlertDays(supabase)}>
+        <SectionLoader name="alert-days" load={() => alertDays}>
           {(days) =>
             admin ? (
               <AlertDaysControl days={days} />
@@ -74,7 +76,7 @@ export default async function ExceptionsPage() {
         </SectionLoader>
       </Suspense>
       <Suspense fallback={<SectionSkeleton rows={6} />}>
-        <SectionLoader name="exceptions" load={() => loadExceptions(supabase)}>
+        <SectionLoader name="exceptions" load={() => exceptions}>
           {(data) => <ExceptionSections {...data} />}
         </SectionLoader>
       </Suspense>

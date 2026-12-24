@@ -9,7 +9,7 @@ import { BagIcon } from "@/components/ui/icons";
 import { PageHeader } from "@/components/ui/page-header";
 import { RowList } from "@/components/ui/row-list";
 import { StatusPill } from "@/components/ui/status-pill";
-import { requireRole } from "@/lib/auth/session";
+import { requireRole, requireStaffWith } from "@/lib/auth/session";
 import { formatDayShort, formatTime } from "@/lib/dates";
 import { listShopSuggestions } from "@/lib/domain/shop-suggestions";
 import {
@@ -47,9 +47,11 @@ const STATUS_TONE: Readonly<Record<ShopSuggestionStatus, "info" | "done" | "neut
 export default async function ShopSuggestionsPage({
   searchParams,
 }: PageProps<"/shop-suggestions">) {
-  await requireRole(["admin", "manager"]);
-  const filter = readShopSuggestionFilter((await searchParams).status);
-  const { items, more } = await listShopSuggestions(await createClient(), filter);
+  const [params, supabase] = await Promise.all([searchParams, createClient()]);
+  const filter = readShopSuggestionFilter(params.status);
+  const [, { items, more }] = await requireStaffWith(listShopSuggestions(supabase, filter), () =>
+    requireRole(["admin", "manager"]),
+  );
 
   return (
     <>

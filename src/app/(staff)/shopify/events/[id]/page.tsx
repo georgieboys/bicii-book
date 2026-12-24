@@ -14,7 +14,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
 import { StatusPill } from "@/components/ui/status-pill";
-import { requireAdmin } from "@/lib/auth/session";
+import { requireAdmin, requireStaffWith } from "@/lib/auth/session";
 import { formatDateTime } from "@/lib/dates";
 import { getEvent } from "@/lib/domain/shopify";
 import {
@@ -61,10 +61,11 @@ function SaleLink({ sale }: { sale: { id: string; saleNumber: string } }) {
  * the linked BICII customer with Unlink, or Link. Headers, then the payload.
  */
 export default async function ShopifyEventPage({ params }: PageProps<"/shopify/events/[id]">) {
-  await requireAdmin();
-  const { id } = await params;
-  if (!isUuid(id)) notFound();
-  const event = await getEvent(await createClient(), id);
+  const [{ id }, supabase] = await Promise.all([params, createClient()]);
+  const [, event] = await requireStaffWith(
+    isUuid(id) ? getEvent(supabase, id) : Promise.resolve(null),
+    requireAdmin,
+  );
   if (!event) notFound();
 
   const summary = outcomeText(event.outcome, {

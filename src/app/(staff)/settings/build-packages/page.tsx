@@ -11,7 +11,7 @@ import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/empty-state";
 import { WrenchIcon } from "@/components/ui/icons";
 import { PageHeader } from "@/components/ui/page-header";
-import { requireStaff } from "@/lib/auth/session";
+import { requireStaffWith } from "@/lib/auth/session";
 import {
   BUILD_KIND_LABEL,
   FRAME_SOURCES,
@@ -36,14 +36,15 @@ const KINDS: BuildPackageKind[] = ["full_build", "build_only"];
 export default async function BuildPackagesPage({
   searchParams,
 }: PageProps<"/settings/build-packages">) {
-  const staff = await requireStaff();
-  const archived = readFlag((await searchParams).archived);
+  const [params, supabase] = await Promise.all([searchParams, createClient()]);
+  const archived = readFlag(params.archived);
+  const [staff, [all, services]] = await requireStaffWith(
+    Promise.all([
+      listBuildPackages(supabase, { includeArchived: true }),
+      listActiveServices(supabase, { costs: false }),
+    ]),
+  );
   const admin = staff.role === "admin";
-  const supabase = await createClient();
-  const [all, services] = await Promise.all([
-    listBuildPackages(supabase, { includeArchived: true }),
-    admin ? listActiveServices(supabase, { viewCosts: false }) : Promise.resolve([]),
-  ]);
   const packages = all.filter((p) => p.archived === archived);
   const serviceChoices = services.map((s) => ({ id: s.id, name: s.name }));
 

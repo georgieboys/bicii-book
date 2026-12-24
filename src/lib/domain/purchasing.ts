@@ -1,11 +1,9 @@
 import "server-only";
 
-import type { StaffDTO } from "@/lib/auth/permissions";
 import { DbError, mapDbError, unwrap } from "@/lib/db-errors";
 import { toMoneyString } from "@/lib/money";
 import {
   PURCHASE_ORDER_FILTERS,
-  canSeePurchaseCosts,
   describePurchaseOrderEvent,
   eventShowsReason,
   waitingJobParts,
@@ -1124,7 +1122,6 @@ export async function hasReorderSuggestions(supabase: ServerSupabase): Promise<b
 export async function getReorderSuggestions(
   supabase: ServerSupabase,
   supplierId: string | null,
-  staff: StaffDTO,
 ): Promise<ReorderSuggestion[]> {
   const rows =
     unwrap(
@@ -1138,7 +1135,7 @@ export async function getReorderSuggestions(
     preferredIds.length > 0
       ? supabase.from("suppliers").select("id, name").in("id", preferredIds)
       : Promise.resolve({ data: [], error: null }),
-    supplierId && canSeePurchaseCosts(staff)
+    supplierId
       ? getPurchaseCostDefaults(
           supabase,
           supplierId,

@@ -10,7 +10,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { BoxIcon } from "@/components/ui/icons";
 import { PageHeader } from "@/components/ui/page-header";
 import { hasPermission } from "@/lib/auth/permissions";
-import { requireStaff } from "@/lib/auth/session";
+import { requireStaffWith } from "@/lib/auth/session";
 import { listLocations } from "@/lib/domain/inventory";
 import { LOCATION_KIND_LABELS } from "@/lib/inventory";
 import { createClient } from "@/lib/supabase/server";
@@ -26,9 +26,10 @@ export const metadata: Metadata = { title: "Locations" };
  * cannot be switched off (location_has_stock). Nothing is ever deleted.
  */
 export default async function LocationsSettingsPage() {
-  const staff = await requireStaff();
+  const [staff, { locations, defaultLocationId }] = await requireStaffWith(
+    listLocations(await createClient()),
+  );
   const manage = hasPermission(staff, "manage_inventory");
-  const { locations, defaultLocationId } = await listLocations(await createClient());
 
   return (
     <>

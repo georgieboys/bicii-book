@@ -4,7 +4,7 @@ import { PrinterList, QrAddressForm, TemplateList } from "@/components/domain/la
 import { Card } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
 import { StatusPill } from "@/components/ui/status-pill";
-import { requireAdmin } from "@/lib/auth/session";
+import { requireAdmin, requireStaffWith } from "@/lib/auth/session";
 import { listProfiles, listTemplates } from "@/lib/domain/labels";
 import { qrPayload } from "@/lib/ids";
 import { environmentScanBase, getQrBase } from "@/lib/qr";
@@ -26,13 +26,11 @@ export const metadata: Metadata = { title: "Labels and printers" };
  * - Label templates per kind: size, QR, fields and text, with previews.
  */
 export default async function LabelSettingsPage() {
-  await requireAdmin();
   const supabase = await createClient();
-  const [base, profiles, templates] = await Promise.all([
-    getQrBase(),
-    listProfiles(supabase),
-    listTemplates(supabase),
-  ]);
+  const [, [base, profiles, templates]] = await requireStaffWith(
+    Promise.all([getQrBase(), listProfiles(supabase), listTemplates(supabase)]),
+    requireAdmin,
+  );
   const envBase = environmentScanBase();
 
   return (

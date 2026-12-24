@@ -7,9 +7,9 @@ import { SectionLoader, SectionSkeleton } from "@/components/domain/today/sectio
 import { ChevronLeftIcon } from "@/components/ui/icons";
 import { TapLink } from "@/components/ui/tap-link";
 import { hasPermission } from "@/lib/auth/permissions";
-import { requireStaff } from "@/lib/auth/session";
+import { early, requireStaff, requireStaffWith } from "@/lib/auth/session";
 import { shopToday } from "@/lib/dates";
-import { getBreakdownRow, getLineItems, getPeriodSummary } from "@/lib/domain/period-reports";
+import { getBreakdownRow, getLineItems } from "@/lib/domain/period-reports";
 import { cn } from "@/lib/cn";
 import { formatQuantity, toDecimal } from "@/lib/money";
 import {
@@ -46,37 +46,29 @@ const isNegative = (v: string | null) => v !== null && toDecimal(v).isNegative()
  * fits no group of the period is the not-found screen.
  */
 export default async function ReportLinesPage({ searchParams }: PageProps<"/reports/lines">) {
-  const staff = await requireStaff("view_financial_reports");
-  const sp = await searchParams;
+  const [sp, supabase] = await Promise.all([searchParams, createClient()]);
   const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
   const report = parseReportParams(sp, shopToday());
   const key = first(sp.key);
-  if (!key || !isReportKey(report.by, key)) notFound();
-
-  const supabase = await createClient();
-  const summary = await getPeriodSummary(supabase, report.from, report.to, report.basis);
-  const group = await getBreakdownRow(
-    supabase,
-    report.from,
-    report.to,
-    report.basis,
-    report.by,
-    key,
-    summary.currency,
-    report.period,
-    report.anchor,
-  );
-  if (!group) notFound();
-
-  const showCosts = hasPermission(staff, "view_costs") && group.yieldTotal !== null;
-  const params = reportParams(report);
   const afterAt = first(sp.after_at);
   const afterId = first(sp.after_id);
   const cursor: LineCursor | null =
     afterAt && afterId && ISO_INSTANT.test(afterAt) && UUID.test(afterId)
       ? { at: afterAt, id: afterId }
       : null;
-  const here = { ...params, key };
+  const query =
+    key && isReportKey(report.by, key) ? { ...report, dimension: report.by, key } : null;
+  const lines =
+    query && early(getLineItems(supabase, { ...query, limit: LINE_ROWS, after: cursor }));
+  const [staff, group] = await requireStaffWith(
+    query ? getBreakdownRow(supabase, query) : Promise.resolve(null),
+    () => requireStaff("view_financial_reports"),
+  );
+  if (!query || !lines || !group) notFound();
+
+  const showCosts = hasPermission(staff, "view_costs") && group.yieldTotal !== null;
+  const params = reportParams(report);
+  const here = { ...params, key: query.key };
   const c = group.currency;
 
   return (
@@ -134,25 +126,12 @@ export default async function ReportLinesPage({ searchParams }: PageProps<"/repo
             Lines
           </h2>
           <ExportLink
-            href={exportHref("lines", params, { key })}
+            href={exportHref("lines", params, { key: query.key })}
             name={`every line of ${group.label}`}
           />
         </div>
         <Suspense key={cursor?.id ?? "newest"} fallback={<SectionSkeleton rows={8} />}>
-          <SectionLoader
-            name="report-lines"
-            load={() =>
-              getLineItems(supabase, {
-                from: report.from,
-                to: report.to,
-                basis: report.basis,
-                dimension: report.by,
-                key,
-                limit: LINE_ROWS,
-                after: cursor,
-              })
-            }
-          >
+          <SectionLoader name="report-lines" load={() => lines}>
             {({ items, nextCursor }) => (
               <>
                 <LineList lines={items} showCosts={showCosts} />

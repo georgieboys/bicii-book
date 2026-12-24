@@ -8,7 +8,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { ChevronRightIcon, TruckIcon } from "@/components/ui/icons";
 import { PageHeader } from "@/components/ui/page-header";
 import { RowLink, RowList } from "@/components/ui/row-list";
-import { requireStaff } from "@/lib/auth/session";
+import { requireStaffWith } from "@/lib/auth/session";
 import { listSuppliers } from "@/lib/domain/suppliers";
 import { canManagePurchasing } from "@/lib/purchasing";
 import { readFlag, readQuery } from "@/lib/search-params";
@@ -23,12 +23,13 @@ export const metadata: Metadata = { title: "Suppliers" };
  * manage_purchasing.
  */
 export default async function SuppliersPage({ searchParams }: PageProps<"/purchasing/suppliers">) {
-  const staff = await requireStaff();
-  const params = await searchParams;
+  const [params, supabase] = await Promise.all([searchParams, createClient()]);
   const q = readQuery(params.q);
   const archived = readFlag(params.archived);
+  const [staff, { items: suppliers, more }] = await requireStaffWith(
+    listSuppliers(supabase, { q, archived }),
+  );
   const manage = canManagePurchasing(staff);
-  const { items: suppliers, more } = await listSuppliers(await createClient(), { q, archived });
 
   const heading = q
     ? more

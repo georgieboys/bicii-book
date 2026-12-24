@@ -22,6 +22,10 @@
  * with a reason; everything is admin only, except my_service_pay (D277): a
  * staff member's own payout_summary row and service pay payouts.
  *
+ * Both RPCs read the service pay rule from one function
+ * (private.service_pay_figures), and open on the same month as the pages
+ * when none is given (private.payout_default_month = parseMonth).
+ *
  * Jobs are owner inserts in 2023 (no seed reaches it), so the file runs
  * only on a per-file clone, in rolled-back transactions.
  */
@@ -30,13 +34,23 @@ import { randomUUID } from "node:crypto";
 import type pg from "pg";
 import { beforeAll, describe, expect, it } from "vitest";
 
+import { monthOf, monthStart, parseMonth } from "@/lib/payouts";
+
 import { paymentIntentObject } from "../fixtures/stripe";
 import { STAFF } from "../fixtures/ids";
 import { createAuthUser, customerClaims } from "./customer-fixtures";
 import { actAs, connect, inTransaction, isolatedDatabase, scalar, type Claims } from "./harness";
-import { ADMIN, MANAGER, MECHANIC1, MECHANIC2, completeJob, newJob } from "./inventory-fixtures";
+import {
+  ADMIN,
+  MANAGER,
+  MECHANIC1,
+  MECHANIC2,
+  completeJob,
+  newJob,
+  readAsOwner,
+} from "./inventory-fixtures";
 import { ANON, SERVICE, pay, tag, type Pay } from "./payment-fixtures";
-import { completedPath, insertJob, money, sgt } from "./reporting-fixtures";
+import { completedPath, insertJob, money, sgt, type LineSpec } from "./reporting-fixtures";
 import { addManualLine, failsWith, ownerMode } from "./workshop-fixtures";
 
 let conn: pg.Client;
@@ -1288,10 +1302,303 @@ describe.skipIf(!isolatedDatabase())("D277: a staff member sees their own servic
           { code: "42501" },
         );
       }
-      // The figures function is not part of the API.
-      await actAs(tx, MECHANIC1);
-      await failsWith(tx, () => tx.query("select * from private.payout_figures($1::date)", [JAN]), {
-        code: "42501",
+      // Nor without a month: the check comes first.
+      for (const [claims, sql] of [
+        [customer, "select * from public.my_service_pay()"],
+        [ANON, "select * from public.my_service_pay()"],
+        [MANAGER, "select * from public.payout_summary()"],
+        [MECHANIC1, "select * from public.payout_summary()"],
+      ] as const) {
+        await actAs(tx, claims);
+        await failsWith(tx, () => tx.query(sql), { code: "42501" });
+      }
+      // The functions behind them are not part of the API.
+      for (const claims of [MECHANIC1, ADMIN]) {
+        await actAs(tx, claims);
+        for (const sql of [
+          "select * from private.payout_figures('2023-01-01')",
+          "select * from private.service_pay_figures('2023-01-01')",
+          "select private.payout_default_month(now())",
+          "select private.payouts_tracked_from()",
+        ]) {
+          await failsWith(tx, () => tx.query(sql), { code: "42501" });
+        }
+      }
+    });
+  });
+});
+
+// ---------------------------------------------------------------------------
+// 3d. The service pay rule lives in one function, fed by the service lines
+// ---------------------------------------------------------------------------
+
+describe.skipIf(!isolatedDatabase())("D276: service pay counts the lines Reports counts", () => {
+  /** The month's service in Reports: led by mechanic1, and by anyone else or nobody. */
+  async function inReports(tx: pg.Client, month: string) {
+    await actAs(tx, ADMIN);
+    return readAsOwner(tx, async () => {
+      const { rows } = await tx.query<Record<string, string>>(
+        `with x as (
+           select x.lead_mechanic_id = $2::uuid as own, x.sale_total, x.cult_commons_share
+             from private.report_rows($1::date, ($1::date + interval '1 month')::date - 1, 'sale') x
+            where x.source = 'work_order' and x.entry_kind = 'line' and x.line_type = 'service')
+         select coalesce(sum(sale_total) filter (where own), 0)::text as own_revenue,
+                coalesce(sum(sale_total - cult_commons_share) filter (where own), 0)::text as own_after_cc,
+                coalesce(sum(sale_total) filter (where own is not true), 0)::text as other_revenue,
+                coalesce(sum(sale_total - cult_commons_share) filter (where own is not true), 0)::text
+                  as other_after_cc
+           from x`,
+        [month, STAFF.mechanic1],
+      );
+      return rows.map((r) => ({
+        own: [money(r.own_revenue), money(r.own_after_cc)],
+        other: [money(r.other_revenue), money(r.other_after_cc)],
+      }))[0];
+    });
+  }
+
+  it("live service lines, in the shop's currency, of jobs completed in the shop month, whoever led them", async () => {
+    await inTransaction(conn, async (tx) => {
+      await setRule(tx, STAFF.mechanic1, "3000.00", JAN);
+      const start = "2023-01-02";
+      /** A job completed at `at`; `lines` are service lines unless they say otherwise. */
+      const jobDone = async (
+        lead: string | null,
+        at: string | null,
+        lines: Partial<LineSpec>[],
+        currency = "SGD",
+      ) => {
+        await ownerMode(tx);
+        await insertJob(tx, {
+          checkedInAt: sgt(start, "09:00"),
+          leadMechanicId: lead,
+          currency,
+          path: at ? completedPath(sgt(start, "12:00"), at) : [],
+          lines: lines.map((l) => ({
+            type: "service",
+            unitSale: "100.00",
+            unitCost: "0.00",
+            createdAt: sgt(start, "10:00"),
+            ...l,
+          })),
+        });
+      };
+      // The last second of January, shop time, and the first of February.
+      await jobDone(STAFF.mechanic1, sgt("2023-01-31", "23:59:59"), [
+        { unitSale: "1000.00" },
+        { unitSale: "80.10", quantity: "1.5", rate: "0.2525", unitCost: "3.33" },
+        { unitSale: "400.00", voidedAt: sgt(start, "11:00") },
+        { type: "manual", unitSale: "300.00" },
+      ]);
+      await jobDone(STAFF.mechanic1, sgt("2023-02-01", "00:00:00"), [{ unitSale: "200.00" }]);
+      // Led by someone without a rule, and by nobody.
+      await jobDone(STAFF.mechanic2, sgt("2023-01-20", "16:00"), [{ unitSale: "600.00" }]);
+      await jobDone(null, sgt("2023-01-21", "16:00"), [{ unitSale: "50.00" }]);
+      await jobDone(null, sgt("2023-02-21", "16:00"), [{ unitSale: "70.00" }]);
+      // Another currency, and a job that is still open.
+      await jobDone(STAFF.mechanic1, sgt("2023-01-22", "16:00"), [{ unitSale: "900.00" }], "USD");
+      await jobDone(null, sgt("2023-01-23", "16:00"), [{ unitSale: "901.00" }], "USD");
+      await jobDone(STAFF.mechanic1, null, [{ unitSale: "902.00" }]);
+
+      const counted = async (month: string) => {
+        const rows = await summary(tx, month);
+        const mech = mechanicRow(rows, STAFF.mechanic1)!;
+        const reserve = partyRow(rows, "reserve");
+        return {
+          own: [mech.service_revenue, mech.service_after_cc],
+          other: [reserve.service_revenue, reserve.service_after_cc],
+        };
+      };
+      for (const month of [JAN, FEB, MAR]) {
+        expect(await counted(month), month).toEqual(await inReports(tx, month));
+      }
+      // Spelled out: 1,000 and 1.5 x 80.10 in January; 200 a second later.
+      expect((await counted(JAN)).own[0]).toBe("1120.15");
+      expect((await counted(JAN)).other).toEqual(["650.00", "455.00"]);
+      expect(await counted(FEB)).toEqual({
+        own: ["200.00", "140.00"],
+        other: ["70.00", "49.00"],
+      });
+      expect(await counted(MAR)).toEqual({ own: ["0.00", "0.00"], other: ["0.00", "0.00"] });
+    });
+  });
+
+  it("my_service_pay is the payout_summary row in every month: caps that change, carry-over, a reversed payment, labour and other people's jobs", async () => {
+    await inTransaction(conn, async (tx) => {
+      // mechanic1 (Marcus Tan) is topped up before mechanic2 (Nur Aisyah).
+      await setRule(tx, STAFF.mechanic1, "1000.00", JAN);
+      await setRule(tx, STAFF.mechanic1, "500.00", MAR);
+      await setRule(tx, STAFF.mechanic2, "600.00", FEB);
+      await jobOn(tx, "2023-01-10", STAFF.mechanic1, "2000.00"); // own 1,400
+      await jobOn(tx, "2023-01-11", STAFF.mechanic2, "500.00"); // other 350: no rule yet
+      await jobOn(tx, "2023-02-10", STAFF.mechanic1, "500.00"); // own 350
+      await jobOn(tx, "2023-02-11", STAFF.mechanic2, "200.00"); // own 140
+      await jobOn(tx, "2023-02-12", null, "1500.00"); // other 1,050
+      await jobOn(tx, "2023-03-10", STAFF.mechanic1, "1000.00"); // own 700
+      const to = (staffId: string, month: string, amount: string) =>
+        recordPayout(tx, { kind: "mechanic_pay", staffId, month, amount });
+      await recordPayout(tx, {
+        kind: "reserve_labour",
+        amount: "100.00",
+        payee: "Ah Seng",
+        month: FEB,
+      });
+      const twice = await to(STAFF.mechanic1, JAN, "1000.00");
+      await reversePayout(tx, twice.payout_id, "Paid twice");
+      await to(STAFF.mechanic1, JAN, "400.00");
+      await to(STAFF.mechanic1, FEB, "1000.00");
+      await to(STAFF.mechanic2, FEB, "100.00");
+
+      const seen: Record<string, (string | null)[]> = {};
+      for (const month of ["2022-12-01", JAN, FEB, MAR, "2023-04-01"]) {
+        const rows = await summary(tx, month);
+        for (const [name, claims, staffId] of [
+          ["Marcus", MECHANIC1, STAFF.mechanic1],
+          ["Nur", MECHANIC2, STAFF.mechanic2],
+        ] as const) {
+          const mine = (await myPay(tx, claims, month)).filter((r) => r.row_kind === "pay");
+          expect(mine, `${name} ${month}`).toHaveLength(1);
+          expect(mine[0], `${name} ${month}`).toMatchObject({
+            ...asMine(mechanicRow(rows, staffId)),
+            period_month: month,
+            tracked_from: JAN,
+            settled: month < JAN,
+          });
+          const { monthly_cap, top_up, pay, paid, carry_over, carry_from } = mine[0];
+          seen[`${name} ${month}`] = [monthly_cap, top_up, pay, paid, carry_over, carry_from];
+        }
+      }
+      // cap, top-up, pay, paid, carry-over and the first month still owed
+      expect(seen).toEqual({
+        "Marcus 2022-12-01": [null, null, null, null, null, null],
+        "Nur 2022-12-01": [null, null, null, null, null, null],
+        "Marcus 2023-01-01": ["1000.00", "0.00", "1000.00", "400.00", "0.00", null],
+        "Nur 2023-01-01": [null, null, null, null, null, null],
+        // 1,050 less 100 of labour: 650 takes Marcus to his cap, 300 is left.
+        "Marcus 2023-02-01": ["1000.00", "650.00", "1000.00", "1000.00", "600.00", JAN],
+        "Nur 2023-02-01": ["600.00", "300.00", "440.00", "100.00", "0.00", null],
+        "Marcus 2023-03-01": ["500.00", "0.00", "500.00", "0.00", "600.00", JAN],
+        "Nur 2023-03-01": ["600.00", "0.00", "0.00", "0.00", "340.00", FEB],
+        "Marcus 2023-04-01": ["500.00", "0.00", "0.00", "0.00", "1100.00", JAN],
+        "Nur 2023-04-01": ["600.00", "0.00", "0.00", "0.00", "340.00", FEB],
+      });
+    });
+  });
+});
+
+// ---------------------------------------------------------------------------
+// 3e. The month the pages open on, worked out in the database
+// ---------------------------------------------------------------------------
+
+describe.skipIf(!isolatedDatabase())("the month the pay figures open on", () => {
+  /** private.payout_default_month at `at`, checked against the pages' own rule. */
+  async function opensOn(tx: pg.Client, at: string): Promise<string> {
+    await ownerMode(tx);
+    const { rows } = await tx.query<{ month: string; tracked: string | null }>(
+      `select to_char(private.payout_default_month($1::timestamptz), 'YYYY-MM-DD') as month,
+              to_char(private.payouts_tracked_from(), 'YYYY-MM-DD') as tracked`,
+      [at],
+    );
+    const { month, tracked } = rows[0];
+    expect(monthStart(parseMonth(undefined, new Date(at), tracked && monthOf(tracked))), at).toBe(
+      month,
+    );
+    return month;
+  }
+  const NOV_28 = "2023-11-28T02:00:00Z";
+  // Midnight in the shop is 16:00 UTC the day before.
+  const LAST_OF_NOV = "2023-11-30T15:59:59Z";
+  const FIRST_OF_DEC = "2023-11-30T16:00:00Z";
+
+  it("with no rule and no payout: last month, which turns at the shop's midnight", async () => {
+    await inTransaction(conn, async (tx) => {
+      expect(await opensOn(tx, NOV_28)).toBe("2023-10-01");
+      expect(await opensOn(tx, LAST_OF_NOV)).toBe("2023-10-01");
+      expect(await opensOn(tx, FIRST_OF_DEC)).toBe("2023-11-01");
+      expect(await opensOn(tx, "2023-12-31T15:59:59Z")).toBe("2023-11-01");
+      expect(await opensOn(tx, "2023-12-31T16:00:00Z")).toBe("2023-12-01");
+    });
+  });
+
+  it("never before the first rule's month, never after this month", async () => {
+    await inTransaction(conn, async (tx) => {
+      // From a later month than the clock's: this month, not a future one.
+      await setRule(tx, STAFF.mechanic1, "3000.00", "2024-02-01");
+      expect(await opensOn(tx, NOV_28)).toBe("2023-11-01");
+      expect(await opensOn(tx, FIRST_OF_DEC)).toBe("2023-12-01");
+      // From this month: last month would only say "settled".
+      await setRule(tx, STAFF.mechanic2, "3000.00", "2023-11-01");
+      expect(await opensOn(tx, NOV_28)).toBe("2023-11-01");
+      expect(await opensOn(tx, LAST_OF_NOV)).toBe("2023-11-01");
+      expect(await opensOn(tx, FIRST_OF_DEC)).toBe("2023-11-01");
+      expect(await opensOn(tx, "2023-12-31T16:00:00Z")).toBe("2023-12-01");
+      // From last month, or long ago: last month.
+      await setRule(tx, STAFF.mechanic1, "2000.00", "2023-10-01");
+      expect(await opensOn(tx, NOV_28)).toBe("2023-10-01");
+      await setRule(tx, STAFF.mechanic1, "1000.00", JAN);
+      expect(await opensOn(tx, NOV_28)).toBe("2023-10-01");
+    });
+  });
+
+  it("payouts recorded before any rule start tracking; once there is a rule they never move it", async () => {
+    await inTransaction(conn, async (tx) => {
+      const reversed = await recordPayout(tx, {
+        kind: "cult_commons",
+        amount: "10.00",
+        month: "2023-11-01",
+      });
+      expect(await opensOn(tx, NOV_28)).toBe("2023-11-01");
+      // A reversed payout counts for nothing.
+      await reversePayout(tx, reversed.payout_id, "Wrong month");
+      expect(await opensOn(tx, NOV_28)).toBe("2023-10-01");
+      await recordPayout(tx, { kind: "cult_commons", amount: "10.00", month: "2023-08-01" });
+      expect(await opensOn(tx, NOV_28)).toBe("2023-10-01");
+      await setRule(tx, STAFF.mechanic1, "3000.00", "2023-11-01");
+      expect(await opensOn(tx, NOV_28)).toBe("2023-11-01");
+    });
+  });
+
+  it("payout_summary and my_service_pay use it when no month is given, and say which month they used", async () => {
+    await inTransaction(conn, async (tx) => {
+      const { rows } = await tx.query<{ current: string; last: string }>(
+        `select to_char(m, 'YYYY-MM-DD') as current, to_char(m - interval '1 month', 'YYYY-MM-DD') as last
+           from date_trunc('month', private.shop_today()::timestamp) m`,
+      );
+      const { current, last } = rows[0];
+      const read = async (claims: Claims, sql: string, params: unknown[] = []) => {
+        await actAs(tx, claims);
+        return (await tx.query<{ r: string; month: string }>(sql, params)).rows;
+      };
+      /** With no month, with a null one and with `month` given: the same rows. */
+      const expectOpensOn = async (month: string) => {
+        for (const [claims, fn] of [
+          [ADMIN, "public.payout_summary"],
+          [MECHANIC1, "public.my_service_pay"],
+        ] as const) {
+          const select = `select f::text as r, to_char(f.period_month, 'YYYY-MM-DD') as month from ${fn}`;
+          const got = await read(claims, `${select}() f`);
+          expect(got.length, fn).toBeGreaterThan(0);
+          expect(new Set(got.map((r) => r.month)), fn).toEqual(new Set([month]));
+          expect(got, fn).toEqual(await read(claims, `${select}($1::date) f`, [month]));
+          expect(got, fn).toEqual(await read(claims, `${select}(null) f`));
+        }
+      };
+      // Nobody on service pay: nothing for the mechanic, last month for the owner.
+      expect(await read(MECHANIC1, "select * from public.my_service_pay()")).toEqual([]);
+      expect(
+        (await read(ADMIN, "select period_month::text as month from public.payout_summary()")).map(
+          (r) => r.month,
+        ),
+      ).toContain(last);
+      await setRule(tx, STAFF.mechanic1, "3000.00", current);
+      await expectOpensOn(current);
+      await setRule(tx, STAFF.mechanic1, "2000.00", JAN);
+      await jobOn(tx, "2023-01-10", STAFF.mechanic1, "1000.00");
+      await expectOpensOn(last);
+      // The list of payments still needs its month.
+      await actAs(tx, ADMIN);
+      await failsWith(tx, () => tx.query("select * from public.list_payouts(null)"), {
+        code: "22004",
       });
     });
   });
@@ -1312,6 +1619,7 @@ describe.skipIf(!isolatedDatabase())("D276: only admins see or record payouts", 
       );
       const calls: [string, unknown[]][] = [
         ["select * from public.payout_summary($1::date)", [JAN]],
+        ["select * from public.payout_summary()", []],
         ["select * from public.list_payouts($1::date)", [JAN]],
         ["select * from public.set_service_pay_rule($1, '1', $2::date)", [STAFF.mechanic1, FEB]],
         [

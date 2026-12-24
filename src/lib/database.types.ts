@@ -10389,7 +10389,7 @@ export type Database = {
         }[];
       };
       my_service_pay: {
-        Args: { p_month: string };
+        Args: { p_month?: string };
         Returns: {
           amount: number;
           carry_from: string;
@@ -10533,7 +10533,7 @@ export type Database = {
         }[];
       };
       payout_summary: {
-        Args: { p_month: string };
+        Args: { p_month?: string };
         Returns: {
           balance: number;
           carry_from: string;

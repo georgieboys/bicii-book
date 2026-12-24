@@ -4460,8 +4460,8 @@ and would print the hidden columns (costs; a customer's internal notes) to any c
 | `set_service_pay_rule(p_staff_id uuid, p_monthly_cap money_amount, p_effective_from date)` → `service_pay_rules` | A (D276) | Built (D276). 22004; unknown staff P0002; the date taken to its month; the rule already in force for that staff and month with the same cap is returned unchanged, otherwise a new row (append-only, so earlier months keep their cap); a cap below 0 `service_pay_rules_monthly_cap_check`. |
 | `record_payout(p_id uuid, p_kind payout_kind, p_amount money_amount, p_period_month date = null, p_staff_id uuid = null, p_payee_name text = null, p_paid_at timestamptz = null, p_reference text = null, p_notes text = null)` → `(payout_id, replayed)` | A (D276) | Built (D276). 22004; `payout_paid_in_future` (> 5 min ahead); mechanic_pay, cult_commons and reserve_transfer (D278) need the month (`payout_month_required`), reserve_labour takes the shop month of `paid_at` unless given (the page always sends the month on screen); mechanic_pay needs `p_staff_id`, reserve_labour a staff member or a name, not both (`payout_payee_required`); cult_commons and reserve_transfer take neither (`payout_payee_unexpected`); unknown staff P0002. The fingerprint (kind, amount as money_amount text, month, staff, trimmed name, paid_at as given, trimmed reference and notes); insert `on conflict (id) do nothing`: a matching replay returns `replayed` true, else `payout_conflict`. Never refused for being more than is outstanding (operator first). |
 | `reverse_payout(p_payout_id uuid, p_reason text)` → `payout_reversals` | A (D276) | Built (D276). 22004; `reason_required` / `reason_too_long`; the payout FOR UPDATE (P0002); already reversed → that reversal (replay-safe). The payout stays; nothing counts it. |
-| `payout_summary(p_month date)` → `party, staff_id, consignor_id, display_name, period_month, currency, service_revenue, service_after_cc, top_up, monthly_cap, owed, paid, outstanding, carry_over, carry_from, balance, labour, item_count` | A (D276, D278) | Built (D276; D278 added `labour` and the reserve transfer, dropping and recreating it). One row per party for the month of `p_month`: `mechanic`, `cult_commons`, `reserve`, `consignors`, `consignor` (one per consignor owed) and `total`; definitions in §19 "Month-end payouts". `private.require_admin()`, then the rows of `private.payout_figures(p_month)`. Derived live, never stored. |
-| `my_service_pay(p_month date)` → `row_kind, period_month, currency, tracked_from, settled, monthly_cap, service_revenue, service_after_cc, top_up, pay, paid, outstanding, carry_over, carry_from, payout_id, amount, paid_at, reference, reversed, reversal_reason` | S (D277) | Built (D277). `private.require_staff()`; 22004 on a null month. The caller's own `payout_summary` mechanic row (`row_kind` pay; null figures before their rule starts) and their own `mechanic_pay` payouts for the month (`row_kind` payout, reversed ones with the reason); nothing when they have no pay rule and were never paid service pay. Nothing about Cult Commons, consignors, the reserve, other staff, ad hoc labour or the totals; §19 "Month-end payouts". |
+| `payout_summary(p_month date default null)` → `party, staff_id, consignor_id, display_name, period_month, currency, service_revenue, service_after_cc, top_up, monthly_cap, owed, paid, outstanding, carry_over, carry_from, balance, labour, item_count` | A (D276, D278) | Built (D276; D278 added `labour` and the reserve transfer, dropping and recreating it). One row per party for the month of `p_month`: `mechanic`, `cult_commons`, `reserve`, `consignors`, `consignor` (one per consignor owed) and `total`; definitions in §19 "Month-end payouts". `private.require_admin()`, then the rows of `private.payout_figures(p_month)`. No month: `private.payout_default_month(now())`; `period_month` is the month used. Derived live, never stored. |
+| `my_service_pay(p_month date default null)` → `row_kind, period_month, currency, tracked_from, settled, monthly_cap, service_revenue, service_after_cc, top_up, pay, paid, outstanding, carry_over, carry_from, payout_id, amount, paid_at, reference, reversed, reversal_reason` | S (D277) | Built (D277). `private.require_staff()`; no month: as `payout_summary`. The caller's own `payout_summary` mechanic row (`row_kind` pay; null figures before their rule starts), read from `private.service_pay_figures(p_month)`, and their own `mechanic_pay` payouts for the month (`row_kind` payout, reversed ones with the reason); nothing when they have no pay rule and were never paid service pay. Nothing about Cult Commons, consignors, the reserve, other staff, ad hoc labour or the totals; §19 "Month-end payouts". |
 | `list_payouts(p_month date)` → `id, kind, period_month, staff_id, payee, amount, currency, paid_at, reference, notes, created_by_name, created_at, reversed_at, reversal_reason, reversed_by_name` | A (D276) | Built (D276). The payouts for the month (reserve labour: the month it was paid in), newest first, with the reversal if any; a reserve transfer's payee is "Services reserve" (D278). |
 | `submit_shop_suggestion(kind text, shop_slug text, shop_name text, details text)` → uuid | authenticated (any login; anon has no EXECUTE) | Built (D127). `auth.uid()` null: 42501 `not_signed_in`. kind `new` or `correction`; shop_slug trimmed, blank = null, required for a correction, else `^[a-z0-9-]{1,80}$`; shop_name 1-120 and details 10-2000 characters after trimming spaces, tabs and line breaks at both ends; any violation P0001 `shop_suggestion_invalid`. A per-login advisory lock, then more than 10 by the login in the last 24 hours: P0001 `shop_suggestion_limit`. Inserts the trimmed values (status `new`) and returns the id. |
 | `list_shop_suggestions(p_status text = null, p_limit integer = 200)` → `id, kind, shop_slug, shop_name, details, status, created_at, reviewed_at, reviewed_by_name, submitter_customer_id, submitter_name, submitter_email` | A, M (`private.require_admin_or_manager()`) | Built (D127). Newest first; null = every status, else `new`, `done` or `dismissed` (22023 otherwise); p_limit clamped to 1-500. The customer record linked to the login (id and `customer_label`, archived or not), else nulls; the login's email from `auth.users`. |
@@ -5876,12 +5876,33 @@ monthly transfer counts in Total to transfer (D278). Lead-mechanic
 attribution and build-package labour were confirmed by the owner on
 2026-12-17.
 
-The figures are computed once, in `private.payout_figures(p_month)` (no
-access check, no API grant). `payout_summary` (admins) returns all of
-it; `my_service_pay` (any active staff member) returns the caller's own
-`mechanic` row of it, so the two never disagree.
+The service pay rule is worked out in one place,
+`private.service_pay_figures(p_month)` (`20261224001200_service_pay.sql`; no
+access check, no API grant): a `mechanic` row per staff member on pay or
+paid and the `reserve` row, from the live service lines of the jobs
+completed in the month, the pay rules and the payouts.
+`private.payout_figures(p_month)`, private too, reads it and adds Cult
+Commons (`private.report_rows`), the consignors and the total;
+`payout_summary` (admins) returns all of that. `my_service_pay` (any active
+staff member) returns the caller's own `mechanic` row of
+`service_pay_figures`, so the two never disagree and a mechanic's page does
+not work out the shop's Reports rows.
 
-Per shop month m (Asia/Singapore, the sale date basis, `private.report_rows`):
+Without a month both open on last month in shop time, or on the month
+tracking starts when that is later, this month at the latest:
+`private.payout_default_month(as_of)`, the rule of `parseMonth` in
+[src/lib/payouts.ts](../src/lib/payouts.ts) (a test compares the two).
+`list_payouts` always needs its month.
+
+Cost on a first call in a new session (2026-12-24, the same scratch
+database; 419 completed jobs in six months, three pay rules, ten payouts;
+CPU time of the server process, medians of three rounds of 7 to 31
+sessions): `my_service_pay` 32 to 64 ms (129 to 193 ms while it read
+`private.payout_figures`); `payout_summary` 126 to 185 ms, as before (106
+to 199 ms), because it still works out the Reports rows for Cult Commons.
+
+Per shop month m (Asia/Singapore, the sale date basis: the service lines
+counted are exactly those of `private.report_rows`, which a test compares):
 
 | Figure | Definition |
 |---|---|
@@ -5911,10 +5932,11 @@ and the reserve's `outstanding` and `balance` are 0 and it is left out of
 the total (its transfer due shows for reference; the reserve account
 starts at the tracking month). Payouts never move the start, reversed
 or not; only with no pay rule at all does the earliest non-reversed
-payout's month stand in. The `total` row's `carry_from` is the month
-tracking starts (the page names it). `carry_from` (mechanic, Cult Commons and reserve rows) is
-the earliest earlier tracked month whose owed − paid is above 0; the page
-links "Still owed from earlier months" to it.
+payout's month stand in (`private.payouts_tracked_from()`). The `total`
+row's `carry_from` is the month tracking starts (the page names it).
+`carry_from` (mechanic, Cult Commons and reserve rows) is the earliest
+earlier tracked month whose owed − paid is above 0; the page links "Still
+owed from earlier months" to it.
 
 - `public.service_pay_rules`: `id`, `staff_id`, `monthly_cap` (money, ≥ 0),
   `effective_from` (the first of a month), `created_by`, `created_at`.
@@ -5960,8 +5982,13 @@ listed, 1,400/700/300 due 300 and the account unchanged once transferred,
 labour above other service, a reversed transfer owed again, carry-over
 into the next month's total; D277: a mechanic's and a manager's own row
 equal to `payout_summary`, own payouts only, no rule nothing, customers
-and anon refused, the admin RPCs and `private.payout_figures` still
-refused).
+and anon refused, the admin RPCs and the private functions still refused;
+the service counted equal to the Reports rows (a voided line, a custom
+line, another currency, an open job, nobody leading, the last second of a
+month); two mechanics' own rows equal to `payout_summary` over five months
+with a cap that changes, carry-over, a reversed payment and labour; the
+month both open on, at the shop's midnight, for no rule, a rule from this
+month, the past or the future, and payouts before any rule).
 
 ## 20. Adventures
 

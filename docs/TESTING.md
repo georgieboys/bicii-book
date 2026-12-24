@@ -697,8 +697,9 @@ review, on `feat/staff-roles` in the second worktree, database
   back to its order (and to the record for an id that is none), and the card
   named in the address is brought into view.
   `receive-form-view.test.tsx`: the message after a part delivery leads to
-  its labels, the one of a finished order only when it was dated back; the
-  lines are a list, each item a group of fields named by its product.
+  its labels, the one of a finished order only when it was dated back, and
+  so does the note after a lost answer; the lines are a list, each item a
+  group of fields named by its product.
   `purchasing-components.test.tsx`: Add line says what was added and stands
   empty for the next, with a new id, the product just added not offered
   again; a chosen product puts the cursor in the quantity; a line added

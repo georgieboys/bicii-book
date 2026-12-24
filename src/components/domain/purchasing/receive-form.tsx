@@ -733,7 +733,7 @@ function RecordedBanner({
       </p>
       <div className="flex flex-wrap gap-2">
         <ButtonLink
-          href={`/purchasing/orders/${receipt.purchaseOrderId}`}
+          href={orderReceiptsPath(receipt.purchaseOrderId)}
           variant={canReceiveMore ? "outline" : "solid"}
         >
           Open {sameOrder ? poNumber : receipt.poNumber}

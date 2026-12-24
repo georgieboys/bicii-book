@@ -9,9 +9,10 @@ vi.mock("server-only", () => ({}));
 const push = vi.fn();
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push, refresh: vi.fn() }) }));
 const receivePurchase = vi.fn();
+const lookupReceipt = vi.fn();
 vi.mock("@/app/(staff)/purchasing/actions", () => ({
   receivePurchase: (...args: unknown[]) => receivePurchase(...args),
-  lookupReceipt: vi.fn(),
+  lookupReceipt: (...args: unknown[]) => lookupReceipt(...args),
 }));
 
 import { ReceiveForm } from "@/components/domain/purchasing/receive-form";
@@ -108,5 +109,28 @@ describe("ReceiveForm, once a delivery is recorded", () => {
     fireEvent.change(screen.getByLabelText("Received"), { target: { value: "2026-12-02T10:00" } });
     await receive("Receive 20 items");
     expect(message().getByRole("button", { name: "Print labels" })).toBeVisible();
+  });
+
+  it("leads to them too when only the answer was lost", async () => {
+    receivePurchase.mockRejectedValue(new Error("Load failed"));
+    lookupReceipt.mockResolvedValue({
+      ok: true,
+      data: {
+        receiptId: "r1",
+        purchaseOrderId: ORDER,
+        poNumber: "PO-000007",
+        receivedAt: "2026-12-24T02:00:00Z",
+        receivedBy: "Asha Admin",
+        reference: null,
+        units: 20,
+      },
+    });
+    renderForm();
+    await receive("Receive 20 items");
+    expect(screen.getByText(/^This delivery was recorded .+ \(20 items\)\.$/)).toBeVisible();
+    expect(screen.getByRole("link", { name: "Open PO-000007" })).toHaveAttribute(
+      "href",
+      `/purchasing/orders/${ORDER}#receipts`,
+    );
   });
 });

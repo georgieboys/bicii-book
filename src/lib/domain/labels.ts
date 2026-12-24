@@ -8,6 +8,7 @@ import { isValidQrBase, parseShortId } from "@/lib/ids";
 import { afterKeyset, decodeKeyset, encodeKeyset, type KeysetCursor } from "@/lib/keyset";
 import { labelUnavailable, type LabelUnavailableReason } from "@/lib/printing/availability";
 import { maxLabelQuantity } from "@/lib/printing/job";
+import type { PrintParams } from "@/lib/printing/print-sheet";
 import {
   PUBLIC_SITE_URL_PROBLEM,
   labelContentSchema,
@@ -504,19 +505,21 @@ export type PrintPreset = {
   templateId: string | null;
   /** The reprinted job's price snapshot (D58). */
   reprintPrice: string | null;
+  /** The purchase order the print view leads back to. */
+  orderId: string | null;
 };
 
 /**
- * A record page's deep link (`?print=1&qty=N&reprint={jobId}`, parsed by
- * parsePrintParams): the sheet's preset, or null when the page should not
- * open it. A reprint of an unknown job, or of another record's, opens the
- * sheet without the link (and its count).
+ * A record page's deep link (`?print=1&qty=N&reprint={jobId}&order={id}`,
+ * parsed by parsePrintParams): the sheet's preset, or null when the page
+ * should not open it. A reprint of an unknown job, or of another record's,
+ * opens the sheet without the link (and its count).
  */
 export async function resolvePrintPreset(
   supabase: ServerSupabase,
   kind: LabelKind,
   entityId: string,
-  params: { open: boolean; requestedQuantity: number | null; reprintOfId: string | null },
+  params: PrintParams,
 ): Promise<PrintPreset | null> {
   if (!params.open) return null;
   const reprint = params.reprintOfId
@@ -528,6 +531,7 @@ export async function resolvePrintPreset(
     profileId: reprint?.profileId ?? null,
     templateId: reprint?.templateId ?? null,
     reprintPrice: reprint ? reprint.price : null,
+    orderId: params.orderId,
   };
 }
 

@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { ButtonLink } from "@/components/ui/button-link";
 import { formatDateTime } from "@/lib/dates";
 import { labelUnavailable } from "@/lib/printing/availability";
-import { printHistoryPath, reprintPath } from "@/lib/printing/links";
+import { orderReceiptsPath, printHistoryPath, reprintPath } from "@/lib/printing/links";
 import type { PrintJob } from "@/lib/printing/types";
 
 /**
@@ -12,10 +12,12 @@ import type { PrintJob } from "@/lib/printing/types";
  * Mon, 5 Oct 2026, 10:02 by Marcus Tan" / "Failed: <reason>") and "Print
  * again", a link to the record that makes a NEW job (disabled, saying why,
  * when the record is archived). Never a Print or Open PDF control: a
- * finished job is history.
+ * finished job is history. The labels of a delivery (`order`) lead back to
+ * the purchase order, for the next product's.
  */
 export function PrintJobOutcome({
   job,
+  order = null,
 }: {
   job: Pick<
     PrintJob,
@@ -29,8 +31,11 @@ export function PrintJobOutcome({
     | "statusChangedBy"
     | "entityArchived"
   >;
+  order?: { id: string; poNumber: string } | null;
 }) {
   const failed = job.status === "failed";
+  // One solid button, the next step: the delivery's next label, or this one again.
+  const again = order && !failed ? "outline" : "solid";
   return (
     <div
       role="status"
@@ -52,15 +57,24 @@ export function PrintJobOutcome({
         label.
       </p>
       <div className="flex flex-wrap items-center gap-3">
+        {order ? (
+          <ButtonLink href={orderReceiptsPath(order.id)} variant={failed ? "outline" : "solid"}>
+            Back to {order.poNumber}
+          </ButtonLink>
+        ) : null}
         {job.entityArchived ? (
           <>
-            <Button disabled>Print again</Button>
+            <Button variant={again} disabled>
+              Print again
+            </Button>
             <span className="text-sm text-dust-700">
               {labelUnavailable("label_entity_archived")?.message}
             </span>
           </>
         ) : (
-          <ButtonLink href={reprintPath(job)}>Print again</ButtonLink>
+          <ButtonLink href={reprintPath(job, order?.id)} variant={again}>
+            Print again
+          </ButtonLink>
         )}
         <Link
           href={printHistoryPath(job.id)}

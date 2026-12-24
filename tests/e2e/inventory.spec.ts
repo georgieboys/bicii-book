@@ -83,7 +83,8 @@ test("journey 3: a product is stocked, used on a job, returned to stock and used
     .getByRole("list", { name: "Products" })
     .getByRole("link", { name: new RegExp(name) });
   await expect(row).toContainText(product.shortId);
-  await expect(row).toContainText("10 in stock");
+  await expect(row).toContainText("$12.00");
+  await expect(row).toContainText("10 at Shop floor");
 
   // 2b. Ten labels through the PDF adapter (SPEC §31; PLAN D9, D56, D59):
   // ten identical payloads, exactly the database QR base, on the print view

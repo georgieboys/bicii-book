@@ -10,6 +10,7 @@ import {
   printStatusTone,
 } from "@/lib/printing/job";
 import {
+  orderReceiptsPath,
   pdfPath,
   printLabelsPath,
   printViewPath,
@@ -83,8 +84,20 @@ describe("links", () => {
     expect(reprintPath({ id, kind: "product", entityId: entity, quantity: 10 })).toBe(
       `/products/${entity}?print=1&qty=10&reprint=${id}`,
     );
-    expect(printLabelsPath("product", entity, 18)).toBe(`/products/${entity}?print=1&qty=18`);
     expect(printViewPath(id)).toBe(`/print/labels/${id}`);
     expect(pdfPath(id)).toBe(`/api/labels/${id}/pdf`);
+  });
+
+  it("carries the purchase order from a delivery's labels to the print view and Print again", () => {
+    const order = "d7100000-0000-4000-8000-000000000007";
+    const job = { id, kind: "product" as const, entityId: entity, quantity: 18 };
+    expect(printLabelsPath("product", entity, 18, order)).toBe(
+      `/products/${entity}?print=1&qty=18&order=${order}`,
+    );
+    expect(printViewPath(id, order)).toBe(`/print/labels/${id}?order=${order}`);
+    expect(reprintPath(job, order)).toBe(
+      `/products/${entity}?print=1&qty=18&reprint=${id}&order=${order}`,
+    );
+    expect(orderReceiptsPath(order)).toBe(`/purchasing/orders/${order}#receipts`);
   });
 });

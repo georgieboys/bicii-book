@@ -330,6 +330,11 @@ export function movementLabel(
 export const MOVEMENT_FILTERS = {
   all: { label: "All", types: null },
   jobs: { label: "Jobs", types: ["job_consumption", "reversal", "outside_purchase"] },
+  sales: { label: "Sales", types: ["retail_sale", "online_sale", "return"] },
+  deliveries: {
+    label: "Deliveries",
+    types: ["purchase_received", "consignment_received", "consignment_returned"],
+  },
   adjustments: { label: "Adjustments", types: ["stock_adjustment", "damaged"] },
   transfers: { label: "Transfers", types: ["transfer"] },
 } as const satisfies Record<string, { label: string; types: readonly MovementType[] | null }>;

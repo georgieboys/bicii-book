@@ -45,6 +45,7 @@ export type PrintLabelPreset = {
   profileId: string | null;
   templateId: string | null;
   reprintPrice: string | null;
+  orderId: string | null;
 };
 
 const noSubscribe = () => () => {};

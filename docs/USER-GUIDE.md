@@ -1151,6 +1151,17 @@ while an approved or ordered item is neither fitted nor cancelled:
   Newest added.
   **Low stock** and **Archived** page the same way (Low stock is always
   largest shortfall first).
+- Each row shows the selling price, how many there are and where: "9 at Shop
+  floor", or "12 at Shop floor · 20 total" when another location has some
+  too. The search at the top of the screen shows the same for what it finds
+  in stock. Costs are never in these lists, so a customer may look along.
+- **Movements**, under the title, lists every change to stock, newest first:
+  all of them, or one location's, or only **Jobs**, **Sales** (and what came
+  back), **Deliveries**, **Adjustments** or **Transfers**. The J-, S- or PO-
+  number on a row opens the job, the sale or the order it belongs to. With
+  View costs, a row also has the unit cost while **Cost and yield** is open
+  on your device; it starts closed, because a customer may be looking. A
+  product's page has its own under **All movements**.
 - To find one, type its P- number, SKU, or a word of its name or brand. A
   search shows the best matches on one page; add more of the name to
   narrow it.
@@ -1345,9 +1356,11 @@ while an approved or ordered item is neither fitted nor cancelled:
     **Supplier reference** and an expected date; **Create order** opens
     the draft.
   - **Add line**: search the product (each option shows on hand and on
-    order), then **Quantity** and **Unit cost**, prefilled from the
-    supplier's last cost or the product's cost when there is one;
-    **Add line**. Change a line with its **Change line** button.
+    order), type the **Quantity** and check the **Unit cost**, prefilled
+    from the supplier's last cost or the product's cost when there is one;
+    **Add line**. "Added 6 × …" shows at the top and the sheet is ready for
+    the next product; after the last one press **Done**. Change a line with
+    its **Change line** button.
   - **Submit order** when it is sent to the supplier.
 - Success looks like: the order's `PO-` number and the status Submitted;
   the product page's **Suppliers & orders** card shows "On order".
@@ -1381,9 +1394,13 @@ while an approved or ordered item is neither fitted nor cancelled:
 - Success looks like: "Received 18 items. 2 still to come.", the order
   Partially received with "18 of 20 received · 2 to come", or Received when
   everything has come. The stock goes up once, and the product's cost and
-  the supplier's last cost become the actual cost (D5, D63). Each line of
-  the order's **Receipts** has **Print N labels** (N = the count received):
-  it opens the product's print sheet at that count, for anyone signed in
+  the supplier's last cost become the actual cost (D5, D63).
+- Labels: each line of the order's **Receipts** has **Print N labels** (N =
+  the count received): it opens the product's print sheet at that count, for
+  anyone signed in. **Print labels** in the "Received…" message goes there;
+  an order that is complete shows the same links at the top for a day
+  ("Print 4 labels: Bottle cage"). After **Yes, all printed**, **Back to
+  PO-…** returns to the Receipts for the next product
   (`tests/e2e/purchasing.spec.ts`, journey 3).
 - If it fails: more than is to come is refused; raise the line's ordered
   quantity on the order first (D65). If the connection drops, the screen
@@ -1477,7 +1494,8 @@ while an approved or ordered item is neither fitted nor cancelled:
   all printed**, or **Something went wrong…**, say what went wrong and
   **Mark as failed**.
 - Success looks like: "Marked as printed" (or "Marked as failed") and
-  links **Back to P-…** and **Print history**. The record's Labels card
+  links **Back to P-…** (**Back to PO-…** when the labels were for a
+  delivery) and **Print history**. The record's Labels card
   lists its last three prints and **All label jobs**; **Labels** (More)
   lists every print newest first; **To confirm** shows jobs sent but not
   confirmed, **Failed** the failed ones with their reason; search by short

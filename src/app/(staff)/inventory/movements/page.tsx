@@ -21,11 +21,12 @@ const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v
 /**
  * Every stock movement, newest first (SPEC §12, §23: the ledger, never
  * edited; corrections are linked reversals). Filters live in the URL: a
- * product (?product=, a removable chip with its name), a location
- * (?location=) and the kind (?type= Jobs, Adjustments, Transfers). Each
- * row: time (Singapore), what, the product, the signed quantity, where,
- * who, why, the job and the reversal links; the unit cost only for
- * view_costs holders. "Load more" pages back with ?before=<id>.
+ * product (?product=, a removable chip with its name, which the rows then
+ * leave out), a location (?location=) and the kind (?type= Jobs, Sales,
+ * Deliveries, Adjustments, Transfers). Each row: time (Singapore), what,
+ * the product, the signed quantity, where, who, why, the job, sale or
+ * purchase order and the reversal links; the unit cost only for view_costs
+ * holders. "Load more" pages back with ?before=<id>.
  */
 export default async function MovementsPage({ searchParams }: PageProps<"/inventory/movements">) {
   const [params, supabase] = await Promise.all([searchParams, createClient()]);
@@ -130,7 +131,7 @@ export default async function MovementsPage({ searchParams }: PageProps<"/invent
           />
         ) : (
           <div className="rounded-2xl border border-hairline bg-card p-4">
-            <MovementList movements={page.items} />
+            <MovementList movements={page.items} showProduct={!productId} />
           </div>
         )}
         {page.nextBefore !== null ? (

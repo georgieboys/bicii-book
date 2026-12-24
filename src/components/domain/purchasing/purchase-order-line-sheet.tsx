@@ -96,7 +96,11 @@ export function quantityHint(
  * total, and once the order is submitted an optional reason kept in its
  * history. Edit adds "Remove line" (two steps; a reason unless it is a
  * draft; impossible once anything was received). The line id is the
- * idempotency key (newId() when the sheet opens to add).
+ * idempotency key (newId() for each line added).
+ *
+ * Adding goes on, since an order has many lines: a line that was added is
+ * said at the top and the sheet stands empty for the next, the cursor in
+ * the product search. A product chosen puts it in the quantity.
  */
 export function PurchaseOrderLineSheet({
   order,
@@ -109,30 +113,44 @@ export function PurchaseOrderLineSheet({
 }) {
   const { toast } = useToast();
   const formId = useId();
-  const [id] = useState(() => line?.id ?? newId());
+  const searchId = `${formId}-product`;
+  const [id, setId] = useState(() => line?.id ?? newId());
+  const [added, setAdded] = useState<{ productId: string; text: string }[]>([]);
   const [picked, setPicked] = useState<PurchaseProductOption | null>(null);
   const [quantity, setQuantity] = useState(line ? String(line.ordered) : "1");
   const [unitCost, setUnitCost] = useState(line?.unitCost ?? "");
   const [costHint, setCostHint] = useState<string | null>(null);
   const [removing, setRemoving] = useState(false);
-  const [, startDefaults] = useTransition();
   const defaultsSeq = useRef(0);
+  const prefill = useRef<Promise<string | undefined>>(undefined);
   // A cost typed after picking wins over a prefill that arrives later.
   const costTouched = useRef(false);
   const product = line?.product ?? picked?.product ?? null;
   const draft = order.status === "draft";
   const minQty = minimumQuantity(line?.received ?? 0, line?.waitingQuantity ?? 0);
+  const last = added.at(-1);
+  // With what was added here: the page behind follows a moment later.
+  const productIds = [...new Set([...order.productIds, ...added.map((a) => a.productId)])];
 
   const [state, formAction, pending] = useActionState<State, FormData>(async (prev, formData) => {
+    // Added before the prefill was there: its cost goes along.
+    if (!costTouched.current && !formData.get("unitCost")) {
+      formData.set("unitCost", (await prefill.current) ?? "");
+    }
     const result = await callAction(() => setPurchaseOrderLine(prev, formData), formData);
-    if (result.ok) {
-      toast({
-        title: line
-          ? `${line.product.name} updated`
-          : `Added ${formData.get("quantityOrdered")} × ${product?.name ?? "product"}`,
-        tone: "success",
-      });
+    if (result.ok && line) {
+      toast({ title: `${line.product.name} updated`, tone: "success" });
       onClose();
+    } else if (result.ok && picked) {
+      const text = `${formData.get("quantityOrdered")} × ${picked.product.name}`;
+      setAdded((lines) => [...lines, { productId: picked.id, text }]);
+      setId(newId());
+      setPicked(null);
+      setQuantity("1");
+      setUnitCost("");
+      costTouched.current = false;
+      // Before the quantity goes, so that a phone keeps its keyboard up.
+      document.getElementById(searchId)?.focus();
     }
     return result;
   }, null);
@@ -140,27 +158,24 @@ export function PurchaseOrderLineSheet({
   const errors = state && !state.ok ? state.fieldErrors : undefined;
   const values = state && !state.ok ? state.values : undefined;
 
+  const costOf = async (productId: string) => {
+    const seq = ++defaultsSeq.current;
+    const result = await callAction(() =>
+      purchaseCostDefaults({ supplierId: order.supplierId, productIds: [productId] }),
+    );
+    if (seq !== defaultsSeq.current) return;
+    const found = result.ok ? result.data.find((d) => d.productId === productId) : undefined;
+    if (found && !costTouched.current) setUnitCost(found.unitCost);
+    setCostHint(costSourceHint(found?.source));
+    return found?.unitCost;
+  };
+
   const choose = (option: PurchaseProductOption | null) => {
     setPicked(option);
     setCostHint(null);
-    if (!option) return;
-    const seq = ++defaultsSeq.current;
-    startDefaults(async () => {
-      const result = await callAction(() =>
-        purchaseCostDefaults({
-          supplierId: order.supplierId,
-          productIds: [option.id],
-        }),
-      );
-      if (seq !== defaultsSeq.current) return;
-      const found = result.ok ? result.data.find((d) => d.productId === option.id) : undefined;
-      if (found) {
-        if (!costTouched.current) setUnitCost(found.unitCost);
-        setCostHint(costSourceHint(found.source));
-      } else {
-        setCostHint(costSourceHint(null));
-      }
-    });
+    // Not the cost of the product chosen before.
+    if (!costTouched.current) setUnitCost("");
+    if (option) prefill.current = costOf(option.id);
   };
 
   const qty = /^\d+$/.test(quantity.trim()) ? Number(quantity) : null;
@@ -177,7 +192,7 @@ export function PurchaseOrderLineSheet({
       dismissible={!pending}
       title={line ? "Change line" : "Add line"}
       description={
-        line
+        line || last
           ? undefined
           : "One line per product. Unique items are registered one by one in Stock instead."
       }
@@ -185,7 +200,7 @@ export function PurchaseOrderLineSheet({
         removing ? undefined : (
           <>
             <Button variant="outline" onClick={onClose} disabled={pending}>
-              Cancel
+              {last && !product ? "Done" : "Cancel"}
             </Button>
             <Button
               type="submit"
@@ -200,6 +215,14 @@ export function PurchaseOrderLineSheet({
         )
       }
     >
+      <div role="status">
+        {last ? (
+          <p className="mb-5 rounded-xl bg-done-soft p-3 text-sm break-words text-done-deep">
+            Added {last.text}. {productIds.length} {productIds.length === 1 ? "line" : "lines"} on
+            this order.
+          </p>
+        ) : null}
+      </div>
       <form
         id={formId}
         ref={formRef}
@@ -225,18 +248,19 @@ export function PurchaseOrderLineSheet({
             </p>
           </div>
         ) : (
-          <Field label="Product" error={errors?.productId?.[0]} required>
+          <Field label="Product" id={searchId} error={errors?.productId?.[0]} required>
             <PurchaseProductPicker
               value={picked}
               onSelect={choose}
               required
-              disabledIds={order.productIds}
+              disabledIds={productIds}
             />
           </Field>
         )}
         {product ? (
           <>
             <Field
+              key={product.id}
               label="Quantity"
               hint={quantityHint(line)}
               error={errors?.quantityOrdered?.[0]}
@@ -245,6 +269,7 @@ export function PurchaseOrderLineSheet({
               <NumberInput
                 kind="quantity"
                 name="quantityOrdered"
+                autoFocus={!line}
                 stepper
                 minValue={minQty}
                 maxValue={MAX_PURCHASE_QUANTITY}

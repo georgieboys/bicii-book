@@ -117,7 +117,7 @@ export function PrintLabelSheet({
         // A deep link (`?print=1&qty=…&reprint=…`, `preset`) is spent once
         // it printed: the print view REPLACES that history entry, so Back
         // never lands on it and reopens the sheet for another job.
-        if (preset) router.replace(printViewPath(r.data.jobId));
+        if (preset) router.replace(printViewPath(r.data.jobId, preset.orderId));
         else router.push(printViewPath(r.data.jobId));
         return;
       }

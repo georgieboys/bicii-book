@@ -260,10 +260,10 @@ export type ProductListItem = {
   ownershipType: OwnershipType;
   /** Ledger on-hand across every location (D23: may be below zero). */
   onHand: number;
+  /** The same by location id; a location that never had any is missing. */
+  onHandAt: ReadonlyMap<string, number>;
   /** Unique products: units available to sell. */
   availableUnits: number;
-  /** Locations whose ledger is below zero ("recount needed"). */
-  negativeLocations: number;
   reorderPoint: number | null;
   /** At or below the reorder point, or below zero anywhere (reporting.low_stock's rule). */
   low: boolean;
@@ -302,7 +302,7 @@ async function productItems(
   preloaded?: readonly ListRow[],
 ): Promise<ProductListItem[]> {
   if (ids.length === 0) return [];
-  const [rowsResult, stockResult, priceResult] = await Promise.all([
+  const [rowsResult, stockResult, levelResult, priceResult] = await Promise.all([
     preloaded
       ? Promise.resolve({ data: [...preloaded], error: null })
       : supabase.from("products").select(LIST_COLUMNS).in("id", ids),
@@ -312,6 +312,11 @@ async function productItems(
       .select("product_id, on_hand, available_units, negative_locations, below_reorder")
       .in("product_id", ids),
     supabase
+      .schema("reporting")
+      .from("stock_levels")
+      .select("product_id, location_id, on_hand")
+      .in("product_id", ids),
+    supabase
       .from("selling_prices")
       .select("product_id, selling_price")
       .is("inventory_unit_id", null)
@@ -319,6 +324,7 @@ async function productItems(
   ]);
   const rows = new Map((unwrap(rowsResult) ?? []).map((r) => [r.id, r as ListRow]));
   const stock = new Map((unwrap(stockResult) ?? []).map((s) => [s.product_id, s]));
+  const levels = unwrap(levelResult) ?? [];
   const prices = new Map((unwrap(priceResult) ?? []).map((p) => [p.product_id, p.selling_price]));
   return ids.flatMap((id) => {
     const r = rows.get(id);
@@ -336,8 +342,12 @@ async function productItems(
         trackingType: r.tracking_type,
         ownershipType: r.ownership_type,
         onHand,
+        onHandAt: new Map(
+          levels
+            .filter((l) => l.product_id === id)
+            .map((l) => [l.location_id!, l.on_hand ?? 0] as const),
+        ),
         availableUnits: s?.available_units ?? 0,
-        negativeLocations,
         reorderPoint: r.reorder_point,
         low:
           r.tracking_type === "quantity" &&
@@ -470,6 +480,10 @@ export type Movement = {
   actorName: string | null;
   reason: string | null;
   job: { id: string; jobNumber: string } | null;
+  /** The sale that took it, or that it came back from. */
+  sale: { id: string; saleNumber: string } | null;
+  /** The purchase order it was delivered for. */
+  order: { id: string; poNumber: string } | null;
   /** This row reverses movement #id. */
   reversesId: number | null;
   /** Movement #id reverses this row. */
@@ -512,6 +526,9 @@ type MovementRow = {
   unit: { id: string; short_id: string } | null;
   location: { id: string; name: string };
   job: { id: string; job_number: string } | null;
+  /** Both missing until 20261224001800_movement_sources is applied. */
+  sale?: { id: string; sale_number: string } | null;
+  purchase_order?: { id: string; po_number: string } | null;
 };
 
 /** Movement rows with who recorded them; the unit cost only for view_costs holders. */
@@ -532,6 +549,10 @@ function toMovements(
       actorName: actorOf(names, r.created_by),
       reason: r.reason,
       job: r.job ? { id: r.job.id, jobNumber: r.job.job_number } : null,
+      sale: r.sale ? { id: r.sale.id, saleNumber: r.sale.sale_number } : null,
+      order: r.purchase_order
+        ? { id: r.purchase_order.id, poNumber: r.purchase_order.po_number }
+        : null,
       reversesId: r.reversal_of_id,
       reversedById: r.reversed_by_id,
       currency: r.currency,
@@ -542,9 +563,9 @@ function toMovements(
 }
 
 /**
- * Newest first (id desc), keyset by id; each row with its actor, job and
- * reversal links. Whether the reader may see costs can be told later: the
- * rows themselves do not wait for it.
+ * Newest first (id desc), keyset by id; each row with its actor, its job,
+ * sale or purchase order, and reversal links. Whether the reader may see
+ * costs can be told later: the rows themselves do not wait for it.
  */
 export async function listMovements(
   supabase: ServerSupabase,
@@ -1638,6 +1659,9 @@ export type PartOption = {
    */
   consignedEmpty?: true;
 };
+
+/** part_options offers from the first 20 products and units staff_search finds, in its order. */
+export const PART_HITS = 20;
 
 /**
  * Parts for the job's Add part picker (part_options, ADR-031): products and

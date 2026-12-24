@@ -6,17 +6,20 @@ import type { HistoryEntry, Movement } from "@/lib/domain/inventory";
 import { movementLabel, signedQuantity } from "@/lib/inventory";
 import { formatMoney } from "@/lib/money";
 
+import { WhenCostsOpen } from "./cost-details";
 import { ShortIdLink } from "./short-id";
 
 /**
  * Stock movements, newest first (SPEC §12, §23): the signed quantity
  * (green in, red out, tabular), the product (linked), what happened
- * (movementLabel) with the job and unit it concerns, then when (Singapore
- * time), where and who in one line, why, and the reversal links ("Reverses
- * #12", "Reversed by #15"), which jump to the other row when it is on the
- * page (each row is `#movement-{id}`) and otherwise open the movements list
- * before it. The unit cost only when the DTO carries it (view_costs
- * holders). Server Component.
+ * (movementLabel) with the job, sale or purchase order and the unit it
+ * concerns, all linked (their pages are open to every staff member), then
+ * when (Singapore time), where and who in one line, why, and the reversal
+ * links ("Reverses #12", "Reversed by #15"), which jump to the other row
+ * when it is on the page (each row is `#movement-{id}`) and otherwise open
+ * the movements list before it. The unit cost only when the DTO carries it
+ * (view_costs holders) and costs stand open on the device: a customer reads
+ * a product's page too. Server Component.
  */
 export function MovementList({
   movements,
@@ -62,6 +65,12 @@ export function MovementList({
               <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
                 <span className={showProduct ? undefined : "text-base font-medium"}>{label}</span>
                 {m.job ? <ShortIdLink href={`/jobs/${m.job.id}`} value={m.job.jobNumber} /> : null}
+                {m.sale ? (
+                  <ShortIdLink href={`/sales/${m.sale.id}`} value={m.sale.saleNumber} />
+                ) : null}
+                {m.order ? (
+                  <ShortIdLink href={`/purchasing/orders/${m.order.id}`} value={m.order.poNumber} />
+                ) : null}
                 {m.unit ? (
                   <ShortIdLink href={`/units/${m.unit.id}`} value={m.unit.shortId} />
                 ) : showProduct ? (
@@ -76,12 +85,12 @@ export function MovementList({
                 {" · "}
                 {m.actorName ?? "Recorded outside the app"}
                 {m.unitCost !== undefined ? (
-                  <>
+                  <WhenCostsOpen>
                     {" · "}
                     <span className="tabular-nums">
                       Unit cost {m.unitCost !== null ? formatMoney(m.unitCost, m.currency) : "—"}
                     </span>
-                  </>
+                  </WhenCostsOpen>
                 ) : null}
               </span>
               {m.reason ? <span className="text-dust-700">“{m.reason}”</span> : null}

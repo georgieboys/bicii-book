@@ -1083,8 +1083,8 @@ while an approved or ordered item is neither fitted nor cancelled:
   Press **Record sale · $x**.
 - If the count misses what you have in your hand: when nothing is in
   stock, the search names the item, "Lock-on grips: none recorded at Shop
-  floor." With **Adjust stock**, press **Count it in**: one is added to
-  the count, with the reason "Counted in for a sale", and put on the
+  floor." With **Adjust stock**, press **Count it in**: the count goes up
+  to one, with the reason "Counted in for a sale", and the item is on the
   sale. If several such items are listed, choose yours and press **Count
   it in** on it. For more than are recorded, set the **Quantity** and
   press the button under it, which says how many it adds (**Count it in**,

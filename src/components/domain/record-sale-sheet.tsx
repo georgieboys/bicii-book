@@ -68,11 +68,14 @@ const receivesOnSale = (row: SaleableRow) =>
 /** A consigned product with no consignment stock recorded anywhere. */
 const noneRecorded = (row: SaleableRow) => receivesOnSale(row) && !row.consignment;
 
-/** "3 in stock at Shop floor", or "At Shop floor" for a unit (or nothing recorded). */
+/**
+ * "3 in stock at Shop floor", or "At Shop floor" for a unit (or nothing
+ * recorded). A count that job parts took below zero (D23) reads as 0.
+ */
 const stockText = (row: SaleableRow) =>
   row.kind === "unit" || noneRecorded(row)
     ? `At ${row.locationName}`
-    : `${row.onHand} in stock at ${row.locationName}`;
+    : `${Math.max(row.onHand, 0)} in stock at ${row.locationName}`;
 
 const consignedText = (row: SaleableRow) =>
   row.consignment

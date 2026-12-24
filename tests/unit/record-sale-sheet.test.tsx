@@ -272,7 +272,8 @@ describe("RecordSaleSheet, stock that is there but not counted", () => {
   });
 
   it("several at zero cannot be chosen by who may not count them in", async () => {
-    searchSaleableAction.mockResolvedValue(found([], [GRIPS, TAPE]));
+    // Parts for jobs may have taken one below zero: here that is nothing too.
+    searchSaleableAction.mockResolvedValue(found([], [GRIPS, { ...TAPE, onHand: -2 }]));
     await openSale();
     await searchFor("grip");
     for (const option of screen.getAllByRole("option")) {
